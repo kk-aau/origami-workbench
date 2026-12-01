@@ -105,27 +105,48 @@ function planarCells(planar:PlanarArrangement,coverAt:(p:Point)=>number[],epsilo
  }
  return {cells,maxDepth,omittedThinRegions,epsilon};
 }
-/** Geometric coverage only, independent of layer order. For a cancellable dynamic
- * preview call in a Worker, never on each main-thread pointermove. */
-export function modelOverlapRegions(result:FlatFoldResult,epsilonOverride?:number,boundaryEpsilon?:number):ModelOverlapRegions{
+export function collinearProjectedFace(result:FlatFoldResult,face:number,vertices=result.geometry.vertices):boolean{
+ const rings=modelFaceRings(result,face);
+ if(rings.some(r=>!Array.isArray(r)||r.length<3||r.some(v=>!Number.isInteger(v)||!vertices[v])))throw Error('重叠区域纸面索引无效。');
+ const points=rings.flat().map(v=>vertices[v]),a=points[0];
+ let b=a,length=0,scale=1;
+ for(const p of points){
+  const distance=Math.hypot(p[0]-a[0],p[1]-a[1]);
+  if(distance>length){length=distance;b=p;}
+  scale=Math.max(scale,Math.abs(p[0]),Math.abs(p[1]));
+ }
+ const tolerance=Number.EPSILON*128*scale*Math.max(1,length);
+ return points.every(p=>Math.abs((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))<=tolerance);
+}
+function withVisibleFaces(result:FlatFoldResult,resolve:(visible:FlatFoldResult)=>ModelOverlapRegions,epsilonOverride?:number):ModelOverlapRegions{
  const {vertices,faces,status}=result.geometry;
  if(status!=='ready'||!vertices.length||!faces.length)throw new Error('请先生成有效模型，再计算重叠区域。');
  if(vertices.some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!Number.isFinite(n)||Math.abs(n)>1e6)))throw new Error('重叠区域模型坐标无效或超出范围。');
  // A verified spatial projection may contain edge-on material faces. They
  // remain in the source topology and edge drawing but cover no screen area.
  const edgeOn=result.geometry.graph?.zhezhi_spatialEdgeOnFaces as number[]|undefined;
+ if(edgeOn!==undefined&&!Array.isArray(edgeOn))throw Error('侧立纸面索引无效。');
  if(edgeOn?.length){
-  if(!Array.isArray(edgeOn)||edgeOn.some(f=>!Number.isInteger(f)||f<0||f>=faces.length))throw Error('侧立纸面索引无效。');
-  for(const f of edgeOn){
-   const points=faces[f].map(v=>vertices[v]),a=points[0],b=points.reduce((best,p)=>Math.hypot(p[0]-a[0],p[1]-a[1])>Math.hypot(best[0]-a[0],best[1]-a[1])?p:best,a),length=Math.hypot(b[0]-a[0],b[1]-a[1]);
-   const scale=Math.max(1,...points.flat().map(Math.abs));
-   if(points.some(p=>Math.abs((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))>Number.EPSILON*128*scale*Math.max(1,length)))throw Error('侧立标记包含实际纸面面积。');
+  const marked=new Set(edgeOn);
+  for(const f of marked){
+   if(!Number.isInteger(f)||f<0||f>=faces.length)throw Error('侧立纸面索引无效。');
+   if(!collinearProjectedFace(result,f))throw Error('侧立标记包含实际纸面面积。');
   }
-  const ids=faces.flatMap((_,f)=>edgeOn.includes(f)?[]:[f]),graph=result.geometry.graph!;
+  const ids=faces.flatMap((_,f)=>marked.has(f)?[]:[f]),graph=result.geometry.graph!;
   const filtered={...result,geometry:{...result.geometry,faces:ids.map(f=>faces[f]),graph:{...graph,faces_vertices:ids.map(f=>faces[f]),faces_holes:ids.map(f=>graph.faces_holes?.[f]??[]),zhezhi_spatialEdgeOnFaces:[]}}};
-  const regions=modelOverlapRegions(filtered,epsilonOverride,boundaryEpsilon);
+  if(!ids.length)return {cells:[],maxDepth:0,omittedThinRegions:0,epsilon:modelSurfaceEpsilon(vertices,epsilonOverride)};
+  const regions=resolve(filtered);
   return {...regions,cells:regions.cells.map(cell=>({...cell,faces:cell.faces.map(f=>ids[f])}))};
  }
+ return resolve(result);
+}
+/** Geometric coverage only, independent of layer order. For a cancellable dynamic
+ * preview call in a Worker, never on each main-thread pointermove. */
+export function modelOverlapRegions(result:FlatFoldResult,epsilonOverride?:number,boundaryEpsilon?:number):ModelOverlapRegions{
+ return withVisibleFaces(result,input=>visibleOverlapRegions(input,epsilonOverride,boundaryEpsilon),epsilonOverride);
+}
+function visibleOverlapRegions(result:FlatFoldResult,epsilonOverride?:number,boundaryEpsilon?:number):ModelOverlapRegions{
+ const {faces,vertices}=result.geometry;
  const weak=result.geometry.graph&&hasWeakMaterialRings(result.geometry.graph);
  if(faces.some(face=>face.length<3||!weak&&new Set(face).size!==face.length||face.some(v=>!Number.isInteger(v)||v<0||v>=vertices.length)))throw new Error('重叠区域纸面索引无效。');
  const epsilon=modelSurfaceEpsilon(vertices,epsilonOverride),coordinateRoundoff=modelSurfacePrecision(vertices).minimumEpsilon;
@@ -158,11 +179,23 @@ export function modelOverlapRegions(result:FlatFoldResult,epsilonOverride?:numbe
  const breaks=planar.breaks;
  const segments=planar.sourceSegments.map(([a,b],id)=>({id,a,b,min:Math.min(a[0],b[0]),max:Math.max(a[0],b[0]),y:(x:number)=>x===a[0]?a[1]:x===b[0]?b[1]:a[1]+(x-a[0])*(b[1]-a[1])/(b[0]-a[0])}));
  const starts=segments.filter(s=>s.min<s.max).sort((a,b)=>a.min-b.min),ends=[...starts].sort((a,b)=>a.max-b.max),verticals=segments.filter(s=>s.max-s.min<=epsilon).sort((a,b)=>a.min-b.min);
- type Band={left:number;right:number;low:typeof segments[number];high:typeof segments[number];faces:number[]};
+ type Band={left:number;right:number;low:typeof segments[number];high:typeof segments[number];faces:number[];membership?:Uint32Array};
  const cells:ModelOverlapCell[]=[];
  let omittedThinRegions=0,maxDepth=0;
  let prior=new Map<number,Band>(),start=0,end=0,vertical=0;const active=new Set<typeof segments[number]>(),eventStamp=new Uint32Array(segments.length);
  const ringInside=new Uint8Array(planar.rings.length),outerInside=new Uint8Array(faces.length),holesInside=new Uint32Array(faces.length),faceInside=new Uint8Array(faces.length),insideFaces=new Set<number>();
+ // Without holes, each face owns exactly one ring. Toggle whole 32-face
+ // words instead of repeatedly inserting/removing every coincident paper
+ // layer in a Set. This is exact ring parity, not a geometric approximation.
+ const membership=planar.rings.some(ring=>ring.hole)?undefined:new Uint32Array(Math.ceil(faces.length/32));
+ const masks=membership?planar.segmentRings.map(owners=>{
+  const words=new Map<number,number>();
+  for(const owner of owners){const face=planar.rings[owner].face,word=face>>>5;words.set(word,(words.get(word)??0)^(1<<(face&31)));}
+  return [...words];
+ }):undefined;
+ const countBits=(value:number)=>{value-=value>>>1&0x55555555;value=(value&0x33333333)+(value>>>2&0x33333333);return ((value+(value>>>4)&0x0f0f0f0f)*0x01010101)>>>24;};
+ let memberCount=0;
+ const members=()=>{const found:number[]=[];for(let word=0;word<membership!.length;word++){let bits=membership![word];while(bits){const bit=31-Math.clz32(bits&-bits);found.push(word*32+bit);bits&=bits-1;}}return found;};
  const toggle=(segment:number)=>{for(const owner of planar.segmentRings[segment]){
   const ring=planar.rings[owner],before=faceInside[ring.face];
   if(ring.hole)holesInside[ring.face]+=ringInside[owner]?-1:1;else outerInside[ring.face]=ringInside[owner]?0:1;
@@ -212,22 +245,25 @@ export function modelOverlapRegions(result:FlatFoldResult,epsilonOverride?:numbe
   const barriers:typeof segments=[];while(vertical<verticals.length&&verticals[vertical].min<=planar.breakEnds[i-1]){const s=verticals[vertical++];if(s.max>=left)barriers.push(s);}
   for(const id of planar.eventSegments[i-1])eventStamp[id]=i;
   const crossings=[...active].map(segment=>({segment,middle:segment.y(mid)})).sort((a,b)=>a.middle-b.middle||a.segment.id-b.segment.id),current=new Map<number,Band>();
-  ringInside.fill(0);outerInside.fill(0);holesInside.fill(0);faceInside.fill(0);insideFaces.clear();
+  if(membership){membership.fill(0);memberCount=0;}
+  else{ringInside.fill(0);outerInside.fill(0);holesInside.fill(0);faceInside.fill(0);insideFaces.clear();}
   for(let j=1;j<crossings.length;j++){
    const low=crossings[j-1],high=crossings[j],height=high.middle-low.middle;
    // Ring parity gives exact membership in this open band, independently of
    // point-in-polygon roundoff or a previous slab's cached probe. Every edge
    // toggles even when the following gap is too thin to emit. Hole interiors
    // are unioned per face, matching modelFaceContains rather than XORing holes.
-   toggle(low.segment.id);
-   if(height<=epsilon){if(height>0&&insideFaces.size)omittedThinRegions++;continue;}
-   if(!insideFaces.size)continue;
+   if(membership){for(const [word,mask] of masks![low.segment.id]){const before=membership[word];membership[word]^=mask;memberCount+=countBits(membership[word])-countBits(before);}}
+   else toggle(low.segment.id);
+   const size=membership?memberCount:insideFaces.size;
+   if(height<=epsilon){if(height>0&&size)omittedThinRegions++;continue;}
+   if(!size)continue;
    const key=low.segment.id*segments.length+high.segment.id,old=prior.get(key);
    // A boundary crossing merged into this x cluster can change coverage even
    // when the same two edges are adjacent again on its far side.
    const blocked=eventStamp[low.segment.id]===i||eventStamp[high.segment.id]===i||barriers.some(s=>Math.max(s.a[1],s.b[1])>Math.min(low.segment.y(s.min),low.segment.y(s.max))-epsilon&&Math.min(s.a[1],s.b[1])<Math.max(high.segment.y(s.min),high.segment.y(s.max))+epsilon);
-   if(old&&!blocked&&old.faces.length===insideFaces.size&&old.faces.every(face=>faceInside[face])){old.right=right;current.set(key,old);prior.delete(key);}
-   else current.set(key,{left,right,low:low.segment,high:high.segment,faces:[...insideFaces].sort((a,b)=>a-b)});
+   if(old&&!blocked&&old.faces.length===size&&(membership?membership.every((word,i)=>word===old.membership![i]):old.faces.every(face=>faceInside[face]))){old.right=right;current.set(key,old);prior.delete(key);}
+   else current.set(key,{left,right,low:low.segment,high:high.segment,faces:membership?members():[...insideFaces].sort((a,b)=>a-b),...(membership?{membership:membership.slice()}:{})});
   }
   for(const band of prior.values())finish(band);prior=current;
  }
@@ -239,7 +275,7 @@ function completePlaneRegions(input:FlatFoldResult){
   const {defaultEpsilon,minimumEpsilon}=modelSurfacePrecision(input.geometry.vertices);
   let epsilon=defaultEpsilon;
   for(;;){
-    const regions=modelOverlapRegions(input,epsilon);
+    const regions=visibleOverlapRegions(input,epsilon);
     if(!regions.omittedThinRegions)return regions;
     if(epsilon<=minimumEpsilon)return regions;
     epsilon=Math.max(minimumEpsilon,epsilon/8);
@@ -254,7 +290,7 @@ function refinePlaneEvents(input:FlatFoldResult):ModelOverlapRegions{
  let epsilon=defaultEpsilon;
  for(;;){
   epsilon=Math.max(minimumEpsilon,epsilon/8);
-  const regions=modelOverlapRegions(input,epsilon,defaultEpsilon);
+  const regions=visibleOverlapRegions(input,epsilon,defaultEpsilon);
   if(!regions.omittedThinRegions||epsilon===minimumEpsilon)return regions;
  }
 }
@@ -263,7 +299,9 @@ function refinePlaneEvents(input:FlatFoldResult):ModelOverlapRegions{
  * functions stay in the caller's frame. Incomplete passes cannot supply cells. */
 export function spatialOverlapRegions(input:FlatFoldResult):ModelOverlapRegions{
  const geometry=input.geometry;
- return memoDiagramOpen('overlap',()=>[geometry.status,geometry.vertices,geometry.faces,geometry.graph],()=>computeSpatialOverlapRegions(input));
+ // Collinearity is certified in the original display frame, before trying
+ // auxiliary sweep axes. Rotating rounded vertices changes their roundoff.
+ return memoDiagramOpen('overlap',()=>[geometry.status,geometry.vertices,geometry.faces,geometry.graph],()=>withVisibleFaces(input,computeSpatialOverlapRegions));
 }
 function computeSpatialOverlapRegions(input:FlatFoldResult):ModelOverlapRegions{
  const original=coverageInSweepFrames(input,completePlaneRegions);
@@ -275,9 +313,7 @@ function computeSpatialOverlapRegions(input:FlatFoldResult):ModelOverlapRegions{
 
 function exactSpatialIslands(input:FlatFoldResult):ModelOverlapRegions{
  const {faces,vertices,graph}=input.geometry;
- // Edge-on faces were validated by the floating pass and cover no open cell.
- const edgeOn=new Set(graph?.zhezhi_spatialEdgeOnFaces as number[]|undefined);
- const ids=faces.map((_,i)=>i).filter(i=>!edgeOn.has(i));
+ const ids=faces.map((_,i)=>i);
  const boundaries={vertices_coords:vertices,faces_vertices:faces,faces_holes:graph?.faces_holes,edges_vertices:[],edges_assignment:[],edges_foldAngle:[]};
  const groups=contactIslands(ids,boundaries,v=>vertices[v],0);
  const cells:ModelOverlapCell[]=[];

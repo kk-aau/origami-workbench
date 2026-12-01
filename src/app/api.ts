@@ -68,14 +68,14 @@ export async function sendAnimationToBlender(blob:Blob,options:import('../deskto
   if(!runtime.desktop?.sendAnimationToBlender)throw new Error('请使用支持动画导出的桌面版。');
   return runtime.desktop.sendAnimationToBlender(blob,options);
 }
-export async function saveNamedDiagram(name:string,encode:(filename?:string)=>Promise<Blob>):Promise<ExportSaveResult> {
+export async function saveNamedDiagram(name:string,encode:(filename?:string)=>Promise<Blob>,options?:import('../desktop').DesktopExportOptions):Promise<ExportSaveResult> {
   const runtime=exportWindow();
   if(runtime.desktop?.saveNamedDiagram)return runtime.desktop.saveNamedDiagram(name,async filename=>{
     const blob=await encode(filename);
     return runtime===window?blob:new (runtime.Blob??Blob)([blob],{type:blob.type});
-  });
+  },options);
   if(runtime.desktop?.isDesktop||runtime.__TAURI_INTERNALS__||runtime.__TAURI__)throw Error('桌面工程另存为接口未就绪，请重新打开应用。');
-  return saveDownload(await encode(),name,{projectFile:true});
+  return saveDownload(await encode(),name,{...options,projectFile:true});
 }
 export async function saveDownload(blob:Blob,name:string,options?:import('../desktop').DesktopExportOptions):Promise<ExportSaveResult> {
   if(options?.signal?.aborted)return {status:'cancelled'};

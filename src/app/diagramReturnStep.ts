@@ -108,7 +108,7 @@ function flatMatrix(pose:DiagramPose,graph:FoldGraph,face:number,eps:number):Dia
   }throw Error('返回目标的纸面不具有可信的刚体映射，请先恢复平整或立体聚合状态。');
 }
 
-function mappedLayers(pose:DiagramPose,map:number[]):FlatFoldResult['layers'] {
+export function mapDiagramAggregationLayers(pose:DiagramPose,map:number[]):FlatFoldResult['layers'] {
   if(!validDiagramLayerCertificate(pose.result,pose))throw Error('返回目标的纸层记录无效，请重新确认目标层序。');
   const {solutionCount:_count,solutionCountExact:_exact,solutionIndex:_index,conflicts:_conflicts,...layers}=structuredClone(pose.result.layers);
   if(layers.faceOrders)layers.faceOrders=layers.faceOrders.map(([a,b,sign])=>[map[a],map[b],sign]);
@@ -119,7 +119,7 @@ function mappedLayers(pose:DiagramPose,map:number[]):FlatFoldResult['layers'] {
   return layers;
 }
 
-function rebaseAggregation(pose:DiagramPose,state:DiagramCPState):{pose:DiagramPose;faceMap:number[]} {
+export function rebaseDiagramAggregation(pose:DiagramPose,state:DiagramCPState):{pose:DiagramPose;faceMap:number[]} {
   const old=buildDiagramPoseFold(pose).graph,graph=buildDiagramFold(state.doc).graph,eps=Math.max(epsilonFor(pose.sourceDoc),epsilonFor(state.doc)),mapping=faceMap(old,graph,eps);
   const matrices=pose.spatial?[]:old.faces_vertices!.map((_,f)=>flatMatrix(pose,old,f,eps));
   const world:RigidFoldPoint3[]=[],vertices:Point[]=graph.vertices_coords.map(point=>{
@@ -135,7 +135,7 @@ function rebaseAggregation(pose:DiagramPose,state:DiagramCPState):{pose:DiagramP
     return points[0];
   });
   const startingFace=mapping[pose.result.geometry.startingFace??0];
-  const result:FlatFoldResult={geometry:{...structuredClone(pose.result.geometry),vertices,faces:structuredClone(graph.faces_vertices!),graph:{...structuredClone(graph),vertices_coords:vertices},startingFace},layers:mappedLayers(pose,mapping),warnings:structuredClone(pose.result.warnings)};
+  const result:FlatFoldResult={geometry:{...structuredClone(pose.result.geometry),vertices,faces:structuredClone(graph.faces_vertices!),graph:{...structuredClone(graph),vertices_coords:vertices},startingFace},layers:mapDiagramAggregationLayers(pose,mapping),warnings:structuredClone(pose.result.warnings)};
   const next:DiagramPose={sourceStateId:state.id,sourceRevision:state.revision,sourceDoc:structuredClone(state.doc),result,
     ...(pose.view?{view:structuredClone(pose.view)}:{}),...(pose.displayOrder?{displayOrder:pose.displayOrder.map(f=>mapping[f])}:{}),...(pose.hiddenFaces?{hiddenFaces:pose.hiddenFaces.map(f=>mapping[f])}:{})};
   if(pose.spatial){
@@ -193,7 +193,7 @@ export function advanceDiagramReturnStep(project:DiagramProject,idFactory?:Diagr
   if(following){
     const existing=diagramReturnAggregationPose(following),before=project.states[index+1];
     if(existing&&sameCP(before.doc,doc)){
-      const expected=rebaseAggregation(reference,before).pose;
+      const expected=rebaseDiagramAggregation(reference,before).pose;
       if(sameAggregation(existing,expected)&&(following.canvas?.drawingRotation??0)===(target.canvas?.drawingRotation??0)){
         const selected=selectDiagramStep(project,following.id);
         // Equality above compares the archived physical pose. Display that
@@ -210,7 +210,7 @@ export function advanceDiagramReturnStep(project:DiagramProject,idFactory?:Diagr
   let step=next.steps.find(s=>s.id===next.activeStepId)!;
   const source=next.states.find(s=>s.id===step.beforeId)!,followingAfter=next.states.find(s=>s.id===step.afterId)!;
   if(!same(followingAfter.doc,source.doc))next=updateDiagramCP(next,followingAfter.id,source.doc);
-  const rebased=rebaseAggregation(reference,source),mode=rebased.pose.spatial?'spatial':'flat';
+  const rebased=rebaseDiagramAggregation(reference,source),mode=rebased.pose.spatial?'spatial':'flat';
   const settings:ReturnType<typeof defaultDiagramFoldLink>={...defaultDiagramFoldLink(),enabled:true,layers:target.foldLink?.layers??'top',selectedFaces:(target.foldLink?.selectedFaces??[]).map(f=>rebased.faceMap[f])};
   const fixed=inheritDiagramFixedAnchor(reference,rebased.pose,target.foldLink?.fixed,step.afterId,source.doc);
   if(target.foldLink?.fixed&&!fixed)throw Error('目标固定纸面无法对应到返回状态，请先在目标步骤重新固定纸面。');

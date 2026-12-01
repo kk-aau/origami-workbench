@@ -24,8 +24,11 @@
 .diagram-animation-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;background:#eef2eb;pointer-events:none}
 .diagram-animation-loading>span{width:27px;height:27px;border:2px solid #d2decf;border-top-color:#567b60;border-radius:50%;animation:diagram-animation-spin 1s linear infinite}
 .diagram-animation-loading p{margin:0;color:#758c72;font-size:12px}
-.diagram-animation-error{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 40px));padding:22px 24px;border:1px solid #dec6b8;border-radius:6px;background:#fffdf8f5;box-shadow:0 8px 25px #4b392212;color:#92634d}
+.diagram-animation-error{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 40px));padding:22px 24px;border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));border-radius:6px;background:var(--paper);box-shadow:0 8px 25px #4b392212;color:var(--ink)}
 .diagram-animation-error strong{font-size:14px;font-weight:600}.diagram-animation-error p{font-size:12px;line-height:1.8;margin:9px 0 0;overflow-wrap:anywhere}
+.diagram-animation-error{max-height:calc(100% - 24px);overflow:auto;overscroll-behavior:contain}
+.diagram-animation-still{border-color:var(--line)}
+.diagram-animation-error>button{margin-top:12px}
 .diagram-animation-controls{display:block;flex-shrink:0;padding:14px 22px 16px;border-top:1px solid #d2decd;background:#fffefa}
 .diagram-animation-timeline-labels{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:10px;color:#7f9079}
 .diagram-animation-timeline-labels>span{flex:1;display:flex;align-items:center;gap:6px}
@@ -35,6 +38,13 @@
 .diagram-animation-timeline-labels output small{font-size:11px;margin-left:2px;color:#84957c}
 .diagram-animation-timeline{display:block;width:100%;height:22px;margin:6px 0 10px;accent-color:#426f59;cursor:pointer}
 .diagram-animation-timeline:disabled{opacity:.5;cursor:default}
+.diagram-animation-points{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin:0 0 10px;font-size:11px;color:#61755f}
+.diagram-animation-points>strong{font-weight:600}
+.diagram-animation-points button{min-height:26px;padding:3px 9px;font-size:11px}
+.diagram-animation-markers{display:flex;align-items:center;gap:4px;max-width:100%;overflow-x:auto}
+.diagram-animation-markers button{flex:none;font-variant-numeric:tabular-nums}
+.diagram-animation-markers span{color:#687d68}
+.diagram-animation-points .diagram-animation-generate{background:#e6eee3;color:#355f48;border-color:#bdceba}
 .diagram-animation-batches{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 11px;color:#758970;font-size:11px}
 .diagram-animation-batches output{font-variant-numeric:tabular-nums;color:#426750;min-width:100px}
 .diagram-animation-batches>div{display:flex;flex-wrap:wrap;gap:4px}

@@ -42,11 +42,52 @@ fn private_only_library_rename_keeps_all_geometry_and_null_shared_head(){
 }
 #[test]
 fn deleted_projects_cannot_be_resurrected_by_a_retained_private_draft(){
-    let(_dir,_storage,store)=store();let formal=store.save(&json!({"id":ID,"doc":doc("正式")}),false).unwrap();store.save_workspace(&json!({"id":ID,"doc":doc("私有") ,"baseRevision":formal["revision"]}),true,A).unwrap();store.delete(ID).unwrap();
+    let(_dir,_storage,store)=store();let formal=store.save(&json!({"id":ID,"doc":doc("正式")}),false).unwrap();store.save_workspace(&json!({"id":ID,"doc":doc("私有") ,"baseRevision":formal["revision"]}),true,A).unwrap();store.delete(ID,None).unwrap();
     assert_eq!(store.get_workspace(ID,true,A).unwrap_err().status,404);assert!(store.list_workspace(true,A).unwrap()["projects"].as_array().unwrap().is_empty());assert_eq!(store.save_workspace(&json!({"id":ID,"doc":doc("不能复活")}),true,A).unwrap_err().status,409);
 }
 #[test]
 fn directory_migration_recognizes_only_well_formed_owned_draft_names(){
     assert!(is_workspace_draft_file(&format!("{ID}.workspace-{A}.draft.json")));assert!(is_workspace_draft_file(&format!("{ID}.workspace-{A}.draft.json.bak")));
     for name in ["unrelated.json","../escape.workspace-invalid.draft.json","document.workspace-another.draft.json",".workspace-.draft.json"]{assert!(!is_workspace_draft_file(name));}
+}
+
+#[test]
+fn full_workspace_roundtrip_retains_formal_parts_through_drafts_and_cp_saves(){
+    let (_dir,storage,store)=store();
+    let full=json!({"format":"zhezhi-artwork","version":1,"editor":doc("作品"),
+        "models":null,"diagram":null,"simulation":{"version":1,"source":"cp","solver":{"version":1},"progress":0.63,"settings":{},"view":{},"mesh":"fine","collision":true},
+        "construction":{"tessellation":{"family":"twist","angle":27},"curve":null}});
+    let formal=store.save_workspace(&json!({"id":ID,"artwork":full,"workspaceMode":"sim"}),false,A).unwrap();
+    let mut parts=full.clone();
+    parts.as_object_mut().unwrap().remove("editor");
+    let file=path(&storage.paths().projects_dir,ID,false);
+    let stored:Value=serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    assert_eq!(stored["artwork"],parts);assert_eq!(stored["doc"],full["editor"]);
+    let private=doc("私有编辑");
+    store.save_workspace(&json!({"id":ID,"doc":private,"baseRevision":formal["revision"]}),true,B).unwrap();
+    let draft=store.get_workspace(ID,true,B).unwrap();
+    assert_eq!(draft["doc"],private);assert_eq!(draft["artwork"],parts);
+    assert_eq!(store.list_workspace(true,B).unwrap()["projects"][0]["workspaceMode"],"sim");
+    assert_eq!(store.list(false).unwrap()["projects"][0]["workspaceMode"],"sim");
+    // Shared CP drafts and saves also retain the workspaces. Only the
+    // authoritative file contains them, so autosave does not copy big meshes.
+    let next=store.save(&json!({"id":ID,"doc":doc("新草稿"),"baseRevision":formal["revision"]}),true).unwrap();
+    let shared_draft:Value=serde_json::from_slice(&fs::read(path(&storage.paths().projects_dir,ID,true)).unwrap()).unwrap();
+    assert!(shared_draft.get("artwork").is_none());
+    assert_eq!(store.get(ID,true).unwrap()["artwork"],parts);
+    assert_eq!(store.list(true).unwrap()["projects"][0]["workspaceMode"],"sim");
+    let renamed=store.rename(ID,&json!({"name":"改名","baseRevision":next["revision"]})).unwrap();
+    let cp=store.save(&json!({"id":ID,"doc":doc("新折痕"),"baseRevision":renamed["revision"]}),false).unwrap();
+    let updated=store.get(ID,false).unwrap();
+    assert_eq!(updated["doc"],doc("新折痕"));assert_eq!(updated["artwork"],parts);
+    assert_eq!(updated["workspaceMode"],"sim");
+    let mut replacement=full.clone();
+    replacement["construction"]["tessellation"]["angle"]=json!(46);
+    let change=json!({"id":ID,"baseRevision":cp["revision"],"workspaceMode":"tess","artwork":replacement});
+    store.save(&change,false).unwrap();
+    assert_eq!(store.save(&change,false).unwrap_err().status,409);
+    assert_eq!(store.list(true).unwrap()["projects"][0]["workspaceMode"],"tess");
+    assert_eq!(store.get(ID,false).unwrap()["artwork"]["construction"]["tessellation"]["angle"],46);
+    store.delete(ID,Some(A)).unwrap();assert!(!file.exists());
+    assert!(store.list(true).unwrap()["projects"].as_array().unwrap().is_empty());
 }

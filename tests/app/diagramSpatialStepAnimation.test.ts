@@ -1,16 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {blankDoc} from '../../src/app/state';
-import type {Doc,Segment} from '../../src/core/types';
+import type {Doc,Point,Segment} from '../../src/core/types';
 import {buildDiagramFold} from '../../src/core/geometry';
 import {computeFlatGeometry} from '../../src/core/flatFold';
 import {createDiagramProject,adoptDiagramPose,updateDiagramCP,updateDiagramFoldLink,type DiagramProject} from '../../src/app/diagramProject';
 import {createDiagramSpatialPose,spatialFaceMatrix} from '../../src/app/diagramSpatialPose';
 import {buildDiagramStepAnimation} from '../../src/app/diagramStepAnimation';
+import {buildDiagramSpatialStepAnimation} from '../../src/app/diagramSpatialStepAnimation';
 import {prepareSimulationDocument} from '../../src/engine/simmodel';
 import {validateSimulationStepAnimationStructure} from '../../src/engine/simStepAnimation';
 import {planVerifiedSimulationStepAnimation} from '../../src/engine/simStepPlanning';
 import {createSimulationStepPathEvaluator} from '../../src/engine/simStepPath';
+import {diagramSimulationGraph} from '../../src/app/diagramSimulationGraph';
+import {DEFAULT_SIMULATION_SOLVER_SETTINGS} from '../../src/engine/simSettings';
+import {OrigamiModel} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/model';
+import {ReferenceSolver} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/referenceSolver';
 
 const hinge=(angle:number|null,assignment:Segment['assignment']=angle!==null&&angle<0?'M':'V'):Segment=>({id:'hinge',a:[50,0],b:[50,100],assignment,angle});
 const docAt=(angle:number|null,assignment?:Segment['assignment']):Doc=>{const doc=blankDoc('真实折角动画',100,100);doc.segments.push(hinge(angle,assignment));return doc;};
@@ -109,12 +114,59 @@ test('unknown endpoints and stale spatial snapshots reject explicitly',()=>{
   assert.throws(()=>buildDiagramStepAnimation(stale,stepId),/操作前 CP 已变化/);
 });
 
-test('an explicitly fixed raised face stays fixed while the opposite paper changes angle',()=>{
-  let {project,stepId}=fixture(90,135);
+test('following a raised face preserves the rigid and bendable input and the calculated 3D path',()=>{
+  const {project,stepId}=fixture(90,135);
   const pose=project.steps[0].pose!,graph=buildDiagramFold(pose.sourceDoc).graph;
   const face=graph.faces_vertices!.findIndex(vertices=>vertices.every(v=>graph.vertices_coords[v][0]>=50));assert.ok(face>=0);
-  project=updateDiagramFoldLink(project,stepId,{enabled:true,layers:'all',selectedFaces:[],fixed:{point:[75,50],matrix:spatialFaceMatrix(pose.spatial!,face),spatialTransform:pose.spatial!.faceTransforms[face]}});
-  validatesEndpoint(planned(project,stepId));
+  const base=buildDiagramStepAnimation(project,stepId),{prepared}=prepareSimulationDocument(base.fold),points=prepared.fold.vertices_coords;
+  const raised=prepared.facesVertices.filter(triangle=>triangle.every(v=>points[v][0]>=50));
+  assert.equal(raised.length,2);
+  const automatic=planned(project,stepId),automaticFlex=buildDiagramSpatialStepAnimation(project,stepId,{bendable:true});
+  for(const triangle of raised){
+    const point:Point=[0,0];
+    for(const v of triangle){point[0]+=points[v][0]/3;point[1]-=points[v][2]/3;}
+    const selected=updateDiagramFoldLink(project,stepId,{enabled:true,layers:'all',selectedFaces:[],fixed:{point,matrix:spatialFaceMatrix(pose.spatial!,face),spatialTransform:pose.spatial!.faceTransforms[face]}});
+    const value=planned(selected,stepId),flex=buildDiagramSpatialStepAnimation(selected,stepId,{bendable:true});
+    assert.equal(flex.animation.materialMode,'bendable');
+    for(const [clip,original] of [[value.clip,base],[flex,automaticFlex]]){
+      const {viewAnchorVertices,...mechanics}=clip.animation;
+      assert.deepEqual(new Set(viewAnchorVertices),new Set(triangle));assert.deepEqual(mechanics,original.animation);
+    }
+    for(const p of [0,.2,.5,.8,1])assert.deepEqual(value.path.evaluate(p),automatic.path.evaluate(p));
+    validatesEndpoint(value);
+  }
+});
+
+test('a single hinge agrees with independently relaxed 3D simulation when starting pose, anchors and drive match',t=>{
+  const {project,stepId}=fixture(0,90),{clip,prepared,path}=planned(project,stepId);
+  const independent=prepareSimulationDocument(diagramSimulationGraph(docAt(90))).prepared;
+  const vertexMap=independent.fold.vertices_coords.map(p=>prepared.fold.vertices_coords.findIndex(q=>p.every((n,i)=>n===q[i])));
+  assert.equal(new Set(vertexMap).size,prepared.vertexCount);assert.ok(vertexMap.every(v=>v>=0));
+  const seed=Float32Array.from(vertexMap.flatMap(v=>clip.animation.initialPositions.slice(3*v,3*v+3)));
+  const model=new OrigamiModel(independent),solver=new ReferenceSolver(model,DEFAULT_SIMULATION_SOLVER_SETTINGS);
+  solver.setInitialPositions(seed,independent.creaseParams.map(()=>0));
+  const anchors=clip.animation.fixedVertices.map(v=>vertexMap.indexOf(v));
+  assert.equal(anchors.length,3);
+  for(const v of anchors)solver.setVertexConstraint(v,[seed[3*v],seed[3*v+1],seed[3*v+2]]);
+  const hinge=independent.creaseParams.findIndex(c=>independent.edgesAssignment[c.edge]==='V');
+  const stepHinge=prepared.creaseParams.findIndex(c=>prepared.edgesAssignment[c.edge]==='V');
+  const samples=[];
+  for(const progress of [0,.25,.5,.75,1]){
+    const stepPositions=path.evaluate(progress),goal=path.angles(progress)[stepHinge];
+    assert.equal(goal,90*progress);
+    solver.setFoldPercent(progress*100);solver.step(12000);
+    const actual=solver.capturePose().creaseAngles[hinge]*180/Math.PI;
+    const error=vertexMap.map((stepVertex,v)=>Math.hypot(...[0,1,2].map(k=>model.positions[3*v+k]-stepPositions[3*stepVertex+k])));
+    const drift=Math.max(...anchors.map(v=>Math.hypot(...[0,1,2].map(k=>model.positions[3*v+k]-seed[3*v+k]))));
+    samples.push({goal,actual,drift,maxVertexError:Math.max(...error)});
+  }
+  solver.dispose();
+  t.diagnostic(JSON.stringify(samples));
+  for(const sample of samples){
+    assert.ok(Math.abs(sample.actual-sample.goal)<.01,'relaxed physical dihedral agrees with the verified step angle (degrees)');
+    assert.ok(sample.drift<2e-6);
+    assert.ok(sample.maxVertexError<.0002,'the free flap as well as the anchored patch agrees in simulation units');
+  }
 });
 
 test('an old partial hinge keeps its angle when a new parallel material hinge is folded',()=>{

@@ -1,4 +1,5 @@
 import {preferenceStorage} from './preferenceStorage';
+import {readWorkspaceStyle,workspaceStyleKey,type WorkspaceStyleScope} from './workspaceStyle';
 export interface DisplayLayers {
   main: boolean;
   auxiliary: boolean;
@@ -18,10 +19,10 @@ export function validateDisplayLayers(value: unknown): DisplayLayers {
   return {main: v.main, auxiliary: v.auxiliary, marks: v.marks, comments: v.comments === undefined ? true : v.comments};
 }
 
-export function readDisplayLayers(storage?: Pick<Storage, 'getItem'>): DisplayLayers {
-  try { const raw = (storage ?? preferenceStorage).getItem(DISPLAY_LAYERS_KEY); if (!raw) return defaultDisplayLayers(); const value = JSON.parse(raw); if (value.version !== 1) throw new Error('version'); return validateDisplayLayers(value.settings); } catch { return defaultDisplayLayers(); }
+export function readDisplayLayers(storage: Pick<Storage, 'getItem'> = preferenceStorage,workspace:WorkspaceStyleScope='edit'): DisplayLayers {
+  try { const raw = readWorkspaceStyle(storage,DISPLAY_LAYERS_KEY,workspace); if (!raw) return defaultDisplayLayers(); const value = JSON.parse(raw); if (value.version !== 1) throw new Error('version'); return validateDisplayLayers(value.settings); } catch { return defaultDisplayLayers(); }
 }
 
-export function saveDisplayLayers(value: DisplayLayers, storage: Pick<Storage, 'setItem'> = preferenceStorage) {
-  storage.setItem(DISPLAY_LAYERS_KEY, JSON.stringify({version: 1, settings: validateDisplayLayers(value)}));
+export function saveDisplayLayers(value: DisplayLayers, storage: Pick<Storage, 'setItem'> = preferenceStorage,workspace:WorkspaceStyleScope='edit') {
+  storage.setItem(workspaceStyleKey(DISPLAY_LAYERS_KEY,workspace), JSON.stringify({version: 1, settings: validateDisplayLayers(value)}));
 }

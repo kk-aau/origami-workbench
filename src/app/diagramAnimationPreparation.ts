@@ -66,9 +66,10 @@ export function diagramAnimationPreparation(project:DiagramProject, stepId:strin
     workerProject():DiagramProject {
       const retained=steps.map((step):DiagramStep=>{
         const {id,title,description,beforeId,afterId}=step;
-        if(step!==current)return {id,title,description,beforeId,afterId,pose:poseOf(step)};
+        const spine=step.insideReverseSpine?{insideReverseSpine:step.insideReverseSpine}:{};
+        if(step!==current)return {id,title,description,beforeId,afterId,pose:poseOf(step),...spine};
         const {pose,paperStates,foldLink,annotations,canvas}=step;
-        return {id,title,description,beforeId,afterId,pose,paperStates,foldLink,annotations,canvas};
+        return {id,title,description,beforeId,afterId,pose,paperStates,foldLink,annotations,canvas,...spine};
       });
       return {format:project.format,version:project.version,name:project.name,steps:retained,states,activeStepId:stepId};
     },

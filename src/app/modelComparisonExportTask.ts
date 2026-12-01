@@ -1,3 +1,4 @@
+import type {ModelPaperPrint} from './modelPaperPrint';
 import type {FlatFoldResult} from '../core/types';
 import {copyModelView,type ModelViewState} from './modelViewState';
 import {modelViewPanes} from './modelViewPanes';
@@ -11,7 +12,7 @@ export type ModelComparisonExportReply={status:'complete';svg:string}|{status:'c
 export interface ModelComparisonExportTask {promise:Promise<ModelComparisonExportReply>;cancel():void}
 
 /** Captures all inputs before yielding; never publishes intermediate panes or edits the model. */
-export function startModelComparisonExport(result:FlatFoldResult,name:string,view:ModelViewState,timeoutMs=Infinity,analyze:typeof startModelShadowAnalysis=startModelShadowAnalysis,framing:ModelExportFraming='full',analyzeRegions:typeof startModelOverlapAnalysis=startModelOverlapAnalysis):ModelComparisonExportTask{
+export function startModelComparisonExport(result:FlatFoldResult,name:string,{paper,...view}:ModelViewState&{paper?:ModelPaperPrint},timeoutMs=Infinity,analyze:typeof startModelShadowAnalysis=startModelShadowAnalysis,framing:ModelExportFraming='full',analyzeRegions:typeof startModelOverlapAnalysis=startModelOverlapAnalysis):ModelComparisonExportTask{
  if(framing!=='full'&&framing!=='camera')throw new Error('模型导出范围无效。');
  const source=structuredClone(result),saved=copyModelView(view);
  copyCompletedModelSurface(result,source);
@@ -50,7 +51,7 @@ export function startModelComparisonExport(result:FlatFoldResult,name:string,vie
     shadows[pane.key]=reply.analysis;
    }
    if(cancelled)return stopped();
-   return {status:'complete',svg:foldedModelComparisonSVG(source,name,saved,shadows,framing,regions)};
+   return {status:'complete',svg:foldedModelComparisonSVG(source,name,saved,shadows,framing,regions,paper)};
   }catch(error){return {status:'error',message:`组合图导出失败：${error instanceof Error?error.message:String(error)}`};}
   finally{active?.cancel();active=undefined;}
  })();

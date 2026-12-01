@@ -11,7 +11,7 @@ interface Props {
   railRef:RefObject<HTMLElement|null>;
   tabletHeading?:ReactNode;
   actions:ReactNode;
-  onAddBranch:()=>void;
+  onAddBranch?:()=>void;
   numbering:ReturnType<typeof diagramBranchNumbering>;
   onBranchLabels:(id:string,mode:DiagramBranchLabelMode,labels:Record<string,string>)=>void;
   disabled:boolean;
@@ -131,11 +131,11 @@ export default function DiagramBranchRail({project,railRef,tabletHeading,actions
     style={{'--step-rail-width':width+'px'} as CSSProperties}>
     {closed?<button className="diagram-restore-steps" type="button" ref={restoreButton} onClick={togglePanel} aria-expanded="false" aria-label="展开步骤栏" title="展开步骤栏">»<span>步骤</span></button>:<>
       {tabletHeading}
-      <header><strong>折纸步骤</strong><small>{count} 步</small>
+      <header><strong>{project.insertion?'插入的步骤':'折纸步骤'}</strong><small>{count} 步</small>
         {!tabletHeading&&<button type="button" className="diagram-collapse-steps" ref={toggleButton} onClick={togglePanel} aria-expanded="true" aria-label="收起步骤栏" title="收起步骤栏">«</button>}
       </header>
       <div className="diagram-step-actions diagram-insert-actions">{actions}
-        <button type="button" className="diagram-add-branch" disabled={disabled} onClick={onAddBranch} title="从当前步骤完成后的 CP 新建分支">添加分支</button>
+        {onAddBranch&&<button type="button" className="diagram-add-branch" disabled={disabled} onClick={onAddBranch} title="从当前步骤完成后的 CP 新建分支">添加分支</button>}
         {branched&&<button type="button" className="diagram-edit-branch" disabled={disabled||!forkChoices.length} onClick={()=>setEditingFork(forkChoices[0])} title="设置当前分叉的编号或名称">分支编号</button>}
       </div>
       <nav ref={railRef} aria-label={branched?'折序分叉树':'折序步骤列表'}>

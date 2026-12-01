@@ -9,14 +9,16 @@ import {blenderLayerMesh} from '../../src/engine/simBlenderLayers';
 import {prepareSimulationDocument} from '../../src/engine/simmodel';
 import {materialUV} from '../../src/engine/simPaperTexture';
 import type {SimulationStepAnimation} from '../../src/engine/simStepAnimation';
+import {stepViewPositions} from '../../src/engine/simStepViewFrame';
 import {viewRotationFor} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/camera';
 
-test('a Blender precrease includes its moving middle and both coincident endpoints',async()=>{
+for(const follow of [false,true])test(`a Blender precrease includes its moving middle and both endpoints (follow paper: ${follow})`,async()=>{
   const before=blankDoc('预折动画',100,100),fold:Segment={id:'fold',a:[50,0],b:[50,100],assignment:'V',angle:180};
   let project=createDiagramProject(before);const step=project.steps[0];
   const after=structuredClone(before);after.segments.push({...fold,assignment:'F',angle:0});
   project=updateDiagramCP(project,step.afterId,after);
-  project=updateDiagramFoldLink(project,step.id,{enabled:true,layers:'all',selectedFaces:[],precreases:[fold]});
+  project=updateDiagramFoldLink(project,step.id,{enabled:true,layers:'all',selectedFaces:[],precreases:[fold],
+    ...(follow?{fixed:{point:[75,25],matrix:[1,0,0,1,0,0]}}:{})});
   const entry=new DiagramFullAnimationSession(project).prepare(0,0);
   entry.clip={...entry.clip,camera:{yaw:0.2,pitch:2.6,zoom:0.8,roll:0.15}};
   const blob=bakeBlenderAnimation({step:entry,title:'预折',speed:2},()=>{});
@@ -45,7 +47,8 @@ test('a Blender precrease includes its moving middle and both coincident endpoin
   }
   assert.equal(kinds.size,3,'boundary, real fold and unprinted triangulation');
   for(const f of [0,12,24,36,48]){
-    const p=path.evaluate(f/48);
+    const raw=path.evaluate(f/48),p=stepViewPositions(entry.plan.animation,raw);
+    if(follow&&f===12)assert.ok(p.some((n,i)=>Math.abs(n-raw[i])>.1));
     for(let face=0;face<info.triangles;face++)for(let corner=0;corner<3;corner++){
       const source=prepared.indices[face*3+[0,2,1][corner]],copy=file.readUInt32LE(offset+(face*3+corner)*4);
       const at=coords+f*stride+copy*12,uvAt=offset+info.triangles*12+copy*8;

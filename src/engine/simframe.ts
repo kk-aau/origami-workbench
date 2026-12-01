@@ -1,3 +1,4 @@
+import {stepViewCamera,stepViewTransform,type StepViewTransform} from './simStepViewFrame';
 import {mountSimulationRotationGizmo} from './simRotationGizmo';
 import {createSimulationStepStaticLock} from './simStepStaticLayers';
 import {validateSimulationView} from './simPose';
@@ -21,6 +22,8 @@ import {SimulationSurfaceLayers,SIMULATION_SURFACE_GAP_SCALE,SIMULATION_SURFACE_
 import {simulationSourceSignature,validateSimulationLayerOrder} from './simLayerOrder';
 import {SimulationLayerEndpoint} from './simLayerEndpoint';
 import {SimulationRasterizer,rasterLayerComparison} from './simRaster';
+import {applySimulationScene,DEFAULT_SIMULATION_SCENE,normalizeSimulationScene,type SimulationSceneOptions} from './simScene';
+import {SpatialEndpointDisplay,spatialEndpointMesh} from './simSpatialEndpoint';
 import {frameArtworkFromSVG,frameArtworkSVG} from '../app/diagramFrameArtwork';
 import {edgeAssignmentCode,meshTopologyFor} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/meshRenderer';
 import {renderMeshToSvg} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/svgRenderer';
@@ -31,6 +34,7 @@ import {simulationPaperColorSettings} from './simColors';
 import {DEFAULT_SIMULATION_VIEW,mountSimulationViewCube,orbitSimulationView,simulationCameraAngles} from './simViewCube';
 import {validateSimulationStepAnimation,simulationStepFoldProfile,seedSimulationStepAnimation,type SimulationStepAnimation} from './simStepAnimation';
 import {rigidStepContactLookup,simulationStepLayerOrderAt} from './simStepLayerTimeline';
+import {simulationStepRenderLayers} from './simStepRenderLayers';
 import {simulationStepCameraBounds} from './simStepCamera';
 import {validatedDynamicEvaluator} from './simStepDynamic';
 import {prepareSinkPhase,type PreparedSinkPhase,type PreparedSinkPair,type SinkPlaybackInput} from './simSinkPlayback';
@@ -41,16 +45,18 @@ import {saveDownload,sendToBlender} from '../app/api';
 
 import {decodePaperTextures,materialUV,type PaperPixels} from './simPaperTexture';
 import {readPaperPatterns,type PaperPatterns} from '../app/paperPatterns';
-let paperPixels:PaperPixels={},printRequest=0,fine=false;
+let paperPixels:PaperPixels={},printRequest=0;
 let currentPaperPrint:PaperPatterns|undefined;
 let printing:Promise<void>=Promise.resolve();
+const nativePixelRatio=()=>Math.min(2,devicePixelRatio||1);
 function renderPixelRatio(){
-  const native=Math.min(2,devicePixelRatio||1);
+  const native=nativePixelRatio();
   // Supersample within a bounded backing store; preserve the normal pixel
   // ratio on very large displays and scale strokes by the actual ratio.
-  return fine&&stepAnimation?Math.max(native,Math.min(4,native*2,Math.sqrt(6_000_000/Math.max(1,innerWidth*innerHeight)))):native;
+  return Math.max(native,Math.min(4,native*2,Math.sqrt(6_000_000/Math.max(1,innerWidth*innerHeight))));
 }
 let canvas = document.querySelector<HTMLCanvasElement>('#simulation')!;
+canvas.dataset.renderQuality='fine';
 const statusLabel = document.querySelector<HTMLDivElement>('#status')!;
 let backend: SolverBackend | null = null;
 let prepared: PreparedOrigamiModel | null = null;
@@ -76,9 +82,10 @@ let frameRequest = 0;
 let lastContentKey='';
 let displayMode:SimulationDisplayMode='paper';
 let displayOptions:SimulationDisplayOptions={...DEFAULT_SIMULATION_DISPLAY_OPTIONS};
+let sceneOptions:SimulationSceneOptions|null=window.parent===window?{...DEFAULT_SIMULATION_SCENE}:null;
 let creaseStyle:SimulationCreaseStyle='assignment';
 let animationCreaseStyle:SimulationCreaseStyle='crease';
-const shownCreaseStyle=()=>stepAnimation?(animationCreaseStyle==='assignment'?'assignment':fine?'diagram':'crease'):creaseStyle;
+const shownCreaseStyle=()=>stepAnimation?(animationCreaseStyle==='assignment'?'assignment':'diagram'):creaseStyle;
 let surfaceLayers:SimulationSurfaceLayers|null=null;
 let surfaceMesh:SimulationSurfaceMesh|null=null;
 let surfaceTargetMesh:SimulationSurfaceMesh|null=null;
@@ -89,12 +96,15 @@ let layerOrderState:'pending'|'ready'|'unavailable'='unavailable';
 let layerOrderMessage='尚未确认平折层序。';
 let layerDisplayState:'inactive'|'blending'|'active'='inactive';
 let layerOrderKey='';
+let spatialOrder=false;
+let spatialTargetMesh:SpatialEndpointDisplay|null=null;
 let sourceSignature='';
 let sourceFaceCount=0;
 let lastMessage='';
 let surfaceBlend=-1;
 let grabbedVertex=false;
 let surfaceStep=-1;
+let surfacePoseRevision=-1;
 let surfaceGap=-1;
 // Manual layer-gap scaling stays disabled. Ordinary simulation endpoints use
 // the automatic microscopic contact display; animation retains its own path.
@@ -169,10 +179,19 @@ let stepAnimation:SimulationStepAnimation|null=null;
 let seekStepDynamic:((progress:number)=>void)|undefined;
 let rigidContact:((a:number,b:number)=>boolean)|undefined;
 let fixedInactiveLayers=false,staticLayerLock:ReturnType<typeof createSimulationStepStaticLock>|null=null;
+let viewBeforeStaticLock:StepViewTransform|undefined;
 function stabilizeStepLayers(){
   if(!fixedInactiveLayers||!stepAnimation||!prepared)return;
+  viewBeforeStaticLock=stepViewTransform(stepAnimation,positions);
   staticLayerLock??=createSimulationStepStaticLock(prepared,stepAnimation);
   canvas.dataset.fixedInactiveVertices=String(staticLayerLock(positions,targetProgress));
+}
+// View registration belongs to the camera. Layer checks and mesh exports use solver coordinates.
+function playbackCamera(width:number,height:number){
+  const camera=cameraUniforms(view,center,cameraRadius,width,height);
+  if(!stepAnimation)return camera;
+  const transform=targetProgress===0?stepAnimation.viewBaseTransform:fixedInactiveLayers?viewBeforeStaticLock:stepViewTransform(stepAnimation,positions);
+  return stepViewCamera(camera,transform,positions);
 }
 const cpuRaster=new SimulationRasterizer();
 let cpuImage:ImageData|null=null;
@@ -215,7 +234,8 @@ function report(status: SimulatorStatus['status'], message: string, error?: stri
   if(running||grabbedVertex)lowVelocityStable=false;
   const solveState:SimulationSolveState=!backend||!prepared||failed?'unavailable':running||grabbedVertex?'solving':lowVelocityStable?'low-velocity':'paused';
   lastMessage=message;
-  const layerText=layerGapError??(layerOrderState==='ready'?(layerDisplayState==='active'?`已按平折层序消除重叠闪色 · ${surfaceMesh?.layerCount??1} 层。`:layerDisplayState==='blending'?'正在应用平折显示层序。':'平折层序已确认，接近平折并稳定后应用。'):layerOrderMessage);
+  const orderName=spatialOrder?'空间接触层序':'平折层序';
+  const layerText=layerGapError??(layerOrderState==='ready'?(layerDisplayState==='active'?`已按${orderName}显示重叠纸面 · ${surfaceMesh?.layerCount??1} 层。`:layerDisplayState==='blending'?`正在应用${orderName}。`:`${orderName}已确认，纸面接近对应终态后应用。`):layerOrderMessage);
   const displayMessage=prepared&&!error?`${message}\n${layerText}`:message;
   const diagnostics = backend?.readDiagnostics();
   const payload: SimulatorStatus = {
@@ -225,6 +245,7 @@ function report(status: SimulatorStatus['status'], message: string, error?: stri
     layerOrder:layerOrderState,layerDisplay:layerDisplayState,layerMessage:layerOrderMessage,layerCount:layerDisplayState==='inactive'?1:surfaceMesh?.layerCount??1,
     layerGapMultiplier,layerGap:layerDisplayState==='inactive'?0:surfaceMesh?.layerGap??0,...(layerGapError?{layerGapError}:{}),
     animation:!!stepAnimation,progress:playbackProgress(),solverSettings:{...solverSettings},displayOptions:{...displayOptions},poseRestored,
+    ...(sceneOptions?{sceneOptions:{...sceneOptions}}:{}),
     meshQuality,meshVertices:prepared?.vertexCount,meshTriangles:prepared?.faceCount,
     collisionEnabled,collisionMessage,
     pinnedVertices:pinnedVertices.size,canUndoPose:poseUndo.length>0,canRedoPose:poseRedo.length>0,poseEditRevision,poseView:structuredClone(view),interactionActive:grabbedVertex,
@@ -242,6 +263,7 @@ function report(status: SimulatorStatus['status'], message: string, error?: stri
   canvas.dataset.steps = String(backend?.stepCount ?? 0);
   canvas.dataset.displayMode=displayMode;
   for(const [key,value] of Object.entries(displayOptions))canvas.dataset[`display${key[0].toUpperCase()}${key.slice(1)}`]=String(value);
+  if(sceneOptions)for(const [key,value] of Object.entries(sceneOptions))canvas.dataset[`scene${key[0].toUpperCase()}${key.slice(1)}`]=String(value);
   canvas.dataset.creaseStyle=shownCreaseStyle();
   canvas.dataset.targetProgress=String(playbackProgress());
   canvas.dataset.sinkPhase=sinkPlayback?String(sinkPlayback.index):'';
@@ -659,6 +681,7 @@ function load(fold: unknown, nextRevision: string | number,animation?:Simulation
   surfaceGap=-1;layerGapError=undefined;sourceSignature=staged?.signature??simulationSourceSignature(fold);
   sourceFaceCount=(fold as {faces_vertices?:unknown[]})?.faces_vertices?.length??0;
   layerOrderState='pending';layerOrderMessage='正在确认平折层序…';layerDisplayState='inactive';layerOrderKey='';grabbedVertex=false;layerEndpoint.reset();surfaceBlend=-1;surfaceTargetMesh=null;surfaceGapLayout=null;
+  spatialOrder=false;spatialTargetMesh=null;
   backend?.dispose();
   backend = null;
   prepared = null;
@@ -744,10 +767,10 @@ function drawCpu(output:HTMLCanvasElement=canvas,exportScale=1,background?:[numb
   backend.readPositions(positions);stabilizeStepLayers();
   const strain=displayMode==='strain'?new Float32Array(prepared.vertexCount):null;
   if(strain)backend.readStrain(strain);
-  const camera=cameraUniforms(view,center,cameraRadius,output.width,output.height);
-  const display=renderState(camera);
+  const camera=playbackCamera(output.width,output.height);
+  const display=renderState(camera,true);
   const renderSettings=scaleSimulationImageSettings(display.settings,exportScale);
-  if(background)renderSettings.background=background;
+  if(background){renderSettings.background=background;delete renderSettings.studioBackdrop;}
   const faceOrders=stepAnimation?.layerTimeline?simulationStepLayerOrderAt(prepared,stepAnimation,stepAnimation.layerTimeline,targetProgress,positions):[];
   const triangleSourceFaces=surfaceMesh&&display.surface&&surfaceMesh.sourceTriangles
     ?Array.from(surfaceMesh.sourceTriangles,t=>prepared!.triangleSourceFaces?.[t]??t)
@@ -769,45 +792,62 @@ function drawCpu(output:HTMLCanvasElement=canvas,exportScale=1,background?:[numb
 
 /** Apply certified local layer relations only to a stable, near-flat endpoint.
  * The solver positions and mesh exports always remain unchanged. */
-function renderState(camera:ReturnType<typeof cameraUniforms>):{settings:RenderSettings;surface?:MeshPositionFrame}{
+function renderState(camera:ReturnType<typeof cameraUniforms>,positionsCurrent=false):{settings:RenderSettings;surface?:MeshPositionFrame}{
   const output=scaleSimulationImageSettings(displaySettings(settings,displayMode,shownCreaseStyle(),displayOptions),renderPixelRatio());
   if(shownCreaseStyle()==='assignment'){output.mountainColor=[.76,.20,.23];output.valleyColor=[.18,.38,.72];}
-  if(stepAnimation&&fine){output.background=[.98,.985,.97];output.diagramInkColor=settings.borderColor;output.showFacets=false;}
+  if(stepAnimation){
+    if(!sceneOptions)output.background=[.98,.985,.97];
+    output.diagramInkColor=settings.borderColor;output.showFacets=false;
+  }
+  if(sceneOptions)applySimulationScene(output,sceneOptions,camera,radius);
   if(prepared&&(paperPixels.front||paperPixels.back))output.paperPrint={...paperPixels,source:currentPaperPrint,uv:materialUV(prepared)};
   if(stepAnimation&&animationCreaseStyle!=='assignment'){output.mountainColor=[...settings.borderColor];output.valleyColor=[...settings.borderColor];}
   // A microscopic display offset resolves GPU depth ties only after a stable
   // flat contact and a complete layer certificate. It never enters the solver,
   // captures of the physical pose, or the original material triangulation.
   const displayGapMultiplier=surfaceGapEnabled?layerGapMultiplier:1;
-  const blend=layerEndpoint.update(performance.now(),!stepAnimation&&!!backend&&!!prepared&&targetProgress===1&&clock.converged&&!grabbedVertex&&displayGapMultiplier>0&&layerOrderState==='ready'&&displayMode!=='wireframe'&&displayMode!=='xray');
+  const eligible=!stepAnimation&&targetProgress===1&&!grabbedVertex&&displayGapMultiplier>0&&layerOrderState==='ready'&&displayMode!=='wireframe'&&displayMode!=='xray';
+  const moved=!!backend&&(surfaceStep!==backend.stepCount||surfacePoseRevision!==poseEditRevision);
+  // A persistent low-velocity solve may never stop. The geometry test is
+  // authoritative on each new mesh; a manual pause or a clock flag is not
+  // required for spatial endpoints.
+  if(eligible&&spatialTargetMesh&&backend&&moved){
+    if(!positionsCurrent)backend.readPositions(positions);
+    surfaceGapLayout=spatialTargetMesh.verify(positions,radius*5e-4);
+    surfaceStep=backend.stepCount;surfacePoseRevision=poseEditRevision;
+  }
+  const verified=spatialOrder?!!surfaceGapLayout:clock.converged||(!running&&poseRestored);
+  const blend=layerEndpoint.update(performance.now(),eligible&&verified&&!!backend&&!!prepared);
   if(!backend||!prepared||blend===0){
+    if(spatialOrder&&moved){surfaceTargetMesh=null;surfaceBlend=-1;}
     layerDisplayState='inactive';canvas.dataset.layerDisplay=layerDisplayState;
     canvas.dataset.surfaceLayers='1';canvas.dataset.layerGap='0';canvas.dataset.sourceTriangles=String(prepared?.faceCount??0);canvas.dataset.surfaceTriangles=String(prepared?.faceCount??0);canvas.dataset.surfaceVertices=String(prepared?.vertexCount??0);canvas.dataset.surfaceTopology='original';layerGapError=undefined;canvas.dataset.layerGapError='';return {settings:output};
   }
-  const moved=surfaceStep!==backend.stepCount;
-  if(moved)backend.readPositions(positions);stabilizeStepLayers();
-  if(moved){
-    // Solve the overlap arrangement once per material pose. Camera-dependent
-    // spacing only resizes this layout; it never repeats planar subdivision.
+  if(moved&&!spatialOrder){
+    if(!positionsCurrent)backend.readPositions(positions);
     surfaceGapLayout=surfaceLayers?.build(positions,radius*SIMULATION_SURFACE_GAP_CAP,{maxGap:radius*SIMULATION_SURFACE_GAP_CAP*1000})??null;
     surfaceStep=backend.stepCount;
+    surfacePoseRevision=poseEditRevision;
   }
   const [ia,ib,ic]=prepared.indices,ab=[0,1,2].map(k=>positions[ib*3+k]-positions[ia*3+k]),ac=[0,1,2].map(k=>positions[ic*3+k]-positions[ia*3+k]);
   const normal:[number,number,number]=[ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]];
-  const layerNormals=surfaceGapLayout?.layerNormals.length?surfaceGapLayout.layerNormals:[normal];
+  const layerNormals=surfaceGapLayout?.layerNormals.length?(spatialTargetMesh?surfaceGapLayout.layerNormals.map(n=>spatialTargetMesh!.normal(n)):surfaceGapLayout.layerNormals):[normal];
   const surfaceNormalDepth=Math.min(...layerNormals.map(n=>Math.abs(camera.rotation[6]*n[0]+camera.rotation[7]*n[1]+camera.rotation[8]*n[2])/Math.max(1e-15,Math.hypot(...n))));
   const gl=backendName==='webgl2'?canvas.getContext('webgl2'):null,depthBits=gl?Number(gl.getParameter(gl.DEPTH_BITS))||24:53;
   const selectedGap=selectSimulationSurfaceBaseGap(camera,radius,depthBits,surfaceNormalDepth),gapQuantum=radius*1e-7;
   const selectedRoundedGap=displayGapMultiplier*Math.min(radius*SIMULATION_SURFACE_GAP_CAP,SIMULATION_SURFACE_GAP_SCALE*Math.ceil(selectedGap/SIMULATION_SURFACE_GAP_SCALE/gapQuantum)*gapQuantum);
-  if(moved||surfaceGap!==selectedRoundedGap){
+  if(moved||surfaceGap!==selectedRoundedGap||spatialOrder&&!surfaceTargetMesh){
     surfaceGap=selectedRoundedGap;
-    const resized=surfaceGapLayout?resizeSimulationSurfaceGap(surfaceGapLayout,surfaceGap):null;
+    const resized=spatialTargetMesh?spatialTargetMesh.place(surfaceGap,positions):surfaceGapLayout?resizeSimulationSurfaceGap(surfaceGapLayout,surfaceGap):null;
     // Keep a legal image on a rejected sub-resolution value, and report that
     // it was not applied instead of silently pretending the multiplier worked.
     if(surfaceGapLayout&&!resized){
       layerGapError='这个间距无法稳定显示局部纸面，请试一个相近的数值。';
       if(moved||!surfaceTargetMesh)surfaceTargetMesh=surfaceGapLayout;
-    }else{surfaceTargetMesh=resized;layerGapError=surfaceLayers?.getIssue();}
+    }else{
+      surfaceTargetMesh=resized;
+      layerGapError=resized&&resized.layerGap!==surfaceGap?'当前精度下使用已验证的纸层间距。':surfaceLayers?.getIssue();
+    }
     canvas.dataset.layerGapError=layerGapError??'';surfaceBlend=-1;
     surfaceCreaseNormal=surfaceTargetMesh?simulationCreasePlaneNormal(positions,prepared.indices,surfaceTargetMesh.layerNormals):undefined;
   }
@@ -832,6 +872,7 @@ function renderState(camera:ReturnType<typeof cameraUniforms>):{settings:RenderS
   layerDisplayState=surfaceMesh?(blend<1?'blending':'active'):'inactive';canvas.dataset.layerDisplay=layerDisplayState;
   if(!surfaceMesh||!surfacePaperFrame)return {settings:output};
   output.creasePlaneNormal=surfaceCreaseNormal;
+  output.materialCreasePlanes=spatialOrder;
   // At a grazing angle a fixed edge bias can jump the tiny normal layer gap.
   const normalDepth=Math.min(...surfaceMesh.layerNormals.map(n=>Math.abs(camera.rotation[6]*n[0]+camera.rotation[7]*n[1]+camera.rotation[8]*n[2])));
   const far=camera.camDist+camera.depthRange;
@@ -857,6 +898,7 @@ function clearModel(nextRevision:string|number){
   running=false;failed=true;revision=nextRevision;backend?.dispose();backend=null;prepared=null;backendName=undefined;
   surfaceLayers=null;surfaceMesh=null;surfaceStep=-1;surfaceTopology=null;surfaceSourceIndices=null;surfacePaperFrame=undefined;surfaceStrainFrame=undefined;
   surfaceTargetMesh=null;surfaceGapLayout=null;sourceSignature='';sourceFaceCount=0;layerOrderState='unavailable';layerOrderMessage='尚未确认平折层序。';layerOrderKey='';layerDisplayState='inactive';layerEndpoint.reset();surfaceBlend=-1;grabbedVertex=false;
+  spatialTargetMesh=null;spatialOrder=false;
   mountCanvas();canvas.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);
   report('error','当前折痕无法载入，旧模拟已清空。');
 }
@@ -887,7 +929,7 @@ async function exportCurrent(kind:'fold'|'svg'|'obj'|'stl'|'blender'){
   if(kind==='stl'){
     return download('折纸三维模拟-当前状态.stl','model/stl',simulationStlText(prepared,positions));
   }
-  const camera=cameraUniforms(view,center,cameraRadius,canvas.width,canvas.height),display=renderState(camera);
+  const camera=playbackCamera(canvas.width,canvas.height),display=renderState(camera);
   const topology=display.surface?.topology??meshTopologyFor(prepared);
   const strain=displayMode==='strain'?new Float32Array(prepared.vertexCount):null;
   if(strain)backend.readStrain(strain);
@@ -896,14 +938,23 @@ async function exportCurrent(kind:'fold'|'svg'|'obj'|'stl'|'blender'){
   return download('折纸三维模拟-当前视图.svg','image/svg+xml',result.svg);
 }
 
+function imageExportDimensions(scale:number){
+  // Preserve the image export scale for standalone views and the animation capture resolution.
+  const native=nativePixelRatio();
+  const baseWidth=stepAnimation?canvas.width:Math.max(1,Math.round(innerWidth*native));
+  const baseHeight=stepAnimation?canvas.height:Math.max(1,Math.round(innerHeight*native));
+  const {width,height}=simulationImageDimensions(baseWidth,baseHeight,scale);
+  return {width,height,strokeScale:width/canvas.width};
+}
+
 async function exportPng(scale=1){
   if(!backend||!prepared||failed)throw new Error('请先载入有效折痕图，再导出当前视图。');
-  const {width,height}=simulationImageDimensions(canvas.width,canvas.height,scale);
+  const {width,height,strokeScale}=imageExportDimensions(scale);
   const output=document.createElement('canvas');output.width=width;output.height=height;
   if(backend instanceof WebglSolver&&!stepAnimation){
     // WebGL readPixels starts at the bottom row, while ImageData starts at the top.
-    const camera=cameraUniforms(view,center,cameraRadius,width,height),display=renderState(camera);
-    display.settings=scaleSimulationImageSettings(display.settings,scale);
+    const camera=playbackCamera(width,height),display=renderState(camera);
+    display.settings=scaleSimulationImageSettings(display.settings,strokeScale);
     const pixels=backend.renderToImage(camera,display.settings,width,height,display.surface);
     const context=output.getContext('2d');
     if(!context)throw new Error('浏览器无法创建 PNG 图像画布。');
@@ -911,7 +962,7 @@ async function exportPng(scale=1){
     image.data.set(flipSimulationImageRows(pixels,width,height));
     context.putImageData(image,0,0);
   }else{
-    drawCpu(output,scale);
+    drawCpu(output,strokeScale);
   }
   const blob=await new Promise<Blob>((resolve,reject)=>output.toBlob(result=>result?resolve(result):reject(new Error('浏览器无法编码 PNG 图像。')),'image/png'));
   return downloadBlob('折纸三维模拟-当前视图.png',blob);
@@ -920,13 +971,14 @@ async function exportPng(scale=1){
 async function captureDiagramFrame():Promise<SimulationImageCapture>{
   if(!backend||!prepared||!stepAnimation||failed)throw Error('请先载入步骤动画。');
   backend.readPositions(positions);stabilizeStepLayers();
-  const camera=cameraUniforms(view,center,cameraRadius,canvas.width,canvas.height);
+  const camera=playbackCamera(canvas.width,canvas.height);
   const assignments=simulationStepDisplayAssignments(prepared,stepAnimation,positions,camera,targetProgress,'target');
   const topology={...meshTopologyFor(prepared),edgeAssignments:Uint8Array.from(assignments,edgeAssignmentCode)};
   const paint=renderState(camera).settings;
   const faceOrders=stepAnimation.layerTimeline?simulationStepLayerOrderAt(prepared,stepAnimation,stepAnimation.layerTimeline,targetProgress,positions):[];
-  const compare=rasterLayerComparison(positions,prepared.indices,camera,faceOrders.length?{triangleSourceFaces:prepared.triangleSourceFaces??prepared.facesVertices.map((_,f)=>f),faceOrders,rigidContact}:undefined);
-  const result=renderMeshToSvg(positions,topology,camera,{...paint,lighting:false,diagramInkColor:settings.borderColor},{perspective:true,compareContact:compare?(a,b,equalDepth)=>compare(a,b,equalDepth===true):undefined,coloredEdges:animationCreaseStyle==='assignment'?simulationStepTargetColors(prepared,stepAnimation):undefined,flatCreases:simulationStepFlatCreases(stepAnimation,targetProgress)});
+  const merged=simulationStepRenderLayers(prepared,stepAnimation,positions);
+  const compare=rasterLayerComparison(merged.positions,prepared.indices,camera,faceOrders.length?{triangleSourceFaces:prepared.triangleSourceFaces??prepared.facesVertices.map((_,f)=>f),faceOrders,rigidContact}:undefined);
+  const result=renderMeshToSvg(merged.positions,topology,camera,{...paint,lighting:false,diagramInkColor:settings.borderColor},{perspective:true,contactPlaneGroups:merged.planeGroups,compareContact:compare?(a,b,equalDepth)=>compare(a,b,equalDepth===true):undefined,coloredEdges:animationCreaseStyle==='assignment'?simulationStepTargetColors(prepared,stepAnimation):undefined,flatCreases:simulationStepFlatCreases(stepAnimation,targetProgress)});
   if(!result)throw Error('当前视角没有可截取的纸面。');
   const artwork=frameArtworkFromSVG(result.svg);
   // A small preview supports the image picker and interactive crop. Print uses the paths.
@@ -945,24 +997,23 @@ async function captureDiagramFrame():Promise<SimulationImageCapture>{
 
 function captureCurrentImage(scale:1|2|4,transparent:boolean,trimTransparent=false):SimulationImageCapture{
   if(!backend||!prepared||failed)throw new Error('请先载入有效折痕图，再截取当前视图。');
-  const {width,height}=simulationImageDimensions(canvas.width,canvas.height,scale);
+  const {width,height,strokeScale}=imageExportDimensions(scale);
   const output=document.createElement('canvas');output.width=width;output.height=height;
   const context=output.getContext('2d');
   if(!context)throw new Error('浏览器无法创建 PNG 图像画布。');
-  let black:Uint8ClampedArray,white:Uint8ClampedArray;
-  const camera=cameraUniforms(view,center,cameraRadius,width,height),display=renderState(camera);
-  const imageSettings=scaleSimulationImageSettings(display.settings,scale);
-  // Two renders preserve white paper and translucent faces, unlike deleting pixels
-  // that happen to share the viewport background colour. Neither render steps the solver.
-  if(backend instanceof WebglSolver&&!stepAnimation){
-    black=flipSimulationImageRows(backend.renderToImage(camera,{...imageSettings,background:[0,0,0],backgroundAlpha:1},width,height,display.surface),width,height);
-    white=flipSimulationImageRows(backend.renderToImage(camera,{...imageSettings,background:[1,1,1],backgroundAlpha:1},width,height,display.surface),width,height);
-  }else{
-    black=drawCpu(output,scale,[0,0,0])!.slice();
-    white=drawCpu(output,scale,[1,1,1])!.slice();
+  const camera=playbackCamera(width,height),display=renderState(camera);
+  const imageSettings=scaleSimulationImageSettings(display.settings,strokeScale);
+  function render(base?:[number,number,number]){
+    if(backend instanceof WebglSolver&&!stepAnimation){
+      const paint=base?{...imageSettings,background:base,backgroundAlpha:1,studioBackdrop:undefined}:imageSettings;
+      return flipSimulationImageRows(backend.renderToImage(camera,paint,width,height,display.surface),width,height);
+    }
+    return drawCpu(output,strokeScale,base)!.slice();
   }
   const image=context.createImageData(width,height);
-  image.data.set(simulationImageFromBackgrounds(black,white,transparent?undefined:imageSettings.background));
+  // Two unadorned backgrounds recover paper coverage, including white and
+  // translucent paper, without baking either the ground shadow or sky into it.
+  image.data.set(transparent?simulationImageFromBackgrounds(render([0,0,0]),render([1,1,1])):render());
   const bounds=transparent&&trimTransparent?simulationInkBounds(image.data,width,height):{x:0,y:0,width,height};
   if(bounds.width!==width||bounds.height!==height){output.width=bounds.width;output.height=bounds.height;}
   context.putImageData(image,-bounds.x,-bounds.y);
@@ -1005,7 +1056,7 @@ function tick(now: number) {
       if (dirty||layerEndpoint.needsFrame) {
         const previousLayerDisplay=layerDisplayState,previousGapError=layerGapError;
         if (backend instanceof WebglSolver){
-          const camera=cameraUniforms(view,center,cameraRadius,canvas.width,canvas.height),display=renderState(camera);
+          const camera=playbackCamera(canvas.width,canvas.height),display=renderState(camera);
           backend.render(camera,display.settings,null,display.surface);
         }
         else drawCpu();
@@ -1039,10 +1090,6 @@ async function handleCommand(message:SimulatorCommand){
   if(message.type==='zhezhi-sim-fixed-inactive-layers'){
     if(typeof message.enabled!=='boolean')return;
     fixedInactiveLayers=message.enabled;canvas.dataset.fixedInactiveLayers=String(message.enabled);dirty=true;return;
-  }
-  if(message.type==='zhezhi-sim-render-quality'){
-    if(message.quality!=='fine'&&message.quality!=='standard')return;
-    fine=message.quality==='fine';canvas.dataset.renderQuality=message.quality;resize();return;
   }
   if(message.type==='zhezhi-sim-paper-print'){
     const patterns=readPaperPatterns(message.patterns);
@@ -1120,12 +1167,17 @@ async function handleCommand(message:SimulatorCommand){
     if(message.revision!==revision||!prepared||failed||!['pending','ready','unavailable'].includes(message.state))return;
     const order=message.state==='ready'?validateSimulationLayerOrder(message.order,sourceSignature,sourceFaceCount):null;
     if(message.state==='ready'&&!order)return;
-    const key=order?JSON.stringify(order.faceOrders):'';
+    if(order?.targetVertices&&order.targetVertices.length!==(sourceFold as {vertices_coords?:unknown[]})?.vertices_coords?.length)return;
+    const key=order?JSON.stringify([order.scope,order.faceOrders,order.targetVertices]):'';
     if(key!==layerOrderKey){
+      spatialOrder=order?.scope==='spatial';
+      const target=spatialOrder&&order?.targetVertices?spatialEndpointMesh(sourceFold,order.targetVertices,prepared):null;
+      const layers=surfaceLayers,baseGap=radius*SIMULATION_SURFACE_GAP_CAP;
+      spatialTargetMesh=target&&layers?new SpatialEndpointDisplay(target,points=>layers.build(points,baseGap,{maxGap:baseGap*1000,exactEndpoint:true})):null;
       layerOrderKey=key;surfaceLayers?.setLayerOrder(order);surfaceStep=-1;surfaceBlend=-1;surfaceTargetMesh=null;surfaceGapLayout=null;layerEndpoint.reset();layerDisplayState='inactive';
     }
     layerOrderState=order?'ready':message.state==='pending'?'pending':'unavailable';
-    layerOrderMessage=typeof message.message==='string'?message.message.slice(0,300):order?'平折层序已确认。':'当前无可用平折层序。';
+    layerOrderMessage=typeof message.message==='string'?message.message.slice(0,300):order?'目标层序已确认。':'当前无可用的层序。';
     dirty=true;report(running?'running':'paused',lastMessage);return;
   }
   if(message.type==='zhezhi-sim-view'){
@@ -1136,6 +1188,13 @@ async function handleCommand(message:SimulatorCommand){
     const next=mergeSimulationDisplayOptions(displayOptions,message.settings);
     if(!next)return;
     displayOptions=next;dirty=true;
+    if(backend&&!failed)report(running?'running':'paused',lastMessage);
+    return;
+  }
+  if(message.type==='zhezhi-sim-scene'){
+    const next=normalizeSimulationScene(message.settings);
+    if(!next)return;
+    sceneOptions=next;dirty=true;
     if(backend&&!failed)report(running?'running':'paused',lastMessage);
     return;
   }

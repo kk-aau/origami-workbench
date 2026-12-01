@@ -24,7 +24,7 @@ export function useCPPopout(phase:'before'|'after',lookup:(stepId:string,previou
     if(old&&(!data||(!old.scopeReason&&data.scopeReason)||old.stepId!==data.stepId||old.stateId!==data.stateId||old.sourceRevision!==data.sourceRevision||
       old.revision!==data.revision||old.generation!==data.generation))clearFeedback(old.stateId);
     if(!data){c.channel.postMessage('unavailable');c.last=null;return;}
-    if(old&&old.junctions===data.junctions&&old.spatial===data.spatial&&old.scopeFaces.length===data.scopeFaces.length&&old.scopeFaces.every((face,i)=>face===data.scopeFaces[i])&&old.scopeReason===data.scopeReason&&old.sinkDrawing===data.sinkDrawing&&old.sourceRevision===data.sourceRevision&&old.historyVersion===data.historyVersion&&old.stepId===data.stepId&&old.stateId===data.stateId&&old.revision===data.revision&&old.generation===data.generation&&old.reason===data.reason&&old.doc===data.doc&&old.title===data.title&&old.adaptive===data.adaptive&&old.presentation.before===data.presentation.before&&old.presentation.pose===data.presentation.pose&&old.presentation.precreases===data.presentation.precreases){
+    if(old&&old.junctions===data.junctions&&old.spatial===data.spatial&&old.scopeFaces.length===data.scopeFaces.length&&old.scopeFaces.every((face,i)=>face===data.scopeFaces[i])&&old.scopeReason===data.scopeReason&&old.sinkDrawing===data.sinkDrawing&&old.preDrawing===data.preDrawing&&old.preDrawPending===data.preDrawPending&&old.preDrawCount===data.preDrawCount&&old.sourceRevision===data.sourceRevision&&old.historyVersion===data.historyVersion&&old.stepId===data.stepId&&old.stateId===data.stateId&&old.revision===data.revision&&old.generation===data.generation&&old.reason===data.reason&&old.doc===data.doc&&old.title===data.title&&old.adaptive===data.adaptive&&old.canvasStyle===data.canvasStyle&&old.presentation.before===data.presentation.before&&old.presentation.pose===data.presentation.pose&&old.presentation.precreases===data.presentation.precreases){
       if(old.drawingFaceRegions!==data.drawingFaceRegions){
         c.channel.postMessage({type:'drawing-face-regions',regions:data.drawingFaceRegions,stepId:data.stepId,stateId:data.stateId,generation:data.generation,revision:data.revision});c.last=data;
       }
@@ -47,7 +47,7 @@ export function useCPPopout(phase:'before'|'after',lookup:(stepId:string,previou
               (hit===null||hit&&['face','edge','vertex'].includes(hit.kind)&&Number.isSafeInteger(hit.index)&&hit.index>=0))hoverHandler.current(data.stateId,hit,msg.type==='preview-selection');
             return;
           }
-          if(msg?.type==='edit'||msg?.type==='undo'||msg?.type==='redo'||msg?.type==='scope'||msg?.type==='sink'){
+          if(msg?.type==='edit'||msg?.type==='undo'||msg?.type==='redo'||msg?.type==='scope'||msg?.type==='sink'||msg?.type==='preDraw'||msg?.type==='applyPreDraw'||msg?.type==='selectAllPreDraw'){
             let error='',revision:number|undefined;
             try{if(!c.ready||msg.stepId!==c.stepId)throw Error('来源步骤已变化。');revision=editHandler.current(c.stepId,msg);}
             catch(e){error=e instanceof Error?e.message:String(e);}

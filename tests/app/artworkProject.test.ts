@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {exportArtworkProject,prepareArtworkProject,type ArtworkProject} from '../../src/app/artworkProject';
+import {startSavedProjectImport,type ProjectImportReply} from '../../src/app/projectImportTask';
 import {blankDoc} from '../../src/app/state';
 import {emptyFoldedModelCollection,foldedModelCollectionReducer as reduce} from '../../src/app/foldedModelCollection';
 import {buildFold} from '../../src/core/geometry';
@@ -43,6 +44,44 @@ function withSimulation(project:ArtworkProject):ArtworkProject {
   const pose=solver.capturePose();solver.dispose();
   return {...project,simulation:{version:1,source,solver:pose,progress:.45,settings:{...DEFAULT_SIMULATION_SOLVER_SETTINGS},view:{yaw:.3,pitch:.4,zoom:1.2}}};
 }
+
+test('the library Worker restores a single stored CP with its models, pose and construction from either workspace',async()=>{
+  const project=withSimulation(fixture()),{editor,...artwork}=JSON.parse(exportArtworkProject(project));
+  const scope=globalThis as any,previous={onmessage:scope.onmessage,postMessage:scope.postMessage};
+  try{
+    await import('../../src/workers/projectImport.worker');
+    const handle=scope.onmessage;
+    const worker={onmessage:null as null|((event:{data:ProjectImportReply})=>void),terminate(){},postMessage(data:unknown){queueMicrotask(()=>void handle({data}));}};
+    scope.postMessage=(data:ProjectImportReply)=>queueMicrotask(()=>worker.onmessage?.({data:structuredClone(data)}));
+    for(const workspaceMode of ['sim','tess']){
+      const record={doc:editor,artwork,workspaceMode,revision:'formal-revision',draft:false};
+      const result=await startSavedProjectImport(JSON.stringify(record),undefined,()=>worker as unknown as Worker).promise;
+      assert.equal(result.kind,'artwork');
+      if(result.kind!=='artwork')throw Error('expected complete artwork');
+      assert.equal(result.savedArtwork?.workspaceMode,workspaceMode);assert.equal(result.savedArtwork?.revision,record.revision);
+      assert.deepEqual(result.project.simulation,project.simulation);
+      assert.equal(result.project.models.entries[0].view?.rotation,37);
+      assert.equal(result.project.models.entries[0].source.doc.name,project.models.entries[0].source.doc.name);
+      assert.deepEqual(result.project.construction,project.construction);
+      assert.equal(result.project.diagram?.steps[0].description,project.diagram?.steps[0].description);
+      const damaged={...record,artwork:{...artwork,simulation:{version:1,source:null}}};
+      await assert.rejects(startSavedProjectImport(JSON.stringify(damaged),undefined,()=>worker as unknown as Worker).promise);
+    }
+  }finally{Object.assign(scope,previous);}
+});
+
+test('simulations restore their own paper, including legacy projects with one shared palette',()=>{
+  const project=withSimulation(fixture());
+  const patterns={front:'data:image/webp;base64,'+fs.readFileSync(new URL('../../src/assets/fiber-paper/kraft.webp',import.meta.url)).toString('base64')};
+  project.editor={...project.editor,metadata:{...project.editor.metadata,paperPatterns:patterns}};
+  const raw=JSON.parse(exportArtworkProject(project));
+  assert.equal(prepareArtworkProject(JSON.stringify(raw)).editor.metadata?.simulationPaperPatterns,null);
+  delete raw.editor.metadata.simulationPaperPatterns;
+  const legacy=prepareArtworkProject(JSON.stringify(raw));
+  assert.deepEqual(legacy.editor.metadata?.simulationPaperPatterns,patterns);
+  delete legacy.editor.metadata!.paperPatterns;
+  assert.deepEqual(prepareArtworkProject(exportArtworkProject(legacy)).editor.metadata?.simulationPaperPatterns,patterns);
+});
 
 test('complete artwork preserves independent source documents, construction and drawing contents',()=>{
   const input=fixture(),before=structuredClone(input),loaded=prepareArtworkProject(exportArtworkProject(input));

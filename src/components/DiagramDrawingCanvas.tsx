@@ -1,7 +1,7 @@
 import {usePaperPixels} from './usePaperPixels';
 import {projectedFoldInkSpans} from '../app/diagramProjectedInk';
 import DiagramDepthCamera from './DiagramDepthCamera';
-import {memo,useCallback,useEffect,useId,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react';
+import {memo,useCallback,useContext,useEffect,useId,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react';
 import type {DiagramSimulationSurface} from '../app/diagramSimulationSurface';
 import {renderDiagramSimulationSurface} from '../app/diagramSimulationSurfaceRender';
 import type {Point,Doc,Segment} from '../core/types';
@@ -25,14 +25,14 @@ import {type FoldedVertexSelection} from '../app/foldedVertexEdit';
 import {diagramStretchEdges} from '../app/diagramVertexStretch';
 import {prepareDiagramPaperAnchors,diagramPaperEditResult,moveDiagramPaperVertices} from '../app/diagramPaperDeformation';
 import {followDiagramPaperAnnotations} from '../app/diagramPaperFollow';
-import {projectDiagramFoldCP} from '../app/diagramFoldLink';
+import {projectDiagramStepCP,type diagramOpeningDrawing} from '../app/diagramFoldTransactions';
 import {pickTopDiagramAnnotation,diagramPickedSelection,diagramDeleteBoxIds,type DiagramLineFaceSelection,type DiagramAnnotationPick} from '../app/diagramLinePick';
 import {diagramTearWindowRender} from '../app/diagramTearWindowRender';
 import {diagramRatioPoint,diagramSpecialPoint} from '../app/diagramPrecisionTools';
 import type {DiagramPrecisionSettings} from './DiagramPrecisionToolbar';
 import {snapDiagramDrawingLine} from '../app/diagramDrawingSnap';
 import {diagramPaperGrid,diagramGridVisible,diagramGridPaths} from '../app/diagramGrid';
-import {readGridAppearance} from '../app/gridAppearance';
+import {DiagramCanvasStyleContext} from '../app/workspaceCanvasStyle';
 import {buildDiagramSnapReferences} from '../app/diagramSnapReferences';
 import {stationaryDiagramSnapReferences,diagramPreviewSourceIds,diagramSourcesOnlyMoving} from '../app/diagramStationarySnapReferences';
 import type {DiagramLineSnapResult} from '../app/diagramLineSnap';
@@ -112,7 +112,7 @@ const DiagramFoldPreviewLayer=memo(function DiagramFoldPreviewLayer({segments,un
 
 import {useRightClickPair} from './useRightClickPair';
 
-export default function DiagramDrawingCanvas({onQuickSelect,paperPatterns,symbolStyles,newSymbolPens,depthPreview,depthCameraVisible=false,onDepthPreview,onDepthCommit,onDepthViewport,adaptiveLineStyle,showCursorHint=true,onCursorHintChange,pose,simulationSurface,zoomRegion,zoomSelectionRegion,lineDefaults=readDiagramLineDefaults(),callouts=EMPTY_CALLOUTS,selectedCalloutId,onSelectCallout,onCalloutsChange,onCreateCallout,calloutCPMarkup=emptyCPMarkup,gridPaper,annotations,images=EMPTY_IMAGES,paperVisible=true,onImagesChange,onImageGestureChange,selectedImageId,onSelectImage,fitToken=0,canvas,tool,lineStyle,foldAction='fold',sinkDrawing=false,foldAngle=180,symbol,color,width,strokePattern,selection,onSelect,onMove,onViewChange,onDrawingRotationChange,orientationLocked=false,onAnnotationsChange,selectedIds,selectedLineFaces={},onSelectedIds,onClearSelection,onDeleteInBox,commandToken=0,mirrorSource=[],onMirrorCopy,onCancelMirrorCopy,onSymbolPlaced,onCancelSymbolPlacement,disabled,active,paperLocked=false,precision={ratioA:1,ratioB:1,expression:'√2-1'},onPrecisionPoint,showSymbolBaseline=false,foldLinkEnabled=false,foldLinkPreview=EMPTY_FOLD_PREVIEW,foldLinkCP,foldLinkFixed,drawingFoldFaces,selectedFoldFaces=[],onPickPaperFace,onPickFixed,onPickLayerPoint,scopeHover=false,cpHighlight,cpSelectedHighlight,cpFixedHighlight,onHoverPaper,creaseActions,creaseActionPoints}:{
+export default function DiagramDrawingCanvas({onQuickSelect,paperPatterns,symbolStyles,newSymbolPens,depthPreview,depthCameraVisible=false,onDepthPreview,onDepthCommit,onDepthViewport,adaptiveLineStyle,showCursorHint=true,onCursorHintChange,pose,simulationSurface,zoomRegion,zoomSelectionRegion,lineDefaults=readDiagramLineDefaults(),callouts=EMPTY_CALLOUTS,selectedCalloutId,onSelectCallout,onCalloutsChange,onCreateCallout,calloutCPMarkup=emptyCPMarkup,gridPaper,annotations,images=EMPTY_IMAGES,paperVisible=true,onImagesChange,onImageGestureChange,selectedImageId,onSelectImage,fitToken=0,canvas,tool,lineStyle,foldAction='fold',sinkDrawing=false,previewLine,foldAngle=180,symbol,color,width,strokePattern,selection,onSelect,onMove,onViewChange,onDrawingRotationChange,orientationLocked=false,onAnnotationsChange,selectedIds,selectedLineFaces={},onSelectedIds,onClearSelection,onDeleteInBox,commandToken=0,mirrorSource=[],onMirrorCopy,onCancelMirrorCopy,onSymbolPlaced,onCancelSymbolPlacement,disabled,active,paperLocked=false,precision={ratioA:1,ratioB:1,expression:'√2-1'},onPrecisionPoint,showSymbolBaseline=false,foldLinkEnabled=false,foldLinkPreview=EMPTY_FOLD_PREVIEW,foldLinkCP,foldLinkFixed,drawingFoldFaces,selectedFoldFaces=[],onPickPaperFace,onPickFixed,onPickLayerPoint,scopeHover=false,cpHighlight,cpSelectedHighlight,cpFixedHighlight,onHoverPaper,creaseActions,creaseActionPoints}:{
   paperPatterns?:import('../app/paperPatterns').PaperPatterns;pose:DiagramPose|null;simulationSurface?:DiagramSimulationSurface;zoomRegion?:DiagramZoomRegion|null;zoomSelectionRegion?:DiagramZoomRegion|null;callouts?:DiagramCallout[];selectedCalloutId?:string;onSelectCallout?:(id:string|null)=>void;onCalloutsChange?:(callouts:DiagramCallout[])=>void;onCreateCallout?:(type:'paper'|'cp',point:Point)=>void;calloutCPMarkup?:(stateId:string,sourceUnits?:number,hideExistingCreases?:boolean)=>string;annotations:DiagramAnnotation[];canvas:DiagramCanvasSettings;tool:DiagramDrawingTool;
   depthPreview?:import('../app/diagramDepth').DiagramDepth;depthCameraVisible?:boolean;onDepthPreview?:(depth:import('../app/diagramDepth').DiagramDepth|null)=>void;onDepthCommit?:(depth:import('../app/diagramDepth').DiagramDepth)=>void;onDepthViewport?:(cameras:ModelViewState['cameras'])=>void;
   gridPaper?:Doc;
@@ -127,6 +127,7 @@ export default function DiagramDrawingCanvas({onQuickSelect,paperPatterns,symbol
   strokePattern?:DiagramLineAnnotation['strokePattern'];lineStyle:DiagramLineAnnotation['style'];symbol:DiagramSymbolAnnotation['symbol'];color:string;width:number;lineDefaults?:DiagramLineDefaults;
   foldAction?:DiagramLineAnnotation['foldAction'];
   sinkDrawing?:boolean;
+  previewLine?:{a:Point;b:Point}|null;
   foldAngle?:number;
   selection:FoldedVertexSelection;onSelect:(selection:FoldedVertexSelection)=>void;onMove:(selection:FoldedVertexSelection,destination:Point,view?:ModelViewState,editPose?:DiagramPose)=>void;
   onViewChange:(view:ModelViewState)=>void;onAnnotationsChange:(annotations:DiagramAnnotation[])=>boolean|void;
@@ -136,7 +137,7 @@ export default function DiagramDrawingCanvas({onQuickSelect,paperPatterns,symbol
   onQuickSelect?:()=>void;
   selectedIds:string[];selectedLineFaces?:DiagramLineFaceSelection;onSelectedIds:(ids:string[],lineFaces?:DiagramLineFaceSelection)=>void;onClearSelection:()=>void;onSymbolPlaced:()=>void;onCancelSymbolPlacement:()=>void;disabled:boolean;active:boolean;showSymbolBaseline?:boolean;
   foldLinkEnabled?:boolean;foldLinkPreview?:DiagramFoldLinkPreviewSegment[];foldLinkFixed?:Point;drawingFoldFaces?:number[];selectedFoldFaces?:number[];
-  foldLinkCP?:{before:DiagramCPState;after:Doc;precreases?:Segment[]};
+  foldLinkCP?:{before:DiagramCPState;after:Doc;precreases?:Segment[];openingDrawing?:ReturnType<typeof diagramOpeningDrawing>};
   onPickPaperFace?:(point:Point)=>void;onPickFixed?:(point:Point)=>void;onPickLayerPoint?:(point:Point)=>void;
   scopeHover?:boolean;cpHighlight?:DiagramCPHighlight;cpSelectedHighlight?:DiagramCPHighlight;cpFixedHighlight?:DiagramCPHighlight;
   onHoverPaper?:(point:Point|null)=>void;
@@ -149,7 +150,7 @@ export default function DiagramDrawingCanvas({onQuickSelect,paperPatterns,symbol
   const [blankView,setBlankView]=useState(defaultModelView),[draftView,setDraftView]=useState<ModelViewState|null>(null);
   const queuedView=useRef<ModelViewState|null>(null),viewFrame=useRef(0);
   const wheelView=useRef<ModelViewState|null>(null),wheelTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
-  const [gridAppearance]=useState(readGridAppearance);
+  const {gridAppearance}=useContext(DiagramCanvasStyleContext);
   const viewportAngle=normalizeDiagramViewportAngle(canvas.drawingRotation??0);
   const zoomStateKey=JSON.stringify(zoomRegion??null),zoomClipId='diagram-focus-'+useId().replace(/[^a-zA-Z0-9_-]/g,''),paperClip=zoomRegion?`url(#${zoomClipId})`:undefined;
   const [focusCamera,setFocusCamera]=useState<{key:string;cameras:ModelViewState['cameras']}|null>(null);
@@ -250,9 +251,9 @@ export default function DiagramDrawingCanvas({onQuickSelect,paperPatterns,symbol
   const liveAnnotations=useMemo(()=>{if(depthPreview&&pose&&livePose){try{return followDiagramPaperAnnotations(pose,livePose,annotations,true);}catch{return annotations;}}if(!vertexPose||!livePose||!vertexDraft)return annotations;try{return followDiagramPaperAnnotations(vertexPose,livePose,annotations.filter(a=>!foldLinkEnabled||!isDiagramCPLine(a)&&(a.kind!=='line'||!['valley','mountain'].includes(a.style)||a.foldFaces?.length===0)));}catch{return annotations;}},[vertexPose,livePose,vertexDraft,annotations,foldLinkEnabled,depthPreview,pose]);
   const liveFoldPreview=useMemo(()=>{
     if((!vertexDraft&&!depthPreview)||!livePose||!foldLinkEnabled||!foldLinkCP)return foldLinkPreview;
-    try{return projectDiagramFoldCP(livePose,foldLinkCP.before.doc,foldLinkCP.after,foldLinkCP.before,foldLinkCP.precreases).preview.map(canvasFoldPreview);}
+    try{return projectDiagramStepCP(livePose,foldLinkCP.before.doc,foldLinkCP.after,foldLinkCP.before,foldLinkCP.precreases,foldLinkCP.openingDrawing,pose??livePose).preview.map(canvasFoldPreview);}
     catch{return [];}
-  },[vertexDraft,livePose,foldLinkEnabled,foldLinkCP,foldLinkPreview,depthPreview]);
+  },[vertexDraft,livePose,foldLinkEnabled,foldLinkCP,foldLinkPreview,depthPreview,pose]);
   const calloutPaperMarkup=useMemo(()=>{
     if(!callouts.some(callout=>callout.source.kind==='paper'))return '';
     const preview=foldLinkEnabled?liveFoldPreview.map(part=>({...part,assignment:part.style==='valley'?'V' as const:part.style==='mountain'?'M' as const:part.style==='crease'?'F' as const:'U' as const})):undefined;
@@ -269,7 +270,6 @@ export default function DiagramDrawingCanvas({onQuickSelect,paperPatterns,symbol
   const cutawayGeometry=(item:DiagramAnnotation)=>item.kind==='symbol'&&item.symbol==='tearWindow'?symbolGeometry(item):item;
   const cutawayScale=items.some(item=>item.kind==='symbol'&&item.symbol==='tearWindow')?canvasSymbols.scale('tearWindow'):1;
   const surfaceItems=useMemo(()=>items.map(cutawayGeometry),[items,symbolStyles,cutawayScale]);
-  const paperMarkup=useMemo(()=>paperVisible&&livePose?diagramModelMarkup(livePose,drawingView,foldLinkEnabled,surfaceItems,lineDefaults,paperPatterns):'',[livePose,drawingView,foldLinkEnabled,surfaceItems,lineDefaults,paperVisible,paperPatterns]);
   const tearWindows=useMemo(()=>diagramTearWindowRender(paperVisible?livePose:null,surfaceItems,drawingView),[livePose,surfaceItems,drawingView,paperVisible]);
   const localFoldClips=useMemo(()=>paperVisible&&livePose&&!tearWindows.definitions?diagramLocalSurfaceClips(livePose,drawingView):null,[livePose,drawingView,paperVisible,tearWindows]);
   const zoomInstructions=useMemo(()=>diagramZoomInstructionMarkup(items,livePose===pose?paperBounds:diagramZoomPaperBounds(livePose,images,paperVisible,gridPaper?.paper,simulationSurface)),[items,livePose,pose,paperBounds,images,paperVisible,gridPaper?.paper,simulationSurface]);
@@ -300,6 +300,7 @@ export default function DiagramDrawingCanvas({onQuickSelect,paperPatterns,symbol
   const movingLine=objectDraft&&drag.current?.kind==='object'&&drag.current.annotation.kind==='line'?drag.current:null;
   const paintedFoldPreview=useMemo(()=>movingLine?liveFoldPreview.filter(segment=>!diagramSourcesOnlyMoving(diagramPreviewSourceIds(segment,movingLine.source),movingLine.ids)):liveFoldPreview,[liveFoldPreview,movingLine]);
   const boundaryOverlay=useMemo(()=>paperVisible&&livePose&&!tearWindows.definitions&&(items.some(a=>a.kind==='line')||paintedFoldPreview.length)?diagramBoundaryOverlay(livePose,drawingView,lineDefaults,foldLinkEnabled):null,[paperVisible,livePose,tearWindows.definitions,items,paintedFoldPreview,drawingView,lineDefaults,foldLinkEnabled]);
+  const paperMarkup=useMemo(()=>paperVisible&&livePose?diagramModelMarkup(livePose,drawingView,foldLinkEnabled,surfaceItems,lineDefaults,paperPatterns,!boundaryOverlay?.replacesModelInk):'',[livePose,drawingView,foldLinkEnabled,surfaceItems,lineDefaults,paperVisible,paperPatterns,boundaryOverlay?.replacesModelInk]);
   const styledFoldPreview=useMemo(()=>diagramFoldPreviewDrawingOrder(diagramFoldPreviewAppearanceSegments(paintedFoldPreview,items),{showExistingCreases:drawingView.showExistingCreases,xray:drawingView.xray,cutaway:!!tearWindows.definitions,clipped:!!localFoldClips}).filter(segment=>!livePose||diagramFaceVisible(livePose,segment.face)).map(segment=>{
     const assignment=segment.style==='valley'?'V':segment.style==='mountain'?'M':segment.style==='crease'?'F':'U';
     return {segment,paint:diagramFoldPreviewAttributes({...segment,assignment},items,drawingView.colors?.line??color,lineDefaults)};
@@ -815,6 +816,7 @@ export default function DiagramDrawingCanvas({onQuickSelect,paperPatterns,symbol
       {renderedItems.filter((_,index)=>visibleItems[index].kind==='line')}
       {boundaryOverlay?.markup&&<g data-diagram-visible-boundaries="true" clipPath={paperClip} pointerEvents="none" dangerouslySetInnerHTML={{__html:boundaryOverlay.markup}}/>}
       {renderedItems.filter((_,index)=>visibleItems[index].kind==='symbol')}
+      {previewLine&&<line data-diagram-pre-draw="true" pointerEvents="none" x1={previewLine.a[0]} y1={previewLine.a[1]} x2={previewLine.b[0]} y2={previewLine.b[1]} stroke="#bd721d" strokeWidth={units*2} strokeDasharray={`${units*6} ${units*3}`}/>}
       {constructionIds.length>0&&<g clipPath={paperClip} pointerEvents="none">{references.filter(a=>constructionIds.includes(a.id)).map(a=><line key={a.id} x1={a.a[0]} y1={a.a[1]} x2={a.b[0]} y2={a.b[1]} stroke="#658d77" strokeWidth={radius} strokeOpacity=".35"/>)}</g>}
       {hoveredPoint&&!lineSnap&&<g clipPath={paperClip}><g data-diagram-point-hover={hoveredPoint.kind} data-snap-point-x={hoveredPoint.point[0]} data-snap-point-y={hoveredPoint.point[1]} pointerEvents="none" transform={`translate(${hoveredPoint.point.join(' ')})`}>
         <circle r={units*8} fill="#218bc1" fillOpacity=".12"/>
@@ -871,7 +873,7 @@ export default function DiagramDrawingCanvas({onQuickSelect,paperPatterns,symbol
         <input autoFocus type="number" step="any" aria-label={`等分标记${divisionEditor.label}`} title="输入正数比例；Enter 保存，Esc 取消" value={divisionEditor.value} onFocus={e=>e.currentTarget.select()} onChange={e=>{const editor={...divisionEditor,value:e.currentTarget.value};divisionEditorRef.current=editor;setDivisionEditor(editor);}} onBlur={()=>finishDivisionNumber(true)} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();finishDivisionNumber(false);}else if(e.key==='Enter'){e.preventDefault();finishDivisionNumber(true);}}} style={{width:'100%',height:'100%',boxSizing:'border-box',fontSize:units*14,textAlign:'center',padding:`0 ${units*5}px`,border:`${units}px solid #426f59`,borderRadius:units*4,color:'#293d35',background:'#fffefa'}}/>
       </foreignObject>}
       {turnEditor&&(()=>{const a=items.find(a=>a.id===turnEditor.id);if(!a||a.kind!=='symbol')return null;return <foreignObject data-diagram-turn-editor={a.id} x={a.position[0]-units*43} y={a.position[1]-units*17} width={units*86} height={units*34} onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()} onContextMenu={e=>e.stopPropagation()}>
-        <input autoFocus type="number" min="0" max="360" step="any" aria-label="符号旋转角度（度）" title="0～360°；Enter 保存，Esc 取消" value={turnEditor.value} onFocus={e=>e.currentTarget.select()} onChange={e=>{const next={id:a.id,value:e.currentTarget.value};turnEditorRef.current=next;setTurnEditor(next);}} onBlur={()=>finishTurnAngle(true)} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();finishTurnAngle(false);}else if(e.key==='Enter'){e.preventDefault();if(e.currentTarget.checkValidity()&&e.currentTarget.value.trim())finishTurnAngle(true);else e.currentTarget.reportValidity();}}} style={{width:'100%',height:'100%',boxSizing:'border-box',fontSize:units*14,textAlign:'center',padding:`0 ${units*5}px`,border:`${units}px solid #426f59`,borderRadius:units*4,color:'#293d35',background:'#fffefa'}}/>
+        <input autoFocus type="number" min="0" max="360" step="any" required aria-label="符号旋转角度（度）" title="0～360°；Enter 保存，Esc 取消" value={turnEditor.value} onFocus={e=>e.currentTarget.select()} onChange={e=>{const next={id:a.id,value:e.currentTarget.value};turnEditorRef.current=next;setTurnEditor(next);}} onBlur={()=>finishTurnAngle(true)} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();finishTurnAngle(false);}else if(e.key==='Enter'){e.preventDefault();if(e.currentTarget.reportValidity())finishTurnAngle(true);}}} style={{width:'100%',height:'100%',boxSizing:'border-box',fontSize:units*14,textAlign:'center',padding:`0 ${units*5}px`,border:`${units}px solid #426f59`,borderRadius:units*4,color:'#293d35',background:'#fffefa'}}/>
       </foreignObject>;})()}
       </g>
       {box&&(()=>{const a=rotateDiagramViewportPoint(box.a,viewportCenter,viewportAngle),b=rotateDiagramViewportPoint(box.b,viewportCenter,viewportAngle);return <rect data-diagram-box-selection={box.deleting?undefined:true} data-diagram-box-delete={box.deleting?true:undefined} x={Math.min(a[0],b[0])} y={Math.min(a[1],b[1])} width={Math.abs(b[0]-a[0])} height={Math.abs(b[1]-a[1])} fill={box.deleting?'#d45149':'#426f59'} fillOpacity={box.deleting?'.13':'.08'} stroke={box.deleting?'#c3433c':'#426f59'} strokeWidth={radius/4} strokeDasharray={`${radius} ${radius}`} pointerEvents="none"/>;})()}

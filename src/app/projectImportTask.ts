@@ -1,5 +1,5 @@
 import type {Doc} from '../core/types';
-import {PROJECT_IMPORT_CHUNK,validSavedProjectHead,type ProjectImportResult,type ProjectImportReply,type ProjectImportRequest,type SavedProjectImportInfo} from './projectImportProtocol';
+import {PROJECT_IMPORT_CHUNK,validSavedProjectHead,type ProjectImportResult,type ProjectImportReply,type ProjectImportRequest,type SavedProjectImportInfo,type SavedArtworkInfo} from './projectImportProtocol';
 import {createArtworkTransferReceiver} from './artworkImportTransfer';
 import {registerPreparedArtworkImport,type PreparedArtworkImport} from './artworkImportPreparation';
 import {registerPreparedEditorImport,type PreparedEditorImportData} from './editorImportPreparation';
@@ -31,7 +31,7 @@ function startImport(request:ProjectImportRequest,onStage:((message:string)=>voi
   let worker:Worker|undefined,settled=false;
   let incoming:{doc:Doc;count:number;warnings:string[];savedProject?:SavedProjectImportInfo}|undefined;
   let editor:{receiver:ReturnType<typeof createArtworkTransferReceiver>;chunks:number;lastStage:number}|undefined;
-  let artwork:{receiver:ReturnType<typeof createArtworkTransferReceiver>;chunks:number;lastStage:number;diagramSaveBlob?:Blob}|undefined;
+  let artwork:{receiver:ReturnType<typeof createArtworkTransferReceiver>;chunks:number;lastStage:number;diagramSaveBlob?:Blob;savedArtwork?:SavedArtworkInfo}|undefined;
   let resolve!:(result:ProjectImportResult)=>void,reject!:(error:Error)=>void;
   const promise=new Promise<ProjectImportResult>((yes,no)=>{resolve=yes;reject=no;});
   const finish=(result?:ProjectImportResult,error?:Error)=>{
@@ -70,11 +70,12 @@ function startImport(request:ProjectImportRequest,onStage:((message:string)=>voi
       }
       if(editor&&reply.type!=='stage'&&reply.type!=='error'){finish(undefined,new Error('折痕工程分批传输尚未完成，当前工程未替换。'));return;}
       if(reply.type==='artwork-begin'){
-        if(savedRequest||incoming||artwork){finish(undefined,new Error('完整作品分批准备顺序无效，当前作品未替换。'));return;}
+        const info=reply.savedArtwork;
+        if(savedRequest!==!!info||info&&(!validSavedProjectHead(info)||typeof info.upgraded!=='boolean'||typeof info.draft!=='boolean'||!['sim','tess'].includes(info.workspaceMode))||incoming||artwork){finish(undefined,new Error('完整作品分批准备顺序无效，当前作品未替换。'));return;}
         if(reply.diagramSaveBlob!==undefined&&(!(reply.diagramSaveBlob instanceof Blob)||reply.diagramSaveBlob.type!=='application/json'||!reply.diagramSaveBlob.size)){
           finish(undefined,new Error('完整作品的绘图保存数据无效，当前作品未替换。'));return;
         }
-        artwork={receiver:createArtworkTransferReceiver(),chunks:0,lastStage:0,diagramSaveBlob:reply.diagramSaveBlob};
+        artwork={receiver:createArtworkTransferReceiver(),chunks:0,lastStage:0,diagramSaveBlob:reply.diagramSaveBlob,savedArtwork:info};
         try{worker!.postMessage({type:'continue-artwork'});}catch(error){finish(undefined,error instanceof Error?error:new Error(String(error)));}return;
       }
       if(reply.type==='artwork-chunk'){
@@ -91,8 +92,8 @@ function startImport(request:ProjectImportRequest,onStage:((message:string)=>voi
       if(reply.type==='artwork-complete'){
         try{
           if(!artwork||!Number.isSafeInteger(reply.chunks)||reply.chunks!==artwork.chunks)throw new Error('完整作品尚未接收完整，当前作品未替换。');
-          const project=registerPreparedArtworkImport(artwork.receiver.finish() as PreparedArtworkImport,artwork.diagramSaveBlob);artwork=undefined;
-          finish({kind:'artwork',project});
+          const savedArtwork=artwork.savedArtwork,project=registerPreparedArtworkImport(artwork.receiver.finish() as PreparedArtworkImport,artwork.diagramSaveBlob);artwork=undefined;
+          finish({kind:'artwork',project,...(savedArtwork?{savedArtwork}:{})});
         }catch(error){finish(undefined,error instanceof Error?error:new Error(String(error)));}return;
       }
       if(artwork&&reply.type!=='stage'&&reply.type!=='error'){finish(undefined,new Error('完整作品分批传输尚未完成，当前作品未替换。'));return;}

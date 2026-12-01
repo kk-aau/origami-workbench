@@ -1,0 +1,37 @@
+.view-entry {
+  box-sizing: border-box;
+  color: var(--ink, #263b31);
+  background: var(--surface, #fafbf7);
+  font: 14px/1.6 "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  padding: 12px 16px;
+}
+.view-entry-failure {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(18px, 6vw, 68px);
+  gap: 10px;
+}
+.view-entry-failure h1 { margin: 0; color: var(--danger, #a53e39); font: 600 20px/1.5 "Microsoft YaHei UI", sans-serif; }
+.view-entry-failure p { margin: 0; max-width: 60ch; overflow-wrap: anywhere; }
+.view-entry-failure button {
+  appearance: none; margin-top: 4px; padding: 6px 12px;
+  border: 1px solid var(--ui-dialog-primary, #285f49); border-radius: 5px;
+  background: var(--ui-dialog-primary, #285f49); color: var(--ui-dialog-on-primary, white);
+  font: inherit; cursor: pointer;
+}
+.view-entry-failure button:hover { background: var(--accent, #1e6550); }
+.view-entry-failure button:focus-visible { outline: 2px solid var(--ui-dialog-focus, #227857); outline-offset: 3px; }
+:root[data-entry-shell] .view-entry-failure {
+  inset: 0 0 auto; min-height: 46px;
+  flex-direction: row; align-items: center; gap: 12px; padding: 6px 12px;
+}
+:root[data-entry-shell] .view-entry-failure h1 { font-size: 14px; }
+:root[data-entry-shell] .view-entry-failure button { margin: 0; font-size: 12px; }
+body[data-frame-unavailable] > :not(.view-entry-failure) { display: none; }
+@media (max-width: 620px) {
+  :root[data-entry-shell] .view-entry-failure p { display: none; }
+}

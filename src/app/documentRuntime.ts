@@ -45,11 +45,13 @@ export interface ArtworkSaveStamp {content:number;simulation:number}
  * Never walk a geometry bank just to paint a document tab or close guard. */
 export function createArtworkSaveTracker(initial:unknown){
   let key=initial,content=0,simulation=0,savedContent=0,savedSimulation=0;
+  const isCurrent=(stamp:ArtworkSaveStamp)=>stamp.content===content&&stamp.simulation===simulation;
   return {
     observe(next:unknown){if(!Object.is(next,key)){key=next;content++;}},
     simulationChanged(){simulation++;},
     capture:():ArtworkSaveStamp=>({content,simulation}),
-    acknowledge(stamp:ArtworkSaveStamp){if(stamp.content!==content||stamp.simulation!==simulation)return false;savedContent=content;savedSimulation=simulation;return true;},
+    isCurrent,
+    acknowledge(stamp:ArtworkSaveStamp){if(!isCurrent(stamp))return false;savedContent=content;savedSimulation=simulation;return true;},
     dirty:()=>content!==savedContent||simulation!==savedSimulation,
   };
 }

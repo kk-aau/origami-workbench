@@ -4,7 +4,7 @@ import type {DiagramFoldPreviewSegment} from './diagramFoldLinkTypes';
 import type {DiagramLineDefaults} from './diagramLineStyles';
 import type {DiagramZoomRegion} from './diagramZoomGeometry';
 import {drawingSVG} from './diagramDrawing';
-import {projectDiagramFoldCP} from './diagramFoldLink';
+import {diagramOpeningDrawing,projectDiagramStepCP} from './diagramFoldTransactions';
 import {diagramCalloutCPMarkup} from './diagramCalloutSVG';
 import {defaultCreaseDisplay} from './creaseDisplay';
 
@@ -24,7 +24,7 @@ export function diagramThumbnailSVG(step:DiagramStep,states:readonly DiagramCPSt
   const before=states.find(state=>state.id===step.beforeId),after=states.find(state=>state.id===step.afterId),pose=step.pose;
   let preview:DiagramFoldPreviewSegment[]|undefined;
   if(step.paperVisible!==false&&step.foldLink?.enabled&&pose&&before&&after&&pose.sourceStateId===before.id&&pose.sourceRevision===before.revision&&JSON.stringify(pose.sourceDoc)===JSON.stringify(before.doc)){
-    try{preview=projectDiagramFoldCP(pose,before.doc,after.doc,before,step.foldLink.precreases).preview;}
+    try{preview=projectDiagramStepCP(pose,before.doc,after.doc,before,step.foldLink.precreases,diagramOpeningDrawing(step)).preview;}
     catch{/* A stale or intentionally independent illustration remains usable. */}
   }
   const cpMarkup=(stateId:string,sourceUnits?:number,hideExistingCreases?:boolean)=>{

@@ -17,7 +17,43 @@
 .crease-library .crease-library-examples>div{position:absolute;z-index:3;right:0;top:calc(100% + 5px);display:flex;flex-direction:column;gap:3px;min-width:136px;padding:6px;background:var(--library-paper);border:1px solid var(--library-line);border-radius:5px}
 .crease-library .crease-library-examples>div>button{border:0;text-align:left;background:transparent}
 .crease-library .diagram-library-document-open>div:last-child>span{line-height:1.6;overflow-wrap:anywhere}
+.crease-library .diagram-library-document{position:relative}
+.crease-library .diagram-library-document-open>div:last-child{padding-right:47px}
+.crease-library .crease-library-more{position:absolute;right:8px;bottom:11px;display:grid;place-items:center;width:32px;height:32px;min-height:32px;padding:0;border:0;background:transparent;color:var(--library-muted)}
+.crease-library .crease-library-card-menu:popover-open{position:fixed;inset:auto;position-area:bottom span-left;position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline;justify-self:end;display:grid;min-width:128px;max-height:calc(100vh - 16px);overflow:auto;margin:4px 0;padding:4px;border:1px solid var(--library-line);border-radius:6px;background:var(--library-paper);color:var(--library-ink);box-shadow:0 4px 14px #1f34242b}
+.crease-library .crease-library-card-menu>button{min-height:30px;padding:5px 10px;border:0;background:transparent;text-align:left}
+.crease-library .crease-library-card-menu>button:focus-visible{outline-offset:-2px}
+.crease-library .crease-library-card-menu>.diagram-library-delete{color:#9d3631}
+:root[data-theme="dark"] .crease-library .crease-library-card-menu>.diagram-library-delete{color:#eea19b}
 .crease-library .diagram-library-main,.crease-library .diagram-library-sidebar>nav{scrollbar-color:#a7b7a0 transparent}
+.crease-library .diagram-library-heading{margin-bottom:20px}
+.crease-library .diagram-library-resume{max-width:none;grid-template-columns:minmax(150px,21%) minmax(0,1fr);margin-bottom:24px}
+.crease-library .diagram-library-resume-image,.crease-library .diagram-library-preview.is-large{min-height:140px}
+.crease-library .diagram-library-resume>div{padding:16px 24px}
+.crease-library .diagram-library-resume>div>small{margin-bottom:10px}
+.crease-library .diagram-library-document-grid{gap:16px}
+.crease-library .diagram-library-document-open .diagram-library-preview{height:clamp(116px,15vh,160px)}
+.crease-library .crease-library-preview-placeholder{min-height:0}
+.crease-library .diagram-library-files-heading{flex-wrap:wrap;row-gap:9px;margin-bottom:13px}
+.crease-library .diagram-library-files-heading h2{scroll-margin:12px}
+.crease-library-tools,.crease-library-pages{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.crease-library-tools{max-width:100%}
+.crease-library-tools label{min-width:0}
+.crease-library-tools input{min-width:0;max-width:150px}
+.crease-library-tools select{min-height:34px;padding:5px 8px;background:var(--library-paper);color:var(--library-ink);border:1px solid var(--library-line);border-radius:5px;color-scheme:light}
+:root[data-theme="dark"] .crease-library-tools select{color-scheme:dark}
+.crease-library .crease-library-view{display:grid;place-items:center;width:34px;min-height:34px;padding:0}
+.crease-library .crease-library-tools .crease-library-view[aria-pressed=true]{background:var(--library-accent);color:white;border-color:var(--library-accent)}
+.crease-library-pages{justify-content:center;margin-top:20px;font-size:11px;color:var(--library-muted);font-variant-numeric:tabular-nums}
+.crease-library .diagram-library-document-grid.is-list{grid-template-columns:minmax(0,1fr);gap:6px}
+.crease-library .is-list .diagram-library-document-open{position:relative;display:flex;align-items:stretch;justify-content:flex-start;gap:0;min-height:60px}
+.crease-library .is-list .diagram-library-document-open .diagram-library-preview{position:static;flex:0 0 74px;height:60px;border-right:1px solid var(--library-line)}
+.crease-library .is-list .diagram-library-preview img,.crease-library .is-list .crease-library-preview-placeholder>svg{padding:3px}
+.crease-library .is-list .crease-library-preview-placeholder>span{display:none}
+.crease-library .is-list .diagram-library-status{top:50%;right:54px;transform:translateY(-50%)}
+.crease-library .is-list .diagram-library-document-open>div:last-child{flex:1;min-width:0;align-self:center;border-top:0;padding:7px 104px 7px 13px}
+.crease-library .is-list .diagram-library-document-open>div:last-child>span{margin-top:2px}
+.crease-library .is-list .diagram-library-document>.crease-library-more{top:50%;bottom:auto;transform:translateY(-50%)}
 @media(max-width:1024px){
   .crease-library .diagram-library-heading{flex-wrap:wrap;align-items:flex-start}
   .crease-library .diagram-library-actions{max-width:none;justify-content:flex-start}
@@ -31,9 +67,13 @@
   .crease-library .diagram-library-files-heading label,.crease-library .diagram-library-files-heading input{width:100%}
   .crease-library .diagram-library-resume{grid-template-columns:minmax(0,1fr)}
   .crease-library .diagram-library-resume-image{border-right:0;border-bottom:1px solid var(--library-line)}
-  .crease-library .diagram-library-preview.is-large{min-height:174px;height:174px}
+  .crease-library .diagram-library-resume-image,.crease-library .diagram-library-preview.is-large{min-height:100px;height:100px}
   .crease-library .diagram-library-resume>div{padding:20px}
   .crease-library .diagram-library-document-grid,.crease-library .diagram-library-folder-grid{grid-template-columns:minmax(0,1fr)}
+  .crease-library-tools input{max-width:none}
+  .crease-library .is-list .diagram-library-document-open .diagram-library-preview{flex-basis:48px}
+  .crease-library .is-list .diagram-library-status{top:auto;bottom:3px;left:2px;right:auto;transform:none;padding:0 3px}
+  .crease-library .is-list .diagram-library-document-open>div:last-child{padding-right:44px}
 }
 :root[data-theme="dark"] .crease-library{--library-ink:#e6eee8;--library-muted:#b4c5b7;--library-line:#465b4b;--library-accent:#436e55;--library-paper:#253229;background:#18231c;scrollbar-color:#637c67 #18231c}
 :root[data-theme="dark"] .crease-library ::selection{background:#41654d;color:#f0f7ee}

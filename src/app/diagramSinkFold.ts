@@ -20,7 +20,7 @@ function orderedRing(edges: Segment[], eps: number): Point[] {
     }
   }
   if (edges.length < 3 || [...neighbors.values()].some(row => row.length !== 2)) {
-    throw new Error('沉折线必须在所选纸面上围成一个闭合轮廓，请调整选面范围或线的端点。');
+    throw new Error('开放沉折线必须在所选纸面上围成一个闭合轮廓，请调整选面范围或线的端点。');
   }
   const ring = [edges[0].a];
   const start = ring[0].join(',');
@@ -34,7 +34,7 @@ function orderedRing(edges: Segment[], eps: number): Point[] {
     last = key;
   }
   if (ring.length !== edges.length || Math.abs(polygonArea(ring)) <= eps * eps) {
-    throw new Error('沉折映射应围成一个有面积的闭合区域，请检查是否选中了多个轮廓。');
+    throw new Error('开放沉折映射应围成一个有面积的闭合区域，请检查是否选中了多个轮廓。');
   }
   return ring;
 }
@@ -76,14 +76,14 @@ function insidePieces(crease: Segment, edges: Segment[], ring: Point[], eps: num
  * carry the main stroke's assignment already converted to each material side. */
 export function buildDiagramSinkSegments(baseline: Doc, mappedRim: readonly Segment[]): Segment[] {
   if (mappedRim.some(s => s.assignment !== 'M' && s.assignment !== 'V')) {
-    throw new Error('沉折边界请使用谷线或峰线。');
+    throw new Error('开放沉折边界请使用谷线或峰线。');
   }
   const eps = epsilonFor(baseline);
   // Multiple material-face clips can describe the same source stroke. Give
   // each clip its own input identity; planarization compares the actual CP
   // coverage, signed angle and assignment before collapsing duplicates.
   const clips = mappedRim.map((s, i) => ({...s, id: `sink:${i}:${s.id}`}));
-  const {segments: edges} = splitIntersections({name: '沉折边界', paper: baseline.paper, segments: clips});
+  const {segments: edges} = splitIntersections({name: '开放沉折边界', paper: baseline.paper, segments: clips});
   const ring = orderedRing(edges, eps);
   const bounds = pointBounds(ring);
   const inside: Segment[] = [];
@@ -95,7 +95,7 @@ export function buildDiagramSinkSegments(baseline: Doc, mappedRim: readonly Segm
         Math.min(crease.a[1], crease.b[1]) > bounds.maxY + eps) continue;
     if (crease.assignment === 'B') {
       if (edges.some(edge => collinearOverlap(crease, edge, eps))) {
-        throw new Error('沉折的闭合边界与纸边重合，请调整主图上的折线。');
+        throw new Error('开放沉折的闭合边界与纸边重合，请调整主图上的折线。');
       }
     } else {
       for (const part of insidePieces(crease, edges, ring, eps)) inside.push(part);

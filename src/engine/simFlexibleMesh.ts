@@ -14,7 +14,7 @@ export interface SimulationMeshProvenance {
   edgeSourceEdges:(number|null)[];
 }
 
-function materialEdgeSources(prepared:PreparedOrigamiModel):(number|null)[]{
+export function materialEdgeSources(prepared:PreparedOrigamiModel):(number|null)[]{
   const marker=prepared.fold.zhezhi_simulation_mesh as {edgeSourceEdges?:unknown;sourceEdgeCount?:number}|undefined;
   if(Array.isArray(marker?.edgeSourceEdges)&&marker.edgeSourceEdges.length===prepared.edgeCount&&marker.edgeSourceEdges.every(e=>e===null||Number.isSafeInteger(e)&&e>=0))return [...marker.edgeSourceEdges];
   return prepared.edgesAssignment.map((kind,e)=>{

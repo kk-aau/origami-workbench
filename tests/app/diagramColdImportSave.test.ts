@@ -1,0 +1,64 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {blankDoc} from '../../src/app/state';
+import {computeFlatFold} from '../../src/core/flatFold';
+import {createDiagramProject,adoptDiagramPose} from '../../src/app/diagramProject';
+import {readIndexedDiagram,reusableIndexedArchive,writeIndexedDiagram} from '../../src/app/diagramIndexedFile';
+import type {DiagramProjectImportReply,DiagramProjectImportRequest} from '../../src/app/diagramProjectImportTask';
+
+test('a real cold-import worker prepares reusable data; external flags and later edits cannot grant reuse',async()=>{
+  const doc=blankDoc('完整恢复',100,100);doc.segments.push({id:'v',a:[50,0],b:[50,100],assignment:'V',angle:180});
+  let project=createDiagramProject(doc);project=adoptDiagramPose(project,project.activeStepId,project.states[0].id,computeFlatFold(doc));
+  // Exercise the large-project binary transport without an expensive fixture.
+  project.steps[0].description='说明'.repeat(800_000);
+  const expected=JSON.parse(JSON.stringify(project));
+  const replies:DiagramProjectImportReply[]=[];
+  const previous=globalThis.self;
+  const scope={onmessage:undefined as unknown as (event:{data:DiagramProjectImportRequest})=>Promise<void>,postMessage(reply:DiagramProjectImportReply){replies.push(reply);}};
+  Object.assign(globalThis,{self:scope});
+  try{
+    await import('../../src/workers/diagramProjectImport.worker');
+    await scope.onmessage({data:new File([JSON.stringify(project)],'完整恢复.zds')});
+    const result=replies.find(reply=>reply.type==='diagram-indexed');
+    assert.ok(result&&result.type==='diagram-indexed',JSON.stringify(replies.filter(r=>r.type==='error')));
+    assert.equal(result.portable,false);assert.equal(result.restored,true);
+    const external=await readIndexedDiagram(result.file);assert.equal(reusableIndexedArchive(external.project),undefined);
+    const verified=await readIndexedDiagram(result.file,false,true,result.restored);
+    assert.deepEqual(JSON.parse(JSON.stringify(verified.project)),expected);
+    assert.equal(reusableIndexedArchive(verified.project)?.prepared,false);
+    const changed={...verified.project,steps:[{...verified.project.steps[0],pose:structuredClone(verified.project.steps[0].pose)}]};
+    assert.equal(reusableIndexedArchive(changed),undefined);
+    replies.length=0;
+    await scope.onmessage({data:{type:'export-indexed-input',source:result.file,indexed:true,restored:true}});
+    const saved=replies.find(reply=>reply.type==='diagram-file');assert.ok(saved&&saved.type==='diagram-file');
+    assert.deepEqual(JSON.parse(JSON.stringify((await readIndexedDiagram(saved.blob)).project)),expected);
+    replies.length=0;
+    const edited={...verified.project,steps:[{...verified.project.steps[0],title:'编辑后的标题'}]};
+    let validatedChunks:number[]=[];
+    const editedFile=await writeIndexedDiagram(edited,undefined,stats=>{validatedChunks=stats.validatedChunks;});
+    assert.ok(validatedChunks.length>0);
+    await scope.onmessage({data:{type:'export-indexed-input',source:editedFile,indexed:true,snapshot:true,validatedChunks}});
+    const incremental=replies.find(reply=>reply.type==='diagram-file');assert.ok(incremental&&incremental.type==='diagram-file');
+    assert.equal(incremental.blob,editedFile,'validated changed snapshot is forwarded without a second encoding pass');
+    assert.deepEqual(JSON.parse(JSON.stringify((await readIndexedDiagram(incremental.blob)).project)),{...expected,steps:[{...expected.steps[0],title:'编辑后的标题'}]});
+    assert.equal(replies.some(r=>r.type==='progress'&&/整理 CP|准备折痕/.test(r.message)),false);
+    replies.length=0;
+    await scope.onmessage({data:new File([result.file],'完整恢复.zds')});
+    const foreign=replies.find(reply=>reply.type==='diagram-indexed');
+    assert.ok(foreign&&foreign.type==='diagram-indexed');
+    assert.equal(foreign.portable,false);assert.equal(foreign.restored,true);
+    assert.ok(foreign.timings.some(t=>t.stage==='校验并恢复分块图示'));
+    assert.equal(foreign.timings.some(t=>t.stage==='解析 JSON'),false);
+    assert.deepEqual(JSON.parse((await readIndexedDiagram(foreign.file)).jsonText()),expected);
+    replies.length=0;
+    const bad=structuredClone(project);bad.steps[0].pose!.result.geometry.vertices[0][0]=NaN;
+    await scope.onmessage({data:new File([JSON.stringify({...bad,spatialContactSolutions:{version:1,groups:[],prepared:true}})],'损坏.zds')});
+    assert.ok(replies.some(r=>r.type==='error'));assert.equal(replies.some(r=>r.type==='diagram-indexed'),false);
+    replies.length=0;
+    await scope.onmessage({data:{type:'export-indexed-input',source:await writeIndexedDiagram(bad),indexed:true,snapshot:true}});
+    assert.ok(replies.some(r=>r.type==='error'));assert.equal(replies.some(r=>r.type==='diagram-file'),false,'changed bad geometry cannot be saved through the snapshot path');
+    replies.length=0;
+    await scope.onmessage({data:new File([await writeIndexedDiagram(bad)],'损坏分块.zds')});
+    assert.ok(replies.some(r=>r.type==='error'));assert.equal(replies.some(r=>r.type==='diagram-indexed'),false,'foreign indexed geometry must still be checked before publication');
+  }finally{Object.assign(globalThis,{self:previous});}
+});

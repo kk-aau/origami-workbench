@@ -2,6 +2,7 @@ import {OrigamiModel} from '../../vendor/simulator/oristudio/packages/origami-si
 import type {ReferenceSolver} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/referenceSolver';
 import type {FoldProfile,PreparedOrigamiModel} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/types';
 import {createSimulationStepRigidDriver} from './simStepRigid';
+import {validateStepViewTransform,type StepViewTransform} from './simStepViewFrame';
 import {createSimulationStepPathEvaluator,createSimulationStepPlannedPose,simulationStepMotionAngles,validateSimulationStepMotion,type SimulationStepMotion} from './simStepPath';
 import {createSimulationStepFlexEvaluator,inspectSimulationStepFlexCurvature,simulationStepFlexMotionAngles,validateSimulationStepFlexMotion,type SimulationStepFlexMotion,type SimulationStepFlexRequest} from './simStepFlex';
 import {certifySimulationStepFlexPath} from './simStepFlexCollision';
@@ -15,6 +16,10 @@ export interface SimulationStepAnimation {
   initialPositions:number[];
   ranges:Array<{edge:number;fromAngle:number;toAngle:number;viaAngle?:number}>;
   fixedVertices:number[];
+  /** Ordered material points for display registration against initialPositions. */
+  viewAnchorVertices?:[number,number,number];
+  /** Accumulated display registration of previous steps in a continuous sequence. */
+  viewBaseTransform?:StepViewTransform;
   /** Diagram previews may retain a geometrically valid self-intersecting path. */
   collisionPolicy?:'allow'|'contact';
   /** Explicit numerical preview when an exact rigid trajectory is unavailable. */
@@ -22,8 +27,7 @@ export interface SimulationStepAnimation {
   /** Curved paper keeps its material metric and selected anchor, but numerical
    * F seams may bend instead of joining complete source faces into rigid bodies. */
   materialMode?:'bendable';
-  /** Selected source face for a refined paper fallback; rigid planning may
-   * additionally pin its complete unchanged assembly. */
+  /** Material anchor for bending. Older clips may carry a larger rigid pin set. */
   bendingFixedVertices?:number[];
   dynamic?:SimulationStepDynamicMotion;
   /** Per material hinge, normalized window for its entire out-and-return action. */
@@ -34,6 +38,9 @@ export interface SimulationStepAnimation {
   flex?:SimulationStepFlexMotion;
   /** Real pre-existing expanded CP marks, including marks folded again now. */
   retainedCreases?:number[];
+  /** Unmarked material hinges that are visible only while bent during playback. */
+  temporaryCreases?:number[];
+  insideReverseSpine?:'closed';
   /** Operation-after CP assignment per prepared edge. Null denotes no authored crease. */
   targetCreases?:('M'|'V'|'F'|null)[];
   /** Trusted contact orders on the common material faces, never palette swaps. */
@@ -91,6 +98,14 @@ export function validateSimulationStepAnimationStructure(value:unknown,prepared:
   if(longest<1e-6||!fixedVertices.some(v=>length(cross(axis,sub(point(initialPositions,v),anchor)))>longest*1e-6))throw Error('步骤动画固定点共线，无法保持固定纸面的方向。');
   const order=new Map(prepared.creaseParams.map((c,i)=>[c.edge,i]));ranges.sort((a,b)=>order.get(a.edge)!-order.get(b.edge)!);
   const animation:SimulationStepAnimation={version:1,sourceSignature,initialPositions:[...initialPositions],ranges,fixedVertices:[...fixedVertices]};
+  if(raw.viewBaseTransform!==undefined)animation.viewBaseTransform=validateStepViewTransform(raw.viewBaseTransform);
+  if(raw.viewAnchorVertices!==undefined){
+    const vertices=raw.viewAnchorVertices;
+    if(!Array.isArray(vertices)||vertices.length!==3||!Array.from(vertices).every(v=>Number.isSafeInteger(v)&&v>=0&&v<prepared.vertexCount))throw Error('步骤动画的参考纸层顶点无效。');
+    const [a,b,c]=vertices,ab=sub(point(initialPositions,b),point(initialPositions,a)),ac=sub(point(initialPositions,c),point(initialPositions,a));
+    if(length(cross(ab,ac))<=1e-10*length(ab)*length(ac))throw Error('步骤动画参考纸层的三个顶点不能共线。');
+    animation.viewAnchorVertices=[a,b,c];
+  }
   if(raw.collisionPolicy!==undefined){
     if(raw.collisionPolicy!=='allow'&&raw.collisionPolicy!=='contact')throw Error('步骤动画穿模策略无效。');
     animation.collisionPolicy=raw.collisionPolicy;
@@ -125,6 +140,17 @@ export function validateSimulationStepAnimationStructure(value:unknown,prepared:
     if(!Array.isArray(raw.targetCreases)||raw.targetCreases.length!==prepared.edgeCount||
       !Array.from(raw.targetCreases).every(v=>v===null||v==='M'||v==='V'||v==='F'))throw Error('步骤动画的目标折痕与材料网格不匹配。');
     animation.targetCreases=[...raw.targetCreases];
+  }
+  if(raw.temporaryCreases!==undefined){
+    const edges=raw.temporaryCreases;
+    if(!Array.isArray(edges)||edges.length>ranges.length||new Set(edges).size!==edges.length||
+      Array.from(edges).some(edge=>!creaseEdges.has(edge)||byEdge.get(edge)?.fromAngle!==0||
+        byEdge.get(edge)?.toAngle!==0||animation.targetCreases?.[edge]!==null))throw Error('临时辅助折痕必须对应两端展平且未赋型的纸面铰链。');
+    animation.temporaryCreases=[...edges];
+  }
+  if(raw.insideReverseSpine!==undefined){
+    if(raw.insideReverseSpine!=='closed'||!animation.temporaryCreases?.length)throw Error('保持中间折痕闭合需要内翻折的两侧辅助折痕。');
+    animation.insideReverseSpine='closed';
   }
   if(raw.retainedCreases!==undefined){
     if(!Array.isArray(raw.retainedCreases)||raw.retainedCreases.length>prepared.edgeCount||new Set(raw.retainedCreases).size!==raw.retainedCreases.length||

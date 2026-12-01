@@ -1,5 +1,6 @@
 import type {FlatFoldResult} from '../core/types';
 import {startFlatLayerReanalysis,type FlatFoldTask} from '../core/workerClient';
+import type {ModelPaperPrint} from './modelPaperPrint';
 import {foldedModelSVG} from './foldedModelSVG';
 import {flatPresentation,type FlatSide} from './flatPresentation';
 import {hasCompleteModelSurface} from './modelRenderMode';
@@ -19,6 +20,7 @@ export interface LayerBatchResult {
   items:LayerBatchItem[];
 }
 interface BatchOptions {
+  paper?:ModelPaperPrint;
   name:string;side:FlatSide;xray?:boolean;rotation?:number;colors?:ModelColors;shadows?:boolean;antiAlias?:boolean;displayNumbers?:boolean;displayStyle?:ModelDisplayStyle;
   /** Zero based; default starts after current solved candidate, like original AS100. */
   startIndex?:number;count?:number;timeoutMs?:number;
@@ -40,7 +42,7 @@ export function startLayerBatch(input:FlatFoldResult,options:BatchOptions,solve:
   if(options.displayStyle!==undefined&&!['paper','wire'].includes(options.displayStyle))throw new Error('批量显示样式无效。');
   if(options.timeoutMs!==undefined&&options.timeoutMs!==Infinity&&(!Number.isFinite(options.timeoutMs)||options.timeoutMs<=0))throw new Error('批量计算时限必须为正数，或设为不限时。');
   // Snapshot nested presentation options too; changes cannot retarget an active batch.
-  const config={...options,timeoutMs:options.timeoutMs??Infinity,...(options.colors?{colors:structuredClone(options.colors)}:{})},items:LayerBatchItem[]=[];
+  const config={...options,paper:structuredClone(options.paper),colors:structuredClone(options.colors),timeoutMs:options.timeoutMs??Infinity},items:LayerBatchItem[]=[];
   let cancelled=false,active:{cancel():void}|undefined,bytes=0;
   const finish=(status:LayerBatchResult['status'],message:string):LayerBatchResult=>({status,message,startIndex,requested:count,items});
   const promise=(async()=>{
@@ -78,7 +80,7 @@ export function startLayerBatch(input:FlatFoldResult,options:BatchOptions,solve:
           if(reply.analysis.status!=='ready')return finish('error',`第 ${index+1} 解阴影需要已确认的统一层序，已保留此前结果。`);
           shadows=reply.analysis;
         }
-        const svg=foldedModelSVG(result,{name:config.name,side:config.side,xray:config.xray,rotation:config.rotation,colors:config.colors,shadows,antiAlias:config.antiAlias,displayNumbers:config.displayNumbers,displayStyle:config.displayStyle,regions});
+        const svg=foldedModelSVG(result,{paper:config.paper,name:config.name,side:config.side,xray:config.xray,rotation:config.rotation,colors:config.colors,shadows,antiAlias:config.antiAlias,displayNumbers:config.displayNumbers,displayStyle:config.displayStyle,regions});
         bytes+=new TextEncoder().encode(svg).byteLength;
         if(bytes>64_000_000)return finish('size-limit','本批结果图达到 64 MB 内存预算，已保留此前结果；请分批输出。');
         items.push({index,svg});config.onProgress?.({completed:items.length,requested:count,index});

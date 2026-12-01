@@ -1,4 +1,6 @@
-import {useEffect,useId,useMemo,useRef,useState,type CSSProperties,type KeyboardEvent,type MouseEvent} from 'react';
+import DiagramCPChangeOverlay from './DiagramCPChangeOverlay';
+import type {DiagramCPChange} from '../app/diagramCPPresentation';
+import {useContext,useEffect,useId,useMemo,useRef,useState,type CSSProperties,type KeyboardEvent,type MouseEvent} from 'react';
 import {buildDiagramFold} from '../core/geometry';
 import {materialFacePath,materialFaceRings} from '../core/materialRings';
 import {diagramCPFaceLabelPoint as faceLabelPoint,layoutDiagramCPLabels} from './diagramCPLabels';
@@ -9,16 +11,21 @@ import {diagramCPHitAreas} from './diagramCPHitAreas';
 import {resolveLineStroke} from '../app/adaptiveLineStyle';
 import {useAdaptiveLineStyle} from '../app/useAdaptiveLineStyle';
 import {creaseLineSourceSpan} from '../app/creaseLineStyle';
+import {DISPLAY_PIXEL_MM} from '../app/creaseDisplay';
+import {DiagramCanvasStyleContext} from '../app/workspaceCanvasStyle';
 import {COLORS} from '../app/state';
 import {createDiagramCPPresentation,type DiagramCPPresentationContext} from '../app/diagramCPPresentation';
 import {defaultModelView} from '../app/modelViewState';
 import './DiagramCPInteractive.css';
+import {DIAGNOSTIC_HIGHLIGHT_COLOR,type DiagnosticHighlights} from '../app/diagnosticHighlights';
 
 import {JunctionMarks} from './JunctionWarnings';
 import type {JunctionWarning} from '../core/editedJunctions';
 export type DiagramCPHit={kind:'face'|'vertex'|'edge';index:number};
 export interface DiagramCPInteractiveProps {
+  changes?:readonly DiagramCPChange[];
   junctions?:JunctionWarning[];
+  diagnosticHighlights?:DiagnosticHighlights;
   adaptiveLineStyle?:boolean;
   doc:Doc;
   presentation?:DiagramCPPresentationContext;
@@ -42,13 +49,18 @@ export interface DiagramCPInteractiveProps {
   onSelect:(hit:DiagramCPHit,point?:Point)=>void;
 }
 
+function DiagnosticMarks({doc,marks,project=(p:Point)=>p,units=1}:{doc:Doc;marks?:DiagnosticHighlights;project?:(point:Point)=>Point;units?:number}){
+  if(!marks)return null;
+  return <g data-cp-diagnostics="true" pointerEvents="none" stroke={DIAGNOSTIC_HIGHLIGHT_COLOR} fill="none">{doc.segments.filter(s=>marks.segmentIds.has(s.id)).map(s=>{const a=project(s.a),b=project(s.b);return <line key={s.id} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} strokeWidth={units*2.5}/>;})}{marks.points.map((point,i)=>{const p=project(point);return <circle key={i} cx={p[0]} cy={p[1]} r={units*5} strokeWidth={units*1.5}/>;})}</g>;
+}
 const equal=(a:DiagramCPHit|null|undefined,b:DiagramCPHit)=>a?.kind===b.kind&&a.index===b.index;
 const color=(assignment:string)=>COLORS[assignment as keyof typeof COLORS]??COLORS.U;
 const assignmentLabel=(assignment:string)=>assignment==='M'?'峰折（山折）':assignment==='V'?'谷折':assignment==='F'?'已有折痕':assignment==='B'?'纸边':'未定折痕';
 
-export default function DiagramCPInteractive({junctions,adaptiveLineStyle,doc,presentation,graph:supplied,hovered,selected,fixed,highlightedEdges,disabled=false,expanded=false,dragToPan=false,cameraKey,labels,gridSettings,drawingFaceRegions,scopeFaces,scopePicking,onDetach,onHover,onSelect}:DiagramCPInteractiveProps){
+export default function DiagramCPInteractive({changes,diagnosticHighlights,junctions,adaptiveLineStyle,doc,presentation,graph:supplied,hovered,selected,fixed,highlightedEdges,disabled=false,expanded=false,dragToPan=false,cameraKey,labels,gridSettings,drawingFaceRegions,scopeFaces,scopePicking,onDetach,onHover,onSelect}:DiagramCPInteractiveProps){
   const svg=useRef<SVGSVGElement>(null);
   const gridId=useId();
+  const {creaseDisplay:cpDisplay,gridAppearance}=useContext(DiagramCanvasStyleContext);
   const [camera,setCamera]=useState({x:0,y:0,size:256});
   const pan=useRef<{id:number;x:number;y:number;camera:typeof camera;inverse:DOMMatrix}|null>(null);
   const blockClick=useRef(false);
@@ -125,10 +137,13 @@ export default function DiagramCPInteractive({junctions,adaptiveLineStyle,doc,pr
     return <div className="diagram-cp-image diagram-cp-interactive-error">
       <svg aria-label="原始 CP 和错误位置" viewBox={`${box.x-pad} ${box.y-pad} ${box.width+pad*2} ${box.height+pad*2}`}>
         {doc.segments.map(s=><line key={s.id} x1={s.a[0]} y1={s.a[1]} x2={s.b[0]} y2={s.b[1]} stroke={COLORS[s.assignment]} vectorEffect="non-scaling-stroke"/>)}
-        {junctions&&<JunctionMarks issues={junctions}/>}
+        <DiagnosticMarks doc={doc} marks={diagnosticHighlights} units={Math.max(box.width,box.height)/256}/>{junctions&&<JunctionMarks issues={junctions}/>}
       </svg><span>{preview.error}</span></div>;
   }
   const {graph,vertices,faces,sourceSpans,edgeInfo,vertexRadii,edgeWidths,project,unproject}=preview;
+  // Match CreaseCanvas: visual sizes do not depend on local picking clearance.
+  // Convert its millimetre reference to this CP's normalized coordinate space.
+  const markerUnits=Math.min(DISPLAY_PIXEL_MM*preview.scale,units);
   const linkedEdges=new Set(highlightedEdges??[]);
   const grid=gridSettings?.grid?paperGridGeometry(getGridReferenceBounds(doc),gridSettings.divisions,{pattern:'square'}):null;
   const spacing=grid?grid.stepX*preview.scale:0,origin=grid?project(grid.origin):[0,0];
@@ -162,13 +177,15 @@ export default function DiagramCPInteractive({junctions,adaptiveLineStyle,doc,pr
     {scopePaths.map((d,i)=><path key={i} d={d} fillRule="evenodd" fill="#57895e" fillOpacity=".25" pointerEvents="none" data-cp-scope-face={scopeFaces![i]}/>)}
     {drawingFaceRegions?.map((rings,i)=><path key={i} data-cp-drawing-face={i} pointerEvents="none" fillRule="evenodd" fill="#2197b5" fillOpacity=".3"
       d={rings.map(ring=>ring.map((p,v)=>(v?'L':'M')+project(p).join(',')).join(' ')+' Z').join(' ')}/>)} 
-    {grid&&spacing>=units*2&&<g pointerEvents="none" data-cp-grid="true"><defs><pattern id={gridId} x={origin[0]} y={origin[1]} width={spacing} height={spacing} patternUnits="userSpaceOnUse">
-      <path d={`M0 ${spacing}V0H${spacing}`+(gridSettings?.diagonalGrid?`M0 0L${spacing} ${spacing}M0 ${spacing}L${spacing} 0`:'')} fill="none" stroke="#acbaae" strokeWidth={units*.7}/>
+    {grid&&spacing>=units*gridAppearance.minGridPixelSize&&<g pointerEvents="none" data-cp-grid="true"><defs><pattern id={gridId} x={origin[0]} y={origin[1]} width={spacing} height={spacing} patternUnits="userSpaceOnUse">
+      <path d={`M0 ${spacing}V0H${spacing}`} fill="none" stroke={gridAppearance.gridColor} strokeWidth={units*gridAppearance.lineWidth}/>
+      {gridSettings?.diagonalGrid&&<path d={`M0 0L${spacing} ${spacing}M0 ${spacing}L${spacing} 0`} fill="none" stroke={gridAppearance.diagonalColor} strokeWidth={units*gridAppearance.lineWidth}/>}
     </pattern></defs>{faces.map((face,i)=><path key={i} d={face.path} fillRule="evenodd" fill={`url(#${gridId})`}/>)}</g>}
+    {changes&&<DiagramCPChangeOverlay changes={changes} units={units} project={project}/>}
     <g className="diagram-cp-edges">{graph.edges_vertices.map(([a,b],index)=>{
       if(!vertices[a]||!vertices[b])return null;
       const hit:DiagramCPHit={kind:'edge',index},points={x1:vertices[a][0],y1:vertices[a][1],x2:vertices[b][0],y2:vertices[b][1]};
-      const source=sourceSpans[index],stroke=resolveLineStroke(Math.hypot(vertices[b][0]-vertices[a][0],vertices[b][1]-vertices[a][1]),Math.min(1,edgeWidths[index]/3)*(edgeInfo[index]?.emphasis?1.3:1),undefined,{enabled:adaptive,units,pen:'paper',span:source?.span,linecap:'butt'});
+      const source=sourceSpans[index],stroke=resolveLineStroke(Math.hypot(vertices[b][0]-vertices[a][0],vertices[b][1]-vertices[a][1]),cpDisplay.lineWidth,undefined,{enabled:adaptive,units,pen:'pixels',span:source?.span,linecap:'butt'});
       const markPoints=adaptive&&source?.reverse?{x1:points.x2,y1:points.y2,x2:points.x1,y2:points.y1}:points;
       return <g key={index} className={`diagram-cp-edge ${state(hit)}${linkedEdges.has(index)?' is-linked-selected':''}`} style={{'--cp-edge-hit-width':edgeWidths[index],'--cp-edge-width':stroke.width} as CSSProperties} data-cp-edge={index} data-cp-step-emphasis={edgeInfo[index]?.emphasis||undefined} data-cp-linked-selected={linkedEdges.has(index)||undefined} {...interaction(hit)}>
         <title>{`${hitLabel(hit)}${stroke.limited?' · 线段过短，请放大查看完整线型。':''}`}</title>
@@ -176,15 +193,15 @@ export default function DiagramCPInteractive({junctions,adaptiveLineStyle,doc,pr
         {linkedEdges.has(index)&&<line {...points} className="diagram-cp-edge-linked-halo" pointerEvents="none"/>}
         <line {...markPoints} className="diagram-cp-edge-mark" data-adaptive-line-limited={stroke.limited||undefined} stroke={color(graph.edges_assignment[index])} strokeDasharray={stroke.dash} strokeDashoffset={stroke.dashOffset} pathLength={stroke.pathLength} pointerEvents="none"/>
       </g>;
-    })}{doc.segments.filter(s=>s.assignment==='A').map(s=>{const a=project(s.a),b=project(s.b),stroke=resolveLineStroke(Math.hypot(b[0]-a[0],b[1]-a[1]),1,undefined,{enabled:adaptive,units,pen:'paper',linecap:'butt'});return <line key={s.id} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={s.displayColor??COLORS.A} style={{strokeWidth:stroke.width}} pointerEvents="none"/>;})}</g>
-    {vertices.map((p,index)=>{const hit:DiagramCPHit={kind:'vertex',index};return <g key={index} className={`diagram-cp-vertex ${state(hit)}`} style={{'--cp-vertex-stroke':Math.min(1,vertexRadii[index]*.24)} as CSSProperties} data-cp-vertex={index} {...interaction(hit)}>
+    })}{doc.segments.filter(s=>s.assignment==='A').map(s=>{const a=project(s.a),b=project(s.b),stroke=resolveLineStroke(Math.hypot(b[0]-a[0],b[1]-a[1]),cpDisplay.auxLineWidth,undefined,{enabled:adaptive,units,pen:'pixels',linecap:'butt'});return <line key={s.id} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={s.displayColor??COLORS.A} style={{strokeWidth:stroke.width}} pointerEvents="none"/>;})}</g>
+    {vertices.map((p,index)=>{const hit:DiagramCPHit={kind:'vertex',index};return <g key={index} className={`diagram-cp-vertex ${state(hit)}`} style={{'--cp-vertex-stroke':markerUnits} as CSSProperties} data-cp-vertex={index} {...interaction(hit)}>
       <title>{`顶点 V${index+1}${equal(fixed,hit)?' · 固定顶点':''}`}</title>
       <circle className="diagram-cp-vertex-hit" cx={p[0]} cy={p[1]} r={vertexRadii[index]}/>
-      <circle className="diagram-cp-vertex-mark" cx={p[0]} cy={p[1]} r={Math.min(equal(fixed,hit)?2.6:2.15,vertexRadii[index]*.55)} pointerEvents="none"/>
+      <circle className="diagram-cp-vertex-mark" cx={p[0]} cy={p[1]} r={2.15*markerUnits} pointerEvents="none"/>
     </g>;})}
     {visibleLabels.length>0&&<g className="diagram-cp-main-labels" pointerEvents="none" fontSize={12*units} strokeWidth={3*units} textAnchor="middle">{visibleLabels.map(label=>{
       const [x,y]=project(label.point);return <text key={label.text} x={x} y={y} dominantBaseline="central">{label.text}</text>;
     })}</g>}
-    {junctions&&<JunctionMarks issues={junctions} units={units} project={project}/>}
+    <DiagnosticMarks doc={doc} marks={diagnosticHighlights} project={project} units={units}/>{junctions&&<JunctionMarks issues={junctions} units={units} project={project}/>}
   </svg>{expanded&&!dragToPan&&<div className="diagram-cp-zoom" role="group" aria-label="对照 CP 缩放"><span>滚轮缩放 · 中键平移</span><button type="button" aria-label="缩小对照 CP" onClick={()=>zoom(1.25)}>−</button><button type="button" onClick={()=>setCamera({x:0,y:0,size:256})}>适配 CP</button><button type="button" aria-label="放大对照 CP" onClick={()=>zoom(.8)}>＋</button><output>{Math.round(256/camera.size*100)}%</output></div>}</>;
 }

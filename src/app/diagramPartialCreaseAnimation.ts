@@ -34,8 +34,8 @@ export function buildDiagramPartialCreaseAnimation(input:{project:DiagramProject
   if(!supports.length)throw Error('本步没有需要演示的局部短痕。');
   if(supports.length>4)throw Error('局部柔性压痕每步暂支持四组短痕，请拆分更多压痕。');
   const materialCenter:Point=[(Math.min(...source.vertices_coords.map(p=>p[0]))+Math.max(...source.vertices_coords.map(p=>p[0])))/2,(Math.min(...source.vertices_coords.map(p=>p[1]))+Math.max(...source.vertices_coords.map(p=>p[1])))/2];
-  let anchor=step.foldLink?.fixed?.point??materialCenter;
-  if(!step.foldLink?.fixed&&!polygons.some(poly=>contains(anchor,poly,eps))){
+  let anchor=materialCenter;
+  if(!polygons.some(poly=>contains(anchor,poly,eps))){
     const centers=polygons.map(poly=>[poly.reduce((s,p)=>s+p[0],0)/poly.length,poly.reduce((s,p)=>s+p[1],0)/poly.length] as Point).filter(p=>polygons.some(poly=>contains(p,poly,eps))).sort((a,b)=>distance(a,materialCenter)-distance(b,materialCenter));
     if(centers[0])anchor=centers[0];
   }
@@ -70,12 +70,11 @@ export function buildDiagramPartialCreaseAnimation(input:{project:DiagramProject
   }
   const fixed=step.foldLink?.fixed;
   if(fixed){
-    if(moving.some(r=>pointOnSegment(fixed.point,r.segment,eps)))throw Error('固定点落在本步短痕上，请在保持不动的区域内部重新指定。');
     const owner=polygons.findIndex(poly=>contains(fixed.point,poly,eps));
     if(owner<0||distance(applyDiagramFoldMatrix(fixed.matrix,fixed.point),applyDiagramFoldMatrix(matrices[owner],fixed.point))>eps*20)throw Error('固定侧参考姿态已变化，请重新选择固定侧。');
   }
-  // Pin a local triangle, never every vertex of the original source face:
-  // that face itself must be able to bend around an interior crease tip.
+  // The mechanical root depends only on the crease geometry. The user's
+  // reference triangle can follow a completely different part of the cone.
   const root=pose.result.geometry.startingFace??0;
   const pointSegmentDistance=(p:Point,s:Segment)=>{
     const dx=s.b[0]-s.a[0],dy=s.b[1]-s.a[1],t=Math.max(0,Math.min(1,((p[0]-s.a[0])*dx+(p[1]-s.a[1])*dy)/(dx*dx+dy*dy)));
@@ -83,18 +82,25 @@ export function buildDiagramPartialCreaseAnimation(input:{project:DiagramProject
   };
   const candidates=prepared.facesVertices.map((face,f)=>{
     const p:Point=[face.reduce((s,v)=>s+cp[v][0],0)/3,face.reduce((s,v)=>s+cp[v][1],0)/3];
-    return {f,p,hasFixed:!fixed||contains(fixed.point,face.map(v=>cp[v]),eps),root:polygons[root]&&contains(p,polygons[root],eps),score:fixed?-distance(p,fixed.point):central?-distance(p,anchor):Math.min(...moving.map(r=>pointSegmentDistance(p,r.segment)))};
-  }).filter(c=>c.hasFixed&&!moving.some(r=>pointOnSegment(c.p,r.segment,eps)));
-  candidates.sort((a,b)=>(fixed?0:Number(b.root)-Number(a.root))||b.score-a.score||a.f-b.f);
+    return {f,p,root:polygons[root]&&contains(p,polygons[root],eps),score:central?-distance(p,anchor):Math.min(...moving.map(r=>pointSegmentDistance(p,r.segment)))};
+  }).filter(c=>!moving.some(r=>pointOnSegment(c.p,r.segment,eps)));
+  candidates.sort((a,b)=>Number(b.root)-Number(a.root)||b.score-a.score||a.f-b.f);
   if(!candidates.length)throw Error('局部压痕缺少可保持不动的材料区域。');
   const fixedVertices=[...prepared.facesVertices[candidates[0].f]];
-  if(fixed&&fixedVertices.some(v=>distance(applyDiagramFoldMatrix(fixed.matrix,cp[v]),shown[v])>eps*20))throw Error('固定侧参考方向已变化，请重新选择固定侧后播放。');
+  let viewAnchorVertices:[number,number,number]|undefined;
+  if(fixed){
+    const selected=candidates.filter(c=>contains(fixed.point,prepared.facesVertices[c.f].map(v=>cp[v]),eps))
+      .sort((a,b)=>distance(a.p,fixed.point)-distance(b.p,fixed.point)||a.f-b.f)[0];
+    if(!selected)throw Error('局部压痕缺少包含所选位置的参考纸片。');
+    const [a,b,c]=prepared.facesVertices[selected.f];viewAnchorVertices=[a,b,c];
+    if(viewAnchorVertices.some(v=>distance(applyDiagramFoldMatrix(fixed.matrix,cp[v]),shown[v])>eps*20))throw Error('固定侧参考方向已变化，请重新选择固定侧后播放。');
+  }
   const before=project.states.find(state=>state.id===step.beforeId)!.doc;
   const retainedCreases=prepared.edgesVertices.flatMap(([a,b],e)=>prepared.edgesAssignment[e]==='F'&&before.segments.some(s=>s.assignment==='F'&&covers(cp[a],cp[b],s))?[e]:[]);
   const beforeState=project.states.find(state=>state.id===step.beforeId)!;
   const timings=diagramAnimationMaterialTimings(step.annotations??[],diagramAnimationSourceSegments(step.annotations??[],pose,beforeState,step.foldLink),prepared.edgesVertices,cp,ranges,eps);
   const targetCreases=diagramAnimationTargetCreases(prepared.edgesVertices,cp,project.states.find(state=>state.id===step.afterId)!.doc.segments,eps);
-  const animation:SimulationStepAnimation={version:1,sourceSignature:simulationSourceSignature(mesh.fold),initialPositions,ranges,targetCreases,fixedVertices,retainedCreases,flexRequest:{version:1,bendingStiffness:mesh.bendingStiffness},...(timings?{timings}:{})};
+  const animation:SimulationStepAnimation={version:1,sourceSignature:simulationSourceSignature(mesh.fold),initialPositions,ranges,targetCreases,fixedVertices,...(viewAnchorVertices?{viewAnchorVertices}:{}),retainedCreases,flexRequest:{version:1,bendingStiffness:mesh.bendingStiffness},...(timings?{timings}:{})};
   validateSimulationStepAnimationStructure(animation,prepared,animation.sourceSignature);
   const vertices=source.vertices_coords.map(mapPoint),graph:FoldGraph={...structuredClone(source),vertices_coords:vertices};
   delete graph.faces_matrix;delete graph.faces_matrix2;delete graph.faces_normal;

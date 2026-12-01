@@ -11,7 +11,7 @@
 .document-window-actions>.primary{padding-inline:13px}
 .document-window-actions>.document-options-button{min-width:29px;width:29px;min-height:29px;padding:6px;border-radius:4px}
 .document-window-actions svg{width:17px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2}
-.document-window-header>.desktop-window-controls{height:46px;flex-shrink:0;margin-left:2px}
+.document-window-header>.desktop-window-controls{height:46px;flex-shrink:0;margin-left:clamp(8px,1.25vw,20px)}
 .document-window-stage{position:relative;display:flex;flex:1;min-height:0;min-width:0;overflow:hidden;background:var(--line)}
 .document-window-pane{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden;position:relative;background:var(--paper)}
 .document-pane-heading{
@@ -59,7 +59,6 @@
 .document-window-status{height:22px;min-height:22px;display:flex;align-items:center;gap:12px;padding:2px 10px;border-top:1px solid var(--line);background:var(--surface);font-size:11px;white-space:nowrap;overflow:hidden}
 .document-window-status>span{overflow:hidden;text-overflow:ellipsis}
 .document-window-status .document-window-update{flex-shrink:0;border:0;background:transparent;color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
-.document-window-online{color:var(--accent);flex-shrink:0}
 .document-window-status-spacer{flex:1}
 .document-window-error{color:var(--danger);max-width:60%;overflow:hidden;text-overflow:ellipsis}
 .document-window-empty{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted)}
@@ -71,6 +70,6 @@
 .document-window-fallback-menu>hr{width:100%;border:0;border-top:1px solid var(--line);margin:4px 0}
 @keyframes document-window-spin{to{transform:rotate(360deg)}}
 @media(max-width:1100px){.document-window-header{padding-left:8px;gap:6px}.document-window-brand>span{display:none}.document-window-actions{gap:3px}.document-window-menus>button{padding-inline:7px}.document-window-actions>button{padding-inline:7px}.document-window-drag-space{min-width:4px}}
-@media(max-width:760px){.document-window-actions>button:first-child{display:none}.document-window-brand{display:none}.document-window-tab{max-width:162px}.document-window-status{gap:6px}.document-window-menus>button{padding-inline:6px}.document-window-header{gap:4px}}
+@media(max-width:760px){.document-window-actions[data-has-document=true]>button:first-child{display:none}.document-window-brand{display:none}.document-window-tab{max-width:162px}.document-window-status{gap:6px}.document-window-menus>button{padding-inline:6px}.document-window-header{gap:4px}}
 @media(hover:none){.document-window-tab .document-tab-close{opacity:1}}
 @media(prefers-reduced-motion:reduce){.document-tab-mark[data-busy=true]{animation:none}.document-pane-tabs{scroll-behavior:auto}.document-window-tab,.document-tab-close{transition:none}}

@@ -54,6 +54,18 @@ test('complete-work save acknowledges only the captured immutable content and ne
   assert.equal(tracker.acknowledge(tracker.capture()),true);assert.equal(tracker.dirty(),false);
   tracker.observe(next);assert.equal(tracker.dirty(),true);
 });
+test('checking the CP return snapshot does not acknowledge unsaved complete-work content',()=>{
+  const tracker=createArtworkSaveTracker({});
+  tracker.observe({});
+  const sent=tracker.capture();
+  assert.equal(tracker.isCurrent(sent),true);
+  assert.equal(tracker.dirty(),true);
+  tracker.simulationChanged();
+  assert.equal(tracker.isCurrent(sent),false);
+  const second=tracker.capture();tracker.observe({});
+  assert.equal(tracker.isCurrent(second),false);
+  assert.equal(tracker.dirty(),true);
+});
 test('real simulation changes after a captured save remain dirty without walking any geometry',()=>{
   const tracker=createArtworkSaveTracker({get segments(){throw Error('geometry must not be visited');}});
   const snapshot=tracker.capture();tracker.simulationChanged();assert.equal(tracker.acknowledge(snapshot),false);assert.equal(tracker.dirty(),true);

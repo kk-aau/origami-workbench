@@ -1,4 +1,6 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import DiagramCPChangeOverlay from './DiagramCPChangeOverlay';
+import type {DiagramCPChange} from '../app/diagramCPPresentation';
+import {useContext,useEffect,useMemo,useRef,useState} from 'react';
 import type {JunctionWarning} from '../core/editedJunctions';
 import {BoundsIndex,type Bounds2} from '../core/boundsIndex';
 import {pointBounds} from '../core/pointBounds';
@@ -9,16 +11,18 @@ import type {Assignment,Doc,Point} from '../core/types';
 import type {DiagramCPHit} from './DiagramCPInteractive';
 import {prepareEditorCommit,type EditorMaterialIntent} from '../app/editorCommit';
 import {selectionAfterCommit} from '../app/selectionPersistence';
+import {copyWorkbenchSelection,isMaterialClipboard,clipboardDescription} from '../app/materialClipboard';
+import {pasteDrawingObjects} from '../app/selectionClipboard';
+import {writeWorkbenchClipboard,readWorkbenchClipboard} from '../app/workbenchClipboard';
 import {defaultDisplayLayers} from '../app/displayLayers';
 import {editableCanvasSelection,deleteCanvasSelection} from '../app/canvasSelection';
 import {emptyMeasurements} from '../app/measurements';
-import {readGridAppearance} from '../app/gridAppearance';
+import {DiagramCanvasStyleContext} from '../app/workspaceCanvasStyle';
 import {applySelectedFoldSwap} from '../app/regionalSwap';
 import {setSelectedFoldAngle,summarizeFoldAngles} from '../app/foldAngles';
 import {buildDiagramCPLabelGeometry,layoutDiagramCPLabels,type DiagramCPLabelGeometry,type DiagramCPLabelViewport} from './diagramCPLabels';
 import CreaseCanvas,{type Tool} from './CreaseCanvas';
 import FoldAnglePanel from './FoldAnglePanel';
-import {defaultCreaseDisplay} from '../app/creaseDisplay';
 import DiagramCPLegend from './DiagramCPLegend';
 import {createDiagramCPPresentation,type DiagramCPPresentationContext} from '../app/diagramCPPresentation';
 import './DiagramCPWorkspace.css';
@@ -30,7 +34,8 @@ function CPLinkedHover({hit,doc,onHover}:{hit:DiagramCPHit|null;doc:Doc;onHover?
 }
 
 interface Props {
-  detached?:{assignment:Assignment; mode:'line'|'assign';layerSlot:HTMLElement|null;labels:{faces:boolean;edges:boolean};highlight:{edges:boolean;faces:boolean};onHover?:(hit:DiagramCPHit|null)=>void};
+  changes?:readonly DiagramCPChange[];
+  detached?:{assignment:Assignment; mode:'select'|'line'|'assign';revisionKey:string;layerSlot:HTMLElement|null;labels:{faces:boolean;edges:boolean};highlight:{edges:boolean;faces:boolean};onHover?:(hit:DiagramCPHit|null)=>void};
   junctions?:JunctionWarning[];
   adaptiveLineStyle?:boolean;
   doc:Doc;
@@ -61,7 +66,7 @@ function CPNames({geometry,viewport,show,selected}:{geometry:DiagramCPLabelGeome
 
 /** The CP is edited in the project transaction history, so exchanging views
  * never leaves an unapplied draft behind. Read-only CPs retain pan and zoom. */
-export default function DiagramCPWorkspace({junctions,detached,adaptiveLineStyle,doc,presentation,gridSettings,onGridSettings,cpLabel,editable,reason,disabled,onCommit,onReturn,onMessage,recovery,showCursorHint=true,onCursorHintChange,showToolGuide=true,onToolGuideChange}:Props){
+export default function DiagramCPWorkspace({changes,junctions,detached,adaptiveLineStyle,doc,presentation,gridSettings,onGridSettings,cpLabel,editable,reason,disabled,onCommit,onReturn,onMessage,recovery,showCursorHint=true,onCursorHintChange,showToolGuide=true,onToolGuideChange}:Props){
   const surface=useRef<HTMLElement>(null);
   const [selected,setSelected]=useState<Set<string>>(new Set()),[tool,setTool]=useState<Tool>(detached?'line':'select'),[localPreset,setPreset]=useState<Assignment>('V');
   const preset=detached?.assignment??localPreset;
@@ -73,7 +78,7 @@ export default function DiagramCPWorkspace({junctions,detached,adaptiveLineStyle
   const [selectedCircles,setSelectedCircles]=useState<Set<string>>(new Set());
   const [fit,setFit]=useState(0),[displayLayers,setDisplayLayers]=useState(defaultDisplayLayers);
   const [measurements,setMeasurements]=useState(emptyMeasurements);
-  const [gridAppearance]=useState(readGridAppearance);
+  const {gridAppearance,creaseDisplay}=useContext(DiagramCanvasStyleContext);
   const [localNames,setShowNames]=useState({faces:false,edges:false});
   const showNames=detached?.labels??localNames;
   const namesEnabled=showNames.faces||showNames.edges;
@@ -101,12 +106,46 @@ export default function DiagramCPWorkspace({junctions,detached,adaptiveLineStyle
     }catch{return null;}
   },[doc,names.geometry,detached?.highlight.faces,detached?.highlight.edges]);
   const readOnly=!editable||disabled;
-  const assignMode=detached?.mode==='assign';
+  const canvasTool:Tool=disabled?'pan':detached?(detached.mode==='select'?'select':readOnly?'pan':detached.mode==='assign'?'makevalley':'line'):readOnly&&tool!=='select'?'pan':tool;
+  const pasteTarget=detached?.revisionKey??doc;
+  const currentTarget=useRef({pasteTarget,readOnly});
+  currentTarget.current={pasteTarget,readOnly};
+  const pasting=useRef(false);
   useEffect(()=>{if(readOnly||!canSwapGeneratedLines(tool))setDrawingSwap(false);},[readOnly,tool]);
-  useEffect(()=>{surface.current?.focus({preventScroll:true});},[]);
+  useEffect(()=>{surface.current?.focus({preventScroll:true});},[detached?.mode]);
   useEffect(()=>{setSelected(previous=>new Set([...previous].filter(id=>doc.segments.some(segment=>segment.id===id))));},[doc.segments]);
   useEffect(()=>{setSelectedCircles(previous=>new Set([...previous].filter(id=>doc.objects?.some(object=>object.kind==='circle'&&object.id===id))));},[doc.objects]);
-  useEffect(()=>{if(readOnly){setSelected(new Set());setSelectedCircles(new Set());}},[readOnly]);
+  async function copySelection(){
+    if(disabled)return;
+    try{
+      const visible=editableCanvasSelection(doc,displayLayers,false,{segments:selected,circles:selectedCircles});
+      const clip=copyWorkbenchSelection(doc,visible.segments,visible.circles);
+      await writeWorkbenchClipboard(clip);
+      if(surface.current)onMessage(`已复制${clipboardDescription(clip)}。`);
+    }catch(error){if(surface.current)onMessage(error instanceof Error?error.message:String(error));}
+  }
+  async function pasteSelection(){
+    if(readOnly||pasting.current)return;
+    pasting.current=true;
+    try{
+      const clip=await readWorkbenchClipboard();
+      if(!surface.current)return;
+      if(currentTarget.current.pasteTarget!==pasteTarget||currentTarget.current.readOnly){onMessage('目标 CP 已变化，请重新粘贴。');return;}
+      if(!clip){onMessage('工作台剪贴板为空。');return;}
+      if(isMaterialClipboard(clip)){onMessage('请在折痕编辑中打开目标 CP，再粘贴完整材料部件。');return;}
+      const next=pasteDrawingObjects(doc,clip);
+      const added=new Set(next.segments.slice(doc.segments.length).map(s=>s.id));
+      if(change(next,added)){
+        setSelectedCircles(new Set(next.objects?.slice(doc.objects?.length??0).map(o=>o.id)));
+        onMessage(`已原位粘贴${clipboardDescription(clip)}，可撤销。`);
+      }
+    }catch(error){if(surface.current)onMessage(error instanceof Error?error.message:String(error));}
+    finally{pasting.current=false;}
+  }
+  const clipboardButtons=<>
+    <button type="button" disabled={disabled||!selected.size&&!selectedCircles.size} title="复制所选线段和辅助圆（Ctrl+C）" onClick={()=>void copySelection()}>复制选区</button>
+    <button type="button" disabled={readOnly} title="按展开图坐标粘贴到当前 CP（Ctrl+V）" onClick={()=>void pasteSelection()}>原位粘贴</button>
+  </>;
   function change(next:Doc,completedSelection?:Set<string>,intent?:EditorMaterialIntent){
     if(readOnly)return false;
     try{
@@ -158,19 +197,25 @@ export default function DiagramCPWorkspace({junctions,detached,adaptiveLineStyle
         if(face!==undefined){hit={kind:'face',index:face};ink=<path data-cp-edit-hover-face={face} d={materialFacePath(graph,face)} fill="#218bc1" fillOpacity=".16" fillRule="evenodd"/>;}
       }
     }
-    return <>{detached&&<CPLinkedHover hit={hit} doc={doc} onHover={detached.onHover}/>} {ink} {displayLayers.main&&names.geometry&&<CPNames geometry={names.geometry} viewport={viewport} show={showNames} selected={selected}/>}</>;
+    return <>{changes&&<DiagramCPChangeOverlay changes={changes} units={viewport.units}/>} {detached&&<CPLinkedHover hit={hit} doc={doc} onHover={detached.onHover}/>} {ink} {displayLayers.main&&names.geometry&&<CPNames geometry={names.geometry} viewport={viewport} show={showNames} selected={selected}/>}</>;
   }
   return <section ref={surface} tabIndex={-1} className="diagram-cp-workspace" aria-label={`主画布 ${cpLabel}`} data-cp-editable={!readOnly} onKeyDown={event=>{
     if(event.defaultPrevented||event.nativeEvent.isComposing||event.keyCode===229)return;
     if((event.target as Element).closest('input,textarea,select,[contenteditable]'))return;
-    if(readOnly)return;
+    if(disabled)return;
+    const key=event.key.toLowerCase();
+    if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&(key==='c'||key==='v')){
+      event.preventDefault();event.stopPropagation();
+      if(key==='c')void copySelection();else void pasteSelection();
+      return;
+    }
     if((event.ctrlKey||event.metaKey)&&!event.altKey&&event.key.toLowerCase()==='a'){
       event.preventDefault();event.stopPropagation();
       const next=event.shiftKey?{segments:new Set<string>(),circles:new Set<string>()}:editableCanvasSelection(doc,displayLayers,false);
       setSelected(next.segments);setSelectedCircles(next.circles);
     }else if(event.key==='Escape'){
       event.preventDefault();event.stopPropagation();setSelected(new Set());setSelectedCircles(new Set());
-    }else if(event.key==='Delete'||event.key==='Backspace'){
+    }else if(!readOnly&&(event.key==='Delete'||event.key==='Backspace')){
       event.preventDefault();event.stopPropagation();
       const next=deleteCanvasSelection(doc,editableCanvasSelection(doc,displayLayers,false,{segments:selected,circles:selectedCircles}));
       if(next!==doc&&change(next,new Set()))setSelectedCircles(new Set());
@@ -179,7 +224,8 @@ export default function DiagramCPWorkspace({junctions,detached,adaptiveLineStyle
     {!detached&&<><header><div><strong>{cpLabel}</strong><span>{editable?'编辑工作区':'只读工作区'}</span></div><button type="button" onClick={onReturn}>返回折图</button></header>
     <div className="diagram-cp-workspace-notice" role="status"><p>{reason||'修改即时应用到共享 CP，可用顶部撤销、重做；原折图在右侧预览。'}</p>{recovery&&<button type="button" disabled={disabled} onClick={recovery.onClick}>{recovery.label}</button>}</div>
     <div className="diagram-cp-edit-toolbar" role="group" aria-label="CP 编辑工具">
-      {([['select','选择'],['line','画折痕'],['erase','擦除'],['moveselection','移动'],['pan','平移']] as [Tool,string][]).map(([value,label])=><button type="button" key={value} disabled={disabled||!editable&&value!=='pan'} aria-pressed={tool===value} onClick={()=>setTool(value)}>{label}</button>)}
+      {([['select','选择'],['line','画折痕'],['erase','擦除'],['moveselection','移动'],['pan','平移']] as [Tool,string][]).map(([value,label])=><button type="button" key={value} disabled={disabled||!editable&&value!=='pan'&&value!=='select'} aria-pressed={tool===value} onClick={()=>setTool(value)}>{label}</button>)}
+      {clipboardButtons}
       <button type="button" disabled={readOnly} aria-pressed={tool==='regionalswap'||drawingSwap} onClick={convertFolds} title="绘线时切换生成结果的山谷类型；选择时互换所选山谷，无选区时点击或拖框转换">谷峰转换</button>
       <select aria-label="CP 新折痕类型" disabled={readOnly} value={preset} onChange={event=>setPreset(event.target.value as Assignment)}><option value="V">谷折</option><option value="M">峰折</option><option value="F">已有折痕</option><option value="B">边界线</option><option value="A">辅助线</option></select>
       <label><input type="checkbox" checked={gridSettings.grid} disabled={disabled} onChange={event=>onGridSettings({grid:event.target.checked})}/>网格</label><label><input type="checkbox" checked={gridSettings.snap} disabled={readOnly} onChange={event=>onGridSettings({snap:event.target.checked})}/>吸附</label><button type="button" onClick={()=>setFit(value=>value+1)}>适应</button>
@@ -187,6 +233,7 @@ export default function DiagramCPWorkspace({junctions,detached,adaptiveLineStyle
     </div>
     {names.error&&<p className="diagram-cp-name-warning" role="status">{names.error}</p>}
     <DiagramCPLegend detail={selectedDetails}/></>}
-    <div className="diagram-cp-edit-canvas"><CreaseCanvas junctions={junctions} onQuickSelect={detached?onReturn:()=>setTool('select')} gridPattern={detached?'square':undefined} layerControlHost={detached?.layerSlot} adaptiveLineStyle={adaptiveLineStyle} display={{...defaultCreaseDisplay(),showCursorHint,showToolGuide}} onToolGuideChange={onToolGuideChange} onCursorHintChange={onCursorHintChange} solidCreases segmentPresentation={presented.segments} svgOverlay={renderNames} doc={doc} selected={selected} onSelect={setSelected} selectedCircles={selectedCircles} onSelectCircles={setSelectedCircles} onChange={change} tool={readOnly?'pan':detached&&assignMode?'makevalley':tool} directAssignmentOverride={detached&&assignMode?preset as 'M'|'V'|'B'|'F'|'A':undefined} preset={preset} drawingAngle={drawingAngle} drawingSwap={drawingSwap} onDrawingSwapChange={setDrawingSwap} grid={gridSettings.grid} diagonalGrid={gridSettings.diagonalGrid} divisions={gridSettings.divisions} gridAppearance={gridAppearance} snap={gridSettings.snap} lockBoundary={false} displayLayers={displayLayers} onDisplayLayersChange={setDisplayLayers} measurements={measurements} lengthDetails={{}} onMeasurement={(register,value)=>setMeasurements(old=>({...old,[register]:value}))} onPoint={()=>{}} onMessage={onMessage} fitToken={fit} readOnly={readOnly} workspaceLabel={detached?undefined:`折序 · ${cpLabel}${editable?'':' · 只读'}`}/>{!detached&&<FoldAnglePanel unknownLabel="自适应" value={angleSelection.value} selectionKey={selected} selectedCount={angleSelection.editableCount} ignoredCount={angleSelection.ignoredCount} disabled={readOnly} disabledReason={readOnly?'当前 CP 不可编辑。':undefined} onApply={applySelectedAngle}/>}</div>
+    {detached&&<div className="diagram-cp-edit-toolbar" role="group" aria-label="CP 剪贴板">{clipboardButtons}</div>}
+    <div className="diagram-cp-edit-canvas"><CreaseCanvas junctions={junctions} onQuickSelect={detached?onReturn:()=>setTool('select')} gridPattern={detached?'square':undefined} layerControlHost={detached?.layerSlot} adaptiveLineStyle={adaptiveLineStyle} display={{...creaseDisplay,showCursorHint,showToolGuide}} onToolGuideChange={onToolGuideChange} onCursorHintChange={onCursorHintChange} solidCreases segmentPresentation={presented.segments} svgOverlay={renderNames} doc={doc} selected={selected} onSelect={setSelected} selectedCircles={selectedCircles} onSelectCircles={setSelectedCircles} onChange={change} tool={canvasTool} directAssignmentOverride={detached?.mode==='assign'?preset as 'M'|'V'|'B'|'F'|'A':undefined} preset={preset} drawingAngle={drawingAngle} drawingSwap={drawingSwap} onDrawingSwapChange={setDrawingSwap} grid={gridSettings.grid} diagonalGrid={gridSettings.diagonalGrid} divisions={gridSettings.divisions} gridAppearance={gridAppearance} snap={gridSettings.snap} lockBoundary={false} displayLayers={displayLayers} onDisplayLayersChange={setDisplayLayers} measurements={measurements} lengthDetails={{}} onMeasurement={(register,value)=>setMeasurements(old=>({...old,[register]:value}))} onPoint={()=>{}} onMessage={onMessage} fitToken={fit} readOnly={readOnly&&canvasTool!=='select'} workspaceLabel={detached?undefined:`折序 · ${cpLabel}${editable?'':' · 只读'}`}/>{!detached&&<FoldAnglePanel unknownLabel="自适应" value={angleSelection.value} selectionKey={selected} selectedCount={angleSelection.editableCount} ignoredCount={angleSelection.ignoredCount} disabled={readOnly} disabledReason={readOnly?'当前 CP 不可编辑。':undefined} onApply={applySelectedAngle}/>}</div>
   </section>;
 }

@@ -1,13 +1,27 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {blankDoc} from '../../src/app/state';
-import {createDiagramProject,updateDiagramImages,adoptDiagramPose,updateDiagramPoseView,exportDiagramProject,importDiagramProject} from '../../src/app/diagramProject';
-import {insertDiagramImage} from '../../src/app/diagramImageInsert';
+import {createDiagramProject,updateDiagramImages,adoptDiagramPose,updateDiagramPoseView,exportDiagramProject,importDiagramProject,upsertDiagramProcessFigure} from '../../src/app/diagramProject';
+import {createImageProcessFigure,insertDiagramImage} from '../../src/app/diagramImageInsert';
 import {computeFlatFold} from '../../src/core/flatFold';
 import {defaultModelView} from '../../src/app/modelViewState';
 import {initializeDiagramPaperStates} from '../../src/app/diagramPaperState';
 
 const input={name:'成品图',dataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',pixelWidth:1,pixelHeight:1,source:'file' as const};
+test('separate progress captures round-trip as editable process figures on the same step',()=>{
+  const initial=createDiagramProject(blankDoc('多点过程图',200,200)),id=initial.activeStepId;
+  let project=initial;
+  for(const name of ['50%','80%']){
+    const figure=createImageProcessFigure(project,id,{...input,source:'simulation',name});
+    project=upsertDiagramProcessFigure(project,id,figure);
+  }
+  const restored=importDiagramProject(exportDiagramProject(project)),figures=restored.steps[0].processFigures!;
+  assert.deepEqual(figures.map(f=>f.steps[0].title),['50%','80%']);
+  assert.notEqual(figures[0].activeStepId,figures[1].activeStepId);
+  assert.notEqual(figures[0].steps[0].images![0].id,figures[1].steps[0].images![0].id);
+  assert.deepEqual(restored.states,initial.states);
+  assert.equal(initial.steps[0].processFigures,undefined);
+});
 test('image placement fits paper, becomes primary artwork, preserves CPs and source project',()=>{
   const project=createDiagramProject(blankDoc('图片',200,100)),snapshot=structuredClone(project);
   const result=insertDiagramImage(project,project.activeStepId,input,'photo');

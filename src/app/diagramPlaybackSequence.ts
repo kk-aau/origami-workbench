@@ -30,9 +30,9 @@ export class DiagramPlaybackSequence {
       const i=this.next,leg=this.firstLeg[i],step=this.source.steps[i],before=this.source.states[i],after=this.source.states[i+1];
       let count=1;
       try{
-        const pattern=before?.id===step.beforeId&&after?.id===step.afterId?findAutomaticSinkPattern(before.doc,after.doc):undefined;
+        const pattern=!step.insideReverseSpine&&before?.id===step.beforeId&&after?.id===step.afterId?findAutomaticSinkPattern(before.doc,after.doc):undefined;
         if(pattern&&!diagramSinkGuide(this.source,step.id)){
-          progress(i,'正在计算沉折撑开姿态…');
+          progress(i,'正在计算开放沉折撑开姿态…');
           const {project:legs,opening,closing}=selectAutomaticSinkGuide(this.source,i,pattern,message=>progress(i,message));
           this.working.steps.splice(leg,1,legs.steps[0],legs.steps[1]);
           this.working.states.splice(leg+1,0,legs.states[1]);
@@ -41,14 +41,14 @@ export class DiagramPlaybackSequence {
           if(i===start)this.session.startWithPreparedSink(start,opening,closing);
           count=2;
         }
-      }catch(error){throw Object.assign(new Error(error instanceof Error?error.message:'无法生成沉折中间态。'),{stepIndex:i});}
+      }catch(error){throw Object.assign(new Error(error instanceof Error?error.message:'无法生成开放沉折中间态。'),{stepIndex:i});}
       this.sourceOfLeg[leg]=i;if(count===2)this.sourceOfLeg[leg+1]=i;
       this.firstLeg[++this.next]=leg+count;
     }
     const first=this.firstLeg[index],dual=this.firstLeg[index+1]-first===2,phase=dual?sinkPhaseAt(position):undefined;
     try{
       const entry=this.session.prepare(first+(phase??0),start,(v,t)=>progress(this.sourceOfLeg[v],t));
-      const beforeLabel=phase===1?'沉折中间态':`CP${index}`,afterLabel=phase===0?'沉折中间态':`CP${index+1}`;
+      const beforeLabel=phase===1?'开放沉折中间态':`CP${index}`,afterLabel=phase===0?'开放沉折中间态':`CP${index+1}`;
       return {...entry,index,automaticSinkPhase:phase,clip:{...entry.clip,beforeLabel,afterLabel}};
     }catch(error){
       const v=(error as {stepIndex?:number}).stepIndex;

@@ -1,6 +1,7 @@
 import {svgLineStroke} from '../app/adaptiveLineStyle';
 import {useAdaptiveLineStyle} from '../app/useAdaptiveLineStyle';
-import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {GeometryGridStyleContext} from '../app/workspaceCanvasStyle';
+import {useContext,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {tessGeometryError,type TessGraph,type XY} from '../app/tessellation';
 import {simpleTile} from '../app/tileAssembly';
 import {fitGeometryView,geometryDisplay,geometryFrame,geometryInsertIndex,geometryNumber,geometrySource,geometryTicks,geometryTickStep,snapGeometryPoint,zoomGeometryView,type GeometryView} from '../app/geometryEditor';
@@ -18,7 +19,7 @@ type Snapshot={points:XY[];selected:number};
 type Drag={pointer:number;kind:'point'|'pan';index:number;start:XY;original:XY;view:GeometryView;inverse:DOMMatrix;snapshot:Snapshot;changed:boolean};
 
 export default function TessellationEditor({title,initial,edges=[],mother,seed=false,min=seed?0:-100,max=seed?1:100,faces=[],strictConvex=false,allowConcave=false,pointDomain,seedBoundary,minPoints=4,maxPoints=36,validateGeometry,onApply,onClose,xLabel='点 X',yLabel='点 Y',invertY=false,editablePoints=false,orderedPath,onPreview,extraControls,onReset,applyLabel='保存几何修改',pointsCommand,previewGraph,solvedPoints,backgroundFaces=[],previewSummary,className,minimumLabelPixels}:Props){
- const [adaptive]=useAdaptiveLineStyle();
+ const [adaptive]=useAdaptiveLineStyle(),gridStyle=useContext(GeometryGridStyleContext);
  const [points,setPoints]=useState<XY[]>(()=>structuredClone(initial)),[selected,setSelected]=useState(0),[error,setError]=useState('');
  const [grid,setGrid]=useState(true),[snap,setSnap]=useState(false),[panMode,setPanMode]=useState(false),[aspect,setAspect]=useState(1.5),[gridStep,setGridStep]=useState<number|null>(null),[plotHeight,setPlotHeight]=useState(400);
  const [past,setPast]=useState<Snapshot[]>([]),[future,setFuture]=useState<Snapshot[]>([]);
@@ -85,7 +86,7 @@ export default function TessellationEditor({title,initial,edges=[],mother,seed=f
    e.preventDefault();e.currentTarget.focus({preventScroll:true});e.currentTarget.setPointerCapture(e.pointerId);
   }} onPointerMove={e=>{const d=drag.current;if(!d||d.pointer!==e.pointerId)return;if(d.kind==='pan'){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(d.inverse);setView({...d.view,center:[d.view.center[0]+d.start[0]-p.x,d.view.center[1]+d.start[1]-p.y]});return;}let next=pickPoint(e.clientX,e.clientY,d.index);if(e.shiftKey){const delta=[next[0]-d.original[0],next[1]-d.original[1]];next=Math.abs(delta[0])>Math.abs(delta[1])?[next[0],d.original[1]]:[d.original[0],next[1]];}const previous=current.current.points[d.index];if(previous[0]===next[0]&&previous[1]===next[1])return;if(!d.changed){checkpoint(d.snapshot);d.changed=true;}move(d.index,next,false);}} onPointerUp={e=>{if(drag.current?.pointer===e.pointerId)drag.current=null;}} onPointerCancel={e=>{if(drag.current?.pointer===e.pointerId)drag.current=null;}} onLostPointerCapture={e=>{if(drag.current?.pointer===e.pointerId)drag.current=null;}} onContextMenu={e=>{e.preventDefault();const v=(e.target as SVGElement).dataset.point;if(v!==undefined)removePoint(Number(v));}}>
    <rect x={left} y={top} width={width} height={view.span} fill="var(--paper,#fff)"/>
-   {grid&&<g className="geometry-grid" stroke="var(--line,#d9e1db)">{xTicks.map(x=>{const p=display([x,0]);return <line key={'x'+x} x1={p[0]} y1={top} x2={p[0]} y2={bottom} vectorEffect="non-scaling-stroke" strokeWidth={.6}/>;})}{yTicks.map(y=>{const p=display([0,y]);return <line key={'y'+y} x1={left} y1={p[1]} x2={right} y2={p[1]} vectorEffect="non-scaling-stroke" strokeWidth={.6}/>;})}</g>}
+   {grid&&<g className="geometry-grid" stroke={gridStyle.color} strokeWidth={gridStyle.width}>{xTicks.map(x=>{const p=display([x,0]);return <line key={'x'+x} x1={p[0]} y1={top} x2={p[0]} y2={bottom} vectorEffect="non-scaling-stroke"/>;})}{yTicks.map(y=>{const p=display([0,y]);return <line key={'y'+y} x1={left} y1={p[1]} x2={right} y2={p[1]} vectorEffect="non-scaling-stroke"/>;})}</g>}
    {backgroundFaces.map((face,i)=><polygon key={'bg'+i} data-face-state={face.status} points={face.points.map(p=>display(p).join(',')).join(' ')} fill={face.fill} stroke="none"/>)}
    {square&&<polygon points={([[0,0],[1,0],[1,1],[0,1]] as XY[]).map(p=>display(p).join(',')).join(' ')} fill="none" stroke="#202124" strokeWidth={1.4} vectorEffect="non-scaling-stroke"/>}
    {seedBoundary&&<polygon points={seedBoundary.map(p=>display(p).join(',')).join(' ')} fill="none" stroke="#202124" strokeWidth={1.4} vectorEffect="non-scaling-stroke"/>}

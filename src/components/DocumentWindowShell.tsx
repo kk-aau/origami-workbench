@@ -2,6 +2,7 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState,type DragEvent,typ
 import type {DesktopDocumentBounds,DesktopDocumentCommand,DesktopDocumentMenuItem,DesktopDocumentSnapshot} from '../desktop';
 import {activateLayoutDocument,createDocumentWindowLayout,documentGroups,moveLayoutDocument,reconcileDocumentWindowLayout,type DocumentGroup,type DocumentWindowLayout} from '../app/documentWindowLayout';
 import {readTheme,THEME_KEY} from '../app/theme';
+import {workspaceStyleKey} from '../app/workspaceStyle';
 import {preferenceStorage} from '../app/preferenceStorage';
 import WindowControls,{handleDesktopTitlebarMouseDown} from './WindowControls';
 import {ChromeIcon} from './HeaderMenu';
@@ -40,7 +41,6 @@ export default function DocumentWindowShell(){
   return()=>{window.removeEventListener('dragend',clearDragHints);window.removeEventListener('drop',clearDragHints);window.removeEventListener('pointerdown',clearDragHints);window.removeEventListener('keydown',escape);};
  },[clearDragHints]);
  snapshotRef.current=snapshot;layoutRef.current=layout;
- useLayoutEffect(()=>{document.documentElement.dataset.theme=readTheme();const update=()=>{void preferenceStorage.getItemAsync(THEME_KEY).then(()=>{if(!disposed.current)document.documentElement.dataset.theme=readTheme();}).catch(()=>{});};window.addEventListener('focus',update);return()=>window.removeEventListener('focus',update);},[]);
  const ingest=useCallback((value:DesktopDocumentSnapshot)=>{
   if(disposed.current)return;
   const prior=snapshotRef.current;if(prior&&value.windowId===prior.windowId&&value.revision<prior.revision)return;
@@ -60,6 +60,17 @@ export default function DocumentWindowShell(){
  const ownViews=snapshot?.documents.filter(item=>item.windowId===snapshot.windowId)??[];
  const home=ownViews.find(item=>item.home),ownDocuments=ownViews.filter(item=>!item.home),documents=new Map((snapshot?.documents??[]).map(item=>[item.id,item]));
  const active=documents.get(layout.activeId??'');
+ const workspace=active?.workspace??home?.workspace??'edit';
+ useLayoutEffect(()=>{
+  let present=true;
+  const key=workspaceStyleKey(THEME_KEY,workspace);
+  const apply=()=>{if(present)document.documentElement.dataset.theme=readTheme(undefined,workspace);};
+  const refreshTheme=()=>{void preferenceStorage.getItemAsync(key).then(apply).catch(()=>{});};
+  const storage=(event:StorageEvent)=>{if(event.key===key)refreshTheme();};
+  apply();refreshTheme();
+  window.addEventListener('focus',refreshTheme);window.addEventListener('storage',storage);
+  return ()=>{present=false;window.removeEventListener('focus',refreshTheme);window.removeEventListener('storage',storage);};
+ },[workspace]);
  const checkUpdate=useCallback(async(manual:boolean)=>{
   if(!service)return;
   if(manual)setUpdateMessage('正在检查更新…');
@@ -137,7 +148,7 @@ export default function DocumentWindowShell(){
  }
  function menuItems(kind:MenuKind):DesktopDocumentMenuItem[]{
   const enabled=!!active?.ready,editable=enabled&&!active?.busy&&!active?.saving;
-  if(kind==='file')return[{id:'new',label:'新建作品\tCtrl+N'},{id:'open',label:'打开作品…\tCtrl+O',enabled:!!service},{id:'save-file',label:'保存作品\tCtrl+S',enabled:editable},{id:'save-file-as',label:'另存为…\tCtrl+Shift+S',enabled:editable},{id:'file-workspace-separator',label:'',separator:true},{id:'workspace-open',label:`打开${workspaceFiles[active?.workspace??'edit']}工程…`,enabled:editable},{id:'export',label:'导出当前工作区…',enabled:editable},{id:'print',label:(active?.workspace==='diagram'?'打印折序…':'打印折痕图…')+'\tCtrl+P',enabled:editable&&active?.workspace!=='design'},{id:'file-separator',label:'',separator:true},{id:'library',label:'打开文档库',enabled:editable},{id:'artwork-overview',label:'作品总览与恢复副本',enabled},{id:'settings',label:'工作区选项…',enabled},{id:'check-update',label:'检查更新…',enabled:!!service},{id:'file-close-separator',label:'',separator:true},{id:'close',label:'关闭当前作品\tCtrl+W',enabled:!!active},{id:'close-window',label:'关闭窗口'}];
+  if(kind==='file')return[{id:'new',label:'新建作品\tCtrl+N'},{id:'open',label:'打开作品…\tCtrl+O',enabled:!!service},{id:'save-file',label:'保存工程\tCtrl+S',enabled:editable},{id:'save-file-as',label:'另存为…\tCtrl+Shift+S',enabled:editable},{id:'file-workspace-separator',label:'',separator:true},{id:'workspace-open',label:`打开${workspaceFiles[active?.workspace??'edit']}工程…`,enabled:editable},{id:'export',label:'导出当前工作区…',enabled:editable},{id:'print',label:(active?.workspace==='diagram'?'打印折序…':'打印折痕图…')+'\tCtrl+P',enabled:editable&&active?.workspace!=='design'},{id:'file-separator',label:'',separator:true},{id:'library',label:'打开文档库',enabled:editable},{id:'artwork-overview',label:'作品总览与恢复副本',enabled},{id:'settings',label:'工作区选项…',enabled:!!(active??home)?.ready},{id:'check-update',label:'检查更新…',enabled:!!service},{id:'file-close-separator',label:'',separator:true},{id:'close',label:'关闭当前作品\tCtrl+W',enabled:!!active},{id:'close-window',label:'关闭窗口'}];
   if(kind==='edit')return[{id:'undo',label:'撤销\tCtrl+Z',enabled:editable},{id:'redo',label:'重做\tCtrl+Shift+Z',enabled:editable}];
   if(kind==='workspace')return (Object.keys(workspaceNames) as (keyof typeof workspaceNames)[]).map(value=>({id:'workspace:'+value,label:workspaceNames[value],checked:active?.workspace===value,enabled:!!(active??home)?.ready}));
   return [];
@@ -232,18 +243,26 @@ export default function DocumentWindowShell(){
    <div className="document-window-brand"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 3h22v22H3ZM3 3l22 22M25 3 3 25M14 3v22"/></svg><span>折纸工坊</span></div>
    <nav className="document-window-menus" aria-label="应用菜单" data-no-window-drag>{(['file','edit','workspace'] as MenuKind[]).map((kind,index)=><button type="button" key={kind} onClick={event=>void openMenu(kind,event)} aria-haspopup="menu" disabled={working}>{['文件','编辑',active?workspaceNames[active.workspace]:'工作区'][index]}{kind==='workspace'&&<ChromeIcon name="down"/>}</button>)}</nav>
    <div className="document-window-drag-space" aria-hidden="true"/>
-   <div className="document-window-actions" data-no-window-drag>
+   <div className="document-window-actions" data-has-document={!!active} data-no-window-drag>
     <button type="button" title="打开作品（Ctrl+O）" aria-label="打开作品" onClick={()=>void run(()=>act('open'))} disabled={!service||working}>打开</button>
-    <button type="button" className="primary" title="保存作品（Ctrl+S）" onClick={()=>void run(()=>command('save-file'))} disabled={!active?.ready||active?.saving||active?.busy||working}>{active?.saving?'保存中…':'保存作品'}</button>
-    <button type="button" title="另存为（Ctrl+Shift+S）" onClick={()=>void run(()=>command('save-file-as'))} disabled={!active?.ready||active?.saving||active?.busy||working}>另存为</button>
-    <button type="button" className="document-options-button" aria-label="工作区选项" title="工作区选项、帮助与工程信息" disabled={!active?.ready||working} onClick={()=>void run(()=>command('settings'))}><ChromeIcon name="settings"/></button>
+    {active&&<>
+     <button type="button" className="primary" title={`将「${active.title}」保存到已有位置（Ctrl+S）`} onClick={()=>void run(()=>command('save-file'))} disabled={!active.ready||active.saving||active.busy||working}>{active.saving?'保存中…':'保存工程'}</button>
+     <button type="button" title="将当前工程另存为文件（Ctrl+Shift+S）" onClick={()=>void run(()=>command('save-file-as'))} disabled={!active.ready||active.saving||active.busy||working}>另存为</button>
+    </>}
+    <button type="button" className="document-options-button" aria-label="工作区选项" title="工作区选项" disabled={!(active??home)?.ready||working} onClick={()=>void run(()=>command('settings'))}><ChromeIcon name="settings"/></button>
    </div>
    <WindowControls onError={setFailure}/>
   </header>
   <main className="document-window-stage" ref={stage} onDragOver={dragOver} onDragLeave={event=>{if(!event.relatedTarget&&!dragged.current)setDraggedId(null);}}>
    {service?groupView(documentGroups(layout.root)[0]):<div className="document-window-empty">请从桌面版打开作品窗口</div>}
   </main>
-  <footer className="document-window-status"><span className="document-window-online">● 本机运行</span><span>{active?`${active.title||'未命名作品'} · ${workspaceNames[active.workspace]}${active.dirty?' · 尚未保存':''}`:'文档区'}</span><span className="document-window-status-spacer"/>{updateMessage&&<span role="status" title={updateMessage}>{updateMessage}</span>}{updateVersion&&<button className="document-window-update" title="打开发行页，查看版本说明并下载" onClick={()=>void run(()=>service!.openReleasePage())}>发现新版 {updateVersion} · 查看更新</button>}{failure?<span role="alert" className="document-window-error" title={failure}>{failure}</span>:<span>{ownDocuments.length} 个作品{working?' · 正在处理':''}</span>}</footer>
+  <footer className="document-window-status">
+   <span>{active?`${active.title||'未命名作品'} · ${workspaceNames[active.workspace]}${active.dirty?' · 尚未保存':''}`:'文档区'}</span>
+   <span className="document-window-status-spacer"/>
+   {updateMessage&&<span role="status" title={updateMessage}>{updateMessage}</span>}
+   {updateVersion&&<button className="document-window-update" title="打开发行页，查看版本说明并下载" onClick={()=>void run(()=>service!.openReleasePage())}>发现新版 {updateVersion} · 查看更新</button>}
+   {failure?<span role="alert" className="document-window-error" title={failure}>{failure}</span>:<span>{ownDocuments.length?`本窗口已打开 ${ownDocuments.length} 个工程标签`:'本窗口尚未打开工程'}{working?' · 正在处理':''}</span>}
+  </footer>
   {fallbackMenu&&<div className="document-window-fallback-menu" role="menu" aria-label="应用菜单" style={{left:fallbackMenu.x,top:fallbackMenu.y}} onPointerDown={event=>event.stopPropagation()}>{fallbackMenu.items.map(item=>item.separator?<hr key={item.id}/>:<button type="button" key={item.id} disabled={item.enabled===false} role={item.checked!==undefined?'menuitemcheckbox':'menuitem'} aria-checked={item.checked} onClick={()=>void run(()=>act(item.id))}>{item.checked?'✓ ':''}{item.label.replace('\t','　')}</button>)}</div>}
  </div>;
 }

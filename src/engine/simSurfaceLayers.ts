@@ -1,6 +1,7 @@
 import type {FoldAssignment,PreparedOrigamiModel} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/types';
 import type {SimulationLayerOrder} from './simLayerOrder';
 import {intactSurfaceLayerHeights} from './simIntactSurfaceLayers';
+import {materialEdgeSources} from './simFlexibleMesh';
 import type {CameraUniforms} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/camera';
 
 export interface SimulationHingeLayerSpan {
@@ -15,6 +16,9 @@ export interface SimulationHingeLayerSpan {
 }
 
 export interface SimulationSurfaceMesh {
+  /** Display vertices belonging to an independently ordered paper stack. */
+  contactVertices?:Uint8Array;
+  fold?:{zhezhi_simulation_mesh:{edgeSourceEdges:(number|null)[]}};
   positions:Float32Array;
   indices:Uint32Array;
   edgesVertices:[number,number][];
@@ -57,6 +61,8 @@ export interface SimulationSurfaceMesh {
 }
 
 export interface SimulationSurfaceLayerOptions {
+  /** A certified target needs only Float32 room in its local frame. */
+  exactEndpoint?:boolean;
   /** Explicit display-only resize domain. Omitting this preserves the legacy
    * radius*5e-5 cap. It never changes coplanarity or overlap tolerances. */
   maxGap?:number;
@@ -205,6 +211,7 @@ export class SimulationSurfaceLayers {
   private readonly sourceVertices:Uint32Array;
   private readonly edgesVertices:[number,number][]=[];
   private readonly edgesAssignment:FoldAssignment[]=[];
+  private readonly edgeSourceEdges:(number|null)[]=[];
   private readonly displayPanels:Uint32Array;
   private readonly sourceIndices:Uint32Array;
   private readonly sourceVertexCount:number;
@@ -240,9 +247,10 @@ export class SimulationSurfaceLayers {
       panel.vertices.forEach(v=>{map.set(v,source.length);source.push(v);owner.push(p);});
       panel.faces.forEach(face=>{facePanels[face]=p;for(let k=0;k<3;k++)this.indices[face*3+k]=map.get(this.sourceIndices[face*3+k])!;});
     });
+    const materialEdges=materialEdgeSources(prepared);
     prepared.edgesVertices.forEach(([a,b],edge)=>{
       const owners=new Set((prepared.edgesFaces[edge]??[]).map(face=>facePanels[face]));
-      for(const panel of owners){const map=maps[panel];if(!map.has(a)||!map.has(b))continue;this.edgesVertices.push([map.get(a)!,map.get(b)!]);this.edgesAssignment.push(prepared.edgesAssignment[edge]);}
+      for(const panel of owners){const map=maps[panel];if(!map.has(a)||!map.has(b))continue;this.edgesVertices.push([map.get(a)!,map.get(b)!]);this.edgesAssignment.push(prepared.edgesAssignment[edge]);this.edgeSourceEdges.push(materialEdges[edge]);}
       if((prepared.edgesAssignment[edge]==='M'||prepared.edgesAssignment[edge]==='V')&&owners.size===2){
         const banks=[...owners];this.hinges.push({edge,vertices:[a,b],panels:[banks[0],banks[1]]});
       }
@@ -266,8 +274,13 @@ export class SimulationSurfaceLayers {
     const limit=options.maxGap??this.gap;
     if(!Number.isFinite(limit)||limit<=0)return null;
     const gap=Math.min(baseGap,limit),overlapEpsilon=Math.min(gap,this.gap)*2e-4;
-    const planes=this.panels.map(panel=>panelPlane(panel,positions,this.sourceIndices,this.tolerance));
-    const nearby=spatialCandidates(this.panels,positions,planes,this.tolerance*2);
+    // An exact spatial target has already passed the separate whole-model
+    // solver-error check. Its planes need only their Float32 rounding room.
+    // Keep truly separate, nearly parallel surfaces at their measured depth.
+    const tolerance=options.exactEndpoint
+      ?positions.reduce((largest,x)=>Math.max(largest,Math.abs(x)),0)*8*2**-23:this.tolerance;
+    const planes=this.panels.map(panel=>panelPlane(panel,positions,this.sourceIndices,tolerance));
+    const nearby=spatialCandidates(this.panels,positions,planes,tolerance*2);
     const used=new Set<number>(),adjustments=new Map<number,{plane:Plane;shift:number;height?:(point:Vector)=>number}>(),layerNormals:Vector[]=[];
     let layerCount=0;
     for(let base=0;base<this.panels.length;base++){
@@ -284,7 +297,7 @@ export class SimulationSurfaceLayers {
         // Every member is compared to the same lowest-source panel plane.
         // Pairwise near-height chains must never accumulate this tolerance.
         if(Math.hypot(...cross(plane.normal,other.normal))>2e-3||
-          this.panels[next].vertices.some(v=>Math.abs(dot(plane.normal,position(positions,v))-plane.offset)>this.tolerance)){
+          this.panels[next].vertices.some(v=>Math.abs(dot(plane.normal,position(positions,v))-plane.offset)>tolerance)){
           incompatible.add(next);continue;
         }
         // A failed area comparison is not globally incompatible: the panel
@@ -297,7 +310,10 @@ export class SimulationSurfaceLayers {
       // layouts remain bounded by their actual triangle/arrangement budgets.
       group.forEach(panel=>used.add(panel));
       const relations=this.groupRelations(group,positions,plane.normal);
-      if(!relations){this.issue='部分重叠纸面缺少可靠的层序关系，未应用整面间距。';return null;}
+      if(!relations){
+        if(this.layerOrder.scope==='spatial')continue;
+        this.issue='部分重叠纸面缺少可靠的层序关系，未应用整面间距。';return null;
+      }
       const rank=this.groupRanks(group,positions,plane.normal,relations);if(!rank)return null;const ranks=rank(group);
       if(ranks){
         layerCount=Math.max(layerCount,group.length);layerNormals.push([...plane.normal]);
@@ -305,6 +321,7 @@ export class SimulationSurfaceLayers {
       }else{
         const intact=intactSurfaceLayerHeights({positions,sourceIndices:this.sourceIndices,panels:this.panels,group:{panels:group,plane,basis,origin},relations});
         if(intact.status!=='solved'){
+          if(this.layerOrder.scope==='spatial')continue;
           this.issue=intact.reason??(intact.status==='inconclusive'?'未能验证完整纸面的层间距，请调整模型后重试。':'部分重叠纸面的层序关系尚不完整，未应用整面间距。');
           return null;
         }
@@ -315,7 +332,8 @@ export class SimulationSurfaceLayers {
     if(!adjustments.size)return null;
     const display=new Float32Array(this.sourceVertices.length*3),gapBasePositions=new Float64Array(display.length),gapDirections=new Float64Array(display.length);
     this.sourceVertices.forEach((source,v)=>{
-      const p=position(positions,source),adjustment=adjustments.get(this.displayPanels[v]);
+      const adjustment=adjustments.get(this.displayPanels[v]);
+      const p=position(positions,source);
       const distance=adjustment?adjustment.plane.offset-dot(adjustment.plane.normal,p):0;
       for(let axis=0;axis<3;axis++){
         const base=p[axis]+(adjustment?distance*adjustment.plane.normal[axis]:0),direction=adjustment?(adjustment.height?.(p)??adjustment.shift/gap)*adjustment.plane.normal[axis]:0;
@@ -323,6 +341,8 @@ export class SimulationSurfaceLayers {
       }
     });
     const result:SimulationSurfaceMesh={positions:display,indices:this.indices,edgesVertices:this.edgesVertices,edgesAssignment:this.edgesAssignment,sourceVertices:this.sourceVertices,layerCount,layerNormals,layerGap:gap,
+      fold:{zhezhi_simulation_mesh:{edgeSourceEdges:this.edgeSourceEdges}},
+      ...(options.exactEndpoint?{contactVertices:Uint8Array.from(this.displayPanels,p=>adjustments.has(p)?1:0)}:{}),
       gapBasePositions,gapDirections,gapLimit:limit,gapPreserveTopology:true,sourceTriangles:Uint32Array.from({length:this.indices.length/3},(_,f)=>f)};
     result.hingeLayerSpans=this.hinges.flatMap(hinge=>{
       const a=adjustments.get(hinge.panels[0]),b=adjustments.get(hinge.panels[1]);

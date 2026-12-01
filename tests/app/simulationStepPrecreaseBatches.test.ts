@@ -14,6 +14,7 @@ import {OrigamiModel} from '../../vendor/simulator/oristudio/packages/origami-si
 import {ReferenceSolver} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/referenceSolver';
 import type {Point} from '../../src/core/types';
 import {simulationStepDisplayAssignments} from '../../src/engine/simStepEdges';
+import {stepViewPositions} from '../../src/engine/simStepViewFrame';
 import {cameraUniforms,centroid,boundingRadius} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/camera';
 
 function preparedFixture(kind:'diagonals'|'corner-bisectors'|'corner-after-diagonals',fixedPoint?:Point|null){
@@ -146,12 +147,18 @@ test('automatic fixed-side selection holds the same central region as an explici
   const playback=verifiedPlayback(automatic);assertCentralSideStationary(automatic,playback);
 });
 
-test('an explicitly chosen noncentral fixed side is preserved rather than silently replaced by the centre',()=>{
+test('following an exterior flap keeps its displayed orientation as the centre turns relative to it',()=>{
   const data=preparedFixture('corner-bisectors',[50,5]),playback=verifiedPlayback(data),seed=playback.path.evaluate(0),central=centralSideVertices(data,data.groups.map((_,i)=>i));
   assert.deepEqual(data.project.steps[0].foldLink!.fixed!.point,[50,5]);
-  assert.ok(playback.motion.phases.some(phase=>{
-    const pose=playback.path.evaluate((phase.start+phase.end)/2);return central.some(v=>Math.hypot(...[0,1,2].map(k=>pose[v*3+k]-seed[v*3+k]))>.01);
-  }),'holding an exterior flap is a real different user choice, not an alias for the automatic central anchor');
+  const anchors=data.clip.animation.viewAnchorVertices!;
+  let centreMoved=false;
+  for(const phase of playback.motion.phases){
+    const pose=stepViewPositions(playback.result.animation,playback.path.evaluate((phase.start+phase.end)/2));
+    const relativeDisplacement=(v:number)=>Math.hypot(...[0,1,2].map(k=>(pose[v*3+k]-pose[anchors[0]*3+k])-(seed[v*3+k]-seed[anchors[0]*3+k])));
+    assert.ok(anchors.every(v=>relativeDisplacement(v)<3e-7));
+    if(central.some(v=>relativeDisplacement(v)>.01))centreMoved=true;
+  }
+  assert.ok(centreMoved);
 });
 
 test('a real second step retains old X creases, fixes the central material and introduces each corner batch only when it starts',()=>{

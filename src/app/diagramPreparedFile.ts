@@ -54,14 +54,23 @@ async function drawingInputs(project:DiagramProject,ids:ReadonlySet<string>){
 
 /** The document body itself carries prepared geometry, layer order, normalized
  * CPs, step views and editable drawings. Do not store a second geometry bank. */
-export async function encodePreparedDiagramFile(project:DiagramProject){
+export function prepareDiagramFileContent(project:DiagramProject,onProgress?:(message:string)=>void,consumeInput=false){
   const completed=new Set<string>(),failed=new Set<string>();
   const {ready,archive}=withDiagramOpenMemo(()=>{
-    const file=prepareDiagramFileSteps(project);
+    onProgress?.('正在校验工程与纸层快照…');
+    const file=prepareDiagramFileSteps(project,consumeInput);
+    onProgress?.('正在整理 CP 数据…');
     const normalized=normalizeImportedDiagramCP(file.project).project;
+    onProgress?.('正在准备折痕与符号…');
     return {ready:prepareExistingCreases(normalized,{completed,failed}),archive:file.archive};
   });
+  return {ready,archive,completed,failed};
+}
+
+export async function encodePreparedDiagramFile(project:DiagramProject,onProgress?:(message:string)=>void,consumeInput=false){
+  const {ready,archive,completed,failed}=prepareDiagramFileContent(project,onProgress,consumeInput);
   const {spatialContactSolutions:_old,...body}=ready as FileRecord;
+  onProgress?.('正在编码工程并生成完整性校验…');
   const text=JSON.stringify(body),drawings=await drawingInputs(body,completed);
   const canvas:SavedCanvas={version:1,digest:await digest(text),drawings,complete:failed.size===0};
   return {text:text.slice(0,-1)+',"spatialContactSolutions":'+JSON.stringify({...archive,version:1,groups:archive?.groups??[],canvas})+'}',complete:canvas.complete};

@@ -4,6 +4,7 @@ import {PrintPaintServers,type PrintMapping,type PrintSources} from '../../vendo
 import type {PixelRect} from '../core/rasterBounds';
 import {polygonSeamWidth} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/contactVisibility';
 import {diagramBoundaryStrokeWidth,diagramLineDasharray,type DiagramLineDefaults} from './diagramLineStyles';
+import {frameFoldInkPlans,type FrameLineInk} from './diagramFrameFoldInk';
 
 const frameLineStyles=['boundary','crease','mountain','valley'] as const;
 type FrameLineStyle=typeof frameLineStyles[number];
@@ -73,19 +74,29 @@ export function frameInkSVG(frame:DiagramFrameArtwork,paintStyle:DiagramFramePai
   const legacyWidth=typeof paintStyle==='number'?paintStyle:diagramBoundaryStrokeWidth(palette,1.35);
   const paint=new PrintPaintServers('frame-print-'+ ++frameId,side=>frame.prints![side]!);
   const solid={front:diagramPaperColorPixel(frame.prints?.front),back:diagramPaperColorPixel(frame.prints?.back)};
+  const lines=new Map<number,FrameLineInk>();
+  for(const [index,piece] of frame.pieces.entries()){
+    if(piece.kind!=='line')continue;
+    const style=piece.lineStyle,appearance=style&&palette?.[style],fields=appearance?.globalFields??[];
+    // Missing legacy categories cannot be reconstructed from colour alone.
+    let width=style?style==='crease'?.45:1.35:legacyWidth,color=style==='crease'?'#8d9b92':piece.color;
+    if(style&&typeof paintStyle==='number')width*=paintStyle/1.35;
+    if(appearance&&fields.includes('width'))width*=appearance.width/(style==='crease'?.35:.7);
+    if(appearance&&fields.includes('color'))color=appearance.color;
+    const dash=style?diagramLineDasharray(style,width,appearance&&fields.includes('strokePattern')?appearance.strokePattern:style==='mountain'||style==='valley'?undefined:'solid'):undefined;
+    lines.set(index,{points:piece.points,style,color,width,dash});
+  }
+  const plans=frameFoldInkPlans(frame,lines),paperClip='frame-paper-'+frameId;
   const parts:string[]=[];
+  if([...plans.values()].some(p=>p.offset))parts.push(`<defs><clipPath id="${paperClip}">${frame.pieces.filter(p=>p.kind==='face').map(p=>`<polygon points="${p.points.join(' ')}"/>`).join('')}</clipPath></defs>`);
   for(let index=0;index<frame.pieces.length;){
     const piece=frame.pieces[index++],{kind,color,points}=piece;
     if(kind==='line'){
-      const style=piece.lineStyle,appearance=style&&palette?.[style],fields=appearance?.globalFields??[];
-      // Legacy frames lost their category. Never guess from black ink and erase
-      // true silhouettes; re-capturing records the missing semantic information.
-      let width=style?style==='crease'?.45:1.35:legacyWidth,stroke=style==='crease'?'#8d9b92':color;
-      if(style&&typeof paintStyle==='number')width*=paintStyle/1.35;
-      if(appearance&&fields.includes('width'))width*=appearance.width/(style==='crease'?.35:.7);
-      if(appearance&&fields.includes('color'))stroke=appearance.color;
-      const dash=style&&appearance&&fields.includes('strokePattern')?diagramLineDasharray(style,width,appearance.strokePattern):undefined;
-      parts.push(`<line x1="${points[0]}" y1="${points[1]}" x2="${points[2]}" y2="${points[3]}" stroke="${stroke}" stroke-width="${width}"${dash?` stroke-dasharray="${dash}" stroke-linecap="butt"`:''} vector-effect="non-scaling-stroke"/>`);continue;
+      const {width,color:stroke,dash}=lines.get(index-1)!,plan=plans.get(index-1),p=plan?.points??points;
+      let ink=`<line x1="${p[0]}" y1="${p[1]}" x2="${p[2]}" y2="${p[3]}" stroke="${stroke}" stroke-width="${width}"${dash?` stroke-dasharray="${dash}" stroke-linecap="butt"`:''} vector-effect="non-scaling-stroke"/>`;
+      if(plan?.clip){const id=`frame-span-${frameId}-${index}`;ink=`<defs><clipPath id="${id}"><polygon points="${plan.clip.join(' ')}"/></clipPath></defs><g clip-path="url(#${id})">${ink}</g>`;}
+      if(plan?.offset)ink=`<g data-diagram-frame-fold-offset="true" clip-path="url(#${paperClip})">${ink}</g>`;
+      parts.push(ink);continue;
     }
     if(piece.print){
       const fill=solid[piece.print.side]??paint.fill(piece.print,color),ring=Array.from({length:points.length/2},(_,i)=>[points[2*i],points[2*i+1]]);

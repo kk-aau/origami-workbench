@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState} from 'react';
+import {useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import type {DiagramLineStyle} from '../app/diagramAnnotations';
 import {diagramAnnotationMarkup} from '../app/diagramAnnotationSVG';
 import {evaluateDiagramRatio} from '../app/diagramPrecisionTools';
@@ -9,6 +9,7 @@ import './DiagramPrecisionToolbar.css';
 
 export interface DiagramPrecisionSettings {ratioA:number;ratioB:number;expression:string}
 interface Props {
+  children?:ReactNode;
   showLineStyles?:boolean;tool:DiagramDrawingTool;lineStyle:DiagramLineStyle;disabled:boolean;angle:number;pointCount:number;
   precision:DiagramPrecisionSettings;onPrecision:(settings:DiagramPrecisionSettings)=>void;
   onLine:(style:DiagramLineStyle)=>void;onPointTool:(tool:'ratio-point'|'special-point')=>void;
@@ -17,7 +18,7 @@ interface Props {
 const STYLES:[DiagramLineStyle,string][]=[['valley','谷折'],['mountain','峰折'],['crease','已有折痕'],['auxiliary','辅助线']];
 const PRESET_ANGLES=[0,15,22.5,30,45,60,90];
 
-export default function DiagramPrecisionToolbar({showLineStyles=true,tool,lineStyle,disabled,angle,pointCount,precision,onPrecision,onLine,onPointTool,onAngle,onClearPoints}:Props){
+export default function DiagramPrecisionToolbar({children,showLineStyles=true,tool,lineStyle,disabled,angle,pointCount,precision,onPrecision,onLine,onPointTool,onAngle,onClearPoints}:Props){
   const [panel,setPanel]=useState<'angle'|'ratio'|'special'|null>(null);
   const [customAngle,setCustomAngle]=useState(!PRESET_ANGLES.includes(angle));
   const [angleDraft,setAngleDraft]=useState(String(angle||22.5)),[angleError,setAngleError]=useState('');
@@ -46,6 +47,7 @@ export default function DiagramPrecisionToolbar({showLineStyles=true,tool,lineSt
       <button type="button" disabled={disabled} aria-expanded={panel==='angle'} aria-pressed={angle>0} title={angle>0?`预设角度 · ${angle}°`:'预设角度 · 自由'} onClick={toggleAnglePanel}><Icon name="angledirection"/><span>预设角度</span></button>
       <button type="button" disabled={disabled} aria-expanded={panel==='ratio'} aria-pressed={tool==='ratio-point'} onClick={()=>pointTool('ratio')}><Icon name="ratio"/><span>比例分点</span></button>
       <button type="button" disabled={disabled} aria-expanded={panel==='special'} aria-pressed={tool==='special-point'} onClick={()=>pointTool('special')}><Icon name="addvertex"/><span>特殊取点</span></button>
+      {children}
     </div>
     {panel&&!disabled&&<div className="diagram-precision-panel" role="group" aria-label={panel==='angle'?'预设角度参数':panel==='ratio'?'比例分点参数':'特殊取点参数'}>
       <button type="button" className="diagram-precision-close" aria-label="关闭精确取点参数" onClick={()=>setPanel(null)}>×</button>

@@ -18,14 +18,14 @@ function matchingPose(a:ArrayLike<number>,b:ArrayLike<number>,tolerance:number,v
 }
 
 function checkSinkEndpoint(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation,positions:ArrayLike<number>,target?:DiagramSinkTarget){
-  if(!matchingPose(positions,animation.initialPositions,2e-6,animation.fixedVertices))throw Error('沉折动画未保持指定固定面。');
+  if(!matchingPose(positions,animation.initialPositions,2e-6,animation.fixedVertices))throw Error('开放沉折动画未保持指定固定面。');
   // The existing initial-pose validator measures all actual hinge angles
   // and edge lengths. A constant clip checks them against the operation-after CP.
   validateSimulationStepAnimationStructure({
     version:1,sourceSignature:animation.sourceSignature,initialPositions:Array.from(positions),fixedVertices:animation.fixedVertices,
     ranges:animation.ranges.map(r=>({edge:r.edge,fromAngle:r.toAngle,toAngle:r.toAngle})),
   },prepared,animation.sourceSignature);
-  if(target&&!matchingPose(positions,target.positions,2e-5))throw Error('沉折轨迹未到达已保存的纸面姿态。');
+  if(target&&!matchingPose(positions,target.positions,2e-5))throw Error('开放沉折轨迹未到达已保存的纸面姿态。');
 }
 
 /** On a singular folded configuration the simulator can choose a different
@@ -70,7 +70,7 @@ export function planDiagramSinkLeg(prepared:PreparedOrigamiModel,clip:DiagramSte
       createSimulationStepPathEvaluator(prepared,animation,animation.motion!).evaluate(1);
     checkSinkEndpoint(prepared,clip.animation,end,target);
   }catch(forwardError){
-    onProgress?.('正在从沉折目标姿态反向求解…');
+    onProgress?.('正在从开放沉折目标姿态反向求解…');
     try{
       const destination=target?.positions??Array.from(compileSimulationStepRigidMechanism(prepared,clip.animation).validatePose(clip.animation.ranges.map(r=>r.toAngle)));
       checkSinkEndpoint(prepared,clip.animation,destination);
@@ -78,7 +78,7 @@ export function planDiagramSinkLeg(prepared:PreparedOrigamiModel,clip:DiagramSte
       checkSinkEndpoint(prepared,clip.animation,plan.animation.dynamic!.keyframes.at(-1)!.positions,target);
     }catch(reverseError){
       const message=(e:unknown)=>e instanceof Error?e.message:String(e);
-      throw Error('沉折路径无法与中间图连续衔接。正向求解：'+message(forwardError)+' 反向求解：'+message(reverseError));
+      throw Error('开放沉折路径无法与中间图连续衔接。正向求解：'+message(forwardError)+' 反向求解：'+message(reverseError));
     }
   }
   // Numerical approach order is inferred from the penultimate sample.

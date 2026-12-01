@@ -9,7 +9,7 @@ import {diagramStepZoom} from './diagramStepZoom';
 import type {DiagramZoomRegion} from './diagramZoomGeometry';
 import {diagramAnnotationMarkup,resolveDiagramSymbolInk} from './diagramAnnotationSVG';
 import {diagramPDFDrawingLayout} from './diagramPDFDrawing';
-import {projectDiagramFoldCP} from './diagramFoldLink';
+import {diagramOpeningDrawing,projectDiagramStepCP} from './diagramFoldTransactions';
 import {completeCPBounds} from './creasePatternExport';
 import {creasePatternSVG} from './creasePatternSVG';
 import type {Doc} from '../core/types';
@@ -78,7 +78,7 @@ export async function prepareDiagramExportProject(project:DiagramProject,options
       if(usesPose(step))labels.set(step.id,`第 ${diagramPanelNumber(ref)} 步${step.title.trim()?`（${step.title.trim()}）`:''}`);
       if(step.simulationSurface)needsTextures=true;
     }
-    const task=startDiagramLayerDisplayPreparation(owner,{stepIds:[...labels.keys()],purpose:'export',timeoutMs:preparation.timeoutMs,
+    const task=startDiagramLayerDisplayPreparation(owner,{stepIds:[...labels.keys()],purpose:'export',immutableSource:true,timeoutMs:preparation.timeoutMs,
       onProgress:({stepId})=>preparation.onProgress?.({completed:++completed,total,stepId})});
     const cancel=()=>task.cancel();preparation.signal?.addEventListener('abort',cancel,{once:true});
     try{
@@ -195,7 +195,7 @@ export function diagramPDFStepArtwork(step:DiagramStep,states:readonly DiagramCP
   // force an unrelated recalculation during export.
   const projectCreases=()=>{
     if(step.paperVisible!==false&&step.foldLink?.enabled&&step.pose?.sourceStateId===before.id&&step.pose.sourceRevision===before.revision&&JSON.stringify(step.pose.sourceDoc)===JSON.stringify(before.doc)) {
-      try{return projectDiagramFoldCP(step.pose,before.doc,after.doc,before,step.foldLink.precreases).preview;}catch{/* Preserve exactly the independent drawing shown by the canvas. */}
+      try{return projectDiagramStepCP(step.pose,before.doc,after.doc,before,step.foldLink.precreases,diagramOpeningDrawing(step)).preview;}catch{/* Preserve exactly the independent drawing shown by the canvas. */}
     }
   };
   const preview=readCreases?readCreases(step,before,after,projectCreases):projectCreases();

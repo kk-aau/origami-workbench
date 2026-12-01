@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {startDiagramProjectImport,type DiagramProjectImportReply,type DiagramProjectImportInput,type DiagramProjectImportRequest} from '../../src/app/diagramProjectImportTask';
+import {startDiagramProjectImport,exportDesktopDiagramFile,type DiagramProjectImportReply,type DiagramProjectImportInput,type DiagramProjectImportRequest} from '../../src/app/diagramProjectImportTask';
 import {createDiagramProject,exportDiagramProject,importDiagramProject,adoptDiagramPose,type DiagramProject} from '../../src/app/diagramProject';
 import {blankDoc} from '../../src/app/state';
 import {artworkTransferChunks,type ArtworkTransferOperation} from '../../src/app/artworkImportTransfer';
@@ -8,6 +8,8 @@ import {createDiagramProjectSaveBlob,getDiagramProjectSaveBlob,originalDiagramFi
 import {normalizeDiagramProjectCP} from '../../src/app/diagramCP';
 import {prepareExistingCreases} from '../../src/app/diagramProjectPreparation';
 import {computeFlatFold} from '../../src/core/flatFold';
+import {encodePreparedDiagramFile} from '../../src/app/diagramPreparedFile';
+import {writeIndexedDiagram,readIndexedDiagram,INDEXED_DIAGRAM_MIME} from '../../src/app/diagramIndexedFile';
 
 function harness(onPreview?:(preview:{stepId:string;svg:string})=>void){
   let terminated=0,sent:unknown;const posted:unknown[]=[];
@@ -19,6 +21,22 @@ function harness(onPreview?:(preview:{stepId:string;svg:string})=>void){
   const task=startDiagramProjectImport(file,message=>progress.push(message),()=>worker as unknown as Worker,onPreview);
   return {file,worker,task,progress,posted,get sent(){return sent;},get terminated(){return terminated;}};
 }
+
+test('file saving returns immutable bytes without copying the whole JSON string into the UI',async()=>{
+  const previous=globalThis.Worker,project=createDiagramProject(blankDoc('保存传输',100,100));
+  const content=new Blob([exportDiagramProject(project)],{type:'application/json'}),progress:string[]=[];let terminated=0;
+  class SaveWorker {
+    onmessage:((event:{data:unknown})=>void)|null=null;
+    postMessage(){queueMicrotask(()=>{this.onmessage?.({data:{type:'progress',message:'正在编码…'}});this.onmessage?.({data:{type:'diagram-file',blob:content}});});}
+    terminate(){terminated++;}
+  }
+  globalThis.Worker=SaveWorker as unknown as typeof Worker;
+  try{
+    const result=await exportDesktopDiagramFile(project,undefined,message=>progress.push(message));
+    assert.equal(result,content);assert.equal(importDiagramProject(await result.text()).name,project.name);
+    assert.equal(terminated,1);assert.ok(progress.includes('正在编码…'));
+  }finally{globalThis.Worker=previous;}
+});
 test('early preview remains display-only and queued previews are ignored after cancellation',async()=>{
   const previews:unknown[]=[],h=harness(preview=>previews.push(preview));let published=false;
   h.task.promise.then(()=>{published=true;},()=>{});
@@ -33,6 +51,19 @@ function deliver(h:ReturnType<typeof harness>,project:DiagramProject){
   for(const operations of artworkTransferChunks(project))h.worker.onmessage!({data:{type:'diagram-chunk',index:index++,operations:structuredClone(operations)}});
   return ()=>h.worker.onmessage!({data:{type:'diagram-complete',chunks:index}});
 }
+
+test('indexed import cancellation and duplicate replies never replace the current project',async()=>{
+  const project=createDiagramProject(blankDoc('分块取消',100,100));
+  const reply:DiagramProjectImportReply={type:'diagram-indexed',file:await writeIndexedDiagram(project),saveBlob:createDiagramProjectSaveBlob(project)};
+  for(const cancel of [true,false]){
+    const h=harness(),rejected=assert.rejects(h.task.promise,cancel?{name:'AbortError'}:/重复/);
+    h.worker.onmessage!({data:reply});
+    if(cancel)h.task.cancel();else h.worker.onmessage!({data:reply});
+    await rejected;await new Promise(resolve=>setImmediate(resolve));assert.equal(h.terminated,1);
+  }
+  const h=harness();h.worker.onmessage!({data:{...reply,saveBlob:undefined}});
+  assert.deepEqual(JSON.parse(JSON.stringify(await h.task.promise)),JSON.parse(JSON.stringify(project)));
+});
 test('passes only the file handle and reports preparation before delivering the project',async()=>{
   const h=harness(),project=createDiagramProject(blankDoc('新工程',100,100));
   assert.equal(h.sent,h.file);
@@ -110,12 +141,12 @@ test('an ACK dispatch failure rejects and releases a partially prepared import',
   await assert.rejects(h.task.promise,/ACK failed/);assert.equal(h.terminated,1);
 });
 
-test('actual file and stored-document Workers preserve complete normalization, models and large metadata through acknowledged batches',async()=>{
+test('actual file and stored-document Workers restore saved models and metadata without rewriting their views',async()=>{
   const doc=blankDoc('完整折序',100,100);doc.segments.push({id:'fold',a:[50,0],b:[50,100],assignment:'V',angle:180});
   doc.metadata=JSON.parse('{"__proto__":{"data":true},"nested":{"encoded":"'+('保留😀'.repeat(30000))+'"}}');
   let project=createDiagramProject(doc);project=adoptDiagramPose(project,project.activeStepId,project.states[0].id,computeFlatFold(doc));
   project.steps[0].pose!.view!.rotation=37;project.steps[0].pose!.view!.side='back';
-  const text=exportDiagramProject(project),expected=prepareExistingCreases(normalizeDiagramProjectCP(importDiagramProject(text)).project);
+  const text=exportDiagramProject(project),expected=JSON.parse(text);
   const scope=globalThis as any,oldSelf=scope.self,oldMessage=scope.onmessage,oldPost=scope.postMessage;
   scope.self=scope;
   try{
@@ -153,5 +184,27 @@ test('actual file and stored-document Workers preserve complete normalization, m
     await turn();assert.equal(held.filter(reply=>reply.type==='diagram-chunk').length,1,'only one bounded geometry batch can be queued');
     while(held.at(-1)?.type!=='diagram-complete'){await handle({data:{type:'continue-diagram'}});await turn();}
     await pending;
+    const encoded=await encodePreparedDiagramFile(project),exportReplies:any[]=[];
+    scope.postMessage=(reply:unknown)=>exportReplies.push(reply);
+    await handle({data:{type:'export-diagram-file',project:structuredClone(project)}});
+    const file=exportReplies.at(-1);assert.equal(file.type,'diagram-file');assert.ok(file.blob instanceof Blob);assert.equal('text' in file,false);
+    assert.equal(await file.blob.text(),encoded.text,'Blob transfer preserves every byte of the complete portable encoding');
+    exportReplies.length=0;
+    await handle({data:{type:'export-diagram-file',project:structuredClone(project),indexed:true}});
+    const binary=exportReplies.at(-1);assert.equal(binary.blob.type,INDEXED_DIAGRAM_MIME);
+    const opened=await readIndexedDiagram(binary.blob),portable=JSON.parse(encoded.text);
+    delete portable.spatialContactSolutions;
+    assert.deepEqual(JSON.parse(JSON.stringify(opened.project)),portable);
+    // No native receipt exists in this Worker test. A foreign binary must run
+    // the ordinary validator and cannot trust a field from the container.
+    const replies:DiagramProjectImportReply[]=[],worker={onmessage:null as ((event:{data:DiagramProjectImportReply})=>void)|null,postMessage(data:DiagramProjectImportRequest){queueMicrotask(()=>void handle({data}));},terminate(){}};
+    scope.postMessage=(data:DiagramProjectImportReply)=>{replies.push(data);queueMicrotask(()=>worker.onmessage?.({data}));};
+    const task=startDiagramProjectImport(new File([binary.blob],'binary.zds'),undefined,()=>worker as unknown as Worker);
+    const imported=await task.promise;
+    assert.equal(imported.name,'binary');assert.equal(imported.steps[0].pose!.view!.rotation,37);
+    const completed=replies.find(r=>r.type==='diagram-complete'||r.type==='diagram-indexed');
+    assert.ok(completed&&'timings' in completed&&completed.timings?.some(t=>t.stage==='校验并恢复分块图示'));
+    assert.equal(completed.timings?.some(t=>t.stage==='解析 JSON'),false,'foreign indexed input is validated without a second full geometry bank');
+    assert.equal(completed.timings?.some(t=>t.stage==='恢复姿态和纸层'),false);
   }finally{scope.self=oldSelf;scope.onmessage=oldMessage;scope.postMessage=oldPost;}
 });

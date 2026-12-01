@@ -46,7 +46,7 @@ function facePath(outer:number[],holes:number[][],vertices:Point[]) {
 }
 import {readPaperPatterns,type PaperPatterns} from './paperPatterns';
 import {diagramPaperPrint} from './diagramPaperPatternSVG';
-export function diagramModelMarkup(pose:DiagramPose,view=diagramPoseView(pose),omitFlatCreases=false,annotations:readonly DiagramAnnotation[]=[],lineDefaults:DiagramLineDefaults=readDiagramLineDefaults(),patterns:PaperPatterns|undefined=readPaperPatterns(pose.sourceDoc.metadata?.paperPatterns)) {
+export function diagramModelMarkup(pose:DiagramPose,view=diagramPoseView(pose),omitFlatCreases=false,annotations:readonly DiagramAnnotation[]=[],lineDefaults:DiagramLineDefaults=readDiagramLineDefaults(),patterns:PaperPatterns|undefined=readPaperPatterns(pose.sourceDoc.metadata?.paperPatterns),drawBoundaryInk=true) {
   omitFlatCreases=omitFlatCreases||view.showExistingCreases===false;
   const p=diagramPresentation(pose,view),baseColors=view.colors??defaultModelColors();
   // The category picker controls actual paper outlines as well as authored
@@ -57,7 +57,7 @@ export function diagramModelMarkup(pose:DiagramPose,view=diagramPoseView(pose),o
   // A valid cyclic global relation can still have a unique top paper in every
   // local overlap. Paint those regions instead of exposing all buried faces.
   // Per-face cutaways and pulled illustrations keep their established fallback.
-  if(!p.solid&&!p.manual&&!view.xray&&!cutaway.definitions){
+  if(drawBoundaryInk&&!p.solid&&!p.manual&&!view.xray&&!cutaway.definitions){
     const local=diagramLocalSurfaceMarkup(pose,view,colors,omitFlatCreases,patterns,diagramBoundaryStrokeWidth(lineDefaults,shade?1.35:.8));if(local!==null)return local+diagramSpatialEdgeMarkup(pose,view,colors.line,diagramBoundaryStrokeWidth(lineDefaults,1.35));
   }
   const graph=pose.result.geometry.graph,flatEdges=new Set<string>(),mesh=diagramIllustrationMesh({...pose,view}),depth=diagramDepthActive({...pose,view});
@@ -69,7 +69,7 @@ export function diagramModelMarkup(pose:DiagramPose,view=diagramPoseView(pose),o
   const faces=p.visibleOrder.map(index=>{
     if(spatialEdges?.has(index))return ''; // The dedicated depth-clipped silhouette paints zero-area faces.
     const rings=mesh.rings[index],path=facePath(rings[0],rings.slice(1),p.vertices);
-    const attributes=`stroke="${colors.line}" stroke-width="${diagramBoundaryStrokeWidth(lineDefaults,shade?1.35:1.2)}" vector-effect="non-scaling-stroke" stroke-linejoin="round"`;
+    const attributes=`stroke="${drawBoundaryInk?colors.line:'none'}" stroke-width="${diagramBoundaryStrokeWidth(lineDefaults,shade?1.35:1.2)}" vector-effect="non-scaling-stroke" stroke-linejoin="round"`;
     const cells=pose.paperDeformation?.nodes.length||depth||graph?.zhezhi_flatCreases==='marks'&&graph.edges_assignment.includes('F')?mesh.triangles[index]:null;
     if(!print&&!flatEdges.size&&!cells)return cutaway.wrapFaces([index],`<path d="${path}" fill="${fillFor(index,p.frontMaterial[index])}" fill-opacity="${p.solid?1:.09}" fill-rule="evenodd" ${attributes} data-diagram-paper-face="${index}"/>`);
     // F subdivides the material topology but leaves the paper flat. Paint its
@@ -102,7 +102,7 @@ export function diagramModelMarkup(pose:DiagramPose,view=diagramPoseView(pose),o
     }).join(''):'';
     return cutaway.wrapFaces([index],`<g data-diagram-paper-face="${index}">${fill}${ink}<path d="${outline}" fill="none" ${attributes}/></g>`);
   }).join('');
-  return (print?`<defs>${print.defs.join('')}</defs>`:'')+(cutaway.definitions?`<defs>${cutaway.definitions}</defs>`:'')+faces+(cutaway.definitions?'':diagramSpatialEdgeMarkup(pose,view,colors.line,diagramBoundaryStrokeWidth(lineDefaults,1.35)));
+  return (print?`<defs>${print.defs.join('')}</defs>`:'')+(cutaway.definitions?`<defs>${cutaway.definitions}</defs>`:'')+faces+(cutaway.definitions||!drawBoundaryInk?'':diagramSpatialEdgeMarkup(pose,view,colors.line,diagramBoundaryStrokeWidth(lineDefaults,1.35)));
 }
 /** Fit visible ink with the usual step margins. Covers can explicitly request a tight frame. */
 type DiagramArtworkFit=boolean|'tight';
@@ -316,8 +316,8 @@ export function drawingSVG(pose:DiagramPose|null,annotations:DiagramAnnotation[]
   if(!Number.isFinite(outputWidth)||!Number.isFinite(outputHeight)||outputWidth<=0||outputHeight<=0)throw new Error('折图输出像素尺寸无效。');
   const renderStyle={symbolStyles:lineDisplay?.symbolStyles,enabled:lineDisplay?.enabled??readAdaptiveLineStyle(),units:lineDisplay?.units??Math.max(svgFrame.width/outputWidth,svgFrame.height/outputHeight)};
   const definitions=cutaway.definitions||localClips?`<defs>${cutaway.definitions}${localClips?.definitions??''}</defs>`:'';
-  const paperArtwork=(surface&&paperVisible?renderDiagramSimulationSurface(surface,{patterns}).markup:'')+(pose?diagramModelMarkup(pose,undefined,preview!==undefined,annotations,lineDefaults,patterns):'')+diagramImageSVG(images,lineDisplay?.fitArtwork&&!zoom?processFigureImageRegion:undefined,lineDefaults);
   const boundaryOverlay=pose&&!cutaway.definitions&&(linked.length||shownIndependent.some(annotation=>annotation.kind==='line'))?diagramBoundaryOverlay(pose,diagramPoseView(pose),lineDefaults,preview!==undefined):null;
+  const paperArtwork=(surface&&paperVisible?renderDiagramSimulationSurface(surface,{patterns}).markup:'')+(pose?diagramModelMarkup(pose,undefined,preview!==undefined,annotations,lineDefaults,patterns,!boundaryOverlay?.replacesModelInk):'')+diagramImageSVG(images,lineDisplay?.fitArtwork&&!zoom?processFigureImageRegion:undefined,lineDefaults);
   const boundaryOffsets=diagramBoundaryFoldOffsets(boundaryOverlay,orderedPreview.map((part,index)=>({...part,strokePattern:linked[index].strokePattern})));
   const artworkFor=(units:number,includeSymbols=true)=>{
     const options={...renderStyle,units};

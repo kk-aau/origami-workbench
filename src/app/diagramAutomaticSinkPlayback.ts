@@ -10,12 +10,12 @@ export function automaticSinkOperation(project:DiagramProject,stepId:string):Aut
   const selected=project.steps.findIndex(s=>s.id===stepId);
   if(selected<0)return;
   const step=project.steps[selected],a=project.states[selected],b=project.states[selected+1];
-  if(!a||!b||step.beforeId!==a.id||step.afterId!==b.id)return;
+  if(step.insideReverseSpine||!a||!b||step.beforeId!==a.id||step.afterId!==b.id)return;
   const direct=findAutomaticSinkPattern(a.doc,b.doc);
   if(direct)return {index:selected,pattern:direct};
   if(!selected)return;
   const previous=project.steps[selected-1],before=project.states[selected-1];
-  if(previous.beforeId!==before.id||previous.afterId!==a.id)return;
+  if(previous.insideReverseSpine||previous.beforeId!==before.id||previous.afterId!==a.id)return;
   const pattern=findAutomaticSinkPattern(before.doc,a.doc);
   if(pattern&&isDiagramSinkDisplayStep(step,a,b))return {index:selected-1,pattern};
 }
@@ -28,7 +28,7 @@ export function buildAutomaticSinkPlaybackProject(project:DiagramProject,index:n
     ...(first.pose?.view?{view:first.pose.view}:{})};
   const fixed=first.foldLink?.fixed;
   const anchorFace=fixed?diagramFoldStartingFace(guide.doc,fixed):undefined;
-  const closing:DiagramStep={id:crypto.randomUUID(),beforeId:state.id,afterId:after.id,title:'向内沉折',description:'',
+  const closing:DiagramStep={id:crypto.randomUUID(),beforeId:state.id,afterId:after.id,title:'向内沉入',description:'',
     pose,paperStates:{active:'spatial',spatial:pose},canvas:first.canvas,
     ...(fixed&&anchorFace!==undefined?{foldLink:{enabled:true,layers:'all',selectedFaces:[],fixed:{point:fixed.point,
       matrix:spatialFaceMatrix(guide.pose.spatial,anchorFace),spatialTransform:guide.pose.spatial.faceTransforms[anchorFace]}}}:{})};

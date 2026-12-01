@@ -15,6 +15,8 @@ import type { CameraUniforms, Mat3 } from './camera.js';
 import type { FoldAssignment } from '../types.js';
 import { CREASE_PLANE_DEPTH_GLSL } from './creasePlaneDepth.js';
 
+import {StudioBackdropRenderer,type StudioBackdrop} from './studioBackdrop.js';
+
 export interface MeshTopology {
   /** Triangle vertex indices, 3 per face. */
   faceIndices: Uint32Array;
@@ -104,6 +106,11 @@ export interface RenderSettings {
   diagramStyle?: boolean;
   diagramInkColor?: [number, number, number];
   lightDir: [number, number, number];
+  /** Separated spatial panels can have different normals. Their edge banks
+   * are projected onto the local supporting triangle instead of one plane. */
+  materialCreasePlanes?:boolean;
+  studioLightIntensity?:number;
+  studioBackdrop?:StudioBackdrop;
   background: [number, number, number];
   /**
    * Opacity of {@link background}. 1 fills the frame; 0 clears it to nothing, so
@@ -585,6 +592,7 @@ uniform vec3 u_frontColor;
 uniform vec3 u_backColor;
 uniform vec3 u_lightDir;
 uniform float u_lighting;
+uniform float u_studioIntensity;
 uniform float u_diagramStyle;
 uniform float u_alpha;
 uniform float u_strainMode;
@@ -629,6 +637,12 @@ void main(){
   float shade = 1.0;
   if (u_lighting > 0.5){
     vec3 n = normal.z < 0.0 ? -normal : normal;
+    if(u_studioIntensity>=0.0){
+      float diffuse=max(0.0,dot(n,normalize(u_lightDir)));
+      shade=0.59+u_studioIntensity*(0.10+0.40*diffuse);
+      fragColor=vec4(base*shade,u_alpha);
+      return;
+    }
     if(u_diagramStyle>0.5){
       float darkness=clamp((0.82-dot(n,vec3(-0.35,0.45,0.82)))*0.28,-0.035,0.27);
       vec3 paper=darkness>0.0?base*(1.0-darkness):base+(vec3(1.0)-base)*(-darkness);
@@ -664,6 +678,7 @@ uniform sampler2D u_originalPosition;
 uniform int u_textureDim;
 ${VIEW_GLSL}
 uniform float u_halfWidthPx;
+uniform float u_materialCreasePlanes;
 uniform float u_depthBias;
 ${CREASE_PLANE_DEPTH_GLSL}
 flat out int v_assignment;
@@ -708,7 +723,20 @@ void main(){
     float nl=length(n),ml=length(m);
     if(nl>0.0&&ml>0.0)v_folded=length(n/nl-m/ml)>0.00001?1.0:0.0;
   }
-  v_creasePlane=creaseViewPlane(toView(fetchPosition(int(a_a+0.5))));
+  vec3 edgeA=fetchPosition(int(a_a+0.5)),planeNormal=u_creasePlaneNormal;
+  if(u_materialCreasePlanes>0.5&&dot(planeNormal,planeNormal)==0.0&&a_c>=0.0){
+    vec3 axis=fetchPosition(int(a_b+0.5))-edgeA;
+    vec3 n=cross(axis,fetchPosition(int(a_c+0.5))-edgeA);
+    // Each separated hinge bank has just one owner. Two incident triangles
+    // may supply one plane only when they agree; a transverse fold keeps
+    // its centreline depth instead of extrapolating either side over it.
+    if(a_d<0.0)planeNormal=n;
+    else{
+      vec3 m=cross(axis,fetchPosition(int(a_d+0.5))-edgeA);
+      if(length(cross(n,m))<=0.000001*length(n)*length(m))planeNormal=n;
+    }
+  }
+  v_creasePlane=creaseViewPlane(planeNormal,toView(edgeA));
   vec2 ndcThis = projectNdc(int(a_this + 0.5));
   vec2 ndcA = projectNdc(int(a_a + 0.5));
   vec2 ndcB = projectNdc(int(a_b + 0.5));
@@ -724,7 +752,7 @@ void main(){
   // Bias toward the viewer so a crease sits on top of the face it lies on —
   // and, where the model has coplanar layers, on top of *that* face and nothing
   // behind it. See RenderSettings.creaseDepthBias.
-  float planeOffset=creasePlaneDepthOffset(toView(fetchPosition(int(a_a+0.5))),perpPx*u_halfWidthPx*a_side);
+  float planeOffset=creasePlaneDepthOffset(v_creasePlane,perpPx*u_halfWidthPx*a_side);
   float depth = projectDepth(int(a_this + 0.5)) + planeOffset - u_depthBias;
   gl_Position = vec4(ndcThis + offsetNdc, depth, 1.0);
 }`;
@@ -867,6 +895,7 @@ export class MeshRenderer {
   private readonly faceVao: WebGLVertexArrayObject;
   private readonly edgeVao: WebGLVertexArrayObject;
   private printUV:Float32Array|null=null;
+  private studio:StudioBackdropRenderer|null=null;
   private printBuffer:WebGLBuffer|null=null;
   private prints=new Map<number,{image:ImageData;texture:WebGLTexture}>();
   private readonly faceCount: number;
@@ -972,6 +1001,13 @@ export class MeshRenderer {
       gl.scissor(0, 0, camera.width, camera.height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.SCISSOR_TEST);
+      const scene=settings.studioBackdrop;
+      if(scene&&backgroundAlpha===1&&(scene.gradient||scene.shadowOpacity>0)){
+        this.studio??=new StudioBackdropRenderer(gl,VIEW_GLSL,compile);
+        gl.bindVertexArray(this.faceVao);gl.useProgram(this.studio.program);
+        this.bindCommon(this.studio.program,this.studio.uniforms,camera);
+        this.studio.draw(camera,scene,settings.background,target,this.faceCount);
+      }
     }
 
     const translucent = settings.faceAlpha < 1;
@@ -992,6 +1028,7 @@ export class MeshRenderer {
       this.setVec3(this.faceProgram, this.faceUniforms, 'u_backColor', settings.backColor);
       this.setVec3(this.faceProgram, this.faceUniforms, 'u_lightDir', settings.lightDir);
       this.setFloat(this.faceProgram, this.faceUniforms, 'u_lighting', settings.lighting ? 1 : 0);
+      this.setFloat(this.faceProgram,this.faceUniforms,'u_studioIntensity',settings.studioLightIntensity??-1);
       this.setFloat(this.faceProgram, this.faceUniforms, 'u_diagramStyle', settings.diagramStyle ? 1 : 0);
       this.setFloat(this.faceProgram, this.faceUniforms, 'u_alpha', settings.faceAlpha);
       this.setFloat(this.faceProgram, this.faceUniforms, 'u_normalsMode', settings.colorMode === 'normals' ? 1 : 0);
@@ -1046,6 +1083,7 @@ export class MeshRenderer {
       this.setVec3(this.edgeProgram, this.edgeUniforms, 'u_diagramInkColor', settings.diagramInkColor??DEFAULT_DIAGRAM_INK);
       gl.uniform1iv(this.location(this.edgeProgram,this.edgeUniforms,'u_edgeVisible'),new Int32Array([0,1,2,3,4].map(assignment=>edgeAssignmentVisible(assignment,settings)?1:0)));
       this.setVec3(this.edgeProgram, this.edgeUniforms, 'u_creasePlaneNormal', settings.creasePlaneNormal ?? [0,0,0]);
+      this.setFloat(this.edgeProgram,this.edgeUniforms,'u_materialCreasePlanes',settings.materialCreasePlanes?1:0);
       this.setFloat(this.edgeProgram, this.edgeUniforms, 'u_halfWidthPx', ink.widthPx * 0.5);
       this.setFloat(this.edgeProgram, this.edgeUniforms, 'u_alpha', ink.alpha);
       this.setFloat(
@@ -1108,6 +1146,7 @@ export class MeshRenderer {
     const gl = this.gl;
     gl.deleteProgram(this.faceProgram);
     gl.deleteProgram(this.edgeProgram);
+    this.studio?.dispose();
     gl.deleteBuffer(this.printBuffer);
     for(const {texture} of this.prints.values())gl.deleteTexture(texture);
     gl.deleteBuffer(this.faceElements);

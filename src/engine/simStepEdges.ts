@@ -19,7 +19,7 @@ export function simulationStepFlatCreases(animation:SimulationStepAnimation,prog
 /** Render-only edge roles. F suppresses a stroke; B keeps the paper-outline
  * style. The caller uses the neutral crease style for remaining M/V strokes,
  * while retaining its normal depth/occlusion test for every visible edge. */
-export function simulationStepDisplayAssignments(prepared:EdgeModel,animation:Pick<SimulationStepAnimation,'ranges'|'motion'|'flex'|'dynamic'|'retainedCreases'|'timings'|'targetCreases'>,positions:ArrayLike<number>,camera:EdgeCamera,progress:number,ink:'motion'|'target'='motion'):FoldAssignment[] {
+export function simulationStepDisplayAssignments(prepared:EdgeModel,animation:Pick<SimulationStepAnimation,'ranges'|'motion'|'flex'|'dynamic'|'retainedCreases'|'timings'|'targetCreases'|'temporaryCreases'>,positions:ArrayLike<number>,camera:EdgeCamera,progress:number,ink:'motion'|'target'='motion'):FoldAssignment[] {
   const assignments=[...prepared.edgesAssignment],ranges=new Map(animation.ranges.map(range=>[range.edge,range])),retained=new Set(animation.retainedCreases??[]);
   // Planned phases can fold and unfold separate batches at different times.
   // A future crease must stay hidden until its own first movement; rewinding
@@ -34,12 +34,18 @@ export function simulationStepDisplayAssignments(prepared:EdgeModel,animation:Pi
   }
   if(!target&&animation.flex?.batches)for(const batch of animation.flex.batches)for(const edge of batch.edges)firstMovement.set(edge,batch.start);
   const eye=camera.center.map((value,k)=>value+camera.camDist*camera.rotation[k+6]);
-  const facing=prepared.facesVertices.map(face=>{
+  const hinges=animation.temporaryCreases;
+  const normals=hinges?.length?new Float64Array(3*prepared.facesVertices.length):undefined;
+  const facing=prepared.facesVertices.map((face,f)=>{
     if(face.length<3)return 0;
     const a=face[0]*3,b=face[1]*3,c=face[2]*3;
     const ux=positions[b]-positions[a],uy=positions[b+1]-positions[a+1],uz=positions[b+2]-positions[a+2];
     const vx=positions[c]-positions[a],vy=positions[c+1]-positions[a+1],vz=positions[c+2]-positions[a+2];
     const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    if(normals){
+      const length=Math.hypot(nx,ny,nz);
+      if(length>0){normals[3*f]=nx/length;normals[3*f+1]=ny/length;normals[3*f+2]=nz/length;}
+    }
     const rx=eye[0]-positions[a],ry=eye[1]-positions[a+1],rz=eye[2]-positions[a+2];
     const value=nx*rx+ny*ry+nz*rz,tolerance=Math.hypot(nx,ny,nz)*Math.hypot(rx,ry,rz)*1e-9;
     return Number.isFinite(value)&&Number.isFinite(tolerance)&&Math.abs(value)>tolerance?Math.sign(value):0;
@@ -49,6 +55,13 @@ export function simulationStepDisplayAssignments(prepared:EdgeModel,animation:Pi
     if(original!=='M'&&original!=='V'&&original!=='F')continue;
     const neighbors=prepared.edgesFaces[edge]??[];
     const silhouette=neighbors.length===2&&facing[neighbors[0]]*facing[neighbors[1]]===-1;
+    if(normals&&hinges!.includes(edge)&&neighbors.length===2){
+      const a=3*neighbors[0],b=3*neighbors[1];
+      const cosAngle=normals[a]*normals[b]+normals[a+1]*normals[b+1]+normals[a+2]*normals[b+2];
+      // Ignore sub-degree roundoff as a temporary hinge closes into a flat sheet.
+      assignments[edge]=silhouette?'B':progress>0&&progress<1&&cosAngle<Math.cos(Math.PI/180)?'V':'F';
+      continue;
+    }
     if(target){
       const mark=target[edge];
       // The renderers use F for a hidden facet. A real flat CP mark uses a

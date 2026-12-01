@@ -27,7 +27,7 @@ export async function encodeCreaseFile(doc:Doc,format:DocumentFormat,source?:Blo
   const {text,warnings}=exportDocument(doc,format,{cpCoordinates:'original'});
   let warning='';
   if(format==='cp'){
-    if(doc.background||doc.objects?.length||doc.flatFold||doc.metadata?.paperPatterns||
+    if(doc.background||doc.objects?.length||doc.flatFold||doc.metadata?.paperPatterns||doc.metadata?.simulationPaperPatterns||
        doc.segments.some(s=>s.displayColor!==undefined||s.angle!==defaultAngle(s.assignment))){
       warning='CP 仅保存线型和端点坐标。底图、绘图对象、自定义颜色、纸张样式及目标折角等工程设置无法写入。';
     }

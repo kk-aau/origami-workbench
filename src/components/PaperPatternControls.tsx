@@ -5,10 +5,10 @@ import type {PaperFaceStyle,PaperPatterns,PaperSide} from '../app/paperPatterns'
 import ColorPicker from '../ui/ColorPicker';
 import './PaperPatternControls.css';
 
-type Props={value?:PaperPatterns;colors?:Record<PaperSide,string>;disabled?:boolean;onChange:(value:PaperPatterns)=>void;onBusyChange?:(busy:boolean)=>void};
+type Props={label?:string;value?:PaperPatterns;colors?:Record<PaperSide,string>;disabled?:boolean;onChange:(value:PaperPatterns)=>void;onBusyChange?:(busy:boolean)=>void};
 const defaultColors={front:'#fffefb',back:'#f3e6ce'};
 
-export default function PaperPatternControls({value,colors=defaultColors,disabled=false,onChange,onBusyChange}:Props){
+export default function PaperPatternControls({label='纸张外观',value,colors=defaultColors,disabled=false,onChange,onBusyChange}:Props){
   const [pending,setPending]=useState<PaperSide|null>(null),[error,setError]=useState('');
   const request=useRef<AbortController|null>(null),latest=useRef({value,onChange});latest.current={value,onChange};
   const front=useMemo(()=>paperFaceStyle(value?.styles?.front,value?.front,colors.front),[value?.styles?.front,value?.front,colors.front]);
@@ -35,7 +35,7 @@ export default function PaperPatternControls({value,colors=defaultColors,disable
     finally{if(!controller.signal.aborted){setPending(null);onBusyChange?.(false);}}
   }
 
-  return <fieldset className="paper-pattern-controls" disabled={disabled||pending!==null}><legend>纸张外观</legend>
+  return <fieldset className="paper-pattern-controls" disabled={disabled||pending!==null}><legend>{label}</legend>
     {(['front','back'] as const).map(side=>{
       const name=side==='front'?'正面':'背面',style=side==='front'?front:back,imageMode=style.mode==='image';
       return <div className="paper-face-settings" key={side}>

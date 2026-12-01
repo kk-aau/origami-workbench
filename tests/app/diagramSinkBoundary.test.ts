@@ -45,7 +45,7 @@ for(const polarity of [1,-1])test('对角和水平线过环变号，同一张 CP
   const doc=screenshot(polarity);
   assertCorners(sink.findSinkBoundaryPattern(doc));
   const before=sheet([]);
-  assertCorners(sink.findAutomaticSinkPattern(before,doc));
+  assert.equal(sink.findAutomaticSinkPattern(before,doc),undefined,'静态特征不能代替操作前后全部内部折线互换');
 });
 
 test('整圈山谷反转后，三维中间态的实测沉口与支撑折角也要反号',()=>{
@@ -77,15 +77,14 @@ test('闭环同时含有山边和谷边时，仍可按每个入口变号识别',
   assertCorners(sink.findSinkBoundaryPattern(mixed));
 });
 
-test('沉口中心相同、尺寸改变时，识别本步的新轮廓',()=>{
+test('沉口中心相同、尺寸改变但内部没有全部互换，不算开放沉折',()=>{
   const before=screenshot(1);
   const resized=(p:Point):Point=>corners.some(([x,y])=>x===p[0]&&y===p[1])?
     [100+(p[0]-100)*.5,100+(p[1]-100)*.5]:
     (p[1]===100&&(p[0]===60||p[0]===140)?[100+(p[0]-100)*.5,100]:p);
   const after={...before,segments:before.segments.map(s=>({...s,a:resized(s.a),b:resized(s.b)}))};
   const event=sink.findAutomaticSinkPattern(before,after);
-  assert.ok(event);
-  assert.deepEqual(new Set(event.ring.map(p=>p.join(','))),new Set(corners.map(p=>resized(p).join(','))));
+  assert.equal(event,undefined);
 });
 
 // The two horizontal creases cross at different heights and enter through
@@ -100,11 +99,11 @@ function parallelFolds(inverted:boolean):Segment[]{
     ];
   });
 }
-test('已有的非平折沉口、分段及反向绘制的折痕、没有公共尖点',()=>{
+test('已有闭环不能冒充新增开放沉折边界，即使内部全部互换',()=>{
   const before=sheet([...rim(-80),...parallelFolds(false)]);
   const after=sheet([...rim(-80),...parallelFolds(true)].flatMap(split).reverse());
   assertCorners(sink.findSinkBoundaryPattern(after));
-  assertCorners(sink.findAutomaticSinkPattern(before,after));
+  assert.equal(sink.findAutomaticSinkPattern(before,after),undefined);
 });
 
 test('保留沉口、无折叠动作或仅在远处新增折线不会重报沉折',()=>{
@@ -122,7 +121,7 @@ test('已有沉口和本步新的沉口并存时，事件返回本步发生的�
     ...s,id:x+'-'+s.id,a:shifted(s.a,x),b:shifted(s.b,x),
   }));
   const original=shape(10,true);
-  const before=sheet([...original,...shape(110,false)]);
+  const before=sheet([...original,...shape(110,false).filter(s=>!s.id.includes('rim-'))]);
   const after=sheet([...original,...shape(110,true)]);
   const event=sink.findAutomaticSinkPattern(before,after);
   assert.ok(event);
@@ -138,7 +137,7 @@ test('边界有缺口、折痕贯穿而未变号或仅有一个入口未变号�
   for(const doc of [open,same,oneUnchanged])assert.equal(sink.findSinkBoundaryPattern(doc),undefined);
 });
 
-test('尖点辐射线前后步骤均反色，仍须核对操作后每个实际入口的内外山谷',()=>{
+test('开放沉折以内部前后互换为准，不额外要求操作后入口内外异号',()=>{
   const before=sheet([
     ...sheetCorners.map((p,i)=>crease('old-diagonal-'+i,p,center,-180)),
     crease('old-horizontal',[0,100],[200,100],180),
@@ -154,7 +153,7 @@ test('尖点辐射线前后步骤均反色，仍须核对操作后每个实际�
     crease('right',[140,100],[200,100],180),
   ]);
   assert.equal(sink.findSinkBoundaryPattern(after),undefined);
-  assert.equal(sink.findAutomaticSinkPattern(before,after),undefined);
+  assertCorners(sink.findAutomaticSinkPattern(before,after));
 });
 
 test('同一顶点外侧相切的两个异号线段未穿过环，不能充当入口',()=>{

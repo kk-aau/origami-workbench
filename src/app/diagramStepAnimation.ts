@@ -1,3 +1,4 @@
+import {containsMaterialPoint as containing,diagramAnimationReference} from './diagramAnimationAnchor';
 import {buildDiagramFold,buildFold,distance,epsilonFor,pointOnSegment,polygonArea,splitIntersections} from '../core/geometry';
 import {computeFlatGeometry} from '../core/flatFold';
 import {hasMaterialTopology} from '../core/materialTopology';
@@ -8,17 +9,18 @@ import {validateSimulationStepAnimationStructure,type SimulationStepAnimation} f
 import {adjacentSimulationStepFoldedEdges,switchSimulationStepPrecreaseEdges} from '../engine/simStepRefold';
 import {buildDiagramPoseFold} from './diagramFoldGeometry';
 import {mapDiagramFoldLines,applyDiagramFoldMatrix,type DiagramFoldMatrix} from './diagramFoldLink';
-import type {DiagramPose,DiagramProject} from './diagramProject';
+import type {DiagramPose,DiagramProject,DiagramStep} from './diagramProject';
 import {resolveStartingFace} from './flatFoldSettings';
 import {defaultModelColors,type ModelColors} from './modelColors';
 import {buildDiagramPartialCreaseAnimation} from './diagramPartialCreaseAnimation';
 import {inferDiagramPrecreaseActions} from './diagramInferredPrecrease';
-import {diagramAnimationTargetCreases} from './diagramAnimationCreases';
+import {DiagramNoFoldActionError,diagramAnimationTargetCreases} from './diagramAnimationCreases';
 import {diagramAnimationSourceSegments,diagramAnimationMaterialTimings} from './diagramAnimationTiming';
 import {hasSpatialFoldAngles} from './diagramSpatialPose';
 import {buildDiagramSpatialStepAnimation} from './diagramSpatialStepAnimation';
 import {diagramAnimationDisplayOrder} from './diagramAnimationDisplayOrder';
 import {diagramFlatAnimationCamera} from './diagramSimulationSurfaceCamera';
+import {insideReverseAuxiliaryCreases} from './diagramInsideReverse';
 
 export interface DiagramStepAnimationClip {
   camera?:import('../engine/simPose').SimulationPose['view'];
@@ -44,15 +46,6 @@ function angle(segment:Segment|undefined):number {
   if(segment.angle!==(segment.assignment==='M'?-180:180))throw Error('步骤动画暂仅支持完全平折的山谷折，请将有效折痕设为 ±180°。');
   return segment.angle;
 }
-function containing(point:Point,polygon:Point[],eps:number,strict=false):boolean {
-  let inside=false;
-  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
-    const a=polygon[j],b=polygon[i];
-    if(pointOnSegment(point,{id:'boundary',a,b,assignment:'B',angle:0},eps))return !strict;
-    if((a[1]>point[1])!==(b[1]>point[1])&&point[0]<(b[0]-a[0])*(point[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;
-  }
-  return inside;
-}
 function faceMatrix(source:Point[],target:Point[],face:number[],eps:number):DiagramFoldMatrix {
   const a=face[0];let b=-1,c=-1;
   for(const v of face)if(distance(source[a],source[v])>eps){b=v;break;}
@@ -70,6 +63,16 @@ function faceMatrix(source:Point[],target:Point[],face:number[],eps:number):Diag
  * segment IDs are deliberately not matched across separately rebuilt states. */
 export function buildDiagramStepAnimation(project:DiagramProject,stepId:string,options:{allowStill?:boolean}={}):DiagramStepAnimationClip {
   const step=project.steps.find(s=>s.id===stepId);if(!step)throw Error('找不到要播放的折序步骤。');
+  const clip=buildMaterialStepClip(project,step,options);
+  if(step.insideReverseSpine==='closed'){
+    if(!clip.animation.temporaryCreases?.length)throw Error('本步折痕或时序已改变，无法沿两侧辅助折痕完成闭合内翻。可关闭“中间折痕保持闭合”重新生成。');
+    clip.animation.insideReverseSpine='closed';
+  }
+  return clip;
+}
+
+function buildMaterialStepClip(project:DiagramProject,step:DiagramStep,options:{allowStill?:boolean}):DiagramStepAnimationClip {
+  const stepId=step.id;
   const before=project.states.find(s=>s.id===step.beforeId),after=project.states.find(s=>s.id===step.afterId);
   if(!before||!after)throw Error('步骤前后 CP 不完整，无法生成动画。');
   validateDoc(before.doc);validateDoc(after.doc);
@@ -129,8 +132,9 @@ export function buildDiagramStepAnimation(project:DiagramProject,stepId:string,o
       fromAngle===toAngle&&fromAngle!==0&&pending[0]===fromAngle?0:undefined;
     return {segment:{...segment,id:`animation-edge-${index}`,assignment:toAngle<0?'M':toAngle>0?'V':'F',angle:toAngle},fromAngle,toAngle,...(viaAngle!==undefined?{viaAngle}:{})};
   });
-  if(!options.allowStill&&!routes.some(r=>r.fromAngle!==r.toAngle||r.viaAngle!==undefined))throw Error('这一步没有实际折叠变化或带方向的预折动作；绘图符号与已有折痕不产生折叠动画。');
-  const union:Doc={name:project.name,paper:before.doc.paper,segments:routes.map(r=>r.segment)},fold=buildFold(union).graph;
+  if(!options.allowStill&&!routes.some(r=>r.fromAngle!==r.toAngle||r.viaAngle!==undefined))throw new DiagramNoFoldActionError();
+  const guides=precreases.length||step.annotations?.some(a=>a.kind==='line'&&a.animationTiming)?[]:insideReverseAuxiliaryCreases(routes,eps);
+  const union:Doc={name:project.name,paper:before.doc.paper,segments:[...routes.map(r=>r.segment),...guides]},fold=buildFold(union).graph;
   if(!fold.faces_vertices?.length||fold.faces_holes?.some(r=>r.length))throw Error('步骤动画需要连续、无孔的单张纸面。');
   const finalGraph=buildDiagramFold(after.doc).graph,afterGeometry=computeFlatGeometry(finalGraph,eps);
   if(afterGeometry.geometry.status!=='ready')return buildDiagramSpatialStepAnimation(project,stepId,{...options,bendable:true});
@@ -173,38 +177,19 @@ export function buildDiagramStepAnimation(project:DiagramProject,stepId:string,o
     if(Math.abs(length-distance(route.segment.a,route.segment.b))>eps*20)return partialClip();
   }
   const fixed=step.foldLink?.fixed,unionPolygons=fold.faces_vertices.map(face=>face.map(v=>fold.vertices_coords[v]));
-  let fixedFace:number;
-  if(fixed){
-    const hits=unionPolygons.flatMap((polygon,f)=>containing(fixed.point,polygon,eps,true)?[f]:[]);
-    if(hits.length===1)fixedFace=hits[0];
-    else{
-      const oldInterior=polygons.filter(polygon=>containing(fixed.point,polygon,eps,true)).length===1;
-      const active=routes.some(r=>(r.fromAngle!==r.toAngle||r.viaAngle!==undefined)&&pointOnSegment(fixed.point,r.segment,eps));
-      const touching=oldInterior&&!active?unionPolygons.flatMap((polygon,f)=>containing(fixed.point,polygon,eps)?[f]:[]):[];
-      if(!touching.length)throw Error('固定点落在本步折痕或纸边，请在固定侧内部重新指定。');
-      // An old, expanded F mark is not a physical boundary. Either daughter
-      // belongs to the same unchanged material region; retain the fixed point.
-      fixedFace=touching[0];
-    }
-  }else{
-    const root=pose.result.geometry.startingFace??0;
-    const candidates=unionPolygons.map((polygon,f)=>({f,area:Math.abs(polygonArea(polygon)),old:polygons[root]&&polygon.every(p=>containing(p,polygons[root],eps))}));
-    candidates.sort((a,b)=>Number(b.old)-Number(a.old)||b.area-a.area||a.f-b.f);fixedFace=candidates[0].f;
-    warnings.push('未指定固定侧，预览自动固定原起始纸面中的最大区域。');
-  }
-  const fixedSeedTriangles=prepared.facesVertices.flatMap((_,f)=>prepared.triangleSourceFaces?.[f]===fixedFace?[f]:[]);
-  const fixedSeedVertices=[...new Set(fixedSeedTriangles.flatMap(f=>prepared.facesVertices[f]))];
-  // An old folded hinge beside a participating material face may temporarily
-  // open, even though its two endpoint angles agree. Keep the chosen fixed
-  // daughter face pinned, together with every region that cannot be released.
-  // The ordinary path still keeps all old hinges rigid; only a separately
-  // collision-certified fallback may use the neighbouring hinge freedom.
+  const {fixedFace,fixedVertices,viewAnchorVertices}=diagramAnimationReference(prepared,cp,unionPolygons,polygons,pose.result.geometry.startingFace??0,fixed?.point,eps);
+  if(!fixed)warnings.push('未指定固定侧，预览沿用起始纸面的默认朝向。');
   const changingEdges=new Set(ranges.filter(r=>r.fromAngle!==r.toAngle||r.viaAngle!==undefined&&(r.viaAngle!==r.fromAngle||r.viaAngle!==r.toAngle)).map(r=>r.edge));
+  const temporaryCreases=guides.length?prepared.creaseParams.flatMap(({edge})=>{
+    const [a,b]=prepared.edgesVertices[edge];
+    return guides.some(s=>covers({a:cp[a],b:cp[b]},s,eps))?[edge]:[];
+  }):[];
   // A precrease on an already folded stack can exchange axes at a material
   // vertex. Its old hinge may sit across intervening folded sectors rather
   // than bordering the new ray's immediate panel. Do not weld those regions
   // together before the planner can test the old hinge's open-and-return via.
   const neighbouringFolds=new Set([
+    ...temporaryCreases,
     ...adjacentSimulationStepFoldedEdges(prepared,{ranges}),
     ...switchSimulationStepPrecreaseEdges(prepared,{ranges,initialPositions})
   ]);
@@ -213,12 +198,17 @@ export function buildDiagramStepAnimation(project:DiagramProject,stepId:string,o
     if(owners.length!==2||changingEdges.has(e)||neighbouringFolds.has(e))return;
     const [a,b]=owners;adjacency[a].push(b);adjacency[b].push(a);
   });
-  const regionOf=prepared.facesVertices.map(()=>-1),regions:number[][]=[];
+  const regionOf=prepared.facesVertices.map(()=>-1);
   for(let f=0;f<regionOf.length;f++){
     if(regionOf[f]>=0)continue;
-    const id=regions.length,region:number[]=[],todo=[f];regionOf[f]=id;
-    while(todo.length){const face=todo.pop()!;region.push(face);for(const next of adjacency[face])if(regionOf[next]<0){regionOf[next]=id;todo.push(next);}}
-    regions.push(region);
+    const todo=[f];
+    regionOf[f]=f;
+    while(todo.length){
+      for(const next of adjacency[todo.pop()!]){
+        if(regionOf[next]>=0)continue;
+        regionOf[next]=f;todo.push(next);
+      }
+    }
   }
   for(const edge of changingEdges){
     const [a,b]=prepared.edgesFaces[edge];
@@ -227,18 +217,13 @@ export function buildDiagramStepAnimation(project:DiagramProject,stepId:string,o
       return buildDiagramSpatialStepAnimation(project,stepId,{...options,bendable:true});
     }
   }
-  const fixedRegion=regionOf[fixedSeedTriangles[0]];
-  if(fixedRegion===undefined||fixedSeedTriangles.some(f=>regionOf[f]!==fixedRegion))throw Error('固定侧被本步动作分开，请在保持不动的纸面内部重新选择固定侧。');
-  const fixedVertices=[...new Set(regions[fixedRegion].flatMap(f=>prepared.facesVertices[f]))];
-  const a=fixedVertices[0],b=fixedVertices.find(v=>distance(cp[a],cp[v])>eps);
-  if(fixedVertices.length<3||b===undefined||!fixedVertices.some(c=>Math.abs(cross(cp[a],cp[b],cp[c]))>eps*eps))throw Error('固定侧缺少足够的非共线材料顶点，请重新指定固定侧。');
-  if(fixed)for(const v of fixedSeedVertices)if(distance(applyDiagramFoldMatrix(fixed.matrix,cp[v]),shown[v])>eps*20)throw Error('固定侧参考姿态已变化，请重新选择固定侧后播放。');
+  if(fixed&&viewAnchorVertices)for(const v of viewAnchorVertices)if(distance(applyDiagramFoldMatrix(fixed.matrix,cp[v]),shown[v])>eps*20)throw Error('固定侧参考姿态已变化，请重新选择固定侧后播放。');
   const sourceSignature=simulationSourceSignature(fold);if(!sourceSignature)throw Error('步骤动画材料网格超过支持范围。');
   const retainedCreases=prepared.edgesVertices.flatMap(([a,b],e)=>
     prepared.edgesAssignment[e]!=='B'&&before.doc.segments.some(s=>s.assignment==='F'&&covers({a:cp[a],b:cp[b]},s,eps))?[e]:[]);
   const timings=diagramAnimationMaterialTimings(step.annotations??[],diagramAnimationSourceSegments(step.annotations??[],pose,before,step.foldLink),prepared.edgesVertices,cp,ranges,eps);
   const targetCreases=diagramAnimationTargetCreases(prepared.edgesVertices,cp,after.doc.segments,eps);
-  const animation:SimulationStepAnimation={version:1,sourceSignature,initialPositions,ranges,targetCreases,fixedVertices,bendingFixedVertices:fixedSeedVertices,retainedCreases,...(timings?{timings}:{})};
+  const animation:SimulationStepAnimation={version:1,sourceSignature,initialPositions,ranges,targetCreases,fixedVertices,...(viewAnchorVertices?{viewAnchorVertices}:{}),bendingFixedVertices:fixedVertices,retainedCreases,...(temporaryCreases.length?{temporaryCreases}:{}),...(timings?{timings}:{})};
   validateSimulationStepAnimationStructure(animation,prepared,sourceSignature);
   // Final state uses this same indexed material subdivision. F daughter cells
   // remain coplanar; they are not given invented layer relations.
@@ -252,7 +237,7 @@ export function buildDiagramStepAnimation(project:DiagramProject,stepId:string,o
   if(finalGeometry.geometry.status!=='ready')return buildDiagramSpatialStepAnimation(project,stepId,{...options,bendable:true});
   const fixedPolygon=unionPolygons[fixedFace],parent=polygons.findIndex(p=>fixedPolygon.every(v=>containing(v,p,eps)));
   if(parent<0)throw Error('无法确定固定子面的操作前材料来源。');
-  const finalMatrix=fixed?.matrix??matrices[parent];
+  const finalMatrix=matrices[parent];
   finalGeometry.geometry.vertices=finalGeometry.geometry.vertices.map(p=>applyDiagramFoldMatrix(finalMatrix,p));
   finalGeometry.geometry.graph={...finalGeometry.geometry.graph!,vertices_coords:structuredClone(finalGeometry.geometry.vertices)};
   delete finalGeometry.geometry.graph.faces_matrix;delete finalGeometry.geometry.graph.faces_matrix2;delete finalGeometry.geometry.graph.faces_normal;
@@ -291,10 +276,9 @@ export function buildDiagramStepAnimation(project:DiagramProject,stepId:string,o
     }
     initialGeometry.layers={status:'solved',message:'继承当前主图选定的纸层顺序。',faceOrders:rows};
   }
-  const stationary=regions[fixedRegion].flatMap(f=>prepared.facesVertices[f]);
-  for(const v of new Set(stationary)){
+  for(const v of fixedVertices){
     const vertex=fold.vertices_coords.findIndex(p=>distance(p,cp[v])<=eps);
-    if(vertex<0||distance(finalGeometry.geometry.vertices[vertex],shown[v])>eps*20)throw Error('本步折叠会改变指定固定区域的位置，请检查作用纸层并拆分相互牵连的动作。');
+    if(vertex<0||distance(finalGeometry.geometry.vertices[vertex],shown[v])>eps*20)throw Error('本步折叠的起始纸面无法与折后几何对齐，请检查作用纸层。');
   }
   const index=project.states.findIndex(s=>s.id===before.id);
   const initialDisplayOrder=diagramAnimationDisplayOrder(pose,fold,poly=>polygons.findIndex(parent=>poly.every(p=>containing(p,parent,eps))),projectPoint);

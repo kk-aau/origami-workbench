@@ -26,7 +26,7 @@ export default function ColorPicker({value,onChange,'aria-label':label,disabled=
   const [host,setHost]=useState<HTMLElement|null>(null);
   const color=value.replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i,'#$1$1$2$2$3$3').toUpperCase();
   const selected=COMMON_COLORS.findIndex(([,hex])=>hex===color);
-  useLayoutEffect(()=>{setHost(trigger.current?.closest('dialog')??document.body);},[]);
+  useLayoutEffect(()=>{setHost(trigger.current?.closest<HTMLElement>('[popover],dialog')??document.body);},[]);
   const position=()=>{
     const popup=panel.current,button=trigger.current;if(!popup||!button)return;
     const anchor=button.getBoundingClientRect(),width=popup.offsetWidth,height=popup.offsetHeight;

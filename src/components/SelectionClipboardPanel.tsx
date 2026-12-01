@@ -1,8 +1,10 @@
 import type {Point} from '../core/types';
-import {isMaterialClipboard,clipboardDescription,type WorkbenchClipboard} from '../app/materialClipboard';
+import {isMaterialClipboard,clipboardDescription} from '../app/materialClipboard';
+import {useWorkbenchClipboard} from '../app/workbenchClipboard';
 import {NumberField} from './Fields';
 
-export default function SelectionClipboardPanel({clipboard,selected,offset,onOffset,onCopy,onCut,onPaste}:{clipboard:WorkbenchClipboard|null;selected:boolean;offset:Point;onOffset:(p:Point)=>void;onCopy:()=>void;onCut:()=>void;onPaste:(p:Point)=>void}){
+export default function SelectionClipboardPanel({selected,offset,onOffset,onCopy,onCut,onPaste}:{selected:boolean;offset:Point;onOffset:(p:Point)=>void;onCopy:()=>void;onCut:()=>void;onPaste:(p:Point)=>void}){
+ const {clipboard}=useWorkbenchClipboard();
  const material=isMaterialClipboard(clipboard);
  return <section aria-label="选区剪贴板"><h2>选区剪贴板</h2>
   <div className="button-pair"><button disabled={!selected} onClick={onCopy}>复制选中</button><button disabled={!selected} onClick={onCut}>剪切选中</button></div>

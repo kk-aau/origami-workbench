@@ -22,7 +22,7 @@ path = "src/bin/server.rs"
 
 [features]
 default = ["desktop"]
-desktop = ["dep:tauri", "dep:tauri-build", "dep:rfd"]
+desktop = ["dep:tauri", "dep:tauri-build", "dep:rfd", "dep:webview2-com"]
 
 [dependencies]
 tauri = { version = "2", optional = true, features = ["devtools", "unstable"] }
@@ -52,6 +52,7 @@ treemaker-core = { path = "../vendor/design/ori-studio/crates/treemaker-core" }
 oristudio-bp = { path = "../vendor/design/ori-studio/crates/oristudio-bp" }
 
 [target.'cfg(windows)'.dependencies]
+webview2-com = { version = "0.39", optional = true }
 winreg = "0.56"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Networking_WinHttp", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 

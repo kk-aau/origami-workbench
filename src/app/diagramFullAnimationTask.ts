@@ -11,8 +11,8 @@ export function startDiagramFullAnimation(project:DiagramProject,sink?:{first:nu
   }
   const input:DiagramProject=sink?{format:project.format,version:project.version,name:project.name,
     activeStepId:project.steps[sink.first].id,states:project.states.slice(offset,sink.last+3),
-    steps:project.steps.slice(offset,sink.last+2).map(({id,title,description,beforeId,afterId,pose,paperStates,annotations,canvas,foldLink})=>
-      ({id,title,description,beforeId,afterId,pose,paperStates,annotations,canvas,foldLink}))}:project;
+    steps:project.steps.slice(offset,sink.last+2).map(({id,title,description,beforeId,afterId,pose,paperStates,annotations,canvas,foldLink,insideReverseSpine})=>
+      ({id,title,description,beforeId,afterId,pose,paperStates,annotations,canvas,foldLink,...(insideReverseSpine?{insideReverseSpine}:{})}))}:project;
   const worker=new Worker(new URL('../workers/diagramFullAnimation.worker.ts',import.meta.url),{type:'module'});
   let serial=0,closed=false;
   const pending=new Map<number,{resolve:(entry:DiagramFullAnimationEntry)=>void;reject:(error:Error)=>void;progress?:(index:number,message:string)=>void}>();

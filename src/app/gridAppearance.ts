@@ -1,4 +1,5 @@
 import {preferenceStorage} from './preferenceStorage';
+import {readWorkspaceStyle,workspaceStyleKey,type WorkspaceStyleScope} from './workspaceStyle';
 import {DEFAULT_GRID_DIVISIONS,GRID_MIN,GRID_MAX} from './gridControls';
 import {validateGridRotation,type GridPattern} from './gridGeometry';
 export interface GridAppearance {gridColor:string;diagonalColor:string;lineWidth:number;defaultDivisions:number;minGridPixelSize:number;pattern?:GridPattern;squareRotation?:number}
@@ -21,7 +22,7 @@ export function validateGridAppearance(value:unknown):GridAppearance{
   // retain the other appearance settings without restoring an angled grid.
   return {gridColor:v.gridColor as string,diagonalColor:v.diagonalColor as string,lineWidth:v.lineWidth,defaultDivisions,minGridPixelSize,pattern,squareRotation};
 }
-export function readGridAppearance(storage?:Pick<Storage,'getItem'>):GridAppearance{
-  try{const raw=(storage??preferenceStorage).getItem(GRID_APPEARANCE_KEY);if(!raw)return defaultGridAppearance();const v=JSON.parse(raw);if(v.version!==1)throw Error('version');return validateGridAppearance(v.settings);}catch{return defaultGridAppearance();}
+export function readGridAppearance(storage:Pick<Storage,'getItem'>=preferenceStorage,workspace:WorkspaceStyleScope='edit'):GridAppearance{
+  try{const raw=readWorkspaceStyle(storage,GRID_APPEARANCE_KEY,workspace);if(!raw)return defaultGridAppearance();const v=JSON.parse(raw);if(v.version!==1)throw Error('version');return validateGridAppearance(v.settings);}catch{return defaultGridAppearance();}
 }
-export function saveGridAppearance(value:GridAppearance,storage:Pick<Storage,'setItem'>=preferenceStorage){storage.setItem(GRID_APPEARANCE_KEY,JSON.stringify({version:1,settings:validateGridAppearance(value)}));}
+export function saveGridAppearance(value:GridAppearance,storage:Pick<Storage,'setItem'>=preferenceStorage,workspace:WorkspaceStyleScope='edit'){storage.setItem(workspaceStyleKey(GRID_APPEARANCE_KEY,workspace),JSON.stringify({version:1,settings:validateGridAppearance(value)}));}

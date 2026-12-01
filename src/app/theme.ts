@@ -1,4 +1,5 @@
 import {preferenceStorage} from './preferenceStorage';
+import {readWorkspaceStyle,workspaceStyleKey,type WorkspaceStyleScope} from './workspaceStyle';
 export type Theme = 'light' | 'dark';
 
 export const THEME_KEY = 'zhezhi.theme.v1';
@@ -10,9 +11,9 @@ export function validateTheme(value: unknown): Theme {
   return value;
 }
 
-export function readTheme(storage?: Pick<Storage, 'getItem'>): Theme {
+export function readTheme(storage:Pick<Storage,'getItem'>=preferenceStorage,workspace:WorkspaceStyleScope='edit'): Theme {
   try {
-    const raw = (storage ?? preferenceStorage).getItem(THEME_KEY);
+    const raw = readWorkspaceStyle(storage,THEME_KEY,workspace);
     if (!raw) return defaultTheme();
     const parsed = JSON.parse(raw) as {version?: unknown; theme?: unknown};
     if (parsed.version !== 1) throw new Error('version');
@@ -20,6 +21,6 @@ export function readTheme(storage?: Pick<Storage, 'getItem'>): Theme {
   } catch { return defaultTheme(); }
 }
 
-export function saveTheme(theme: Theme, storage: Pick<Storage, 'setItem'> = preferenceStorage) {
-  storage.setItem(THEME_KEY, JSON.stringify({version: 1, theme: validateTheme(theme)}));
+export function saveTheme(theme:Theme,storage:Pick<Storage,'setItem'>=preferenceStorage,workspace:WorkspaceStyleScope='edit') {
+  storage.setItem(workspaceStyleKey(THEME_KEY,workspace), JSON.stringify({version: 1, theme: validateTheme(theme)}));
 }

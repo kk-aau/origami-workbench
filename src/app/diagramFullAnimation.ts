@@ -1,3 +1,4 @@
+import {stepViewTransform,type StepViewTransform} from '../engine/simStepViewFrame';
 import {mapDiagramMaterialOrders,registerDiagramPositions,sampleDiagramMaterialPoint} from './diagramAnimationRegistration';
 import {IDENTITY_MAT3,multiplyMat3,transposeMat3} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/camera';
 import type {DiagramProject} from './diagramProject';
@@ -17,6 +18,7 @@ import type {PreparedOrigamiModel} from '../../vendor/simulator/oristudio/packag
 type V=[number,number,number];
 type Row=[number,number,number];
 export interface DiagramAnimationBoundary {
+  viewTransform?:StepViewTransform;
   cp:number[][];indices:Uint32Array;sourceFaces:number[];positions:Float32Array;orders:Row[];
 }
 export interface DiagramFullAnimationEntry {
@@ -50,7 +52,8 @@ export function diagramAnimationEvaluator(entry:Pick<DiagramFullAnimationEntry,'
 export function diagramAnimationBoundary(entry:DiagramFullAnimationEntry):DiagramAnimationBoundary{
   const {prepared,path}=diagramAnimationEvaluator(entry),animation=entry.plan.animation;
   const positions=path.evaluate(1);
-  return {cp:prepared.fold.vertices_coords.map(p=>[p[0],-p[2]]),indices:prepared.indices,sourceFaces:prepared.triangleSourceFaces!,positions,orders:animation.layerTimeline?.at(-1)?.faceOrders??[]};
+  const viewTransform=stepViewTransform(animation,positions);
+  return {...(viewTransform?{viewTransform}:{}),cp:prepared.fold.vertices_coords.map(p=>[p[0],-p[2]]),indices:prepared.indices,sourceFaces:prepared.triangleSourceFaces!,positions,orders:animation.layerTimeline?.at(-1)?.faceOrders??[]};
 }
 
 /** Worker-owned immutable project; bounded heavy plans, compact boundary
@@ -92,6 +95,7 @@ export class DiagramFullAnimationSession {
           if(i===guide.startIndex&&!target)throw Error('沉折中间图缺少已保存的空间姿态。');
           plan=planDiagramSinkLeg(prepared,clip,target,forward,progress);
         }else plan=forward();
+        if(previous?.viewTransform)plan.animation={...plan.animation,viewBaseTransform:previous.viewTransform};
         const still=clip.animation.ranges.every(r=>r.fromAngle===r.toAngle&&(r.viaAngle===undefined||r.viaAngle===r.fromAngle));
         const center:V=[0,0,0];for(let v=0;v<prepared.vertexCount;v++)for(let axis=0;axis<3;axis++)center[axis]+=plan.animation.initialPositions[v*3+axis]/prepared.vertexCount;
         const extent=[0,1,2].map(axis=>{const values=prepared.fold.vertices_coords.map(p=>p[axis]);return Math.max(...values)-Math.min(...values);});

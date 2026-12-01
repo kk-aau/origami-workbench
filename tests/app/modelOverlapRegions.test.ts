@@ -7,6 +7,27 @@ import {polygonArea} from '../../src/core/geometry';
 const rect=(x:number,y:number,w:number,h:number):Point[]=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
 function model(polygons:Point[][]):FlatFoldResult{const vertices:Point[]=[],faces:number[][]=[];for(const poly of polygons){const offset=vertices.length;vertices.push(...poly);faces.push(poly.map((_,i)=>offset+i));}return {geometry:{status:'ready',message:'',vertices,faces},layers:{status:'unknown',message:'不计算层序'},warnings:[]};}
 function areas(result:ReturnType<typeof modelOverlapRegions>){const sums:Record<string,number>={};for(const c of result.cells){const key=c.faces.join(',');sums[key]=(sums[key]??0)+c.area;}return sums;}
+
+test('an auxiliary sweep cannot change a camera-verified edge-on face or discard its thin neighbour',()=>{
+ const source=model([rect(1000,0,2.75e-11,10),rect(0,0,1e-13,10)]);
+ source.geometry.graph={vertices_coords:source.geometry.vertices,faces_vertices:source.geometry.faces,edges_vertices:[],edges_assignment:[],edges_foldAngle:[],zhezhi_spatialEdgeOnFaces:[0]};
+ assert.ok(modelOverlapRegions(source).omittedThinRegions>0);
+ const coverage=spatialOverlapRegions(source);
+ assert.equal(coverage.omittedThinRegions,0);
+ assert.deepEqual(coverage.cells.map(cell=>cell.faces),[[1]]);
+ assert.ok(Math.abs(coverage.cells[0].area-1e-12)<1e-25);
+});
+
+test('slab parity retains face IDs across signed word boundaries and all coincident layers',()=>{
+ const input=model(Array.from({length:97},(_,i)=>rect(i%3,0,8,10)));
+ // A disjoint island forces the ring-parity fallback rather than planar faces.
+ const extra=model([rect(30,0,2,2)]),offset=input.geometry.vertices.length;
+ input.geometry.vertices.push(...extra.geometry.vertices);input.geometry.faces.push(extra.geometry.faces[0].map(v=>v+offset));
+ const regions=modelOverlapRegions(input);
+ assert.equal(regions.omittedThinRegions,0);assert.equal(regions.maxDepth,97);
+ for(let f=0;f<98;f++)assert.equal(regions.cells.filter(c=>c.faces.includes(f)).reduce((sum,c)=>sum+c.area,0),f===97?4:80);
+ assert.ok(regions.cells.every(c=>c.faces.every((f,i)=>i===0||f>c.faces[i-1])));
+});
 test('oblique sweeps recover all five near-coincident faces in either handedness',()=>{
  const points:Point[]=[
   [12.4788909649825,193.24232279466779],[12.482728475524818,180.74279602885645],[24.98272574849902,180.74656981754083],

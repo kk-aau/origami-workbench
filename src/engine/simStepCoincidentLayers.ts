@@ -75,6 +75,7 @@ export function findSimulationStepCoincidentLayers(prepared:MaterialMesh,animati
       if(phases)return JSON.stringify(phases.map(p=>{
         const from=p.fromAngles[i],to=p.toAngles[i];
         return [sign*(from-startAngle),sign*(to-startAngle),
+          ...(p.kind==='right-angle'&&from!==to?['right-angle',Math.abs(from),Math.abs(to)]:[]),
           ...(p.kind==='tangent'&&from!==to?[p.coefficients![i],Math.abs(from)<1e-8]:[])];
       }));
       return JSON.stringify([t?.start??0,t?.end??1,...ds.map(x=>sign*x)]);

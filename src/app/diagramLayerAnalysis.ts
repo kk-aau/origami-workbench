@@ -112,7 +112,9 @@ export function applyDiagramStepLayerAnalysis(project:DiagramProject,stepId:stri
       requestedDiagramLayerSolutionIndex(cached)!==requestedDiagramLayerSolutionIndex(pose)||!same(cached.result.layers.constraints??[],pose.result.layers.constraints??[])||!same(cached.result.layers.relativeConstraints??[],pose.result.layers.relativeConstraints??[]))return project;
     paperStates={...paperStates,[paperStates.active]:{...cached,result:{...cached.result,layers:structuredClone(result.layers)}}};
   }
-  return {...project,steps:project.steps.map(item=>item.id===stepId?{...step,pose:analysed,annotations:followDiagramDepthAnnotations(pose,analysed,step.annotations??[]),...(paperStates?{paperStates}:{})}:item)};
+  const updated={...step,pose:analysed,annotations:followDiagramDepthAnnotations(pose,analysed,step.annotations??[]),...(paperStates?{paperStates}:{})};
+  if(same(updated.annotations,step.annotations??[]))registerIndexedLayerRefresh(step,updated);
+  return {...project,steps:project.steps.map(item=>item.id===stepId?updated:item)};
 }
 
 /** Commit a freshly solved, explicitly selected candidate. Failed searches
@@ -144,3 +146,4 @@ export function applyDiagramLayerSolution(project:DiagramProject,stepId:string,k
       same(pose.displayOrder,result.layers.faceOrder)&&(!paperStates||same(paperStates,step.paperStates)))return project;
   return {...project,steps:project.steps.map(item=>item.id===stepId?{...step,pose:selected(pose),annotations:followDiagramDepthAnnotations(pose,selected(pose),step.annotations??[]),...(paperStates?{paperStates}:{})}:item)};
 }
+import {registerIndexedLayerRefresh} from './diagramIndexedFile';

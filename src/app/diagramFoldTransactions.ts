@@ -1,7 +1,7 @@
 import type {Doc,Point,Segment} from '../core/types';
 import {setDiagramStartingFace as setStartingFace} from './diagramFoldSettings';
 import {normalizeDiagramCP} from './diagramCP';
-import {updateDiagramAnnotations,updateDiagramCP,updateDiagramFoldLink,type DiagramProject,type DiagramPose,type DiagramCPState} from './diagramProject';
+import {updateDiagramAnnotations,updateDiagramCP,updateDiagramFoldLink,type DiagramProject,type DiagramPose,type DiagramCPState,type DiagramStep} from './diagramProject';
 import {isDiagramCPExistingLine,isDiagramCPLine,type DiagramAnnotation,type DiagramLineAnnotation} from './diagramAnnotations';
 import type {DiagramFoldLinkSettings,DiagramFoldPreviewSegment} from './diagramFoldLinkTypes';
 import {diagramFoldBackgroundLines,diagramFoldPreviewAttributes,diagramFoldPreviewAppearanceSegments} from './diagramDrawing';
@@ -28,8 +28,8 @@ function cleanFixed(doc:Doc,settings:DiagramFoldLinkSettings):Doc {
  * The ordinary preview intentionally displays only actual changes/F marks.
  * A private projection adds unchanged old-MV instructions to the saved handles,
  * so refreshing/adopting cannot discard a lower layer's return instruction. */
-function operationPreview(pose:DiagramPose,before:DiagramCPState,after:Doc,precreases:Segment[]=[],annotations:DiagramAnnotation[]=[]){
-  const retained=retainDiagramPrecreaseIntents(before.doc,after,precreases),mapped=projectDiagramFoldCP(pose,before.doc,after,before,retained);
+function operationPreview(pose:DiagramPose,before:DiagramCPState,after:Doc,precreases:Segment[]=[],annotations:DiagramAnnotation[]=[],openingHandles?:Parameters<typeof projectDiagramFoldCP>[5]){
+  const retained=retainDiagramPrecreaseIntents(before.doc,after,precreases),mapped=projectDiagramFoldCP(pose,before.doc,after,before,retained,openingHandles);
   const returning=intersectDiagramFoldSegments(after,retained,after.segments.filter(s=>s.assignment==='M'||s.assignment==='V'));
   if(!returning.length)return mapped;
   const probe:Doc={...after,segments:[...after.segments.filter(s=>s.assignment==='B').map((s,i)=>({...s,id:`return-probe-boundary-${i}`})),
@@ -73,9 +73,11 @@ export function reconcileDiagramFoldAnnotations(project:DiagramProject,stepId:st
   if(!settings&&same((original.annotations??[]).filter(isLinkedFoldLine),annotations.filter(isLinkedFoldLine)))return updateDiagramAnnotations(project,stepId,
     [...annotations.filter(a=>!isDiagramCPExistingLine(a)),...(original.annotations??[]).filter(isDiagramCPExistingLine)]);
   const {before,after,pose}=context(project,stepId);
-  // CP-authored F lines are existing routes, not editable drawing operations.
-  // Only F coverage with a retained precrease intent belongs to this step.
+  // Hand-authored F marks belong to the CP. Only generated presses and
+  // openings may restore the material underneath when their drawing moves.
+  const previousOpenings=ownedFlatOpenings(after.doc,config);
   const ledger=config.generated??[],owned=[...ledger.filter(s=>s.assignment!=='F'),
+    ...previousOpenings,
     ...intersectDiagramFoldSegments(after.doc,ledger.filter(s=>s.assignment==='F'),config.precreases??[])];
   let baseline=subtractDiagramFoldSegments(after.doc,owned);
   if(owned.length){
@@ -84,7 +86,8 @@ export function reconcileDiagramFoldAnnotations(project:DiagramProject,stepId:st
   }
   const sinkRims=new Map<string,Segment[]>();
   const previousSinks=new Map((original.annotations??[]).filter((a):a is DiagramLineAnnotation=>a.kind==='line'&&!!a.sinkFold).map(a=>[a.id,a]));
-  const mappedSegments:Segment[]=[],intent:Segment[]=[],nextAnnotations=annotations.filter(a=>!isDiagramCPExistingLine(a)).map(annotation=>{
+  const oldLines=new Map((original.annotations??[]).filter(isLinkedFoldLine).map(line=>[line.id,line]));
+  const mappedSegments:Segment[]=[],openings:Segment[]=[],intent:Segment[]=[],nextAnnotations=annotations.filter(a=>!isDiagramCPExistingLine(a)).map(annotation=>{
     if(!isLinkedFoldLine(annotation))return annotation;
     const previous=annotation.sinkFold?previousSinks.get(annotation.id):undefined;
     if(previous?.sinkAssignment&&previous.style!==annotation.style&&previous.sinkAssignment===annotation.sinkAssignment){
@@ -95,7 +98,14 @@ export function reconcileDiagramFoldAnnotations(project:DiagramProject,stepId:st
     // handle, but remove previously generated CP geometry until a range is
     // explicitly reapplied. Ordinary movement must not activate other layers.
     if(annotation.foldFaces&&!annotation.foldFaces.length)return annotation;
-    const mapped=mapDiagramFoldLines(pose,[annotation],effective,before);
+    const old=oldLines.get(annotation.id);
+    const sameStroke=old&&old.style===annotation.style&&old.foldAngle===annotation.foldAngle&&old.foldAction===annotation.foldAction&&
+      same(old.a,annotation.a)&&same(old.b,annotation.b)&&same(old.foldFaces,annotation.foldFaces)&&old.sinkFold===annotation.sinkFold;
+    const prior=sameStroke?(old.opensFlatHinge?previousOpenings:[]):undefined;
+    const mapped=mapDiagramFoldLines(pose,[annotation],effective,before,original.paperStates?.active==='pulled'?[]:prior);
+    openings.push(...mapped.openings);
+    if(mapped.openings.length)annotation={...annotation,opensFlatHinge:true};
+    else if(annotation.opensFlatHinge){annotation={...annotation};delete annotation.opensFlatHinge;}
     if(annotation.sinkFold){
       const group=annotation.sinkGroup??annotation.id;
       const rim=sinkRims.get(group)??[];
@@ -116,17 +126,18 @@ export function reconcileDiagramFoldAnnotations(project:DiagramProject,stepId:st
   // this step also take precedence over a coincident precrease instruction.
   const active=mappedSegments.filter(s=>s.assignment!=='F'),flat=mappedSegments.filter(s=>s.assignment==='F');
   const retained=subtractDiagramFoldSegments({...baseline,segments:flat},[...baseline.segments.filter(s=>['M','V','U'].includes(s.assignment)),...active],false).segments;
-  let result=applyDiagramFoldSegments(baseline,[...retained,...active]);
+  let result=applyDiagramFoldSegments(baseline,[...retained,...openings,...active]);
   for(const rim of sinkRims.values())result=applyDiagramFoldSegments(result,buildDiagramSinkSegments(result,rim));
   const normalized=normalizeDiagramCP(result);
   if(normalized.conflicts)throw new Error('映射折线与现有 CP 赋型冲突，请检查作用纸层。');
   const doc=cleanFixed(normalized.doc,config),generated=diffDiagramFoldCP(baseline,doc).filter(s=>['M','V','U','F'].includes(s.assignment));
   const precreases=retainDiagramPrecreaseIntents(before.doc,doc,intent);
-  const inherited=projectDiagramFoldCP(pose,before.doc,doc,before,precreases).preview.filter(p=>p.existing);
+  const ownedOpenings=openings.length?intersectDiagramFoldSegments(doc,generated.filter(s=>s.assignment==='F'),openings):[];
+  const inherited=withoutOwnedOpenings(pose,before,doc,ownedOpenings,precreases).preview.filter(p=>p.existing);
   let next=updateDiagramAnnotations(project,stepId,[...nextAnnotations,...previewAnnotations(inherited,stepId,(original.annotations??[]).filter(isDiagramCPExistingLine),nextAnnotations.map(a=>a.id))]);
   if(!same(after.doc,doc))next=updateDiagramCP(next,after.id,doc);
   const {generatedOriginals:_oldOriginals,generatedRevision:_oldRevision,...nextConfig}=config;
-  const generatedOriginals=sinkRims.size?intersectDiagramFoldSegments(baseline,baseline.segments.filter(s=>['M','V','U','F'].includes(s.assignment)),generated):undefined;
+  const generatedOriginals=sinkRims.size||ownedOpenings.length?intersectDiagramFoldSegments(baseline,baseline.segments.filter(s=>['M','V','U','F'].includes(s.assignment)),generated):undefined;
   const generatedRevision=next.states.find(state=>state.id===after.id)!.revision;
   return updateDiagramFoldLink(next,stepId,{...nextConfig,drawingVersion:1,generated,...(generatedOriginals?{generatedOriginals,generatedRevision}:{}),...(intent.length||config.precreases?{precreases}:{})});
 }
@@ -195,17 +206,53 @@ export function reapplyDiagramFoldLayerScope(project:DiagramProject,stepId:strin
 
 const pointKey=(p:Point)=>p.map(n=>Math.round(n*1e7)/1e7).join(',');
 const drawingLineKey=(style:string,a:Point,b:Point)=>style+'|'+[pointKey(a),pointKey(b)].sort().join('|');
+function ownedFlatOpenings(doc:Doc,settings:DiagramFoldLinkSettings):Segment[]{
+  const hinges=settings.generatedOriginals?.filter(s=>(s.assignment==='M'||s.assignment==='V')&&Math.abs(s.angle??0)===180);
+  if(!hinges?.length)return [];
+  const flat=(settings.generated??[]).filter(s=>s.assignment==='F');
+  return intersectDiagramFoldSegments(doc,intersectDiagramFoldSegments(doc,flat,hinges),doc.segments.filter(s=>s.assignment==='F'));
+}
+function withoutOwnedOpenings(pose:DiagramPose,before:DiagramCPState,doc:Doc,openings:Segment[],precreases:Segment[]=[]){
+  return projectDiagramFoldCP(pose,before.doc,doc,before,precreases,openings.length?{owned:openings}:undefined);
+}
+/** Recover the selected bank in the drawing's original pose before projecting
+ * its material coordinates into the current pose. The other bank is the same
+ * physical hinge, not a second independently editable instruction. */
+function operationOpeningHandles(sourcePose:DiagramPose,annotations:DiagramAnnotation[],settings:DiagramFoldLinkSettings,openings:Segment[]){
+  if(!openings.length||sourcePose.spatial||sourcePose.paperDeformation?.nodes.length)return;
+  const byFace=new Map<number,Segment[]>();
+  for(const line of annotations){
+    if(line.kind!=='line'||!line.opensFlatHinge||!line.foldFaces?.length)continue;
+    mapDiagramFoldLines(sourcePose,[line],{...settings,layers:'selected',selectedFaces:line.foldFaces},undefined,openings,(face,piece)=>{
+      const bank=byFace.get(face);
+      if(bank)bank.push(piece);else byFace.set(face,[piece]);
+    });
+  }
+  return {owned:[...byFace.values()].flat(),byFace};
+}
+export function diagramOpeningDrawing(step:Pick<DiagramStep,'foldLink'|'annotations'>){
+  const settings=step.foldLink;
+  if(!settings?.generatedOriginals?.length)return;
+  const annotations=step.annotations?.filter((a):a is DiagramLineAnnotation=>a.kind==='line'&&!!a.opensFlatHinge);
+  if(annotations?.length)return {settings,annotations};
+}
+export function projectDiagramStepCP(pose:DiagramPose,before:Doc,after:Doc,source?:DiagramCPState,precreases:Segment[]=[],drawing?:ReturnType<typeof diagramOpeningDrawing>,sourcePose=pose){
+  const handles=drawing&&operationOpeningHandles(sourcePose,drawing.annotations,drawing.settings,ownedFlatOpenings(after,drawing.settings));
+  return projectDiagramFoldCP(pose,before,after,source,precreases,handles);
+}
 function previewAnnotations(preview:DiagramFoldPreviewSegment[],stepId:string,previous:DiagramLineAnnotation[]=[],reservedIds:readonly string[]=[]):DiagramLineAnnotation[]{
   const seen=new Map<string,DiagramLineAnnotation>();const result:DiagramLineAnnotation[]=[],authoredPaint=defaultDiagramLineDefaults();
   for(const line of diagramFoldPreviewAppearanceSegments(preview,previous)){
     const style=line.style??(line.assignment==='V'?'valley':line.assignment==='M'?'mountain':'crease');
-    const precrease=line.assignment==='F'&&!line.existing&&(style==='valley'||style==='mountain');
+    const precrease=line.assignment==='F'&&!line.existing&&!line.unfolding&&(style==='valley'||style==='mountain');
+    const opening=line.unfolding&&!line.existing;
     const attributes=diagramFoldPreviewAttributes({...line,style},previous,line.existing&&!line.unfolding?'#8d9b92':'#293d35',authoredPaint);
-    const key=drawingLineKey(style,line.a,line.b)+(line.existing?'|existing':precrease?'|precrease':'|fold')+`|${line.foldAngle===undefined?180:line.foldAngle}|${attributes.color}|${attributes.width}|${attributes.strokePattern??''}|${attributes.appearanceOverrides?.join(',')??''}`;
+    const key=drawingLineKey(style,line.a,line.b)+(line.existing?'|existing':precrease?'|precrease':opening?'|opening':'|fold')+`|${line.foldAngle===undefined?180:line.foldAngle}|${attributes.color}|${attributes.width}|${attributes.strokePattern??''}|${attributes.appearanceOverrides?.join(',')??''}`;
     const existing=seen.get(key);
     if(existing){if(!existing.foldFaces!.includes(line.face))existing.foldFaces!.push(line.face);continue;}
     const annotation:DiagramLineAnnotation={id:`${line.existing?'cp-existing':'cp-link'}:${stepId}:${result.length}`,kind:'line',a:[...line.a],b:[...line.b],style,color:attributes.color,width:attributes.width,foldFaces:[line.face],...(attributes.strokePattern?{strokePattern:attributes.strokePattern}:{}),...(attributes.appearanceOverrides?{appearanceOverrides:attributes.appearanceOverrides}:{}),...(precrease?{foldAction:'precrease' as const}:{})};
     if((style==='valley'||style==='mountain')&&line.foldAngle!==undefined)annotation.foldAngle=line.foldAngle;
+    if(opening)annotation.opensFlatHinge=true;
     seen.set(key,annotation);result.push(annotation);
   }
   for(const annotation of result)annotation.foldFaces!.sort((a,b)=>a-b);
@@ -260,7 +307,7 @@ export function prepareDiagramFoldDrawing(project:DiagramProject,stepId:string,p
       return {...a,a:project(a.a),b:project(a.b),style,...(style!==a.style&&standard?{strokePattern:defaultDiagramStrokePattern(style)}:{})};
     });
   }
-  const mapped=operationPreview(pose,before,after.doc,step.foldLink?.precreases,annotations);
+  const settings=step.foldLink??defaultDiagramFoldLink(),openings=ownedFlatOpenings(after.doc,settings);
   // Loading, camera changes and layer-only analysis do not change the CP or
   // paper geometry. Rebuilding current operations here would discard long
   // handles, their selected paper faces and animation references. Regenerate
@@ -271,8 +318,11 @@ export function prepareDiagramFoldDrawing(project:DiagramProject,stepId:string,p
     same(drawingPose.result.geometry.vertices,pose.result.geometry.vertices)&&same(drawingPose.result.geometry.faces,pose.result.geometry.faces)&&same(drawingPose.view,pose.view));
   if((previousView||preserveDrawing||sameSinkDrawing)&&current){
     const keep=annotations.filter(a=>!isDiagramCPExistingLine(a));
+    const mapped=withoutOwnedOpenings(pose,before,after.doc,openings,settings.precreases);
     return [...keep,...previewAnnotations(mapped.preview.filter(part=>part.existing),stepId,annotations.filter(isDiagramCPExistingLine),keep.map(a=>a.id))];
   }
+  const handles=operationOpeningHandles(drawingPose??pose,annotations,settings,openings);
+  const mapped=operationPreview(pose,before,after.doc,settings.precreases,annotations,handles);
   const keep=retainUnlinkedArtwork(drawingPose??pose,annotations);
   return [...keep,...previewAnnotations(mapped.preview,stepId,annotations.filter((a):a is DiagramLineAnnotation=>a.kind==='line'),keep.map(a=>a.id))];
 }
@@ -297,7 +347,7 @@ export function updateDiagramFoldDrawingFromCP(project:DiagramProject,stepId:str
   // Validate flat-paper rigidity and the current source before producing any
   // new handle. This also rejects legacy pulled poses without a state archive.
   mapDiagramFoldLines(pose,[],{...settings,enabled:true},before);
-  if(step.annotations?.some(a=>a.kind==='line'&&a.sinkFold)&&settings.drawingVersion===1){
+  if(step.annotations?.some(a=>a.kind==='line'&&(a.sinkFold||a.opensFlatHinge))&&settings.drawingVersion===1){
     const adopted=prepareDiagramFoldCPAdoption(project,stepId,after.doc);
     const next=updateDiagramAnnotations(project,stepId,adopted.annotations);
     return updateDiagramFoldLink(next,stepId,{...adopted.settings,enabled:true,...(adopted.settings.generatedOriginals?{generatedRevision:after.revision}:{})});
@@ -354,18 +404,23 @@ export function prepareDiagramFoldCPAdoption(project:DiagramProject,stepId:strin
   const prepared=cleanFixed(normalized.doc,settings);
   const precreases=retainDiagramPrecreaseIntents(before.doc,prepared,settings.precreases??[]);
   const externalEdit=settings.generatedRevision!==undefined&&settings.generatedRevision!==after.revision;
-  if(!drawingPose&&!externalEdit&&step.foldLink?.drawingVersion===1&&step.annotations?.some(a=>a.kind==='line'&&a.sinkFold)&&same(after.doc,prepared)){
+  if(!drawingPose&&!externalEdit&&step.foldLink?.drawingVersion===1&&step.annotations?.some(a=>a.kind==='line'&&(a.sinkFold||a.opensFlatHinge))&&same(after.doc,prepared)){
     return {doc:prepared,changed:false,annotations:prepareDiagramFoldDrawing(project,stepId,undefined,true),settings};
   }
   const previous=externalEdit?applyDiagramFoldSegments(before.doc,settings.generated??[]):after.doc;
   const sink=retainedSinks(pose,before,previous,prepared,settings,step.annotations??[]);
-  const mapped=operationPreview(pose,before,sink.ordinary,precreases,step.annotations??[]);
+  const handles=operationOpeningHandles(drawingPose??pose,step.annotations??[],settings,ownedFlatOpenings(sink.ordinary,settings));
+  const mapped=operationPreview(pose,before,sink.ordinary,precreases,step.annotations??[],handles);
   const keep=[...retainUnlinkedArtwork(drawingPose??pose,step.annotations??[]),...sink.kept];
   const annotations=[...keep,...previewAnnotations(mapped.preview,stepId,(step.annotations??[]).filter((a):a is DiagramLineAnnotation=>a.kind==='line'),keep.map(a=>a.id))];
   const changed=diffDiagramFoldCP(before.doc,prepared),generated=[...changed.filter(s=>['M','V','U'].includes(s.assignment)),
-    ...intersectDiagramFoldSegments(prepared,changed.filter(s=>s.assignment==='F'),precreases)];
+    ...intersectDiagramFoldSegments(prepared,changed.filter(s=>s.assignment==='F'),[...precreases,...(handles?.owned??[])])];
   const {generatedOriginals:_oldOriginals,generatedRevision:_oldRevision,...config}=settings;
-  const originals=sink.kept.length?intersectDiagramFoldSegments(before.doc,before.doc.segments.filter(s=>['M','V','U','F'].includes(s.assignment)),generated):undefined;
+  let originals=sink.kept.length||handles?.owned.length?intersectDiagramFoldSegments(before.doc,before.doc.segments.filter(s=>['M','V','U','F'].includes(s.assignment)),generated):undefined;
+  if(originals&&handles?.owned.length){
+    const oldBank=intersectDiagramFoldSegments(before.doc,settings.generatedOriginals??[],handles.owned);
+    originals=applyDiagramFoldSegments({...before.doc,segments:originals},oldBank).segments;
+  }
   const updated=!same(after.doc,prepared);
   return {doc:prepared,changed:updated,annotations,settings:{...config,generated,...(originals?{generatedOriginals:originals,generatedRevision:after.revision+Number(updated)}:{}),...(settings.precreases?{precreases}:{})}};
 }

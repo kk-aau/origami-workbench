@@ -104,7 +104,10 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
    await dialogs.last().getByRole('button',{name:'关闭窗口',exact:true}).click();
    await page.waitForFunction(count=>document.querySelectorAll('dialog[open]').length<count,before);
   }
-  report.artworkDownload=await download(()=>exact('保存完整作品').click());pass(JSON.parse(fs.readFileSync(report.artworkDownload,'utf8')).format==='zhezhi-artwork','full artwork saved through actual UI before native close');
+  report.artworkDownload=await download(()=>exact('导出完整作品').click());
+  const {unzipSync,strFromU8}=require('fflate');
+  const files=unzipSync(fs.readFileSync(report.artworkDownload),{filter:entry=>entry.name==='manifest.json'});
+  pass(JSON.parse(strFromU8(files['manifest.json'])).format==='oriw','full artwork exported through actual UI before native close');
  }
  pass(report.errors.length===0,'no page errors');pass(report.blockedExternalRequests.length===0,'no external network needed during acceptance');
  report.completed=true;

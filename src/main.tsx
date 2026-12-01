@@ -1,44 +1,90 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import DocumentWindowShell from './components/DocumentWindowShell';
+import FieldValidationNotice from './ui/FieldValidationNotice';
 import './styles.css';
 import './ui/dialog.css';
+import './ui/workbenchFeedback.css';
 import './components/applicationChrome.css';
 import './components/tabletLayout.css';
 import {connect} from './app/api';
 import {initializeStoragePreferences} from './app/storageSettings';
 import {WEB_APP} from './app/webRuntime';
-const App=React.lazy(()=>import('./App'));
 
-function StartupFailure({message}:{message:string}){
-  React.useLayoutEffect(()=>{window.desktop?.ready?.(true);},[]);
-  return <main className="fatal" role="alert"><h1>暂时无法打开本地工作台</h1><p>{message}</p><button onClick={()=>location.reload()}>重新打开</button></main>;
+const App = React.lazy(() => import('./App'));
+const CPPreview = React.lazy(() => import('./components/DiagramCPPreviewWindow'));
+const query = new URLSearchParams(location.search);
+const workspace = query.get('workspace');
+const documentView = window.desktop?.role === 'document' || !!window.desktop?.documentId ||
+  !!workspace && /^[a-f0-9-]{36}$/i.test(workspace);
+const shellView = !WEB_APP && !documentView && window.desktop?.role === 'shell' && !!window.desktop.documents;
+const preview = query.get('cpPreview');
+const previewToken = preview && /^[a-f0-9-]{36}$/i.test(preview) ? preview : null;
+const root = createRoot(document.getElementById('root')!);
+
+function Failure({title, message}: {title: string; message: string}) {
+  React.useLayoutEffect(() => { window.desktop?.ready?.(true); }, []);
+  const technical = !/[\u3400-\u9fff]/u.test(message) || /failed to fetch dynamically imported module|loading chunk .+ failed/i.test(message);
+  const recovery = shellView ? '请重载当前窗口的工具栏。' : '请重新打开当前视图。如果问题持续出现，可以展开错误详情。';
+  return <main className="view-entry view-entry-failure" role="alert">
+    <h1>{title}</h1>
+    <p title={shellView ? message : undefined}>{technical ? recovery : message}</p>
+    <button type="button" onClick={() => location.reload()}>{shellView ? '重载工具栏' : '重新打开'}</button>
+    {previewToken && window.cpWindowAction &&
+      <button type="button" onClick={() => window.cpWindowAction?.('close')}>关闭预览</button>}
+    {technical && !shellView && <details className="view-entry-details">
+      <summary>错误详情</summary><p>{message}</p>
+    </details>}
+  </main>;
 }
 
-class ErrorBoundary extends React.Component<{children: React.ReactNode}, {failed: boolean}> {
-  state = {failed: false};
-  static getDerivedStateFromError() { return {failed: true}; }
-  render() { return this.state.failed ? <main className="fatal"><h1>工作台暂时无法显示</h1><p>已保存的工程不会被修改。请刷新页面，或从自动恢复副本继续。</p><button onClick={() => location.reload()}>重新打开工作台</button></main> : this.props.children; }
+function failureMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  return message.trim() || '界面未能完成载入，可以重新打开后再试。';
 }
-async function openWorkbench(){
-  try{await connect();await initializeStoragePreferences();}catch(error){
-    if(WEB_APP||window.desktop?.preferences?.cacheOnly){createRoot(document.getElementById('root')!).render(<StartupFailure message={error instanceof Error?error.message:String(error)}/>);return;}
-    /* Older or offline services keep the existing local storage and recovery flow. */
+
+class ErrorBoundary extends React.Component<{children: React.ReactNode}, {message: string | null}> {
+  state = {message: null as string | null};
+  static getDerivedStateFromError(error: unknown) { return {message: failureMessage(error)}; }
+  render() {
+    if (this.state.message === null) return this.props.children;
+    const title = shellView ? '窗口工具栏暂时无法显示' : previewToken ? 'CP 预览暂时无法显示' : '工作区暂时无法显示';
+    return <Failure title={title} message={this.state.message}/>;
   }
-  createRoot(document.getElementById('root')!).render(<WorkbenchRoot />);
 }
-function WorkbenchRoot(){
-  const workspace=new URLSearchParams(location.search).get('workspace');
-  const documentView=window.desktop?.role==='document'||!!window.desktop?.documentId||!!workspace&&/^[a-f0-9-]{36}$/i.test(workspace);
-  const shellView=!WEB_APP&&!documentView&&window.desktop?.role==='shell'&&!!window.desktop.documents;
-  const managedDocument=documentView&&!!window.desktop?.documents;
-  // Document App publishes ready only after its semantic command listener exists.
-  React.useLayoutEffect(()=>{if(!managedDocument)window.desktop?.ready?.();},[managedDocument]);
-  return <ErrorBoundary>{shellView?<DocumentWindowShell />:<React.Suspense fallback={<main className="fatal" role="status"><p>正在打开作品工作区…</p></main>}><App /></React.Suspense>}</ErrorBoundary>;
+
+function WorkbenchRoot() {
+  React.useLayoutEffect(() => {
+    // Managed document readiness includes installing its command listener.
+    if (!(documentView && window.desktop?.documents)) window.desktop?.ready?.();
+  }, []);
+  return shellView ? <DocumentWindowShell/> : <App/>;
 }
-const previewToken=new URLSearchParams(location.search).get('cpPreview');
-if(previewToken&&/^[a-f0-9-]{36}$/i.test(previewToken)){
-  void import('./components/DiagramCPPreviewWindow').then(({default:Preview})=>{
-    createRoot(document.getElementById('root')!).render(<ErrorBoundary><Preview token={previewToken}/></ErrorBoundary>);
-  });
-}else void openWorkbench();
+
+function showWorkspace(content: React.ReactNode) {
+  root.render(<ErrorBoundary>
+    <FieldValidationNotice/>
+    <React.Suspense fallback={<main className="view-entry" role="status">{previewToken ? '正在打开 CP 预览…' : '正在打开作品工作区…'}</main>}>
+      {content}
+    </React.Suspense>
+  </ErrorBoundary>);
+}
+
+async function openWorkbench() {
+  try {
+    await connect();
+    await initializeStoragePreferences();
+  } catch (error) {
+    if (WEB_APP || window.desktop?.preferences?.cacheOnly) throw error;
+    // Older or offline services keep the existing local storage and recovery flow.
+  }
+  showWorkspace(<WorkbenchRoot/>);
+}
+
+if (previewToken) {
+  showWorkspace(<CPPreview token={previewToken}/>);
+} else {
+  void openWorkbench().catch(error => root.render(
+    <Failure title={shellView ? '窗口工具栏未能载入' : '暂时无法打开本地工作台'} message={failureMessage(error)}/>
+  ));
+}

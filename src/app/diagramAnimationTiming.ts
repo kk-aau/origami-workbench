@@ -61,7 +61,8 @@ export function diagramAnimationSourceSegments(annotations:readonly DiagramAnnot
   diagramAnimationLineWindows(annotations);
   return new Map(annotations.filter(isDiagramAnimatedLine).map(line=>{
     const config:DiagramFoldLinkSettings=line.foldFaces?{enabled:true,layers:'selected',selectedFaces:line.foldFaces}:settings??{enabled:true,layers:'all',selectedFaces:[]};
-    return [line.id,mapDiagramFoldLines(pose,[line],config,source).segments];
+    const openings=line.opensFlatHinge?settings?.generated?.filter(s=>s.assignment==='F'):[];
+    return [line.id,mapDiagramFoldLines(pose,[line],config,source,openings).segments];
   }));
 }
 

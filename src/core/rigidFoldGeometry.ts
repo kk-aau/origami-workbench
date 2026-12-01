@@ -54,6 +54,18 @@ const cp=(p:Point):V=>[p[0],p[1],0];
 const pairKey=(a:number,b:number)=>a<b?`${a}:${b}`:`${b}:${a}`;
 const identity=()=>[1,0,0,0,1,0,0,0,1,0,0,0];
 const apply=(m:number[],p:Point):V=>[m[0]*p[0]+m[3]*p[1]+m[9],m[1]*p[0]+m[4]*p[1]+m[10],m[2]*p[0]+m[5]*p[1]+m[11]];
+function hingeRotation(angle:number,origin:Point,end:Point):number[]{
+  if(!angle)return identity();
+  const axis=unit(sub(cp(end),cp(origin)));
+  if(Math.abs(angle)!==90)return ear.math.makeMatrix3Rotate(angle*Math.PI/180,axis,cp(origin));
+  // Exact quarter-turn coefficients prevent a long panel from acquiring
+  // a visible projected width solely from cos(pi/2) roundoff.
+  const [x,y]=axis,s=Math.sign(angle);
+  const matrix=[x*x,x*y,-s*y,x*y,y*y,s*x,s*y,-s*x,0,0,0,0];
+  const pivot=apply(matrix,origin);
+  matrix.splice(9,3,origin[0]-pivot[0],origin[1]-pivot[1],-pivot[2]);
+  return matrix;
+}
 const transform=(m:number[]):RigidFoldTransform3D=>({rotation:[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]],translation:[m[9],m[10],m[11]]});
 function rotationError(m:number[]):number {
   const columns:V[]=[[m[0],m[1],m[2]],[m[3],m[4],m[5]],[m[6],m[7],m[8]]];
@@ -134,7 +146,7 @@ function refineHingeFrames(matrices:number[][],root:number,edges:[number,number]
   for(const [e,banks] of uses.entries()){
     if(banks.length!==2)continue;
     const [{face:i},{face:j,direction}]=banks,[a,b]=edges[e],axis=sub(cp(points[b]),cp(points[a])),weight=norm(axis);
-    const rotation=angles[e]===0?identity():ear.math.makeMatrix3Rotate(direction*angles[e]*Math.PI/180,unit(axis),cp(points[a]));
+    const rotation=hingeRotation(direction*angles[e],points[a],points[b]);
     const inverse=ear.math.invertMatrix3(matrices[j]);if(!inverse)return;
     const delta=ear.math.multiplyMatrices3(ear.math.multiplyMatrices3(matrices[i],rotation),inverse);
     const twist=[(delta[5]-delta[7])/2,(delta[6]-delta[2])/2,(delta[1]-delta[3])/2,...delta.slice(9)];
@@ -263,7 +275,7 @@ export function solveRigidFoldGeometry(graph:FoldGraph,options:RigidFoldGeometry
       for(const next of neighbors[f]){
         if(matrices[next.face])continue;
         const [a,b]=edges[next.edge],angle=targetAngles[next.edge];
-        const local=angle===0?identity():ear.math.makeMatrix3Rotate(next.direction*angle*Math.PI/180,unit(sub(cp(points[b]),cp(points[a]))),cp(points[a]));
+        const local=hingeRotation(next.direction*angle,points[a],points[b]);
         matrices[next.face]=angle===0?[...parent]:ear.math.multiplyMatrices3(parent,local);
         queue.push(next.face);
       }
@@ -285,7 +297,11 @@ export function solveRigidFoldGeometry(graph:FoldGraph,options:RigidFoldGeometry
         if(owner[v]<0){owner[v]=f;vertices[v]=proposed;}
         else{
           const difference=norm(sub(proposed,vertices[v]));diagnostics.maximumClosureErrorMm=Math.max(diagnostics.maximumClosureErrorMm,difference);
-          if(difference>tolerance)fail('inconsistent','CLOSURE','这些目标折角不能同时闭合：同一材料顶点在不同纸面得到的位置不一致。',{face:f});
+          if(difference>tolerance){
+            const at=points[v].map(n=>Number(n.toFixed(4))).join(', ');
+            const distance=Number(difference.toPrecision(4));
+            fail('inconsistent','CLOSURE',`目标折角无法闭合。展开图坐标（${at}）mm 处的同一顶点，在纸面 F${owner[v]+1} 和 F${f+1} 上的折后位置相差 ${distance} mm。请核对相连折痕的目标折角。`,{face:f});
+          }
         }
       }
     }

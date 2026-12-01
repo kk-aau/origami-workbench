@@ -101,3 +101,29 @@ test('a previously inserted image inherits a later-authored host zoom in both pa
   host.annotations.push({...zoom,id:'reset',symbol:'zoomOut',zoomArea:undefined});
   assert.equal(diagramProcessFigureZoom(p,host,f),null);
 });
+
+test('moving a captured process image keeps the crop fixed through save, reopen and export',async()=>{
+  const {diagramProcessFigureZoom}=await import('../../src/app/diagramStepZoom');
+  const {updateDiagramProcessFigureImages,exportDiagramProject,importDiagramProject,validateDiagramCanvas}=await import('../../src/app/diagramProject');
+  const p=createDiagramProject(blankDoc('主图',100,100)),host=p.steps[0],f=independentFigure('移动过程图');
+  const s=f.steps[0];s.paperVisible=false;s.annotations=[];
+  s.images=[{id:'capture',name:'中间帧',source:'simulation',position:[10,20],width:50,height:80,rotation:0,pixelHeight:1,pixelWidth:1,dataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4f+D0fwAI1gOKrQfC8QAAAABJRU5ErkJggg=='}];
+  host.annotations=[{id:'zoom',kind:'symbol',symbol:'zoom',position:[25,25],size:10,rotation:0,color:'#112233',width:1,zoomArea:{basis:{x:0,y:0,width:100,height:100},region:{kind:'circle',center:[50,25],radius:10}}}];
+  const original=JSON.stringify(f),crop=diagramProcessFigureZoom(p,host,f);
+  const moved=updateDiagramProcessFigureImages(f,s.id,[{...s.images[0],position:[10,50]}]);
+  const reopened=importDiagramProject(exportDiagramProject(moved));
+  assert.deepEqual(diagramProcessFigureZoom(p,host,moved),crop);
+  assert.deepEqual(diagramProcessFigureZoom(p,host,reopened),crop);
+  assert.deepEqual(reopened.steps[0].images![0].position,[10,50]);
+  assert.equal(JSON.stringify(f),original,'original artwork is immutable');
+  const resized=updateDiagramProcessFigureImages(reopened,s.id,[{...reopened.steps[0].images![0],width:100,height:160}]);
+  assert.deepEqual(diagramProcessFigureZoom(p,host,resized),crop,'scaling the art must not scale the crop');
+  host.processFigures=[reopened];
+  const options=defaultDiagramPDFOptions(p),panels=diagramStepImagePanels(p,options);
+  const svg=diagramStepImagePanelSVG(p,panels[1],defaultDiagramLineDefaults(),true);
+  assert.match(svg,/data-diagram-zoom="circle"/);
+  assert.match(svg,/<image[^>]*y="50"/);
+  assert.throws(()=>validateDiagramCanvas({...reopened.steps[0].canvas,imageLayoutBounds:{x:0,y:0,width:0,height:100}}));
+  host.annotations=[];
+  assert.equal(diagramProcessFigureZoom(p,host,reopened),null,'removing the host zoom still removes its crop');
+});

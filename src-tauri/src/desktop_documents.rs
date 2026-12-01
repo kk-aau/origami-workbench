@@ -16,9 +16,25 @@ pub(super) struct Document {
 }
 #[derive(Clone,Serialize,Deserialize,Debug,PartialEq)]
 pub(super) struct Bounds {pub x:f64,pub y:f64,pub width:f64,pub height:f64}
+#[derive(Clone,Default)]
+enum ShellRecovery { #[default] Healthy, Reloading, Restored(std::time::Instant) }
+impl ShellRecovery {
+    fn begin(&mut self, now:std::time::Instant)->bool {
+        let automatic=match self {
+            Self::Healthy=>true,
+            Self::Reloading=>false,
+            Self::Restored(ready)=>now.duration_since(*ready)>=Duration::from_secs(30),
+        };
+        *self=Self::Reloading;
+        automatic
+    }
+    fn mark_ready(&mut self, now:std::time::Instant) {
+        if matches!(self,Self::Reloading){*self=Self::Restored(now);}
+    }
+}
 #[derive(Clone,Serialize)]
 #[serde(rename_all="camelCase")]
-pub(super) struct HostWindow {pub workspace:String,pub id:String,pub title:String,pub document_ids:Vec<String>,pub active_id:Option<String>,pub layout:String,#[serde(skip)]pub ready:bool}
+pub(super) struct HostWindow {pub workspace:String,pub id:String,pub title:String,pub document_ids:Vec<String>,pub active_id:Option<String>,pub layout:String,#[serde(skip)]pub ready:bool,#[serde(skip)]recovery:ShellRecovery}
 #[derive(Default)]
 pub(super) struct Registry {pub windows:BTreeMap<String,HostWindow>,pub documents:BTreeMap<String,Document>,pub revision:u64,pub closing_windows:HashSet<String>,pub closing_documents:HashSet<String>,pub closing_application:bool}
 pub(super) struct CloseReply {pub owner:String,pub sender:oneshot::Sender<bool>}
@@ -90,9 +106,53 @@ fn builder(host:&Host,name:&str,url:&str,kind:&str,id:Option<&str>)->Result<Webv
         .on_new_window(|_,_|tauri::webview::NewWindowResponse::Deny).on_permission_request(|_,_|tauri::webview::PermissionResponse::Deny).on_download(|_,_|false);
     if let Some(args)=browser_args(){b=b.additional_browser_args(&args);}Ok(b)
 }
+#[cfg(windows)]
+fn monitor_shell_renderer(shell:&Webview,id:&str)->tauri::Result<()> {
+    use webview2_com::{ProcessFailedEventHandler, Microsoft::Web::WebView2::Win32::*};
+    let app=shell.app_handle().clone();
+    let id=id.to_owned();
+    shell.with_webview(move |platform| unsafe {
+        let register=|| {
+            let core=platform.controller().CoreWebView2()?;
+            let handler=ProcessFailedEventHandler::create(Box::new(move |_,args| {
+                let Some(args)=args else{return Ok(())};
+                let mut kind=COREWEBVIEW2_PROCESS_FAILED_KIND_UNKNOWN_PROCESS_EXITED;
+                args.ProcessFailedKind(&mut kind)?;
+                if kind!=COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED{return Ok(())}
+                let app=app.clone();
+                let id=id.clone();
+                // Leave the WebView2 event callback before displaying native UI.
+                tauri::async_runtime::spawn_blocking(move || {
+                    let host=app.state::<Host>();
+                    let automatic={
+                        let mut registry=host.documents.lock().unwrap();
+                        if registry.closing_application||registry.closing_windows.contains(&id){return}
+                        let Some(window)=registry.windows.get_mut(&id) else{return};
+                        window.recovery.begin(std::time::Instant::now())
+                    };
+                    activity(&host,"desktop.shell.renderer-exited",json!({"target":id,"mode":if automatic{"automatic"}else{"confirm"}}));
+                    if !automatic {
+                        let Some(parent)=app.get_window(&id) else{return};
+                        let decision=rfd::MessageDialog::new().set_parent(&parent)
+                            .set_title("窗口工具栏需要恢复").set_description("工具栏连续停止显示。是否重新载入此窗口的工具栏？")
+                            .set_level(rfd::MessageLevel::Warning).set_buttons(rfd::MessageButtons::OkCancel).show();
+                        if decision!=rfd::MessageDialogResult::Ok{return}
+                    }
+                    if let Some(shell)=app.get_webview(&shell_label(&id)){
+                        if let Err(error)=shell.reload(){eprintln!("重载窗口工具栏失败：{error}");}
+                    }
+                });
+                Ok(())
+            }));
+            let mut token=0;
+            core.add_ProcessFailed(&handler,&mut token)
+        };
+        if let Err(error)=register(){eprintln!("监听窗口工具栏渲染状态失败：{error}");}
+    })
+}
 pub(super) fn create_host(app:&AppHandle,id:&str,workspace:&str)->Result<(),String>{
     let host=app.state::<Host>();
-    {let mut r=host.documents.lock().unwrap();if r.windows.contains_key(id){return Err("窗口标识重复。".into());}r.windows.insert(id.into(),HostWindow{workspace:workspace.into(),id:id.into(),title:if id=="main"{"主窗口"}else{"独立窗口"}.into(),document_ids:vec![],active_id:None,layout:"tabs".into(),ready:false});r.revision+=1;}
+    {let mut r=host.documents.lock().unwrap();if r.windows.contains_key(id){return Err("窗口标识重复。".into());}r.windows.insert(id.into(),HostWindow{workspace:workspace.into(),id:id.into(),title:if id=="main"{"主窗口"}else{"独立窗口"}.into(),document_ids:vec![],active_id:None,layout:"tabs".into(),ready:false,recovery:ShellRecovery::default()});r.revision+=1;}
     let result=(||{
         native_phase(id,"host.window.build.begin");let window=WindowBuilder::new(app,id).title(MAIN_TITLE).inner_size(1440.,1000.).min_inner_size(600.,420.).decorations(false).shadow(true).visible(false).build().map_err(|e|e.to_string())?;native_phase(id,"host.window.build.end");
         let handle=app.clone();let window_id=id.to_string();window.on_window_event(move|event|match event{
@@ -111,7 +171,10 @@ pub(super) fn create_host(app:&AppHandle,id:&str,workspace:&str)->Result<(),Stri
             },
             _=>{}
         });
-        native_phase(id,"host.shell.add_child.begin");window.add_child(builder(&host,&shell_label(id),&format!("{}/",host.origin),"shell",None)?,PhysicalPosition::new(0,0),window.inner_size().map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;native_phase(id,"host.shell.add_child.end");
+        native_phase(id,"host.shell.add_child.begin");
+        let _shell=window.add_child(builder(&host,&shell_label(id),&format!("{}/",host.origin),"shell",None)?,PhysicalPosition::new(0,0),window.inner_size().map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+        #[cfg(windows)] monitor_shell_renderer(&_shell,id).map_err(|e|e.to_string())?;
+        native_phase(id,"host.shell.add_child.end");
         Ok::<(),String>(())
     })();
     if result.is_err(){host.documents.lock().unwrap().windows.remove(id);if let Some(w)=app.get_window(id){let _=w.destroy();}}
@@ -135,7 +198,14 @@ pub(super) fn create_document(app:&AppHandle,window_id:&str,workspace:&str,home:
     };
     let home_query=if home{"&home=1"}else{""};
     let transfer_query=transfer.map(|token|format!("&transfer={token}")).unwrap_or_default();
-    let result=(||{let view=window.add_child(builder(&host,&label(&id),&format!("{}/?workspace={id}&mode={workspace}{home_query}{transfer_query}",host.origin),"document",Some(&id))?,PhysicalPosition::new(0,0),window.inner_size().map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;view.hide().map_err(|e|e.to_string())?;Ok::<(),String>(())})();
+    let result=(||{
+        let size=window.inner_size().map_err(|e|e.to_string())?;
+        // Wry shows the new native view while WebView2 is initializing. Keep
+        // its startup viewport, but outside the client area until measured.
+        let parked=PhysicalPosition::new(-i32::try_from(size.width).map_err(|_|"窗口尺寸无效。")?,0);
+        let view=window.add_child(builder(&host,&label(&id),&format!("{}/?workspace={id}&mode={workspace}{home_query}{transfer_query}",host.origin),"document",Some(&id))?,parked,size).map_err(|e|e.to_string())?;
+        #[cfg(windows)] super::script_dialogs::install(&view, &host.origin).map_err(|e|e.to_string())?;
+        view.hide().map_err(|e|e.to_string())?;Ok::<(),String>(())})();
     if let Err(error)=result{let mut r=host.documents.lock().unwrap();r.documents.remove(&id);if let Some(w)=r.windows.get_mut(window_id){w.document_ids.retain(|v|v!=&id);w.active_id=previous_active;if let Some(active)=w.active_id.clone(){if let Some(d)=r.documents.get_mut(&active){d.active=true;}}}return Err(error);}
     publish(app);Ok(id)
 }
@@ -152,7 +222,7 @@ pub(super) fn ready(app:&AppHandle,view:&Webview,error_page:bool)->Result<(),Str
     }
     // Handler readiness shows onboarding/errors. Public command readiness is only
     // the App's report.ready and may remain false while onboarding is visible.
-    let changed={let mut r=host.documents.lock().unwrap();let changed=if caller==Role::Shell{if let Some(w)=r.windows.get_mut(parent.label()){let changed=!w.ready;w.ready=true;changed}else{false}}else if let Some(id)=document_id(view){if let Some(d)=r.documents.get_mut(id){let changed=!d.handler_ready;d.handler_ready=true;changed}else{false}}else{false};if changed{r.revision+=1;}changed};
+    let changed={let mut r=host.documents.lock().unwrap();let changed=if caller==Role::Shell{if let Some(w)=r.windows.get_mut(parent.label()){let changed=!w.ready;w.ready=true;w.recovery.mark_ready(std::time::Instant::now());changed}else{false}}else if let Some(id)=document_id(view){if let Some(d)=r.documents.get_mut(id){let changed=!d.handler_ready;d.handler_ready=true;changed}else{false}}else{false};if changed{r.revision+=1;}changed};
     if changed{
         let visible={let r=host.documents.lock().unwrap();r.windows.get(parent.label()).is_some_and(|w|w.ready&&r.documents.values().any(|d|d.window_id==w.id&&d.handler_ready))};
         if visible&&!test_hidden(){parent.show().map_err(|e|e.to_string())?;parent.set_focus().map_err(|e|e.to_string())?;}
@@ -450,7 +520,19 @@ pub(super) fn request_app_close(app:AppHandle){tauri::async_runtime::spawn(async
         assert!(apply_metadata(&mut doc,json!({"hasEditorCP":false})).unwrap());
         assert!(!doc.has_editor_cp);
     }
-    fn fixture_registry()->Registry{let mut r=Registry::default();r.windows.insert("main".into(),HostWindow{workspace:"edit".into(),id:"main".into(),title:"主窗口".into(),document_ids:vec!["one".into(),"two".into()],active_id:Some("one".into()),layout:"tabs".into(),ready:false});r.documents.insert("one".into(),fixture_document("one",true));r.documents.insert("two".into(),fixture_document("two",false));r}
+    fn fixture_registry()->Registry{let mut r=Registry::default();r.windows.insert("main".into(),HostWindow{workspace:"edit".into(),id:"main".into(),title:"主窗口".into(),document_ids:vec!["one".into(),"two".into()],active_id:Some("one".into()),layout:"tabs".into(),ready:false,recovery:ShellRecovery::default()});r.documents.insert("one".into(),fixture_document("one",true));r.documents.insert("two".into(),fixture_document("two",false));r}
+    #[test]
+    fn shell_crashes_require_a_healthy_interval_before_another_automatic_reload(){
+        let start=std::time::Instant::now();
+        let mut recovery=ShellRecovery::default();
+        assert!(recovery.begin(start));
+        assert!(!recovery.begin(start+Duration::from_secs(60)));
+        recovery.mark_ready(start+Duration::from_secs(61));
+        assert!(!recovery.begin(start+Duration::from_secs(62)));
+        recovery.mark_ready(start+Duration::from_secs(65));
+        recovery.mark_ready(start+Duration::from_secs(94));
+        assert!(recovery.begin(start+Duration::from_secs(95)));
+    }
     #[test]fn library_focus_does_not_create_or_select_a_file_tab(){
         let mut r=fixture_registry();
         let mut home=fixture_document("library",false);home.home=true;

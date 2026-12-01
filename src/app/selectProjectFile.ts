@@ -13,7 +13,7 @@ export async function selectProjectFile(input:Pick<HTMLInputElement,'click'>|nul
   const selected=await window.desktop.openProject(kind);
   return selected?rememberFileBinding(new File([selected.bytes],selected.name),selected.binding):null;
 }
-export function saveProjectFile(content:string|Blob,name:string,binding?:string){
+export function saveProjectFile(content:string|Blob,name:string,binding?:string,options?:import('../desktop').DesktopExportOptions){
   const blob=typeof content==='string'?new Blob([content],{type:'application/json'}):content;
-  return saveDownload(blob,name,{projectFile:true,binding});
+  return saveDownload(blob,name,{...options,projectFile:true,binding});
 }

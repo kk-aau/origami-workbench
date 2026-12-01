@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import type {ModelPaperPrint} from '../app/modelPaperPrint';
 import type {FlatFoldResult} from '../core/types';
 import {flatPresentation} from '../app/flatPresentation';
 import type {FlatSide} from '../app/flatPresentation';
@@ -10,7 +11,7 @@ import type {ModelShadowBoundaries} from '../app/modelShadowBoundaries';
 import type {ModelViewState} from '../app/modelViewState';
 import {startModelComparisonExport,type ModelComparisonExportTask} from '../app/modelComparisonExportTask';
 
-export default function ModelImageExport({result,name,side,rotation=0,colors,shadows,xray,antiAlias=true,displayNumbers=false,disabled,singleDisabled=false,comparisonView,displayStyle}:{result:FlatFoldResult;name:string;side:FlatSide;rotation?:number;colors?:ModelColors;shadows?:ModelShadowBoundaries;xray:boolean;antiAlias?:boolean;displayNumbers?:boolean;disabled:boolean;singleDisabled?:boolean;comparisonView?:ModelViewState;displayStyle?:ModelViewState['displayStyle']}){
+export default function ModelImageExport({paper,result,name,side,rotation=0,colors,shadows,xray,antiAlias=true,displayNumbers=false,disabled,singleDisabled=false,comparisonView,displayStyle}:{paper?:ModelPaperPrint;result:FlatFoldResult;name:string;side:FlatSide;rotation?:number;colors?:ModelColors;shadows?:ModelShadowBoundaries;xray:boolean;antiAlias?:boolean;displayNumbers?:boolean;disabled:boolean;singleDisabled?:boolean;comparisonView?:ModelViewState;displayStyle?:ModelViewState['displayStyle']}){
   const [format,setFormat]=useState<'svg'|'png'|'jpg'>('svg'),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [scope,setScope]=useState('single');
   const combined=scope==='combined'&&!!comparisonView&&comparisonView.layout!==undefined&&comparisonView.layout!=='single';
@@ -29,12 +30,13 @@ export default function ModelImageExport({result,name,side,rotation=0,colors,sha
       let svg:string;
       const localRegions=displayStyle!=='wire'&&!xray&&result.layers.status==='solved'&&!flatPresentation(result,side,rotation).hasOrder;
       if(combined||localRegions){
-        const task=startModelComparisonExport(result,name,combined?comparisonView!:{side,rotation,xray,colors,displayStyle,shadows:comparisonView?.shadows,antiAlias,displayNumbers,layout:'single',cameras:{}});job.current=task;
+        const view:ModelViewState=combined?comparisonView!:{side,rotation,xray,colors,displayStyle,shadows:comparisonView?.shadows,antiAlias,displayNumbers,layout:'single',cameras:{}};
+        const task=startModelComparisonExport(result,name,{...view,paper});job.current=task;
         const reply=await task.promise;job.current=null;
         if(cancelled.current||!alive.current)return;
         if(reply.status!=='complete')throw new Error(reply.message);
         svg=reply.svg;
-      }else svg=foldedModelSVG(result,{name,side,xray,rotation,colors,shadows,displayStyle,antiAlias,displayNumbers});
+      }else svg=foldedModelSVG(result,{paper,name,side,xray,rotation,colors,shadows,displayStyle,antiAlias,displayNumbers});
       if(cancelled.current||!alive.current)return;
       if(format==='svg')download(svg,filename,'image/svg+xml');
       else {const blob=await rasterizeSVG(svg,format);if(alive.current&&!cancelled.current)downloadRaster(blob,filename);}

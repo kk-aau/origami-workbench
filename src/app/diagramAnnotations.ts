@@ -45,6 +45,9 @@ export interface DiagramLineAnnotation {
   /** Precreasing records a physical F/0° crease without retaining the fold.
    * Missing on legacy M/V drawings means a retained fold. */
   foldAction?:'fold'|'precrease';
+  /** This drawing opened an existing flat hinge. Legacy strokes may have
+   * deliberately left the same material untouched. */
+  opensFlatHinge?:true;
   /** One drawn rim unfolds into a closed material polygon. A spatial camera
    * can split its projected stroke into several handles of the same operation. */
   sinkFold?:true;
@@ -156,7 +159,7 @@ export function validateDiagramAnnotations(value:unknown):asserts value is Diagr
     const kind=annotation&&typeof annotation==='object'?(annotation as Record<string,unknown>).kind:undefined;
     const fields=kind==='line'?['id','kind','a','b','style','color','width']:
       kind==='symbol'?['id','kind','symbol','position','size','rotation','color','width']:null;
-    if(!fields||!record(annotation,fields,kind==='symbol'?['params','mirrored','text','returnStepId','turnAngle','zoomArea','curveControl','cadProperties','cadAttributes','cutawayFaces','paperBinding','appearanceOverrides']:['foldFaces','foldAction','foldAngle','strokePattern','animationTiming','appearanceOverrides','cameraSource','sinkFold','sinkGroup','sinkAssignment']))throw new Error('步骤折线或符号字段不完整或版本不支持。');
+    if(!fields||!record(annotation,fields,kind==='symbol'?['params','mirrored','text','returnStepId','turnAngle','zoomArea','curveControl','cadProperties','cadAttributes','cutawayFaces','paperBinding','appearanceOverrides']:['foldFaces','foldAction','foldAngle','opensFlatHinge','strokePattern','animationTiming','appearanceOverrides','cameraSource','sinkFold','sinkGroup','sinkAssignment']))throw new Error('步骤折线或符号字段不完整或版本不支持。');
     if(typeof annotation.id!=='string'||!annotation.id.trim()||annotation.id.length>256||/[\u0000-\u001f\u007f]/.test(annotation.id)||ids.has(annotation.id))throw new Error('步骤折线或符号编号无效或重复。');
     ids.add(annotation.id);
     if(typeof annotation.color!=='string'||!/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(annotation.color))throw new Error('步骤折线或符号颜色必须为十六进制颜色。');
@@ -167,6 +170,7 @@ export function validateDiagramAnnotations(value:unknown):asserts value is Diagr
       if(Object.hasOwn(annotation,'strokePattern')&&!isDiagramStrokePattern(annotation.strokePattern))throw new Error('绘图线型必须为实线、虚线、点划线或点线。');
       if(Object.hasOwn(annotation,'appearanceOverrides')&&!isDiagramLineAppearanceFields(annotation.appearanceOverrides))throw new Error('单线外观覆盖必须为颜色、粗细或线型组成的不重复字段列表。');
       if(Object.hasOwn(annotation,'foldAction')&&(!['fold','precrease'].includes(annotation.foldAction as string)||!['valley','mountain'].includes(annotation.style as string)))throw new Error('折线用途仅支持谷折或峰折的本步折叠、预折后展开。');
+      if(Object.hasOwn(annotation,'opensFlatHinge')&&annotation.opensFlatHinge!==true)throw new Error('旧折边展开标记无效。');
       if(Object.hasOwn(annotation,'sinkFold')&&(annotation.sinkFold!==true||annotation.foldAction==='precrease'||!['valley','mountain'].includes(annotation.style as string)))throw new Error('沉折边界须为谷线或峰线。');
       if(Object.hasOwn(annotation,'sinkGroup')&&(!annotation.sinkFold||typeof annotation.sinkGroup!=='string'||!annotation.sinkGroup.trim()||annotation.sinkGroup.length>256))throw new Error('沉折边界的操作编号无效。');
       if(Object.hasOwn(annotation,'sinkAssignment')&&(!annotation.sinkFold||annotation.sinkAssignment!=='M'&&annotation.sinkAssignment!=='V'))throw new Error('沉折边界须保留有效的 CP 山谷线型。');

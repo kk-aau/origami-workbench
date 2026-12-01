@@ -123,10 +123,26 @@ export function sharedFoldPositions(graph:FoldGraph,world:RigidFoldPoint3[],tran
     }
   }
   // Check the final transitive alias as well as its individual hinge links.
-  return straight.map((_,v)=>{
+  const shared=straight.map((_,v)=>{
     const p=straight[representative(v)],q=world[v];
     return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<=closureLimitMm?p:q;
   });
+  // A corner can belong to other, inclined banks. A tiny correction along
+  // the flat stack can pull that corner out of an adjoining material plane.
+  // Keep the solver's complete shared mesh if the normalization worsens a
+  // plane residual beyond arithmetic roundoff; aliases must stay atomic.
+  for(const [f,outer] of faces.entries()){
+    const t=transforms[f],r=t.rotation;
+    for(const ring of [outer,...(graph.faces_holes?.[f]??[])])for(const v of ring){
+      const q=world[v],p=shared[v];
+      if(p===q||p.every((n,i)=>n===q[i]))continue;
+      const ideal=applyRigidFoldTransform(t,graph.vertices_coords[v]);
+      const offset=(a:RigidFoldPoint3)=>Math.abs(r[2]*(a[0]-ideal[0])+r[5]*(a[1]-ideal[1])+r[8]*(a[2]-ideal[2]));
+      const roundoff=64*Number.EPSILON*Math.max(1,...q.map(Math.abs),...ideal.map(Math.abs));
+      if(offset(p)>offset(q)+roundoff)return world;
+    }
+  }
+  return shared;
 }
 
 /** Certify separation in world coordinates when a screen-depth difference

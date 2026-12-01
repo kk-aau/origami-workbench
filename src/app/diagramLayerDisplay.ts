@@ -10,7 +10,7 @@ export interface DiagramLayerDisplayIssue {stepId:string;message:string}
 export interface DiagramLayerDisplayProgress {completed:number;total:number;stepId:string}
 export interface DiagramLayerDisplayPreparation {project:DiagramProject;issues:DiagramLayerDisplayIssue[];cancelled:boolean}
 export const DIAGRAM_PREVIEW_TIMEOUT_MS=15_000;
-export interface DiagramLayerDisplayOptions {purpose?:'preview'|'export';stepIds?:readonly string[];timeoutMs?:number;onProgress?:(progress:DiagramLayerDisplayProgress)=>void}
+export interface DiagramLayerDisplayOptions {purpose?:'preview'|'export';stepIds?:readonly string[];timeoutMs?:number;onProgress?:(progress:DiagramLayerDisplayProgress)=>void;immutableSource?:boolean}
 
 /** Display preparation adds only disposable certificates. Normalize the
  * implicit default candidate before the normal saving boundary so a legacy
@@ -116,9 +116,12 @@ export function startDiagramLayerDisplayPreparation(project:DiagramProject,optio
   const steps=project.steps.map(step=>{
     if(!selected.has(step.id))return step;
     states.add(step.beforeId);states.add(step.afterId);if(step.pose)states.add(step.pose.sourceStateId);
-    return structuredClone(step);
+    // PDF owns an immutable editor snapshot. Layer merges create fresh steps
+    // and detach worker answers; duplicating every geometry/figure here adds
+    // another whole document and misses identity-bound projection caches.
+    return options.immutableSource?retainIndexedRecord(step):structuredClone(step);
   });
-  const snapshot={...project,steps,states:project.states.map(state=>states.has(state.id)?structuredClone(state):state)};
+  const snapshot={...project,steps,states:options.immutableSource?project.states:project.states.map(state=>states.has(state.id)?structuredClone(state):state)};
   let cancelled=false,active:FlatFoldTask|undefined;
   const promise=(async():Promise<DiagramLayerDisplayPreparation>=>{
     let next=snapshot;const issues:DiagramLayerDisplayIssue[]=[];
@@ -154,3 +157,4 @@ export function startDiagramLayerDisplayPreparation(project:DiagramProject,optio
   })();
   return {promise,cancel(){cancelled=true;active?.cancel();}};
 }
+import {retainIndexedRecord} from './diagramIndexedFile';

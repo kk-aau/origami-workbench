@@ -4,6 +4,8 @@ import {blankDoc} from '../../src/app/state';
 import {createDiagramProject,appendDiagramStep,updateDiagramCP,updateDiagramFoldLink} from '../../src/app/diagramProject';
 import {buildDiagramStepAnimation} from '../../src/app/diagramStepAnimation';
 import {DiagramFullAnimationSession,alignDiagramAnimationStart,diagramAnimationBoundary} from '../../src/app/diagramFullAnimation';
+import {mapDiagramMaterialOrders} from '../../src/app/diagramAnimationRegistration';
+import {stepViewPositions} from '../../src/engine/simStepViewFrame';
 import {startDiagramFullAnimation} from '../../src/app/diagramFullAnimationTask';
 import {prepareSimulationDocument} from '../../src/engine/simmodel';
 import {diagramSinkDisplay} from '../../src/app/diagramSinkDisplay';
@@ -70,6 +72,24 @@ test('precrease returns to the unfolded endpoint before the next fold',()=>{
   const end=diagramAnimationBoundary(first);assert.ok(next.plan.animation.initialPositions.every((n,i)=>Math.abs(n-end.positions[i])<2e-6));
 });
 
+test('the displayed boundary carries into the next step while both ordinary material paths remain identical',()=>{
+  const project=series([90,135]),ordinary=new DiagramFullAnimationSession(project);
+  const base=ordinary.prepare(0,0),rawEnd=diagramAnimationBoundary(base).positions;
+  const {prepared}=prepareSimulationDocument(base.clip.fold);
+  const moving=prepared.facesVertices.find(face=>face.some(v=>Math.abs(rawEnd[v*3+1]-base.plan.animation.initialPositions[v*3+1])>.1))!;
+  const point:[number,number]=[0,0];
+  for(const v of moving){point[0]+=prepared.fold.vertices_coords[v][0]/3;point[1]-=prepared.fold.vertices_coords[v][2]/3;}
+  const selected=updateDiagramFoldLink(project,project.steps[0].id,{enabled:true,layers:'all',selectedFaces:[],fixed:{point,matrix:[1,0,0,1,0,0]}});
+  const session=new DiagramFullAnimationSession(selected),a=session.prepare(0,0),b=session.prepare(1,0);
+  assert.deepEqual(diagramAnimationBoundary(a).positions,rawEnd);
+  assert.deepEqual(diagramAnimationBoundary(b).positions,diagramAnimationBoundary(ordinary.prepare(1,0)).positions);
+  const shown=stepViewPositions(a.plan.animation,rawEnd);
+  assert.ok(shown.some((n,i)=>Math.abs(n-rawEnd[i])>.1));
+  const next=stepViewPositions(b.plan.animation,Float32Array.from(b.plan.animation.initialPositions));
+  assert.ok(next.every((n,i)=>Math.abs(n-shown[i])<2e-6));
+  assert.deepEqual(session.prepare(0,0),a);
+});
+
 test('seeking back rebuilds evicted trajectories with the same endpoint',()=>{
   const session=new DiagramFullAnimationSession(series([45,90,135,167.4,180]));
   const first=session.prepare(0,0),endpoint=diagramAnimationBoundary(first);
@@ -93,6 +113,23 @@ test('material or folding discontinuity stops instead of morphing; a new start i
   const missing={...boundary,cp:boundary.cp.map(p=>[p[0]+100,p[1]+100])};
   assert.throws(()=>alignDiagramAnimationStart(prepared,clip,missing),/材料范围/);
   assert.equal(session.prepare(1,1).index,1);
+});
+
+test('merging a temporary relief hinge inherits the contact on each part of the material triangle',()=>{
+  const vertices=[[0,0],[2,0],[0,2],[2,2]],extra=[.2,0];
+  const {prepared}=prepareSimulationDocument({
+    vertices_coords:vertices,faces_vertices:[[0,1,2],[1,3,2]],
+    edges_vertices:[[0,1],[1,3],[3,2],[2,0],[1,2]],edges_assignment:['B','B','B','B','V'],
+  });
+  // The first daughter is a narrow wedge outside the merged face's centroid.
+  // The second sheet folds back over both daughters across the diagonal.
+  const previous={cp:[...vertices,extra],indices:Uint32Array.of(0,4,2,4,1,2,1,3,2),sourceFaces:[0,1,2],
+    positions:Float32Array.from([vertices[0],vertices[1],vertices[2],vertices[0],extra].flatMap(([x,y])=>[x,0,-y]))};
+  assert.deepEqual(mapDiagramMaterialOrders(prepared,previous,[[0,2,1]]),[[0,1,1]]);
+  assert.deepEqual(mapDiagramMaterialOrders(prepared,previous,[[0,1,1]]),[],'a common material boundary has no area');
+  assert.throws(()=>mapDiagramMaterialOrders(prepared,previous,[[0,2,1],[1,2,-1]]),/纸层关系不一致/);
+  const cut={...previous,indices:Uint32Array.of(0,4,2,1,3,2),sourceFaces:[0,2]};
+  assert.throws(()=>mapDiagramMaterialOrders(prepared,cut,[[0,2,1]]),/材料范围不一致/);
 });
 
 test('worker posts the project once, routes queued replies, and cancels all outstanding work',async()=>{

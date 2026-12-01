@@ -88,7 +88,7 @@ export default function DiagramSimulationCapture({patterns,before,after,title,on
       layers=startSimulationEndpointLayers(graph);
       layers.promise.then(order=>{
         if(revision.current!==current)return;
-        bridge.current?.send({type:'zhezhi-sim-layer-order',revision:current,order,state:order?'ready':'unavailable',message:order?'平折显示层序已确认。':'当前目标没有可用的平折显示层序，按实际深度显示。'});
+        bridge.current?.send({type:'zhezhi-sim-layer-order',revision:current,order,state:order?'ready':'unavailable',message:order?'贴合纸面的显示层序已确认。':'当前目标没有可用的接触层序，按实际深度显示。'});
       }).catch(failure=>{
         if(revision.current!==current)return;
         bridge.current?.send({type:'zhezhi-sim-layer-order',revision:current,order:null,state:'unavailable',message:failure instanceof Error?failure.message:'平折显示层序确认失败。'});

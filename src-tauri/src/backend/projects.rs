@@ -1,9 +1,10 @@
 use super::{ApiError,storage::{Storage,StoragePaths,SummaryCache,CachedSummary,file_stamp,json_write_error,regular_bytes,digest},validation::validate_doc};
+mod density;
 use chrono::{DateTime,Utc};
-use serde::Serialize;
+use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use sha2::{Digest,Sha256};
-use std::{collections::HashMap,fs::{self,OpenOptions},io::{BufWriter,Read,Write},path::{Path,PathBuf}};
+use std::{collections::{BTreeMap,HashMap},fs::{self,OpenOptions},io::{BufRead,BufReader,BufWriter,Read,Seek,Write},path::{Path,PathBuf}};
 use uuid::Uuid;
 
 #[cfg(test)]
@@ -107,7 +108,29 @@ fn stored(root:&Path,id:&str,draft:bool)->Result<Value,ApiError>{
 }
 fn decode_stored(bytes:&[u8],id:&str)->Result<Value,ApiError>{
     let value=decode(bytes)?;
-    if value["format"]!="zhezhi-project"||value["version"].as_f64()!=Some(1.0)||value["id"]!=id||!valid_id(id)||parsed_time(&value["updated"]).is_none(){return Err(ApiError::new(400,"工程文件格式损坏，原文件已保留。"))}validate_doc(&value["doc"])?;Ok(value)
+    let version_ok=value["version"].as_f64()==Some(1.0) || (value["version"]==2 && valid_workspace_mode(&value["workspaceMode"]) && value["artwork"].is_object());
+    if value["format"]!="zhezhi-project"||!version_ok||value["id"]!=id||!valid_id(id)||parsed_time(&value["updated"]).is_none(){return Err(ApiError::new(400,"工程文件格式损坏，原文件已保留。"))}validate_doc(&value["doc"])?;Ok(value)
+}
+fn valid_workspace_mode(mode:&Value)->bool{matches!(mode.as_str(),Some("sim"|"tess"))}
+
+#[derive(Deserialize)]
+#[serde(rename_all="camelCase")]
+struct StoredAttachment {version:f64,artwork:Option<Value>,workspace_mode:Option<String>}
+
+// CP-only records produced by the store have this exact header. An ordinary
+// million-segment save or private draft read only inspects the first buffer.
+// Externally reformatted files go through serde's order-independent decoder,
+// which skips the editor instead of allocating another geometry tree.
+fn read_attachment(file:&mut fs::File)->Result<Option<(String,Value)>,ApiError>{
+    file.rewind()?;
+    let mut reader=BufReader::new(file);
+    if reader.fill_buf()?.starts_with(br#"{"format":"zhezhi-project","version":1,"#){return Ok(None)}
+    let stored:StoredAttachment=serde_json::from_reader(reader)?;
+    match (stored.version,stored.workspace_mode,stored.artwork){
+        (1.0,None,None)=>Ok(None),
+        (2.0,Some(mode),Some(parts)) if matches!(mode.as_str(),"sim"|"tess")&&parts.is_object()=>Ok(Some((mode,parts))),
+        _=>Err(ApiError::new(400,"完整作品工程记录损坏，原文件已保留。")),
+    }
 }
 fn project_snapshot(root:&Path,id:&str)->Result<Vec<(Vec<u8>,bool)>,ApiError>{
     let mut files=Vec::new();
@@ -128,27 +151,48 @@ fn recovery_revision(file:&Path)->Result<Option<String>,ApiError>{
 fn variants(root:&Path,id:&str,tolerant:bool)->Result<Vec<(Value,bool)>,ApiError>{
     let mut values=Vec::new();for draft in [false,true]{match stored(root,id,draft){Ok(v)=>values.push((v,draft)),Err(e)if tolerant||e.status==404=>{},Err(e)=>return Err(e)}}Ok(values)
 }
-fn newest(mut values:Vec<(Value,bool)>)->Option<(Value,bool)>{values.sort_by(|(a,ad),(b,bd)|parsed_time(&b["updated"]).cmp(&parsed_time(&a["updated"])).then(ad.cmp(bd)));values.into_iter().next()}
-fn list_summary(id:&str,doc:&Value,updated:&Value,draft:bool,with_thumbnail:bool)->Value{
+fn newest(mut values:Vec<(Value,bool)>)->Option<(Value,bool)>{
+    values.sort_by(|(a,ad),(b,bd)|parsed_time(&b["updated"]).cmp(&parsed_time(&a["updated"])).then(ad.cmp(bd)));
+    let mut ordered=values.into_iter();
+    let (mut selected,draft)=ordered.next()?;
+    if draft{
+        if let Some((mut formal,false))=ordered.next(){
+            if formal.get("artwork").is_some(){
+                selected["artwork"]=formal["artwork"].take();
+                selected["workspaceMode"]=formal["workspaceMode"].take();
+            }
+        }
+    }
+    Some((selected,draft))
+}
+fn list_summary(id:&str,doc:&Value,updated:&Value,draft:bool,with_thumbnail:bool,mode:Option<&str>)->Value{
     let mut item=json!({"id":id,"name":doc["name"],"updated":updated,"segments":doc["segments"].as_array().unwrap().len(),"draft":draft});
     let curve=&doc["metadata"]["curveDesign"];if curve["format"]=="zhezhi-curve-design"{item["kind"]=json!("curve-design");if let Some(rows)=curve["result"]["sample"]["rows"].as_array(){item["samples"]=json!(rows.len());}}
+    if let Some(mode)=mode{item["workspaceMode"]=json!(mode);}
     if with_thumbnail{item["thumbnail"]=json!(thumbnail(doc));}item
 }
 fn valid_list_summary(id:&str,value:&Value,draft:bool,with_thumbnail:bool)->bool{
     value["id"]==id&&value["name"].is_string()&&parsed_time(&value["updated"]).is_some()&&value["segments"].as_u64().is_some()
-        &&value["draft"]==draft&&(!with_thumbnail||value["thumbnail"].is_string())
+        &&value["draft"]==draft&&(!with_thumbnail||value["thumbnail"].as_str().is_some_and(|svg|
+            value["segments"].as_u64().unwrap()<=550 || svg.contains("data-cp-lod=\"2\"")))
 }
-fn cache_saved_summary(root:&Path,id:&str,draft:bool,doc:&Value,updated:&str){
+fn cache_saved_summary(root:&Path,id:&str,draft:bool,doc:&Value,updated:&str,mode:Option<&str>){
     if let Ok(Some(stamp))=file_stamp(&path(root,id,draft)){
         let file=root.join(".zhezhi-project-list-cache.v1.json");let mut cache=SummaryCache::read(&file);
         let name=format!("{id}{}.json",if draft{".draft"}else{""});
-        cache.entries.insert(name,CachedSummary{stamp,value:Some(list_summary(id,doc,&json!(updated),draft,true)),warning:None});cache.write(&file);
+        cache.entries.insert(name,CachedSummary{stamp,value:Some(list_summary(id,doc,&json!(updated),draft,true,mode)),warning:None});cache.write(&file);
     }
 }
 
 #[derive(Clone)]pub struct ProjectStore{storage:Storage}
 #[derive(Serialize)]
-struct ProjectRecord<'a>{format:&'static str,version:u8,id:&'a str,doc:&'a Value,updated:&'a str,#[serde(skip_serializing_if="std::ops::Not::not")]draft:bool}
+#[serde(rename_all="camelCase")]
+struct ProjectRecord<'a>{
+    format:&'static str,version:u8,id:&'a str,
+    #[serde(skip_serializing_if="Option::is_none")]workspace_mode:Option<&'a str>,
+    #[serde(skip_serializing_if="Option::is_none")]artwork:Option<BTreeMap<&'a str,&'a Value>>,
+    doc:&'a Value,updated:&'a str,#[serde(skip_serializing_if="std::ops::Not::not")]draft:bool,
+}
 #[derive(Serialize)]
 #[serde(rename_all="camelCase")]
 struct WorkspaceDraftRecord<'a>{#[serde(flatten)]project:ProjectRecord<'a>,workspace_owner:&'a str,base_revision:&'a Value}
@@ -160,29 +204,52 @@ impl ProjectStore{
     pub fn list(&self,library:bool)->Result<Value,ApiError>{
         let p=self.storage.snapshot_paths("projectsDir")?;let cache_file=p.projects_dir.join(".zhezhi-project-list-cache.v1.json");let old=SummaryCache::read(&cache_file);let mut next=SummaryCache::default();
         let mut records:HashMap<String,(Value,bool)>=HashMap::new();
+        let mut workspace_modes=HashMap::new();
         for e in fs::read_dir(&p.projects_dir)?{let e=e?;let name=e.file_name().to_string_lossy().into_owned();let draft=name.ends_with(".draft.json");
             let suffix=if draft{".draft.json"}else{".json"};let Some(id)=name.strip_suffix(suffix)else{continue};if !valid_id(id){continue}
             let Some(stamp)=file_stamp(&e.path()).ok().flatten()else{continue};
             if draft&&!library{if let Some(hit)=old.entries.get(&name).filter(|entry|entry.stamp==stamp){next.entries.insert(name,hit.clone());}continue;}
             let cached=old.entries.get(&name).filter(|entry|entry.stamp==stamp&&entry.warning.is_none()&&entry.value.as_ref().is_none_or(|value|valid_list_summary(id,value,draft,library)));
             let cached=match cached{Some(entry)=>entry.clone(),None=>{
-                let value=stored(&p.projects_dir,id,draft).ok().map(|record|list_summary(id,&record["doc"],&record["updated"],draft,library));
+                let value=stored(&p.projects_dir,id,draft).ok().map(|record|list_summary(id,&record["doc"],&record["updated"],draft,library,record["workspaceMode"].as_str()));
                 if file_stamp(&e.path())?.as_ref()!=Some(&stamp){continue;}
                 CachedSummary{stamp,value,warning:None}
             }};
-            if let Some(mut item)=cached.value.clone(){let replace=records.get(id).is_none_or(|(old,od)|parsed_time(&item["updated"])>parsed_time(&old["updated"])||parsed_time(&item["updated"])==parsed_time(&old["updated"])&&*od&&!draft);
+            if let Some(mut item)=cached.value.clone(){
+                if !draft{if let Some(mode)=item["workspaceMode"].as_str(){workspace_modes.insert(id.to_owned(),mode.to_owned());}}
+                let replace=records.get(id).is_none_or(|(old,od)|parsed_time(&item["updated"])>parsed_time(&old["updated"])||parsed_time(&item["updated"])==parsed_time(&old["updated"])&&*od&&!draft);
                 if replace{if !library{let fields=item.as_object_mut().unwrap();fields.remove("draft");fields.remove("thumbnail");}records.insert(id.to_owned(),(item,draft));}}
             next.entries.insert(name,cached);
         }
         // Keep only small list summaries, releasing each document before the
         // next file is parsed, even when the library contains many large CPs.
-        let mut projects:Vec<_>=records.into_values().map(|(item,_)|item).collect();
+        let mut projects:Vec<_>=records.into_iter().map(|(id,(mut item,_))|{if let Some(mode)=workspace_modes.remove(&id){item["workspaceMode"]=json!(mode);}item}).collect();
         projects.sort_by(|a,b|parsed_time(&b["updated"]).cmp(&parsed_time(&a["updated"])));self.storage.check_snapshot_paths("projectsDir",&p)?;if next!=old{next.write(&cache_file);}Ok(json!({"projects":projects}))
     }
     pub fn save(&self,input:&Value,draft:bool)->Result<Value,ApiError>{
-        validate_doc(&input["doc"])?;let id=if input["id"].is_null(){Uuid::new_v4().to_string()}else{input["id"].as_str().filter(|s|valid_id(s)).ok_or_else(||ApiError::new(400,"工程编号无效。"))?.to_owned()};
-        self.storage.with_write(|p|{assert_revision(p,&id,&input["baseRevision"])?;let updated=timestamp();let value=ProjectRecord{format:"zhezhi-project",version:1,id:&id,doc:&input["doc"],updated:&updated,draft};
-            atomic(&path(&p.projects_dir,&id,draft),&value)?;cache_saved_summary(&p.projects_dir,&id,draft,&input["doc"],&updated);Ok(json!({"id":id,"updated":updated,"revision":revision(&p.projects_dir,&id)?}))})
+        let incoming=input.get("artwork");
+        let doc=if let Some(artwork)=incoming{
+            if draft||input.get("doc").is_some()||!valid_workspace_mode(&input["workspaceMode"]){return Err(ApiError::new(400,"完整作品工程的保存目标无效。"))}
+            super::artwork::validate_artwork_value(artwork)?;
+            &artwork["editor"]
+        }else{
+            validate_doc(&input["doc"])?;&input["doc"]
+        };
+        let id=if input["id"].is_null(){Uuid::new_v4().to_string()}else{input["id"].as_str().filter(|s|valid_id(s)).ok_or_else(||ApiError::new(400,"工程编号无效。"))?.to_owned()};
+        self.storage.with_write(|p|{
+            assert_revision(p,&id,&input["baseRevision"])?;
+            let target=path(&p.projects_dir,&id,draft);
+            let prior=if !draft && incoming.is_none(){
+                match fs::File::open(&target){Ok(mut f)=>read_attachment(&mut f)?,Err(e) if e.kind()==std::io::ErrorKind::NotFound=>None,Err(e)=>return Err(e.into())}
+            }else{None};
+            let workspace_mode=incoming.and_then(|_|input["workspaceMode"].as_str()).or_else(||prior.as_ref().map(|(mode,_)|mode.as_str()));
+            let artwork=incoming.or_else(||prior.as_ref().map(|(_,parts)|parts)).map(|full|
+                full.as_object().unwrap().iter().filter(|(key,_)|key.as_str()!="editor").map(|(key,v)|(key.as_str(),v)).collect());
+            let updated=timestamp();
+            let value=ProjectRecord{format:"zhezhi-project",version:if artwork.is_some(){2}else{1},id:&id,doc,updated:&updated,draft,workspace_mode,artwork};
+            atomic(&target,&value)?;cache_saved_summary(&p.projects_dir,&id,draft,doc,&updated,workspace_mode);
+            Ok(json!({"id":id,"updated":updated,"revision":revision(&p.projects_dir,&id)?}))
+        })
     }
     /// Private drafts never advance another document's shared project revision.
     /// Official writes retain the original CAS contract and library identity.
@@ -199,13 +266,14 @@ impl ProjectStore{
             if cleanup.is_err(){result["warning"]=json!("正式工程已保存；此作品的旧草稿暂未清理，仍保留在原目录。");}
             return Ok(result);
         }
+        if input.get("artwork").is_some(){return Err(ApiError::new(400,"完整作品须保存为正式工程。"))}
         validate_doc(&input["doc"])?;
         let id=if input["id"].is_null(){Uuid::new_v4().to_string()}else{input["id"].as_str().filter(|id|valid_id(id)).ok_or_else(||ApiError::new(400,"工程编号无效。"))?.to_owned()};
         self.storage.with_write(|p|{
             assert_revision(p,&id,&input["baseRevision"])?;let updated=timestamp();
-            let record=WorkspaceDraftRecord{project:ProjectRecord{format:"zhezhi-project",version:1,id:&id,doc:&input["doc"],updated:&updated,draft:true},workspace_owner:owner,base_revision:&input["baseRevision"]};
+            let record=WorkspaceDraftRecord{project:ProjectRecord{format:"zhezhi-project",version:1,id:&id,doc:&input["doc"],updated:&updated,draft:true,workspace_mode:None,artwork:None},workspace_owner:owner,base_revision:&input["baseRevision"]};
             let file=workspace_draft_path(&p.projects_dir,&id,owner);atomic(&file,&record)?;
-            if let Ok(Some(stamp))=file_stamp(&file){let cache_file=p.projects_dir.join(format!(".zhezhi-workspace-{owner}-list-cache.v1.json"));let mut cache=SummaryCache::read(&cache_file);cache.entries.insert(file.file_name().unwrap().to_string_lossy().into_owned(),CachedSummary{stamp,value:Some(list_summary(&id,&input["doc"],&json!(updated),true,true)),warning:None});cache.write(&cache_file);}
+            if let Ok(Some(stamp))=file_stamp(&file){let cache_file=p.projects_dir.join(format!(".zhezhi-workspace-{owner}-list-cache.v1.json"));let mut cache=SummaryCache::read(&cache_file);cache.entries.insert(file.file_name().unwrap().to_string_lossy().into_owned(),CachedSummary{stamp,value:Some(list_summary(&id,&input["doc"],&json!(updated),true,true,None)),warning:None});cache.write(&cache_file);}
             Ok(json!({"id":id,"updated":updated,"revision":revision(&p.projects_dir,&id)?,"workspaceDraft":true}))
         })
     }
@@ -232,6 +300,9 @@ impl ProjectStore{
             // The caller can warn and the independent draft remains intact.
             let mut shared=self.get(id,true)?;shared["workspaceDraftConflict"]=json!(true);return Ok(shared);
         }
+        for(suffix,mut file) in files{
+            if suffix==".json"{if let Some((mode,parts))=read_attachment(&mut file)?{value["workspaceMode"]=json!(mode);value["artwork"]=parts;}}
+        }
         value["revision"]=json!(rev);value["draft"]=json!(true);value["workspaceDraft"]=json!(true);Ok(value)
     }
     pub fn list_workspace(&self,library:bool,owner:&str)->Result<Value,ApiError>{
@@ -244,9 +315,11 @@ impl ProjectStore{
             if deleted(&paths,id)?{continue;}
             let Some(stamp)=file_stamp(&entry.path())?else{continue};
             let cached=old.entries.get(&name).filter(|hit|hit.stamp==stamp&&hit.warning.is_none()&&hit.value.as_ref().is_some_and(|v|valid_list_summary(id,v,true,true)));
-            let cached=match cached{Some(hit)=>hit.clone(),None=>{let bytes=regular_bytes(&entry.path(),"作品折痕草稿")?.ok_or_else(||ApiError::new(404,"作品草稿已不存在。"))?;let record=decode_stored(&bytes,id)?;if record["workspaceOwner"]!=owner{return Err(ApiError::new(400,"作品草稿归属不符。"))}CachedSummary{stamp:stamp.clone(),value:Some(list_summary(id,&record["doc"],&record["updated"],true,true)),warning:None}}};
+            let cached=match cached{Some(hit)=>hit.clone(),None=>{let bytes=regular_bytes(&entry.path(),"作品折痕草稿")?.ok_or_else(||ApiError::new(404,"作品草稿已不存在。"))?;let record=decode_stored(&bytes,id)?;if record["workspaceOwner"]!=owner{return Err(ApiError::new(400,"作品草稿归属不符。"))}CachedSummary{stamp:stamp.clone(),value:Some(list_summary(id,&record["doc"],&record["updated"],true,true,None)),warning:None}}};
             if file_stamp(&entry.path())?.as_ref()!=Some(&stamp){continue;}
-            if let Some(mut item)=cached.value.clone(){if !library{item.as_object_mut().unwrap().remove("draft");item.as_object_mut().unwrap().remove("thumbnail");}records.insert(id.to_owned(),item);}
+            if let Some(mut item)=cached.value.clone(){
+                if let Some(mode)=records.get(id).and_then(|shared|shared.get("workspaceMode")){item["workspaceMode"]=mode.clone();}
+                if !library{item.as_object_mut().unwrap().remove("draft");item.as_object_mut().unwrap().remove("thumbnail");}records.insert(id.to_owned(),item);}
             next.entries.insert(name,cached);
         }
         let mut projects:Vec<Value>=records.into_values().collect();projects.sort_by(|a,b|parsed_time(&b["updated"]).cmp(&parsed_time(&a["updated"])));
@@ -306,11 +379,19 @@ impl ProjectStore{
         self.storage.with_write(|p|{assert_revision(p,id,&input["baseRevision"])?;let mut all=variants(&p.projects_dir,id,false)?;if all.is_empty(){return Err(ApiError::new(404,"文件不存在。"))}
             for (v,_)in &mut all{v["doc"]["name"]=json!(name);validate_doc(&v["doc"])?;}for(v,draft)in all{atomic(&path(&p.projects_dir,id,draft),&v)?;}Ok(json!({"id":id,"name":name,"revision":revision(&p.projects_dir,id)?}))})
     }
-    pub fn delete(&self,id:&str)->Result<Value,ApiError>{
+    pub fn delete(&self,id:&str,owner:Option<&str>)->Result<Value,ApiError>{
         if !valid_id(id){return Err(ApiError::new(400,"工程编号无效。"))}
+        if let Some(owner)=owner{assert_owner(owner)?;}
         self.storage.with_write(|p|{
             let mut files=Vec::new();let inspect=|file:&Path|->Result<bool,ApiError>{match fs::symlink_metadata(file){Ok(m)if m.is_file()&&!m.file_type().is_symlink()=>Ok(true),Ok(_)=>Err(ApiError::new(409,"文档保存位置含有非普通文件，未删除任何文档。")),Err(e)if e.kind()==std::io::ErrorKind::NotFound=>Ok(false),Err(_)=>Err(ApiError::new(503,"无法读取文档保存位置，未删除任何文档。请检查目录权限后重试。"))}};
             for suffix in [".json",".draft.json",".json.bak",".draft.json.bak"]{let file=p.projects_dir.join(format!("{id}{suffix}"));if inspect(&file)?{files.push(file)}}
+            if let Some(owner)=owner{
+                // A private-only card has no shared file. Remove the caller's
+                // actual draft and backup in the same rollbackable transaction.
+                let draft=workspace_draft_path(&p.projects_dir,id,owner);
+                let backup=PathBuf::from(format!("{}.bak",draft.to_string_lossy()));
+                for file in [draft,backup]{if inspect(&file)?{files.push(file)}}
+            }
             for name in ["recovery.json","recovery.json.bak"]{let file=p.data_dir.join(name);if inspect(&file)?{let bytes=fs::read(&file)?;if serde_json::from_slice::<Value>(&bytes).is_ok_and(|v|v["projectId"]==id){files.push(file)}}}
             let transaction=Uuid::new_v4();let mut staged=Vec::<(PathBuf,PathBuf)>::new();
             let operation=(||{for file in &files{let temporary=PathBuf::from(format!("{}.zhezhi-delete-{transaction}.tmp",file.to_string_lossy()));fs::rename(file,&temporary)?;staged.push((file.clone(),temporary));}
@@ -347,6 +428,10 @@ fn curve_geometry(design:&Value)->Option<CurvePreview>{
     let mut boundaries=Vec::new();let mut rulings=Vec::new();let mut points=crease.clone();for band in bands{let mut boundary:Vec<_>=band.iter().map(|r|r[0]).collect();boundary.extend(band.iter().rev().map(|r|r[r.len()-1]));boundaries.push(boundary);for row in &band{points.extend(row.iter().copied())}for row in sample(band,32){rulings.push(vec![row[0],row[row.len()-1]])}}
     Some(CurvePreview{crease,boundaries,rulings,points})
 }
+fn colors(s:&str)->&'static str{match s{"B"=>"#58615e","M"=>"#bd5147","V"=>"#477caa","A"=>"#a3a9a5","F"=>"#9b7943",_=>"#8c9290"}}
+fn thumbnail_color<'a>(value:&'a Value,assignment:&str)->&'a str{
+    value.as_str().filter(|s|s.len()==7&&s.starts_with('#')&&s[1..].bytes().all(|b|b.is_ascii_hexdigit())).unwrap_or_else(||colors(assignment))
+}
 fn thumbnail(doc:&Value)->String{
     let valid_point=|v:&Value|v.as_array().is_some_and(|a|a.len()==2&&a.iter().all(|n|n.as_f64().is_some_and(|x|x.is_finite()&&x.abs()<1e8)));
     let Some(all)=doc["segments"].as_array()else{return String::new()};let curve=if all.is_empty(){curve_geometry(&doc["metadata"]["curveDesign"])}else{None};let segments:Vec<_>=all.iter().filter(|s|valid_point(&s["a"])&&valid_point(&s["b"])&&["B","M","V","U","A","F"].contains(&s["assignment"].as_str().unwrap_or(""))).collect();
@@ -360,19 +445,56 @@ fn thumbnail(doc:&Value)->String{
     if boundaries.is_empty()&&curve.is_none(){extend(0.0,0.0);extend(pw,ph)}drop(extend);
     let width=(maxx-minx).max(1e-6);let height=(maxy-miny).max(1e-6);let scale=(292.0/width).min(192.0/height);let ox=(320.0-width*scale)/2.0;let oy=(220.0-height*scale)/2.0;
     let number=|v:f64|format!("{}",(v*100.0).round()/100.0);let x=|v:f64|number(ox+(v-minx)*scale);let y=|v:f64|number(oy+(v-miny)*scale);
-    let colors=|s:&str|match s{"B"=>"#58615e","M"=>"#bd5147","V"=>"#477caa","A"=>"#a3a9a5","F"=>"#9b7943",_=>"#8c9290"};
-    let safe=|v:&Value|v.as_str().filter(|s|s.len()==7&&s.starts_with('#')&&s[1..].bytes().all(|b|b.is_ascii_hexdigit())).map(str::to_owned);
-    let mut svg=String::from("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 220\" width=\"320\" height=\"220\"><rect width=\"320\" height=\"220\" fill=\"#fff\"/>");
+    let mut svg=String::from("<svg xmlns=\"http://www.w3.org/2000/svg\" data-cp-lod=\"2\" viewBox=\"0 0 320 220\" width=\"320\" height=\"220\"><rect width=\"320\" height=\"220\" fill=\"#fff\"/>");
+    let overview_start=svg.len();
     if boundaries.is_empty()&&curve.is_none(){svg+=&format!("<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"#fff\" stroke=\"#87918b\" stroke-width=\"1.15\"/>",x(0.0),y(0.0),number(pw*scale),number(ph*scale));}
     if let Some(curve)=&curve{let path=|points:&[[f64;2]]|points.iter().enumerate().map(|(i,p)|format!("{}{} {}",if i==0{"M"}else{"L"},x(p[0]),y(p[1]))).collect::<Vec<_>>().join(" ");
         for boundary in &curve.boundaries{svg+=&format!("<path d=\"{} Z\" fill=\"#f7f5ec\" stroke=\"{}\" stroke-width=\"1.15\"/>",path(boundary),colors("B"))}for ruling in &curve.rulings{svg+=&format!("<path d=\"{}\" fill=\"none\" stroke=\"{}\" stroke-width=\"0.65\"/>",path(ruling),colors("A"))}svg+=&format!("<path d=\"{}\" fill=\"none\" stroke=\"#008b9a\" stroke-width=\"1.5\"/>",path(&curve.crease));}
-    let mut chosen=sample(boundaries.clone(),boundaries.len().min(550));let count=550-chosen.len();chosen.extend(sample(segments.iter().copied().filter(|s|s["assignment"]!="B").collect(),count));
-    for s in chosen{let assignment=s["assignment"].as_str().unwrap();let color=safe(&s["displayColor"]).unwrap_or_else(||colors(assignment).into());svg+=&format!("<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"{}\" stroke-width=\"{}\"{}/>",x(s["a"][0].as_f64().unwrap()),y(s["a"][1].as_f64().unwrap()),x(s["b"][0].as_f64().unwrap()),y(s["b"][1].as_f64().unwrap()),color,if assignment=="B"{"1.35"}else{"1.1"},match assignment{"V"=>" stroke-dasharray=\"5 3\"","A"=>" stroke-dasharray=\"2 3\"",_=>""});}
-    for o in circles{svg+=&format!("<circle cx=\"{}\" cy=\"{}\" r=\"{}\" fill=\"none\" stroke=\"{}\" stroke-width=\"1\"/>",x(o["center"][0].as_f64().unwrap()),y(o["center"][1].as_f64().unwrap()),number(o["radius"].as_f64().unwrap()*scale),safe(&o["color"]).unwrap_or_else(||colors("U").into()));}svg+="</svg>";svg
+    let focus=if segments.len()>4096 {
+        density::draw(&mut svg,&segments,[minx,miny],scale,[ox,oy])
+    } else {
+        let interior=segments.iter().copied().filter(|s|s["assignment"]!="B").collect::<Vec<_>>();
+        let mut chosen=sample(boundaries,275.max(550usize.saturating_sub(interior.len())));let count=550-chosen.len();chosen.extend(sample(interior,count));
+        for s in chosen{let assignment=s["assignment"].as_str().unwrap();let color=thumbnail_color(&s["displayColor"],assignment);svg+=&format!("<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"{}\" stroke-width=\"{}\"{}/>",x(s["a"][0].as_f64().unwrap()),y(s["a"][1].as_f64().unwrap()),x(s["b"][0].as_f64().unwrap()),y(s["b"][1].as_f64().unwrap()),color,if assignment=="B"{"1.35"}else{"1.1"},match assignment{"V"=>" stroke-dasharray=\"5 3\"","A"=>" stroke-dasharray=\"2 3\"",_=>""});}
+        None
+    };
+    for o in circles{svg+=&format!("<circle cx=\"{}\" cy=\"{}\" r=\"{}\" fill=\"none\" stroke=\"{}\" stroke-width=\"1\"/>",x(o["center"][0].as_f64().unwrap()),y(o["center"][1].as_f64().unwrap()),number(o["radius"].as_f64().unwrap()*scale),thumbnail_color(&o["color"],"U"));}
+    if let Some(focus)=focus {density::add_detail(&mut svg,overview_start,&segments,focus,[minx,miny],[width,height],scale,[ox,oy]);}
+    svg+="</svg>";svg
 }
 
 #[cfg(test)]mod tests{use super::*;use tempfile::tempdir;
  fn doc(name:&str)->Value{json!({"name":name,"paper":{"width":200,"height":160},"segments":[{"id":"m","a":[0,0],"b":[200,160],"assignment":"M","angle":-180}]})}
+ #[test]fn dense_thumbnail_rebuilds_old_cached_art_without_changing_the_saved_document(){
+    let dir=tempdir().unwrap();
+    let storage=Storage::new(dir.path().to_owned(),false).unwrap();
+    let store=ProjectStore::new(storage.clone());
+    let mut source=doc("密集预览");
+    let mut segments=Vec::new();
+    for i in 0..600 {
+        segments.push(json!({"id":format!("b{i}"),"a":[i as f64/3.0,0],"b":[(i+1) as f64/3.0,0],"assignment":"B","angle":0}));
+    }
+    for i in 0..6000 {
+        let (x,y)=(i%100,i/100);
+        segments.push(json!({"id":format!("f{i}"),"a":[x,y],"b":[x+1,y+1],"assignment":if i%2==0{"M"}else{"V"},"angle":if i%2==0{-180}else{180}}));
+    }
+    source["segments"]=json!(segments);
+    let saved=store.save(&json!({"doc":source}),false).unwrap();
+    let id=saved["id"].as_str().unwrap();
+    let folder=storage.paths().projects_dir;
+    let cache_file=folder.join(".zhezhi-project-list-cache.v1.json");
+    let mut cache=SummaryCache::read(&cache_file);
+    cache.entries.get_mut(&format!("{id}.json")).unwrap().value.as_mut().unwrap()["thumbnail"]=json!("<svg>旧预览</svg>");
+    cache.write(&cache_file);
+    let before=fs::read(path(&folder,id,false)).unwrap();
+    let library=store.list(true).unwrap();
+    let svg=library["projects"][0]["thumbnail"].as_str().unwrap();
+    assert!(svg.contains("data-density-grid") && svg.contains("data-cp-detail"));
+    assert!(svg.contains("#bd5147") && svg.contains("#477caa") && svg.len()<120000);
+    assert_eq!(SummaryCache::read(&cache_file).entries[&format!("{id}.json")].value.as_ref().unwrap()["thumbnail"],svg);
+    assert_eq!(store.list(true).unwrap(),library);
+    assert_eq!(fs::read(path(&folder,id,false)).unwrap(),before);
+ }
  #[test]fn recovery_heads_are_small_and_restore_checks_the_actual_selected_revision(){
     let root=tempdir().unwrap();let storage=Storage::new(root.path().join("data"),false).unwrap();let store=ProjectStore::new(storage.clone());
     assert_eq!(store.recovery_summary().unwrap(),json!({"exists":false,"revision":null}));assert_eq!(store.read_recovery().unwrap(),json!({"doc":null}));
@@ -401,7 +523,7 @@ fn thumbnail(doc:&Value)->String{
     assert!(store.list(false).unwrap()["projects"].as_array().unwrap().is_empty());
     fs::remove_file(path(&storage.paths().projects_dir,id,true)).unwrap();assert!(store.list(true).unwrap()["projects"].as_array().unwrap().is_empty());
  }
- #[test]fn revision_and_tombstones_prevent_lost_updates(){let dir=tempdir().unwrap();let store=ProjectStore::new(Storage::new(dir.path().to_path_buf(),false).unwrap());let seed=store.save(&json!({"doc":doc("原稿")}),false).unwrap();let id=seed["id"].as_str().unwrap();let first=store.save(&json!({"id":id,"baseRevision":seed["revision"],"doc":doc("新版")}),false).unwrap();assert_ne!(first["revision"],seed["revision"]);assert_eq!(store.save(&json!({"id":id,"baseRevision":seed["revision"],"doc":doc("旧稿")}),true).unwrap_err().status,409);store.delete(id).unwrap();assert_eq!(store.save(&json!({"id":id,"doc":doc("复活")}),false).unwrap_err().data["code"],"project_deleted");}
+ #[test]fn revision_and_tombstones_prevent_lost_updates(){let dir=tempdir().unwrap();let store=ProjectStore::new(Storage::new(dir.path().to_path_buf(),false).unwrap());let seed=store.save(&json!({"doc":doc("原稿")}),false).unwrap();let id=seed["id"].as_str().unwrap();let first=store.save(&json!({"id":id,"baseRevision":seed["revision"],"doc":doc("新版")}),false).unwrap();assert_ne!(first["revision"],seed["revision"]);assert_eq!(store.save(&json!({"id":id,"baseRevision":seed["revision"],"doc":doc("旧稿")}),true).unwrap_err().status,409);store.delete(id,None).unwrap();assert_eq!(store.save(&json!({"id":id,"doc":doc("复活")}),false).unwrap_err().data["code"],"project_deleted");}
  #[test]fn streamed_revisions_match_the_existing_byte_contract_across_buffer_boundaries(){
     let root=tempdir().unwrap();let id="11111111-1111-4111-8111-111111111111";let mut expected=Sha256::new();
     for(suffix,count)in [(".json",131_073),(".draft.json",65_537)]{let bytes=vec![b'x';count];fs::write(root.path().join(format!("{id}{suffix}")),&bytes).unwrap();expected.update(suffix.as_bytes());expected.update(bytes);}
@@ -422,7 +544,7 @@ fn thumbnail(doc:&Value)->String{
     source["name"]=json!("草稿");let draft=store.save(&json!({"id":id,"baseRevision":first["revision"],"doc":source}),true).unwrap();assert_eq!(store.get_revision(id).unwrap()["revision"],draft["revision"]);assert_eq!(store.get_revision(id).unwrap()["revision"],store.get(id,true).unwrap()["revision"]);
     let file=path(&storage.paths().projects_dir,id,false);let mut bytes=fs::read(&file).unwrap();let position=bytes.windows(32).rposition(|part|part==[b'a';32]).unwrap();bytes[position]=b'b';fs::write(&file,&bytes).unwrap();
     let changed=store.get_revision(id).unwrap();assert_ne!(changed["revision"],draft["revision"]);assert_eq!(changed["revision"],store.get(id,true).unwrap()["revision"]);
-    store.delete(id).unwrap();assert_eq!(store.get_revision(id).unwrap_err().status,404);fs::write(file,bytes).unwrap();assert_eq!(store.get_revision(id).unwrap_err().status,404,"a tombstoned project must stay deleted even if an old file reappears");
+    store.delete(id,None).unwrap();assert_eq!(store.get_revision(id).unwrap_err().status,404);fs::write(file,bytes).unwrap();assert_eq!(store.get_revision(id).unwrap_err().status,404,"a tombstoned project must stay deleted even if an old file reappears");
  }
 
  fn staged_fixture(root:&Path)->Vec<(PathBuf,PathBuf)>{

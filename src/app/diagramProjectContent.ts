@@ -15,10 +15,14 @@ const childScope=(scope:Scope,key:string):Scope=>scope==='project'&&key==='steps
 const ignored=(scope:Scope,key:string)=>scope==='project'&&key==='activeStepId'||scope==='view'&&key==='cameras'||
   scope==='result'&&key==='warnings'||scope==='layers'&&key!=='constraints'&&key!=='relativeConstraints';
 
-function equal(left:unknown,right:unknown,scope:Scope):boolean {
+function equal(left:unknown,right:unknown,scope:Scope,depth=0):boolean {
   if(Object.is(left,right))return true;
   if(!left||!right||typeof left!=='object'||typeof right!=='object')return false;
-  if(equalPairs.get(left)?.get(right)?.has(scope))return true;
+  // Cache document/step/pose boundaries, not every coordinate and topology
+  // array. A 60 MiB drawing contains millions of small objects; allocating a
+  // WeakMap and Set per equal leaf used more memory than the two drawings.
+  const memoize=depth<=2||scope!=='value';
+  if(memoize&&equalPairs.get(left)?.get(right)?.has(scope))return true;
   if(Array.isArray(left)!==Array.isArray(right)||Object.getPrototypeOf(left)!==Object.getPrototypeOf(right))return false;
   if(Array.isArray(left)&&Array.isArray(right)&&left.length!==right.length)return false;
   // Project data is JSON-like; an unfamiliar host object is never declared
@@ -31,10 +35,12 @@ function equal(left:unknown,right:unknown,scope:Scope):boolean {
     let x=a[key],y=b[key];
     if(scope==='pose'&&key==='view'){x??=defaultView;y??=defaultView;}
     if(scope==='layers'){x??=empty;y??=empty;}
-    if(!equal(x,y,childScope(scope,key)))return false;
+    if(!equal(x,y,childScope(scope,key),depth+1))return false;
   }
-  let byRight=equalPairs.get(left);if(!byRight){byRight=new WeakMap();equalPairs.set(left,byRight);}
-  let scopes=byRight.get(right);if(!scopes){scopes=new Set();byRight.set(right,scopes);}scopes.add(scope);
+  if(memoize){
+    let byRight=equalPairs.get(left);if(!byRight){byRight=new WeakMap();equalPairs.set(left,byRight);}
+    let scopes=byRight.get(right);if(!scopes){scopes=new Set();byRight.set(right,scopes);}scopes.add(scope);
+  }
   return true;
 }
 

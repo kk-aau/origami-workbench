@@ -4,6 +4,8 @@ import type {FlatFoldResult,FoldGraph} from '../core/types';
  * Relations retain FOLD semantics: their sign is relative to the second face's
  * normal. They are not a global paint order or a collision certificate. */
 export interface SimulationLayerOrder {
+  scope?:'spatial';
+  targetVertices?:[number,number,number][];
   sourceSignature:string;
   sourceFaceCount:number;
   faceOrders:[number,number,number][];
@@ -78,9 +80,13 @@ export function simulationSourceSignature(source:unknown):string {
  * require a global total order: distinct overlap regions can form a cycle. */
 export function validateSimulationLayerOrder(value:unknown,sourceSignature:string,sourceFaceCount:number):SimulationLayerOrder|null {
   if(typeof sourceSignature!=='string'||!sourceSignature||sourceSignature.length>MAX_SIGNATURE||!Number.isSafeInteger(sourceFaceCount)||sourceFaceCount<1||sourceFaceCount>MAX_FACES||
-    !record(value)||Object.keys(value).some(key=>!['sourceSignature','sourceFaceCount','faceOrders'].includes(key))||
+    !record(value)||Object.keys(value).some(key=>!['sourceSignature','sourceFaceCount','faceOrders','scope','targetVertices'].includes(key))||
+    value.scope!==undefined&&value.scope!=='spatial'||
     value.sourceSignature!==sourceSignature||value.sourceFaceCount!==sourceFaceCount)return null;
   const relations=value.faceOrders;
+  const target=value.targetVertices;
+  if(value.scope==='spatial'&&target===undefined)return null;
+  if(target!==undefined&&(value.scope!=='spatial'||!Array.isArray(target)||target.length<3||target.length>MAX_VERTICES||!every(target,p=>Array.isArray(p)&&p.length===3&&every(p,finite))))return null;
   if(!Array.isArray(relations)||!relations.length||relations.length>Math.min(MAX_RELATIONS,sourceFaceCount*(sourceFaceCount-1)/2))return null;
   const pairs=new Set<string>(),faceOrders:[number,number,number][]=[];
   for(const relation of relations){
@@ -90,7 +96,7 @@ export function validateSimulationLayerOrder(value:unknown,sourceSignature:strin
     if(pairs.has(key))return null;
     pairs.add(key);faceOrders.push([a,b,sign]);
   }
-  return {sourceSignature,sourceFaceCount,faceOrders};
+  return {sourceSignature,sourceFaceCount,faceOrders,...(value.scope==='spatial'?{scope:'spatial' as const}:{}),...(target?{targetVertices:target as [number,number,number][]}:{})};
 }
 
 /** M/V endpoints must actually target their signed half-turn. The flat solver

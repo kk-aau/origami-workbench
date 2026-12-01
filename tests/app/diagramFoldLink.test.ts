@@ -10,6 +10,7 @@ import {defaultModelView} from '../../src/app/modelViewState';
 import {modelProjection} from '../../src/app/modelProjection';
 import {diagramPresentation} from '../../src/app/diagramDrawing';
 import {materialSlitFixture} from '../fixtures/materialModel';
+import {previewDiagramLineFaces} from '../../src/app/diagramFoldLink';
 import {mapDiagramFoldLines,diffDiagramFoldCP,subtractDiagramFoldSegments,applyDiagramFoldSegments,projectDiagramFoldCP,pickDiagramFoldAnchor,diagramFoldStartingFace,alignDiagramFoldResult,diagramFoldFacesAtPoint,applyDiagramFoldMatrix,type DiagramFoldLinkSettings} from '../../src/app/diagramFoldLink';
 
 const settings:DiagramFoldLinkSettings={enabled:true,layers:'all',selectedFaces:[]};
@@ -18,6 +19,27 @@ function poseOf(doc:Doc):DiagramPose {const result=computeFlatFold(doc);assert.e
 function fixture(x=50){const doc=blankDoc('叠纸联动',100,100);doc.segments.push({id:'old-fold',a:[x,0],b:[x,100],assignment:'V',angle:180});return {doc,pose:poseOf(doc)};}
 const close=(a:Point,b:Point)=>assert.ok(distance(a,b)<1e-5,`${a} != ${b}`);
 const length=(s:{a:Point;b:Point})=>distance(s.a,s.b);
+test('pre-drawing finds all covered sheets without changing the pose or crease document',()=>{
+  const {doc,pose}=fixture(),source={id:'cp0',revision:0,doc},before=structuredClone({doc,pose});
+  const faces=previewDiagramLineFaces(pose,{a:[0,30],b:[50,30]},source);
+  assert.deepEqual(faces,[0,1]);
+  assert.deepEqual({doc,pose},before);
+  pose.hiddenFaces=[0,1];
+  assert.deepEqual(previewDiagramLineFaces(pose,{a:[0,30],b:[50,30]},source),faces);
+});
+test('pre-drawing is a finite segment query, ignoring isolated endpoint contact and zero length',()=>{
+  const doc=blankDoc('预画线',100,100),pose=poseOf(doc);
+  assert.deepEqual(previewDiagramLineFaces(pose,{a:[-30,50],b:[-10,50]}),[]);
+  assert.deepEqual(previewDiagramLineFaces(pose,{a:[-10,-10],b:[0,0]}),[]);
+  assert.deepEqual(previewDiagramLineFaces(pose,{a:[50,50],b:[50,50]}),[]);
+  assert.deepEqual(previewDiagramLineFaces(pose,{a:[-10,50],b:[10,50]}),[0]);
+});
+test('pre-drawing respects back view, rotation and stale source protection',()=>{
+  const {doc,pose}=fixture();pose.view={...defaultModelView(),side:'back',rotation:90};
+  const project=modelProjection(pose.result.geometry.vertices,true,90).project;
+  assert.deepEqual(previewDiagramLineFaces(pose,{a:project([0,30]),b:project([50,30])}),[0,1]);
+  assert.throws(()=>previewDiagramLineFaces(pose,{a:[0,0],b:[20,20]},{id:'cp0',revision:1,doc}),/来源 CP 已变化/);
+});
 function segment(a:Point,b:Point,assignment:Segment['assignment']='V',id='s'):Segment{return {id,a,b,assignment,angle:assignment==='V'?180:assignment==='M'?-180:assignment==='U'?null:0};}
 
 test('a valley across two overlapping paper layers maps to opposite CP assignments, with real hidden-layer feedback',()=>{

@@ -60,3 +60,24 @@ test('source IDs only serialize a relation and cannot decide which sheet is visi
   assert.deepEqual(buildSimulationStepDynamicLayerTimeline(positive.prepared,positive.animation,null)[1].faceOrders,[[0,1,-1]]);
   assert.deepEqual(buildSimulationStepDynamicLayerTimeline(negative.prepared,negative.animation,null)[1].faceOrders,[[0,1,1]]);
 });
+
+test('an intermediate contact is carried only while both panels keep the same embedded material patch',()=>{
+  const {prepared,animation}=overlapFixture([.1,.1,.1,0,0,0]);
+  animation.insideReverseSpine='closed';
+  const frames=animation.dynamic!.keyframes;
+  const joined=frames[1].positions;
+  frames[1]={progress:.5,positions:joined};
+  frames.push({progress:.75,positions:[...joined]},{progress:1,positions:[...joined]});
+  const timeline=()=>buildSimulationStepDynamicLayerTimeline(prepared,animation,null,.5);
+  let order=timeline();
+  assert.deepEqual(order.map(f=>f.faceOrders),[[],[[0,1,-1]],[[0,1,-1]]]);
+  assert.deepEqual(simulationStepLayerOrderAt(prepared,animation,order,.75),[[0,1,-1]]);
+  // Touching a second time after sliding sideways cannot inherit the first
+  // order. Neither can passing through a collapsed triangle between frames.
+  frames[2].positions[0]+=.05;
+  assert.deepEqual(timeline()[1].faceOrders,[]);
+  frames[2].positions=joined.map((v,i)=>i%3===0?-v:v);
+  order=timeline();
+  assert.deepEqual(order[1].faceOrders,[]);
+  assert.deepEqual(simulationStepLayerOrderAt(prepared,animation,order,.875),[]);
+});

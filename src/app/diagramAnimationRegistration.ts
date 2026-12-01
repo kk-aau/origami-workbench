@@ -1,22 +1,29 @@
 import type {PreparedOrigamiModel} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/types';
 import type {Mat3} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/camera';
+import {BoundsIndex,type Bounds2} from '../core/boundsIndex';
+import type {Point} from '../core/types';
+import {trianglesOverlap} from '../engine/simSurfaceLayers';
 type Row=[number,number,number];
 type Point3=[number,number,number];
 interface SampleMesh {cp:number[][];indices:Uint32Array;sourceFaces:number[];positions:ArrayLike<number>}
 
+function materialCoordinates(a:number[],b:number[],c:number[],p:number[]){
+  const d=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  if(Math.abs(d)<1e-16)return;
+  const v=((p[0]-a[0])*(c[1]-a[1])-(p[1]-a[1])*(c[0]-a[0]))/d;
+  const w=((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/d,u=1-v-w;
+  if(Math.min(u,v,w)>=-1e-7)return {u,v,w,winding:Math.sign(d)};
+}
 /** Sample a folded position by its original paper coordinates, including
  * vertices introduced by a later crease or a different triangulation. */
 export function sampleDiagramMaterialPoint(mesh:SampleMesh,p:number[]){
   for(let t=0;t<mesh.sourceFaces.length;t++){
     const i=mesh.indices[3*t],j=mesh.indices[3*t+1],k=mesh.indices[3*t+2];
     const a=mesh.cp[i],b=mesh.cp[j],c=mesh.cp[k];
-    const d=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-    if(Math.abs(d)<1e-16)continue;
-    const v=((p[0]-a[0])*(c[1]-a[1])-(p[1]-a[1])*(c[0]-a[0]))/d;
-    const w=((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/d,u=1-v-w;
-    if(Math.min(u,v,w)<-1e-7)continue;
+    const coords=materialCoordinates(a,b,c,p);if(!coords)continue;
+    const {u,v,w,winding}=coords;
     const position=[0,1,2].map(axis=>u*mesh.positions[3*i+axis]+v*mesh.positions[3*j+axis]+w*mesh.positions[3*k+axis]) as Point3;
-    return {position,face:mesh.sourceFaces[t],winding:Math.sign(d)};
+    return {position,face:mesh.sourceFaces[t],winding};
   }
   throw Error('前后步骤的材料范围不一致，无法连续衔接。');
 }
@@ -36,7 +43,7 @@ function basis(a:Point3,b:Point3,c:Point3){
 }
 /** Proper rigid transform determined by the specified material anchors.
  * A different folding branch cannot be repaired by moving individual points. */
-export function registerDiagramPositions(source:ArrayLike<number>,wanted:Point3[],anchors:number[],failure:string,onRotation?:(rotation:Mat3)=>void):number[]{
+export function registerDiagramPositions(source:ArrayLike<number>,wanted:Point3[],anchors:number[],failure:string,onRotation?:(rotation:Mat3)=>void,tolerance=2e-5):number[]{
   if(anchors.length<3||source.length!==wanted.length*3)throw Error(failure);
   const first=anchors[0],origin=point(source,first);
   let b=first,c=first,maxDistance=0,maxArea=0;
@@ -54,7 +61,7 @@ export function registerDiagramPositions(source:ArrayLike<number>,wanted:Point3[
     const delta=sub(point(source,i),origin),local=from.map(axis=>dot(axis,delta));
     return [0,1,2].map(k=>wanted[first][k]+to.reduce((sum,axis,j)=>sum+axis[k]*local[j],0));
   });
-  if(result.some(n=>!Number.isFinite(n))||anchors.some(i=>Math.hypot(...sub(wanted[i],point(result,i)))>2e-5))throw Error(failure);
+  if(result.some(n=>!Number.isFinite(n))||anchors.some(i=>Math.hypot(...sub(wanted[i],point(result,i)))>tolerance))throw Error(failure);
   if(onRotation){
     // Columns of each basis are its unit world axes; R = to * transpose(from).
     const component=(r:number,c:number)=>to.reduce((sum,axis,k)=>sum+axis[r]*from[k][c],0);
@@ -66,13 +73,33 @@ export function registerDiagramPositions(source:ArrayLike<number>,wanted:Point3[
 export function mapDiagramMaterialOrders(prepared:PreparedOrigamiModel,previous:SampleMesh,orders:Row[]):Row[]{
   if(!orders.length)return [];
   const cp=prepared.fold.vertices_coords.map(p=>[p[0],-p[2]]);
+  const triangle=(points:number[][],indices:Uint32Array,t:number)=>{
+    const vertices=[0,1,2].map(k=>points[indices[3*t+k]] as Point);
+    const [a,b,c]=vertices,x=vertices.map(p=>p[0]),y=vertices.map(p=>p[1]);
+    const bounds:Bounds2=[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];
+    const winding=Math.sign((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]));
+    return {vertices,bounds,winding};
+  };
+  const parents=previous.sourceFaces.map((_,t)=>triangle(previous.cp,previous.indices,t));
+  const index=new BoundsIndex(parents.map(p=>p.bounds));
+  const tolerance=32*Number.EPSILON*cp.reduce((scale,[x,y])=>Math.max(scale,Math.abs(x),Math.abs(y)),1);
   const children=new Map<number,Map<number,number>>();
   const triangleFor=new Map<number,number[]>();
   for(let t=0;t<prepared.indices.length/3;t++){
-    const vertices=Array.from(prepared.indices.slice(t*3,t*3+3)).map(v=>cp[v]);
-    const center=[0,1].map(k=>vertices.reduce((s,p)=>s+p[k],0)/3),parent=sampleDiagramMaterialPoint(previous,center),[p,q,r]=vertices;
-    const winding=Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));
-    const child=prepared.triangleSourceFaces![t],values=children.get(parent.face)??new Map<number,number>();values.set(child,winding*parent.winding);children.set(parent.face,values);
+    // Removing a temporary hinge can merge several old material faces in one
+    // triangle. Each positive-area part carries its own previous contacts.
+    const current=triangle(cp,prepared.indices,t),child=prepared.triangleSourceFaces![t];
+    const center=[0,1].map(k=>current.vertices.reduce((s,p)=>s+p[k],0)/3);
+    let centerCovered=false;
+    for(const i of index.query(current.bounds)){
+      const parent=parents[i];
+      if(!trianglesOverlap(parent.vertices,current.vertices,tolerance))continue;
+      const [a,b,c]=parent.vertices;
+      centerCovered ||= !!materialCoordinates(a,b,c,center);
+      const face=previous.sourceFaces[i],values=children.get(face)??new Map<number,number>();
+      values.set(child,current.winding*parent.winding);children.set(face,values);
+    }
+    if(!centerCovered)throw Error('前后步骤的材料范围不一致，无法连续衔接。');
     if(!triangleFor.has(child))triangleFor.set(child,prepared.facesVertices[t]);
   }
   const rows=new Map<string,Row>();

@@ -56,16 +56,20 @@ async function withWorker(run:()=>Promise<void>){
 
 test('unvisited panels and the completion cover await real layer certificates on a private snapshot',async()=>withWorker(async()=>{
   const project=fixture(),before=structuredClone(project),options={...defaultDiagramPDFOptions(project),scope:'range' as const,rangeStart:1,rangeEnd:1,cover:'standard' as const},progress:number[]=[];
+  const freeze=(value:unknown)=>{if(value&&typeof value==='object'&&!Object.isFrozen(value)){Object.freeze(value);for(const child of Object.values(value))freeze(child);}};freeze(project);
   const prepared=await prepareDiagramPDFProject(project,options,{onProgress:({completed})=>progress.push(completed)});
   assert.equal(WorkerDouble.instances.length,2);
   for(const index of [0,2]){
     assert.equal(prepared.steps[index].pose!.result.layers.status,'solved');
     assert.deepEqual(prepared.steps[index].pose!.result.geometry,before.steps[index].pose!.result.geometry);
+    assert.equal(prepared.steps[index].pose!.result.geometry,project.steps[index].pose!.result.geometry,'immutable material geometry is shared, not duplicated for every export');
+    assert.notEqual(prepared.steps[index].pose!.result.layers,project.steps[index].pose!.result.layers,'new certificates stay detached from the live editor');
     assert.doesNotMatch(diagramPDFStepSVG(prepared,prepared.steps[index]),/fill-opacity="0?\.09"/);
   }
   assert.equal(prepared.steps[1].pose!.result.layers.status,'unknown','a non-exported, non-cover panel is untouched');
   assert.doesNotMatch(diagramPDFCoverSVG(prepared,prepared.steps[2]),/fill-opacity="0?\.09"/);
   assert.ok(progress.includes(2));assert.deepEqual(prepared.states,before.states);assert.deepEqual(project,before);
+  assert.equal(prepared.states,project.states);
 }));
 
 test('automatic preparation can time out, then the same solvable panel can be exported without that deadline',async()=>withWorker(async()=>{

@@ -6,7 +6,7 @@ import {drawingSVG,diagramDrawingFrame,diagramZoomArtwork} from './diagramDrawin
 import {diagramStepZoom} from './diagramStepZoom';
 import {diagramCalloutCPMarkup} from './diagramCalloutSVG';
 import {defaultCreaseDisplay} from './creaseDisplay';
-import {projectDiagramFoldCP} from './diagramFoldLink';
+import {diagramOpeningDrawing,projectDiagramStepCP} from './diagramFoldTransactions';
 import {diagramDrawingRotationFrame,rotateDiagramDrawingSVG} from './diagramDrawingRotation';
 import {sameDiagramProjectContent} from './diagramProjectContent';
 import {makeDiagramRecoveryPatch,restoreDiagramRecoveryPatch,type DiagramRecoveryPatch} from './diagramRecoveryPatch';
@@ -18,6 +18,10 @@ export const DIAGRAM_LIBRARY_KEY='zhezhi.diagram-library.v1';
 export const DIAGRAM_LEGACY_DRAFT_KEY='zhezhi.diagram-project.v1';
 const DOCUMENT_KEY=/^zhezhi\.diagram-library-doc-[a-p]{32}\.v1$/;
 const THUMBNAIL_LIMIT=120_000;
+
+function storedStepCount(project:DiagramProject):number {
+  return diagramBranchStepCount(project)+(project.insertion?diagramBranchStepCount(project.insertion.original):0);
+}
 
 export interface DiagramLibraryFolder {id:string;name:string;parentId:string|null;createdAt:number}
 export interface DiagramLibraryEntry {
@@ -40,8 +44,12 @@ interface StoredDocument {format:'zhezhi-diagram-library-document';version:1;pro
 export type DiagramLibraryBackgroundRequest=({project:DiagramProject}|{promoteDraftKey:string}|{patch:DiagramRecoveryPatch;name:string;stepCount:number})&{settings:DiagramLibrarySaveOptions;openedHead?:string;legacyDraft?:boolean};
 export interface DiagramLibraryBackgroundResult {entry:DiagramLibraryEntry;index:DiagramLibraryIndex;thumbnail:string|null;warnings:string[]}
 interface LibraryOptions {
-  /** Exact private object received from the import Worker's prepared blob. */
+  /** Exact detached snapshot owned by the save worker; still fully validated.
+   * Persists current authored results without an export/import solver cycle. */
   preparedImport?:DiagramProject;
+  /** Exact JSON from the same owned indexed reader, after full validation.
+   * Only used with preparedImport; never provided by document metadata. */
+  preparedProjectText?:()=>string;
   now?:()=>number;idFactory?:()=>string;onWarning?:(message:string)=>void;
   /** The worker receives the editor's original head, never a freshly loaded
    * external revision falsely adopted as this window's base. */
@@ -118,7 +126,7 @@ export function diagramLibraryThumbnail(project:DiagramProject):string {
   if(step.paperVisible!==false&&!step.pose&&!step.simulationSurface&&!(step.annotations?.length)&&!step.images?.length&&!step.callouts?.length)return fallbackCP(project);
   try{
     const before=project.states.find(state=>state.id===step.beforeId)!,after=project.states.find(state=>state.id===step.afterId)!;
-    const preview=step.paperVisible!==false&&step.pose&&step.foldLink?.enabled?projectDiagramFoldCP(step.pose,before.doc,after.doc,project.states.find(state=>state.id===step.pose!.sourceStateId),step.foldLink.precreases).preview:undefined;
+    const preview=step.paperVisible!==false&&step.pose&&step.foldLink?.enabled?projectDiagramStepCP(step.pose,before.doc,after.doc,project.states.find(state=>state.id===step.pose!.sourceStateId),step.foldLink.precreases,diagramOpeningDrawing(step)).preview:undefined;
     const zoom=diagramStepZoom(project,step.id)?.region,drawingRotation=step.canvas?.drawingRotation??0,thumbnailFrame=diagramDrawingRotationFrame(diagramDrawingFrame(step.pose,step.annotations??[],undefined,step.images,step.paperVisible,step.callouts,zoom,step.simulationSurface),drawingRotation);
     const svg=drawingSVG(step.pose,step.annotations??[],'','',preview,step.images,step.paperVisible,undefined,step.callouts,(stateId,sourceUnits,hideExistingCreases)=>{const state=project.states.find(item=>item.id===stateId);return state?diagramCalloutCPMarkup(state.doc,defaultCreaseDisplay(),{units:sourceUnits,hideExistingCreases}):'';},{symbolStyles:project.basicSettings?.symbolStyles,units:Math.max(thumbnailFrame.width/240,thumbnailFrame.height/180)},zoom,drawingRotation,step.simulationSurface,project.basicSettings?.paperPatterns);
     return svg.length<=THUMBNAIL_LIMIT||step.images?.length||step.simulationSurface||project.basicSettings?.paperPatterns?svg:fallbackCP(project);
@@ -183,7 +191,7 @@ export function createDiagramLibrary(storage:StorageAccess=preferenceStorage,opt
   const save=(project:DiagramProject,settings:DiagramLibrarySaveOptions):DiagramLibraryEntry=>{
     if(hasPendingSave())throw Error('绘图正在后台保存，请等待完成后重试。');
     let validProject:DiagramProject;
-    if(project===options.preparedImport&&!settings.id&&settings.kind==='draft'){
+    if(project===options.preparedImport){
       validateDiagramProject(project);
       validProject=project;
     }else validProject=importDiagramProject(exportDiagramProject(project));
@@ -210,7 +218,9 @@ export function createDiagramLibrary(storage:StorageAccess=preferenceStorage,opt
       if(existingKey)try{if(same(decode(existingKey).project,validProject))snapshotKey=existingKey;}catch{/* A fresh snapshot can repair this opened drawing. */}
       if(!snapshotKey){
         if(!staged){
-          const thumbnail=diagramLibraryThumbnail(validProject),snapshot:StoredDocument={format:'zhezhi-diagram-library-document',version:1,project:validProject,thumbnail:thumbnail.length<=THUMBNAIL_LIMIT?thumbnail:null},body=JSON.stringify(snapshot);
+          const thumbnail=diagramLibraryThumbnail(validProject),snapshot:StoredDocument={format:'zhezhi-diagram-library-document',version:1,project:validProject,thumbnail:thumbnail.length<=THUMBNAIL_LIMIT?thumbnail:null};
+          const body=project===options.preparedImport&&options.preparedProjectText?
+            '{"format":"zhezhi-diagram-library-document","version":1,"project":'+options.preparedProjectText()+',"thumbnail":'+JSON.stringify(snapshot.thumbnail)+'}':JSON.stringify(snapshot);
           let key:string|undefined;
           // A spare slot is claimed atomically. Another window cannot replace
           // an immutable staged payload while racing for the same slot.
@@ -220,7 +230,7 @@ export function createDiagramLibrary(storage:StorageAccess=preferenceStorage,opt
         }
         snapshotKey=staged.key;
       }
-      const entry:DiagramLibraryEntry={id,name,folderId,createdAt:previous?.createdAt??stamp,modifiedAt:snapshotKey!==existingKey?stamp:previous?.modifiedAt??stamp,openedAt:stamp,stepCount:diagramBranchStepCount(validProject),
+      const entry:DiagramLibraryEntry={id,name,folderId,createdAt:previous?.createdAt??stamp,modifiedAt:snapshotKey!==existingKey?stamp:previous?.modifiedAt??stamp,openedAt:stamp,stepCount:storedStepCount(validProject),
         savedAt:settings.kind==='saved'?stamp:previous?.savedAt??null,draftKey:snapshotKey,savedKey:settings.kind==='saved'?snapshotKey:previous?.savedKey??null};
       const otherKeys=new Set(index.documents.filter(doc=>doc.id!==id).flatMap(doc=>[doc.draftKey,doc.savedKey,...(doc.spareKeys??[])]));
       entry.spareKeys=[...new Set([...(previous?.spareKeys??[]),previous?.recoveryKey,previous?.draftKey,previous?.savedKey])].filter((key):key is string=>!!key&&key!==entry.draftKey&&key!==entry.savedKey&&!otherKeys.has(key)).slice(0,2);
@@ -293,7 +303,7 @@ export function createDiagramLibrary(storage:StorageAccess=preferenceStorage,opt
       }
       const directoryBaseline=storage.getItem(DIAGRAM_LIBRARY_KEY);
       const incremental=job.incremental&&job.settings.kind==='draft'&&confirmed?.entry.draftKey;
-      const payload=incremental?{patch:makeDiagramRecoveryPatch(incremental,confirmed!.base,job.project),name:job.project.name,stepCount:diagramBranchStepCount(job.project)}:
+      const payload=incremental?{patch:makeDiagramRecoveryPatch(incremental,confirmed!.base,job.project),name:job.project.name,stepCount:storedStepCount(job.project)}:
         unchanged&&confirmed.entry.draftKey&&!confirmed.entry.recoveryKey?{promoteDraftKey:confirmed.entry.draftKey}:{project:job.project};
       const result=await options.backgroundSave({...payload,settings:job.settings,openedHead:job.settings.id?openedHeads.get(job.settings.id):undefined,legacyDraft:job.legacyDraft});
       validateIndex(result.index);

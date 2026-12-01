@@ -2,6 +2,7 @@ import {trianglePlaneLookup,reliablePlane,sameTrianglePlane,type Vector,subtract
 import {toViewSpace,projectViewPoint,type CameraUniforms} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/camera';
 import {cameraEdgeAssignment,edgeAssignmentCode,edgeAssignmentVisible,edgeAssignmentColor,edgeAssignmentDash,normalDirectionColor,diagramPaperColor,diagramEdgeColor,diagramEdgeFolded,meshTopologyFor,type MeshTopology,type RenderSettings} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/meshRenderer';
 import {strainInk} from './simDisplay';
+import {paintSimulationBackdrop} from './simStudioRaster';
 import {creasePlaneInverseDepthGradient} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/creasePlaneDepth';
 
 /** Trusted material-face relations for this exact pose (not a paint order).
@@ -98,8 +99,11 @@ export class SimulationRasterizer {
       this.pixels=new Uint8ClampedArray(width*height*4);this.depth=new Float64Array(width*height);this.owner=new Int32Array(width*height);
     }
     const pixels=this.pixels,depth=this.depth;
-    const background=settings.background.map(value=>Math.round(value*255));
-    for(let i=0;i<pixels.length;i+=4){pixels[i]=background[0];pixels[i+1]=background[1];pixels[i+2]=background[2];pixels[i+3]=255;}
+    if(settings.studioBackdrop)paintSimulationBackdrop(pixels,positions,model.indices,camera,settings);
+    else{
+      const background=settings.background.map(value=>Math.round(value*255));
+      for(let i=0;i<pixels.length;i+=4){pixels[i]=background[0];pixels[i+1]=background[1];pixels[i+2]=background[2];pixels[i+3]=255;}
+    }
     depth.fill(-Infinity);
     this.owner.fill(-1);
     const compareLayers=settings.faceAlpha===1?rasterLayerComparison(positions,model.indices,camera,layerOrder):null;
@@ -149,7 +153,8 @@ export class SimulationRasterizer {
         const nLength=Math.hypot(...normal),lLength=Math.hypot(...settings.lightDir),sign=normal[2]<0?-1:1;
         const diffuse=Math.max(0,normal.reduce((sum,n,axis)=>sum+n*sign*settings.lightDir[axis],0)/(nLength*lLength));
         const shade=Math.max(.68,Math.min(1.08,.74+diffuse*.3+Math.abs(normal[2])/nLength*.04));
-        color=settings.diagramStyle?diagramPaperColor(color.map(v=>v/255),normal).map(v=>v*255):color.map(value=>value*shade);
+        if(settings.studioLightIntensity!==undefined)color=color.map(value=>value*(.59+settings.studioLightIntensity!*(.10+.40*diffuse)));
+        else color=settings.diagramStyle?diagramPaperColor(color.map(v=>v/255),normal).map(v=>v*255):color.map(value=>value*shade);
       }
       // Interpolate in material coordinates with perspective correction. The
       // physical back is mirrored so a print reads normally from that side.
@@ -222,7 +227,24 @@ export class SimulationRasterizer {
       const minY=Math.max(0,Math.floor(Math.min(ay,by)-half)),maxY=Math.min(height-1,Math.ceil(Math.max(ay,by)+half));
       // Same NDC tolerance as the GPU crease pass, converted to inverse distance.
       const bias=(settings.creaseDepthBias??.000002)*camera.depthRange/(camera.camDist**2-camera.depthRange**2);
-      const gradient=creasePlaneInverseDepthGradient(settings.creasePlaneNormal,camera,[points[a*3],points[a*3+1],points[a*3+2]]);
+      let paperNormal=settings.creasePlaneNormal;
+      if(settings.materialCreasePlanes&&!paperNormal){
+        const opposites=creaseTopology.edgeOpposites!,c=opposites[edge*2],d=opposites[edge*2+1];
+        const worldNormal=(v:number):Vector=>{
+          const [ux,uy,uz]=[0,1,2].map(k=>positions[b*3+k]-positions[a*3+k]);
+          const [vx,vy,vz]=[0,1,2].map(k=>positions[v*3+k]-positions[a*3+k]);
+          return [uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];
+        };
+        if(c>=0){
+          const n=worldNormal(c);
+          if(d<0)paperNormal=n;
+          else{
+            const m=worldNormal(d);
+            if(Math.hypot(n[1]*m[2]-n[2]*m[1],n[2]*m[0]-n[0]*m[2],n[0]*m[1]-n[1]*m[0])<=1e-6*Math.hypot(...n)*Math.hypot(...m))paperNormal=n;
+          }
+        }
+      }
+      const gradient=creasePlaneInverseDepthGradient(paperNormal,camera,[points[a*3],points[a*3+1],points[a*3+2]]);
       // A closed fold can give an interior hinge the outline style. Its ink
       // still belongs to its incident paper, including at zero depth gap.
       const incident=model.edgesFaces?.[edge];

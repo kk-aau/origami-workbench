@@ -7,6 +7,9 @@ export interface ContactVisibilityOptions {
   /** Positive means a is nearer. Called only inside a positive-area overlap. */
   compare:(a:BspItem,b:BspItem,equalDepth:boolean)=>number;
   owners:(item:BspItem)=>readonly number[];
+  /** Proven coplanar, common-motion faces share one affine depth plane.
+   * A negative/missing group leaves the original independent geometry. */
+  planeGroup?:(item:BspItem)=>number;
 }
 const cross=(a:Vec3,b:Vec3,p:Vec3)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
 const interpolate=(a:Vec3,b:Vec3,t:number):Vec3=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
@@ -90,6 +93,33 @@ function intervalClip(interval:[number,number],u:number,v:number):[number,number
   const t=u/(u-v),next:[number,number]=u<0?[Math.max(lo,t),hi]:[lo,Math.min(hi,t)];
   return next[1]>next[0]?next:null;
 }
+/** Intersect a material edge with the visible footprint of its incident paper.
+ * Only roundoff in the screen cross product is snapped; no physical gap or
+ * model-space tolerance is introduced. */
+function ownerInterval(line:BspItem,polygon:Polygon):[number,number]|null {
+  const sign=Math.sign(area(polygon)),[a,b]=line.points;let span:[number,number]|null=[0,1];
+  const side=(p:Vec3,q:Vec3,r:Vec3)=>{
+    const u=(q[0]-p[0])*(r[1]-p[1]),v=(q[1]-p[1])*(r[0]-p[0]);
+    // Include subtraction error in the input coordinates. Near a triangle
+    // corner u and v can both be tiny despite O(screen-size) coordinates.
+    const error=(Math.abs(u)+Math.abs(v)
+      +(Math.abs(q[0])+Math.abs(p[0]))*Math.abs(r[1]-p[1])
+      +(Math.abs(r[1])+Math.abs(p[1]))*Math.abs(q[0]-p[0])
+      +(Math.abs(q[1])+Math.abs(p[1]))*Math.abs(r[0]-p[0])
+      +(Math.abs(r[0])+Math.abs(p[0]))*Math.abs(q[1]-p[1]))*Number.EPSILON*8,value=u-v;
+    return Math.abs(value)<=error?0:sign*value;
+  };
+  for(let i=0;i<polygon.length&&span;i++)span=intervalClip(span,side(polygon[i],polygon[(i+1)%polygon.length],a),side(polygon[i],polygon[(i+1)%polygon.length],b));
+  return span;
+}
+function unionIntervals(spans:[number,number][]):[number,number][] {
+  const merged:[number,number][]=[];
+  for(const span of spans.sort((a,b)=>a[0]-b[0])){
+    const last=merged.at(-1);
+    if(last&&span[0]<=last[1])last[1]=Math.max(last[1],span[1]);else merged.push([...span]);
+  }
+  return merged;
+}
 function coveredInterval(line:BspItem,face:Face,options:ContactVisibilityOptions):[number,number]|null {
   const left=options.owners(line),right=options.owners(face.item);
   if(left.some(id=>right.includes(id)))return null;
@@ -107,6 +137,16 @@ function coveredInterval(line:BspItem,face:Face,options:ContactVisibilityOptions
  * instead can move unrelated sheets and corrupt another part of the drawing. */
 export function visibleContactPieces(items:readonly BspItem[],options:ContactVisibilityOptions):BspItem[] {
   const faces:Face[]=items.filter(i=>i.kind===0&&realPolygon(i.points)).map(item=>({item,box:bounds(item.points),depth:depthPlane(item.points)}));
+  // Use the largest projected triangle as the stable plane basis. Keep all
+  // footprints and original owners: combining their ownership would resurrect
+  // buried strokes even when their incident paper is fully hidden.
+  const planes=new Map<number,Face>();
+  for(const face of faces){
+    const group=options.planeGroup?.(face.item)??-1;if(group<0)continue;
+    const previous=planes.get(group);
+    if(!previous||Math.abs(area(face.item.points))>Math.abs(area(previous.item.points)))planes.set(group,face);
+  }
+  for(const face of faces){const group=options.planeGroup?.(face.item)??-1;if(group>=0)face.depth=planes.get(group)!.depth;}
   // Follow the depth buffer's actual submission order. A hidden sheet cannot
   // occlude a third sheet: compare only the currently visible material in a
   // common region, rather than inferring a global order from pairwise ties.
@@ -126,6 +166,11 @@ export function visibleContactPieces(items:readonly BspItem[],options:ContactVis
     visibleFaces=[...retained,...incoming.map(points=>({face,points,box:bounds(points)}))];
   }
   const result:BspItem[]=visibleFaces.map(({face,points})=>({...face.item,points}));
+  const projectedOwners=new Set(faces.flatMap(face=>[...options.owners(face.item)]));
+  const ownerPatches=new Map<number,Polygon[]>();
+  for(const {face,points} of visibleFaces)for(const owner of options.owners(face.item)){
+    const patches=ownerPatches.get(owner)??[];patches.push(points);ownerPatches.set(owner,patches);
+  }
   for(const line of items.filter(i=>i.kind===1)){
     const box=bounds(line.points);let visible:[number,number][]=[[0,1]];
     for(const fragment of visibleFaces){
@@ -135,6 +180,18 @@ export function visibleContactPieces(items:readonly BspItem[],options:ContactVis
       const [lo,hi]=covered;
       visible=visible.flatMap(([a,b])=>hi<=a||lo>=b?[[a,b] as [number,number]]:[...(lo>a?[[a,Math.min(lo,b)] as [number,number]]:[]),...(hi<b?[[Math.max(a,hi),b] as [number,number]]:[])]);
       if(!visible.length)break;
+    }
+    // A depth-biased stroke cannot resurrect a sheet that the face pass has
+    // already hidden. At contact seams a line/face comparison may be unknown
+    // even though the incident faces have a definite visible footprint.
+    // Either incident face can carry the ink. Edge-on paper has no area
+    // footprint, so retain the existing geometric occlusion path for it.
+    const owners=options.owners(line);
+    if(visible.length&&owners.length&&owners.every(owner=>projectedOwners.has(owner))){
+      const spans=unionIntervals(owners.flatMap(owner=>(ownerPatches.get(owner)??[]).flatMap(polygon=>{
+        const span=ownerInterval(line,polygon);return span?[span]:[];
+      })));
+      visible=visible.flatMap(([a,b])=>spans.flatMap(([c,d])=>Math.min(b,d)>Math.max(a,c)?[[Math.max(a,c),Math.min(b,d)] as [number,number]]:[]));
     }
     for(const [a,b] of visible)if(b>a)result.push({...line,points:[interpolate(line.points[0],line.points[1],a),interpolate(line.points[0],line.points[1],b)]});
   }

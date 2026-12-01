@@ -1,14 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {blankDoc} from '../../src/app/state';
-import {buildDiagramFold,distance} from '../../src/core/geometry';
+import {buildDiagramFold,distance,epsilonFor} from '../../src/core/geometry';
 import {computeFlatGeometry,recomputeFlatLayers} from '../../src/core/flatFold';
 import type {Doc,Point,Segment} from '../../src/core/types';
 import {adoptDiagramPose,createDiagramProject,updateDiagramCP,updateDiagramFoldLink,exportDiagramProject,importDiagramProject,type DiagramProject} from '../../src/app/diagramProject';
 import {applyDiagramFoldSegments,mapDiagramFoldLines,pickDiagramFoldAnchor} from '../../src/app/diagramFoldLink';
+import {DiagramNoFoldActionError} from '../../src/app/diagramAnimationCreases';
 import {buildDiagramStepAnimation} from '../../src/app/diagramStepAnimation';
 import {prepareSimulationDocument} from '../../src/engine/simmodel';
-import {validateSimulationStepAnimation} from '../../src/engine/simStepAnimation';
+import {validateSimulationStepAnimation,validateSimulationStepAnimationStructure} from '../../src/engine/simStepAnimation';
 import {simulationLayerOrder,simulationSourceSignature} from '../../src/engine/simLayerOrder';
 import {materialSlitFixture} from '../fixtures/materialModel';
 import {diagramSingleLayerCornerFixture} from '../fixtures/diagramStepAnimationScope';
@@ -16,6 +17,7 @@ import {defaultModelColors} from '../../src/app/modelColors';
 import {normalizeDiagramProjectCP} from '../../src/app/diagramCP';
 import {simulationStepDisplayAssignments} from '../../src/engine/simStepEdges';
 import {createSimulationStepRigidDriver} from '../../src/engine/simStepRigid';
+import {stepViewPositions} from '../../src/engine/simStepViewFrame';
 import {planDiagramStepPlayback,planVerifiedSimulationStepAnimation} from '../../src/engine/simStepPlanning';
 import {createSimulationStepPathEvaluator} from '../../src/engine/simStepPath';
 import {planSimulationStepDynamic} from '../../src/engine/simStepDynamic';
@@ -26,7 +28,7 @@ import type {RenderSettings} from '../../vendor/simulator/oristudio/packages/ori
 const segment=(id:string,a:Point,b:Point,assignment:Segment['assignment']):Segment=>({id,a,b,assignment,angle:assignment==='M'?-180:assignment==='V'?180:assignment==='U'?null:0});
 function fixture(before=blankDoc('步骤动画',100,100)){
   let id=0,project=createDiagramProject(before,()=>`animation-${++id}`),step=project.steps[0];
-  const result=computeFlatGeometry(buildDiagramFold(before).graph,1e-6);assert.equal(result.geometry.status,'ready');
+  const result=computeFlatGeometry(buildDiagramFold(before).graph,epsilonFor(before));assert.equal(result.geometry.status,'ready');
   project=adoptDiagramPose(project,step.id,step.beforeId,result);
   return {project,stepId:step.id,before};
 }
@@ -119,15 +121,40 @@ test('second fold begins with the exact already folded two-layer paper and retai
   assert.equal(prepared.vertexCount*3,clip.animation.initialPositions.length);
 });
 
-test('fixed side pins only the new union subface, never both sides of the newly added crease',()=>{
-  let {project,stepId,before}=fixture();const fixed=pickDiagramFoldAnchor(project.steps[0].pose!,[20,20],0);
-  project=updateDiagramFoldLink(project,stepId,{enabled:true,layers:'all',selectedFaces:[],fixed});
-  const clip=buildDiagramStepAnimation(withAfter(project,applyDiagramFoldSegments(before,[segment('new',[50,0],[50,100],'V')])),stepId),{prepared}=prepareSimulationDocument(clip.fold);
-  assert.ok(clip.animation.fixedVertices.length>=3);
-  for(const v of clip.animation.fixedVertices)assert.ok(prepared.originalPositions[v*3]<=50+1e-6);
-  assert.ok(prepared.vertexCount>clip.animation.fixedVertices.length);
-  const source=clip.fold,geometry=clip.finalGeometry!.geometry;
-  for(let v=0;v<source.vertices_coords.length;v++)if(source.vertices_coords[v][0]<=50)assert.ok(distance(source.vertices_coords[v],geometry.vertices[v])<1e-6);
+test('selecting either side of a flat fold changes only the three display-reference vertices',()=>{
+  const {project,stepId,before}=fixture();
+  const input=withAfter(project,applyDiagramFoldSegments(before,[segment('new',[50,0],[50,100],'V')]));
+  const base=buildDiagramStepAnimation(input,stepId),{prepared}=prepareSimulationDocument(base.fold);
+  const points=prepared.fold.vertices_coords;
+  assert.equal(prepared.facesVertices.length,4);
+  const baseline=planDiagramStepPlayback(base.fold,base.animation,undefined,base);
+  for(const triangle of prepared.facesVertices){
+    const center:Point=[0,0];
+    for(const v of triangle){center[0]+=points[v][0]/3;center[1]-=points[v][2]/3;}
+    const fixed=pickDiagramFoldAnchor(input.steps[0].pose!,center,0);
+    const selected=updateDiagramFoldLink(input,stepId,{enabled:true,layers:'all',selectedFaces:[],fixed});
+    const clip=buildDiagramStepAnimation(selected,stepId);
+    const {viewAnchorVertices,...mechanics}=clip.animation;
+    assert.deepEqual(new Set(viewAnchorVertices),new Set(triangle));
+    assert.deepEqual(mechanics,base.animation);
+    assert.deepEqual(clip.initialGeometry,base.initialGeometry);assert.deepEqual(clip.finalGeometry,base.finalGeometry);
+    const result=planDiagramStepPlayback(clip.fold,clip.animation,undefined,clip);
+    assert.deepEqual(result.animation.viewAnchorVertices,viewAnchorVertices);
+    assert.deepEqual(result.animation.motion,baseline.animation.motion);
+  }
+});
+
+for(const angle of [90,180])test(`a new ${angle}-degree crease crossing a saved view reference chooses a daughter without changing motion`,()=>{
+  const {project,stepId,before}=fixture();
+  const fixed=pickDiagramFoldAnchor(project.steps[0].pose!,[50,50],0);
+  const input=withAfter(project,applyDiagramFoldSegments(before,[{...segment('new',[50,0],[50,100],'V'),angle}]));
+  const selected=updateDiagramFoldLink(input,stepId,{enabled:true,layers:'all',selectedFaces:[],fixed});
+  const base=buildDiagramStepAnimation(input,stepId),first=buildDiagramStepAnimation(selected,stepId);
+  const {viewAnchorVertices,...physics}=first.animation;
+  const {prepared}=prepareSimulationDocument(first.fold);
+  assert.ok(prepared.facesVertices.some(face=>face.every(v=>viewAnchorVertices?.includes(v))));
+  assert.deepEqual(buildDiagramStepAnimation(selected,stepId).animation.viewAnchorVertices,viewAnchorVertices);
+  assert.deepEqual(physics,base.animation);
 });
 
 test('precrease direction produces a fold-and-unfold intermediate while final CP and pose remain flat',()=>{
@@ -178,9 +205,9 @@ test('unfolding an existing valley retains the old material hinge and drives it 
 
 test('CP IDs and collinear segmentation never restart or invent a step action',()=>{
   const {project,stepId,before}=fixture(),after=applyDiagramFoldSegments(before,[segment('new',[0,40],[100,40],'F')]);
-  assert.throws(()=>buildDiagramStepAnimation(withAfter(project,after),stepId),/没有实际折叠变化/);
+  assert.throws(()=>buildDiagramStepAnimation(withAfter(project,after),stepId),DiagramNoFoldActionError);
   const renamed={...before,segments:before.segments.map((s,i)=>({...s,id:`different-${i}`,a:s.b,b:s.a}))};
-  assert.throws(()=>buildDiagramStepAnimation(withAfter(project,renamed),stepId),/没有实际折叠变化/);
+  assert.throws(()=>buildDiagramStepAnimation(withAfter(project,renamed),stepId),DiagramNoFoldActionError);
 });
 
 test('a missing before pose is built geometrically without performing a layer search',()=>{
@@ -220,7 +247,7 @@ for(const initial of ['M','V'] as const)test(`a full ${initial} reversal unfolds
   assert.ok(height(.25)*height(.75)<-.1);
 });
 
-test('an inside reverse fold opens the adjoining spine and turns the tip over in one step',()=>{
+function insideReverseFold(){
   const before=blankDoc('内翻折',100,100);
   before.segments.push(segment('spine',[50,0],[50,100],'M'));
   const {project,stepId}=fixture(before);
@@ -230,6 +257,11 @@ test('an inside reverse fold opens the adjoining spine and turns the tip over in
   ]);
   const clip=buildDiagramStepAnimation(withAfter(project,after),stepId);
   const {prepared}=prepareSimulationDocument(clip.fold);
+  return {clip,prepared};
+}
+
+test('an inside reverse fold opens the adjoining spine and turns the tip over in one step',()=>{
+  const {clip,prepared}=insideReverseFold();
   const {animation,method}=planDiagramStepPlayback(clip.fold,clip.animation,undefined,clip);
   assert.equal(method,'coupled');
   const path=createSimulationStepPathEvaluator(prepared,animation,animation.motion!);
@@ -237,14 +269,20 @@ test('an inside reverse fold opens the adjoining spine and turns the tip over in
   assert.ok(spine>=0);
   assert.equal(path.angles(.5)[spine],0);
   assert.deepEqual(path.angles(1),clip.animation.ranges.map(r=>r.toAngle));
+  assert.doesNotThrow(()=>validateSimulationStepAnimationStructure({...clip.animation,initialPositions:Array.from(path.evaluate(1)),ranges:clip.animation.ranges.map(r=>({...r,fromAngle:r.toAngle}))},prepared,clip.animation.sourceSignature));
   for(const progress of [0,.25,.5,.75,1]){
     const pose=path.evaluate(progress);
     for(const v of clip.animation.fixedVertices)for(let k=0;k<3;k++)assert.ok(Math.abs(pose[3*v+k]-clip.animation.initialPositions[3*v+k])<1e-6);
   }
+});
+
+test('forced numerical playback of a raw inside reverse fold retries material strain and reaches the target',t=>{
+  const {clip,prepared}=insideReverseFold();
   let retries=0;
   const motion=planSimulationStepDynamic(prepared,{...clip.animation,motionPolicy:'allow-dynamic',collisionPolicy:'allow'},{
     steps:48,iterationsPerStep:640,finalIterations:12800,onProgress:s=>{if(s.includes('重新求解'))retries++;},
   });
+  t.diagnostic(JSON.stringify({retries,endAngleError:motion.endAngleError,maxEdgeStrain:motion.maxEdgeStrain,maxAreaStrain:motion.maxAreaStrain}));
   assert.ok(retries>0);
   assert.ok(motion.maxEdgeStrain<.12&&motion.maxAreaStrain<.25&&motion.endAngleError<.001);
 });
@@ -269,6 +307,9 @@ test('the final same-topology geometry can receive an actual layer certificate f
 test('noninteger CP endpoints retain precise material lookup through Float32 simulation preparation',()=>{
   const before=blankDoc('非整数坐标',123.456789,98.7654321),{project,stepId}=fixture(before);
   const clip=buildDiagramStepAnimation(withAfter(project,applyDiagramFoldSegments(before,[segment('fold',[45.6789123,0],[45.6789123,98.7654321],'V')])),stepId);
+  for(const sourcePoint of [[45.6789123,0],[45.6789123,98.7654321],[123.456789,98.7654321]] as Point[]){
+    assert.ok(clip.fold.vertices_coords.some(p=>distance(p,sourcePoint)<1e-8));
+  }
   assert.ok(clip.animation.initialPositions.every(Number.isFinite));
 });
 
@@ -277,13 +318,15 @@ test('a top-layer free-corner fold pins the chosen lower layer while neighbourin
   const fixed=new Set(clip.animation.fixedVertices),point=(v:number)=>prepared.fold.vertices_coords[v];
   const at=(x:number,y:number)=>pointIds(x,y);
   function pointIds(x:number,y:number){return prepared.fold.vertices_coords.flatMap((p,v)=>Math.abs(p[0]-x)<1e-6&&Math.abs(p[2]+y)<1e-6?[v]:[]);}
-  for(let v=0;v<prepared.vertexCount;v++)if(point(v)[0]<=50)assert.ok(fixed.has(v),'whole lower material layer must stay fixed');
+  const lower=prepared.fold.vertices_coords.flatMap((_,v)=>point(v)[0]<=50?[v]:[]);
+  assert.equal(fixed.size,3);assert.ok([...fixed].every(v=>lower.includes(v)));
+  assert.ok(lower.some(v=>!fixed.has(v)),'the remaining lower-layer vertices are free to follow the fold constraints');
   assert.ok(at(100,100).every(v=>!fixed.has(v)),'a neighbouring old panel may open only on a subsequently certified fallback');
   assert.ok(at(100,0).length);assert.ok(at(100,0).every(v=>!fixed.has(v)),'free top corner remains moveable');
   const driver=createSimulationStepRigidDriver(prepared,clip.animation);
   for(const progress of [.13,.5,.93,1]){
     const positions=driver(clip.animation.ranges.map(r=>r.fromAngle+(r.toAngle-r.fromAngle)*progress));
-    for(const v of [...at(100,100),...at(80,0),...at(100,40)])for(let k=0;k<3;k++)assert.ok(Math.abs(positions[v*3+k]-clip.animation.initialPositions[v*3+k])<1e-7,'ordinary playback does not move an unselected neighbouring panel or hinge endpoint');
+    for(const v of [...lower,...at(100,100),...at(80,0),...at(100,40)])for(let k=0;k<3;k++)assert.ok(Math.abs(positions[v*3+k]-clip.animation.initialPositions[v*3+k])<1e-7,'ordinary playback keeps the lower layer, the neighbouring panel and the hinge endpoints stationary');
   }
   assert.equal(clip.animation.ranges.filter(r=>r.fromAngle!==r.toAngle).length,1);
 });
@@ -293,11 +336,13 @@ test('all-layer folds retain both moving flaps instead of locking a whole previo
   let {project,stepId}=fixture(before);const pose=project.steps[0].pose!,fixed=pickDiagramFoldAnchor(pose,[20,10],0),settings={enabled:true,layers:'all' as const,selectedFaces:[],fixed};
   const mapped=mapDiagramFoldLines(pose,[{id:'fold-both',kind:'line',a:[0,40],b:[50,40],style:'valley',color:'#000000',width:1}],settings);
   project=updateDiagramFoldLink(withAfter(project,applyDiagramFoldSegments(before,mapped.segments)),stepId,settings);
-  const clip=buildDiagramStepAnimation(project,stepId),{prepared}=prepareSimulationDocument(clip.fold),pins=new Set(clip.animation.fixedVertices);
-  const driver=createSimulationStepRigidDriver(prepared,clip.animation),middle=driver(clip.animation.ranges.map(r=>r.fromAngle+(r.toAngle-r.fromAngle)*.5));
+  const clip=buildDiagramStepAnimation(project,stepId),{prepared}=prepareSimulationDocument(clip.fold);
+  const driver=createSimulationStepRigidDriver(prepared,clip.animation),middle=stepViewPositions(clip.animation,driver(clip.animation.ranges.map(r=>r.fromAngle+(r.toAngle-r.fromAngle)*.5)));
+  const start=clip.animation.initialPositions,anchor=clip.animation.viewAnchorVertices![0];
   prepared.fold.vertices_coords.forEach((p,v)=>{
-    if(-p[2]<=40+1e-6)for(let k=0;k<3;k++)assert.ok(Math.abs(middle[v*3+k]-clip.animation.initialPositions[v*3+k])<1e-7,'both upper portions retain their stationary pose on the ordinary path');
-    else assert.ok(!pins.has(v),'both lower portions may follow their changed hinges');
+    const displacement=Math.hypot(...[0,1,2].map(k=>(middle[v*3+k]-middle[anchor*3+k])-(start[v*3+k]-start[anchor*3+k])));
+    if(-p[2]<=40+1e-6)assert.ok(displacement<3e-7,'both upper portions keep their position relative to the reference');
+    else assert.ok(displacement>.01,'both lower portions follow their changed hinges in the reference view');
   });
 });
 

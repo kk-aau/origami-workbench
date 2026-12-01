@@ -1,0 +1,146 @@
+/* Defaults also reach popovers and dialogs mounted beside the workbench root.
+   Keep field geometry at low specificity so compact toolbars retain their sizes. */
+:root {
+  color-scheme: light;
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+  scrollbar-color: color-mix(in srgb, var(--muted) 72%, var(--surface)) var(--surface);
+  --control-pressed: color-mix(in srgb, var(--accent) 16%, var(--tint));
+  --on-accent: white;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --on-accent: #14271e;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+:where(select, textarea, input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="url"]) {
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  padding: 3px 6px;
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+:where(select, textarea):disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+:where(textarea, summary, a[href]):focus-visible,
+.number-input:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.number-field.invalid .number-input:focus-within {
+  outline-color: var(--danger);
+}
+
+.number-input input {
+  padding: 1px 2px;
+}
+
+.number-field .number-input input:focus-visible {
+  outline: none;
+}
+
+:where(input[type="color"]) {
+  width: 34px;
+  height: 26px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--paper);
+  cursor: pointer;
+}
+
+:where(input[type="color"])::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+:where(input[type="color"])::-webkit-color-swatch {
+  border: 1px solid color-mix(in srgb, var(--ink) 36%, transparent);
+  border-radius: 3px;
+}
+
+input[type="file"]::file-selector-button {
+  margin-inline-end: 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 3px 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+input[type="file"]:enabled::file-selector-button:hover {
+  background: var(--tint);
+  border-color: var(--accent);
+}
+
+/* The picker remains a native select with keyboard search and option semantics.
+   Older WebViews and Windows contrast themes keep their system picker. */
+@supports (appearance: base-select) {
+  @media (forced-colors: none) {
+    select:not([multiple]):not([size]),
+    select:not([multiple]):not([size])::picker(select) {
+      appearance: base-select;
+    }
+
+    select::picker-icon {
+      align-self: center;
+      color: var(--muted);
+    }
+
+    select::picker(select) {
+      margin-block: 3px;
+      max-height: min(52vh, 24rem);
+      max-width: calc(100vw - 12px);
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 3px;
+      background: var(--paper);
+      color: var(--ink);
+      box-shadow: 0 4px 14px #12251b24;
+      font: inherit;
+    }
+
+    :where(select:not([multiple]):not([size])) option {
+      border-radius: 3px;
+      padding: 4px 7px;
+      overflow-wrap: anywhere;
+    }
+
+    :where(select:not([multiple]):not([size])) option:checked {
+      background: var(--tint);
+      color: var(--accent);
+    }
+
+    :where(select:not([multiple]):not([size])) option:is(:hover, :focus-visible):enabled {
+      outline: 1px solid var(--accent);
+      outline-offset: -1px;
+      background: var(--tint);
+      color: var(--ink);
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  :root { scrollbar-color: auto; }
+  ::selection { background: Highlight; color: HighlightText; }
+}

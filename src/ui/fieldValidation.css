@@ -1,0 +1,17 @@
+.workbench-field-problem {
+  position: fixed;
+  inset: auto;
+  z-index: 10000;
+  margin: 0;
+  padding: 6px 10px;
+  box-sizing: border-box;
+  max-width: min(32em, calc(100vw - 16px));
+  border: 1px solid var(--ui-dialog-danger, #a13e38);
+  border-radius: 5px;
+  color: var(--ui-dialog-danger, #a13e38);
+  background: var(--ui-dialog-surface, #fffefb);
+  font: 13px/1.55 var(--ui-dialog-font, sans-serif);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+[aria-describedby~="workbench-field-problem"]:focus-visible { outline: 2px solid var(--ui-dialog-danger, #a13e38); }

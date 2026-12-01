@@ -5,6 +5,7 @@ import type {DiagramPose} from './diagramProject';
 import {diagramIllustrationMesh} from './diagramIllustrationMesh';
 import {modelProjection} from './modelProjection';
 import {moveFoldedVertices,type FoldedVertexSelection} from './foldedVertexEdit';
+import {collinearProjectedFace} from './modelOverlapRegions';
 
 /** A drawing-only node on one indexed material face. CP and solver IDs stay intact. */
 export interface DiagramPaperAnchor {face:number;cp:Point;point:Point}
@@ -22,9 +23,12 @@ function weights(point:Point,triangle:Point[],eps:number):number[]|null {
 }
 const interpolate=(values:Point[],w:number[]):Point=>[values.reduce((sum,p,i)=>sum+p[0]*w[i],0),values.reduce((sum,p,i)=>sum+p[1]*w[i],0)];
 const basePose=(pose:DiagramPose):DiagramPose=>{const {paperDeformation:_deformation,...base}=pose;return base;};
-function atSource(pose:DiagramPose,face:number,cp:Point):Point {
+export function sampleDiagramPaperPoint(pose:DiagramPose,face:number,cp:Point,vertices?:readonly Point[]):Point|undefined {
   const mesh=diagramIllustrationMesh(pose),eps=epsilonFor(pose.sourceDoc);
-  for(const cell of mesh.triangles[face]??[]){const w=weights(cp,cell.map(v=>mesh.graph.vertices_coords[v]),eps);if(w)return interpolate(cell.map(v=>mesh.vertices[v]),w);}
+  for(const cell of mesh.triangles[face]??[]){const w=weights(cp,cell.map(v=>mesh.graph.vertices_coords[v]),eps);if(w)return interpolate(cell.map(v=>(vertices??mesh.vertices)[v]),w);}
+}
+function atSource(pose:DiagramPose,face:number,cp:Point):Point {
+  const point=sampleDiagramPaperPoint(pose,face,cp);if(point)return point;
   throw Error('纸面锚点不在其原材料面内。');
 }
 function knownVertex(pose:DiagramPose,face:number,cp:Point):boolean {
@@ -104,10 +108,7 @@ export function moveDiagramPaperVertices(pose:DiagramPose,selection:FoldedVertex
   const edit=diagramPaperEditResult(pose),moved=moveFoldedVertices(edit,selection,destination);if(moved===edit)return pose;
   const count=pose.result.geometry.vertices.length,vertices=moved.geometry.vertices.slice(0,count),graph=pose.result.geometry.graph?structuredClone(pose.result.geometry.graph):undefined;
   if(graph){graph.vertices_coords=vertices;delete graph.faceOrders;delete graph.faces_normal;delete graph.faces_matrix2;delete graph.faces_matrix;}
-  if(graph&&Array.isArray(graph.zhezhi_spatialEdgeOnFaces))graph.zhezhi_spatialEdgeOnFaces=(graph.zhezhi_spatialEdgeOnFaces as number[]).filter(f=>{
-    const points=pose.result.geometry.faces[f].map(v=>vertices[v]),a=points[0],b=points.reduce((best,p)=>Math.hypot(p[0]-a[0],p[1]-a[1])>Math.hypot(best[0]-a[0],best[1]-a[1])?p:best,a),length=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    const scale=Math.max(1,...points.flat().map(Math.abs));return points.every(p=>Math.abs((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))<=Number.EPSILON*128*scale*Math.max(1,length));
-  });
+  if(graph&&Array.isArray(graph.zhezhi_spatialEdgeOnFaces))graph.zhezhi_spatialEdgeOnFaces=(graph.zhezhi_spatialEdgeOnFaces as number[]).filter(f=>collinearProjectedFace(pose.result,f,vertices));
   const result:FlatFoldResult={...moved,geometry:{...moved.geometry,vertices,faces:pose.result.geometry.faces,...(graph?{graph}:{})}};
   // A screen-space illustration edit no longer certifies the physical 3D pose.
   // The paper-state archive retains that original pose for restoring later.

@@ -1,0 +1,53 @@
+/* Diagnostic text may include multiline solver output, paths or unbroken IDs. */
+.view-entry-failure p { white-space: pre-wrap; }
+.view-entry-details { max-width: 100%; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.view-entry-details summary { width: fit-content; cursor: pointer; }
+.view-entry-details p { margin: 6px 0 0; user-select: text; }
+:root[data-entry-shell] .view-entry-failure p {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-entry-shell] .view-entry-failure :is(h1,button) { flex-shrink: 0; }
+:root[data-theme="dark"] .view-entry {
+  background: var(--surface);
+  color: var(--ink);
+}
+:root[data-theme="dark"] .view-entry-failure h1 { color: var(--danger); }
+:root[data-theme="dark"] .view-entry-failure button {
+  background: var(--ui-dialog-primary);
+  border-color: var(--ui-dialog-primary);
+  color: var(--ui-dialog-on-primary);
+}
+:where(.ui-dialog, .diagram-cp-detached, .diagram-workspace) p[role="alert"]:not([class]) {
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line));
+  border-radius: var(--radius);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 5%, var(--paper));
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.error-bar > span {
+  min-width: 0;
+  max-height: min(12em, 25vh);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Construction dialogs keep their own canvas and metrics. Their diagnostic
+   text shares the workbench theme, including tools with computed status roles. */
+:root .ui-dialog :is([class*="-status"].error, [class*="-status"].invalid,
+  [data-state="error"], p[role="alert"][class$="-error"]) {
+  color: var(--danger);
+  background-color: color-mix(in srgb, var(--danger) 6%, var(--paper));
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--line));
+  overflow-wrap: anywhere;
+}
+:root .ui-dialog [class*="-status"].warning:not(.error) {
+  color: var(--warn);
+  background-color: color-mix(in srgb, var(--warn) 6%, var(--paper));
+  border-color: color-mix(in srgb, var(--warn) 42%, var(--line));
+}

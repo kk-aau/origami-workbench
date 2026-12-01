@@ -49,7 +49,7 @@ test('已识别沉折但动画目标无法验证时，报告沉折识别结果�
     result:computeFlatGeometry(buildDiagramFold(doc).graph,epsilonFor(doc))};
   project.states[0]={...before,revision:before.revision+1};
   assert.equal(automaticSinkOperation(project,project.steps[0].id)?.index,0);
-  assert.throws(()=>new DiagramPlaybackSequence(project).prepare(0,0),/已识别沉折.*操作前 CP 已变化/);
+  assert.throws(()=>new DiagramPlaybackSequence(project).prepare(0,0),/已识别开放沉折.*操作前 CP 已变化/);
 });
 
 test('自动沉折在全程演示和 Blender 中共用原步号及同一帧位置',async()=>{
@@ -64,11 +64,11 @@ test('自动沉折在全程演示和 Blender 中共用原步号及同一帧位�
     const wanted=sampleDiagramMaterialPoint(end,[p[0],-p[2]]).position;
     for(let k=0;k<3;k++)assert.ok(Math.abs(wanted[k]-next.plan.animation.initialPositions[3*vertex+k])<2e-5);
   }
-  assert.deepEqual([open.clip.beforeLabel,open.clip.afterLabel,close.clip.afterLabel,next.clip.beforeLabel],['CP0','沉折中间态','CP1','CP1']);
+  assert.deepEqual([open.clip.beforeLabel,open.clip.afterLabel,close.clip.afterLabel,next.clip.beforeLabel],['CP0','开放沉折中间态','CP1','CP1']);
   for(const p of [0,.25,.5,.75,1])assert.equal(stepProgressAt(sinkPhaseAt(p),localProgressAt(sinkPhaseAt(p),p)),p);
   const blob=bakeBlenderAnimation({project,speed:2,pauseSeconds:.5,render:{kind:'png',stepIndex:0,progress:.75}},()=>{});
   const bytes=Buffer.from(await blob.arrayBuffer()),header=JSON.parse(bytes.toString('utf8',12,12+bytes.readUInt32LE(8)));
-  assert.deepEqual(header.steps.map((s:{title:string})=>s.title),['第 1 步 · 撑开纸层','第 1 步 · 向内沉折','第 2 步']);
+  assert.deepEqual(header.steps.map((s:{title:string})=>s.title),['第 1 步 · 撑开纸层','第 1 步 · 向内沉入','第 2 步']);
   const [a,b]=header.steps;
   assert.equal(a.hold,0,'撑开与沉入共用一个接缝帧');
   assert.equal(b.hold,12,'真正步间保留用户的半秒停顿');

@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {
-  defaultDiagramCanvas,updateDiagramAnnotations,updateDiagramCanvas,updateDiagramImages,updateDiagramPoseView,
+  defaultDiagramCanvas,updateDiagramAnnotations,updateDiagramCanvas,updateDiagramProcessFigureImages,updateDiagramPoseView,
   updateDiagramPoseViewport,updateDiagramSimulationSurfaceView,updateDiagramStep,type DiagramProject,
 } from '../app/diagramProject';
 import {type DiagramSymbolKind} from '../app/diagramAnnotations';
@@ -88,7 +88,7 @@ export default function DiagramProcessFigureEditor({initial,parent,host,label,on
     edit(current=>{
       const images=current.steps[0].images??[];
       if(images.find(item=>item.id===image.id)!==cropTarget)throw Error('这张图片已发生变化，请重新选择后裁切。');
-      return updateDiagramImages(current,id,images.map(item=>item.id===image.id?image:item),showPaper);
+      return updateDiagramProcessFigureImages(current,id,images.map(item=>item.id===image.id?image:item));
     });
     setCropTarget(null);
   }
@@ -109,7 +109,7 @@ export default function DiagramProcessFigureEditor({initial,parent,host,label,on
     <div className="diagram-model-surface diagram-process-canvas">
       <DiagramDrawingCanvas symbolStyles={symbolStyles??settings?.symbolStyles} pose={pose} simulationSurface={surface} paperPatterns={settings?.paperPatterns} zoomRegion={diagramProcessFigureZoom(parent,host,figure)??undefined} canvas={canvas} gridPaper={before.doc} annotations={step.annotations??[]} callouts={step.callouts}
         calloutCPMarkup={(stateId,units,hideExistingCreases)=>{const cp=figure.states.find(s=>s.id===stateId);return cp?diagramCalloutCPMarkup(cp.doc,defaultCreaseDisplay(),{enabled:settings?.adaptiveLines,units,hideExistingCreases}):'';}}
-        images={step.images} paperVisible={showPaper} selectedImageId={imageId??undefined} onSelectImage={setImageId} onImagesChange={images=>edit(current=>updateDiagramImages(current,id,images,showPaper))}
+        images={step.images} paperVisible={showPaper} selectedImageId={imageId??undefined} onSelectImage={setImageId} onImagesChange={images=>edit(current=>updateDiagramProcessFigureImages(current,id,images))}
         tool={tool} symbol={symbol} color="#293d35" width={0.7} lineStyle="valley" lineDefaults={lines} adaptiveLineStyle={settings?.adaptiveLines}
         selection={emptyVertices} onSelect={()=>{}} onMove={()=>{}} selectedIds={selected} onSelectedIds={setSelected} onClearSelection={()=>{setSelected([]);setImageId(null);}}
         onSymbolPlaced={selectTool} onCancelSymbolPlacement={selectTool} onQuickSelect={selectTool} active={!orbit&&!cropTarget} disabled={projecting}

@@ -4,6 +4,7 @@ import {materialFaceInside} from '../core/materialRings';
 import type {Point} from '../core/types';
 import {prepareSimulationDocument} from '../engine/simmodel';
 import {createSimulationStepRigidDriver} from '../engine/simStepRigid';
+import {stepViewPositions} from '../engine/simStepViewFrame';
 import type {DiagramProject} from './diagramProject';
 import type {DiagramSymbolAnnotation} from './diagramAnnotations';
 import {buildDiagramStepAnimation} from './diagramStepAnimation';
@@ -59,7 +60,18 @@ export function createDiagramAutoArrow(project:DiagramProject,stepId:string,styl
   if(active.some(r=>Math.abs(excursion(r)-degrees)>1e-8))throw Error('本步各纸瓣的转动角度不同，请分别放置主箭头。');
   const angle=degrees*Math.PI/180;
   let middle:Float32Array,end:Float32Array;
-  try{const drive=createSimulationStepRigidDriver(prepared,animation);middle=drive(middleAngles);end=drive(targetAngles);}
+  try{
+    const drive=createSimulationStepRigidDriver(prepared,animation);
+    const inDrawing=(angles:number[])=>{
+      const positions=drive(angles);
+      if(!animation.viewAnchorVertices)return positions;
+      const shown=stepViewPositions(animation,positions);
+      // The static annotation belongs on the original drawn fold axis.
+      const hinge=point(shown,prepared.edgesVertices[active[0].edge][0]);
+      return shown.map((n,i)=>n+first[i%3]-hinge[i%3]);
+    };
+    middle=inDrawing(middleAngles);end=inDrawing(targetAngles);
+  }
   catch(error){throw Error(`本步不能保持单轴刚性运动：${error instanceof Error?error.message:String(error)}`);}
   const moving=new Set<number>();let direction=0;
   for(let v=0;v<prepared.vertexCount;v++){

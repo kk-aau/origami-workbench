@@ -96,7 +96,81 @@ fn validate_diagram_branches(diagram:&Value)->Result<(),ApiError>{
     }
     Ok(())
 }
-fn validate_artwork_value(value:&Value)->Result<(),ApiError>{
+fn validate_diagram_record(diagram:&Value)->Result<(),ApiError>{
+    let mut fields=vec!["format","version","name","states","steps","activeStepId"];
+    for optional in ["basicSettings","exportSettings","spatialContactSolutions","branchSteps","branchOrder","branchLabels","thumbnails","insertion"] {
+        if diagram.get(optional).is_some(){fields.push(optional);}
+    }
+    if !exact(diagram,&fields)||diagram["format"]!="zhezhi-diagram"||diagram["version"]!=1||!diagram["states"].is_array()||!diagram["steps"].as_array().is_some_and(|x|!x.is_empty())||diagram["states"].as_array().unwrap().len()!=diagram["steps"].as_array().unwrap().len()+1{return Err(invalid("完整作品折序记录无效。"))}
+    if let Some(thumbs)=diagram.get("thumbnails"){
+        let png=regex(r"^data:image/png;base64,[A-Za-z0-9+/]+=*$");
+        if !thumbs.as_object().is_some_and(|items|items.values().all(|t|exact(t,&["key","src"])&&t["key"].is_string()&&t["src"].as_str().is_some_and(|s|png.is_match(s)))){return Err(invalid("完整作品折序缩略图无效。"))}
+    }
+    if let Some(settings)=diagram.get("basicSettings"){validate_diagram_basic_settings(settings)?;}
+    if let Some(settings)=diagram.get("exportSettings"){
+        let bad=||invalid("完整作品中的折序导出设置无效。");
+        if !settings.is_object()||["pdf","cp"].iter().any(|key|settings.get(*key).is_some_and(|v|!v.is_object()))
+            ||settings.get("format").is_some_and(|v|!matches!(v.as_str(),Some("pdf"|"images")))
+            ||settings.get("coverCPSource").is_some_and(|v|!matches!(v.as_str(),Some("last"|"editor"|"file"))){return Err(bad())}
+        if let Some(doc)=settings.pointer("/pdf/coverCPDoc"){validate_doc(doc)?;}
+        if let Some(doc)=settings.pointer("/cp/snapshot/doc"){validate_doc(doc)?;}
+    }
+    for state in diagram["states"].as_array().unwrap(){validate_diagram_state(state)?;}
+    validate_diagram_branches(diagram)?;
+    Ok(())
+}
+fn validate_diagram_insertion(draft:&Value,session:&Value)->Result<(),ApiError>{
+    let bad=||invalid("完整作品的折序插入草稿无效。");
+    let mut fields=vec!["original","targetStepId"];
+    for key in ["leafId","continuationId"]{if session.get(key).is_some(){fields.push(key);}}
+    let original=&session["original"];
+    if !exact(session,&fields)||original.get("insertion").is_some()
+        ||draft["branchSteps"].as_array().is_some_and(|entries|!entries.is_empty()){return Err(bad())}
+    validate_diagram_record(original)?;
+    for diagram in [draft,original]{
+        let states=diagram["states"].as_array().unwrap();
+        let steps=diagram["steps"].as_array().unwrap();
+        if !diagram["name"].is_string()||!steps.iter().any(|step|step["id"]==diagram["activeStepId"])
+            ||steps.iter().enumerate().any(|(i,step)|step["beforeId"]!=states[i]["id"]||step["afterId"]!=states[i+1]["id"]){return Err(bad())}
+    }
+    let target=session["targetStepId"].as_str().ok_or_else(bad)?;
+    let steps=original["steps"].as_array().unwrap();
+    let states=original["states"].as_array().unwrap();
+    let branches=original["branchSteps"].as_array().into_iter().flatten();
+    let mut reserved=HashSet::new();
+    let mut parents=HashMap::new();
+    let mut target_start=None;
+    let identifier=|value:&Value|value.as_str().is_some_and(|s|!s.trim().is_empty());
+    for state in states.iter().chain(branches.clone().map(|entry|&entry["after"])){
+        if !identifier(&state["id"])||!reserved.insert(state["id"].as_str().unwrap()){return Err(bad())}
+    }
+    let route=steps.iter().enumerate().map(|(i,step)|(step,i.checked_sub(1).and_then(|n|steps[n]["id"].as_str())));
+    for (step,parent) in route.chain(branches.map(|entry|(&entry["step"],entry["parentId"].as_str()))){
+        if !identifier(&step["id"]){return Err(bad())}
+        let id=step["id"].as_str().unwrap();
+        if !reserved.insert(id){return Err(bad())}
+        parents.insert(id,parent);
+        if id==target{target_start=step["beforeId"].as_str();}
+    }
+    if target_start.is_none()||target_start!=draft["states"][0]["id"].as_str(){return Err(bad())}
+    if let Some(leaf)=session.get("leafId"){
+        let mut cursor=leaf.as_str().ok_or_else(bad)?;
+        let mut visited=HashSet::new();
+        while cursor!=target{
+            if !visited.insert(cursor){return Err(bad())}
+            cursor=parents.get(cursor).copied().flatten().ok_or_else(bad)?;
+        }
+    }
+    let draft_steps=draft["steps"].as_array().unwrap();
+    if let Some(continuation)=session.get("continuationId"){
+        if !identifier(continuation)||draft_steps.last().and_then(|s|s.get("id"))!=Some(continuation){return Err(bad())}
+    }
+    for item in draft_steps.iter().chain(draft["states"].as_array().unwrap().iter().skip(1)){
+        if !identifier(&item["id"])||!reserved.insert(item["id"].as_str().unwrap()){return Err(bad())}
+    }
+    Ok(())
+}
+pub(super) fn validate_artwork_value(value:&Value)->Result<(),ApiError>{
     let v2=value["version"]==2;
     let fields=if v2{&["format","version","editor","models","diagram","simulation","construction","design"][..]}else{&["format","version","editor","models","diagram","simulation","construction"][..]};
     if !exact(value,fields)||value["format"]!="zhezhi-artwork"||(!v2&&value["version"]!=1){return Err(invalid("完整作品恢复副本的格式或版本不支持。"))}
@@ -134,25 +208,22 @@ fn validate_artwork_value(value:&Value)->Result<(),ApiError>{
     }
     let diagram=&value["diagram"];
     if !diagram.is_null(){
-        let mut fields=vec!["format","version","name","states","steps","activeStepId"];
-        for optional in ["basicSettings","exportSettings","spatialContactSolutions","branchSteps","branchOrder","branchLabels"] {
-            if diagram.get(optional).is_some(){fields.push(optional);}
-        }
-        if !exact(diagram,&fields)||diagram["format"]!="zhezhi-diagram"||diagram["version"]!=1||!diagram["states"].is_array()||!diagram["steps"].as_array().is_some_and(|x|!x.is_empty())||diagram["states"].as_array().unwrap().len()!=diagram["steps"].as_array().unwrap().len()+1{return Err(invalid("完整作品折序记录无效。"))}
-        if let Some(settings)=diagram.get("basicSettings"){validate_diagram_basic_settings(settings)?;}
-        if let Some(settings)=diagram.get("exportSettings"){
-            let bad=||invalid("完整作品中的折序导出设置无效。");
-            if !settings.is_object()||["pdf","cp"].iter().any(|key|settings.get(*key).is_some_and(|v|!v.is_object()))
-                ||settings.get("format").is_some_and(|v|!matches!(v.as_str(),Some("pdf"|"images")))
-                ||settings.get("coverCPSource").is_some_and(|v|!matches!(v.as_str(),Some("last"|"editor"|"file"))){return Err(bad())}
-            if let Some(doc)=settings.pointer("/pdf/coverCPDoc"){validate_doc(doc)?;}
-            if let Some(doc)=settings.pointer("/cp/snapshot/doc"){validate_doc(doc)?;}
-        }
-        for state in diagram["states"].as_array().unwrap(){validate_diagram_state(state)?;}
-        validate_diagram_branches(diagram)?;
+        validate_diagram_record(diagram)?;
+        if let Some(session)=diagram.get("insertion"){validate_diagram_insertion(diagram,session)?;}
     }
     let simulation=&value["simulation"];
-    if !simulation.is_null()&&(!exact(simulation,&["version","source","solver","progress","settings","view"])||simulation["version"]!=1||simulation["source"].is_null()||simulation["solver"]["version"]!=1||!simulation["progress"].as_f64().is_some_and(|x|x.is_finite()&&x.abs()<=1.)){return Err(invalid("完整作品三维姿态记录无效。"))}
+    if !simulation.is_null(){
+        let mut fields=vec!["version","source","solver","progress","settings","view"];
+        if let Some(mesh)=simulation.get("mesh"){
+            if !matches!(mesh.as_str(),Some("original"|"standard"|"fine")){return Err(invalid("完整作品三维网格级别无效。"))}
+            fields.push("mesh");
+        }
+        if let Some(collision)=simulation.get("collision"){
+            if !collision.is_boolean(){return Err(invalid("完整作品三维碰撞选项无效。"))}
+            fields.push("collision");
+        }
+        if !exact(simulation,&fields)||simulation["version"]!=1||simulation["source"].is_null()||simulation["solver"]["version"]!=1||!simulation["progress"].as_f64().is_some_and(|x|x.is_finite()&&x.abs()<=1.){return Err(invalid("完整作品三维姿态记录无效。"))}
+    }
     Ok(())
 }
 
@@ -217,7 +288,9 @@ fn artwork_summary(id:&str,revision:&str,updated:&str,artwork:&Value)->Value{
 fn artwork_summary_bytes(id:&str,revision:&str,updated:&str,artwork:&Value,bytes:usize)->Value{
     let name=artwork["editor"]["name"].as_str().unwrap_or("");
     let mut used=0;let name:String=name.chars().take_while(|ch|{used+=ch.len_utf16();used<=160}).collect();
-    let steps=artwork["diagram"]["steps"].as_array().map_or(0,Vec::len)+artwork["diagram"]["branchSteps"].as_array().map_or(0,Vec::len);
+    let step_count=|diagram:&Value|diagram["steps"].as_array().map_or(0,Vec::len)+diagram["branchSteps"].as_array().map_or(0,Vec::len);
+    let diagram=&artwork["diagram"];
+    let steps=step_count(diagram)+diagram.pointer("/insertion/original").map_or(0,step_count);
     json!({"id":id,"name":name,"updated":updated,"revision":revision,"bytes":bytes,"models":artwork["models"]["entries"].as_array().map_or(0,Vec::len),"steps":steps,"simulation":!artwork["simulation"].is_null()})
 }
 fn summary(id:&str,saved:&Saved,record:&Value)->Value{artwork_summary(id,&saved.revision,record["updated"].as_str().unwrap_or(""),&record["artwork"])}
@@ -306,6 +379,43 @@ impl ArtworkRecovery {
 mod tests{
     use super::*;
     fn artwork()->Value{json!({"format":"zhezhi-artwork","version":1,"editor":{"name":"恢复作品","paper":{"width":200,"height":200},"segments":[]},"models":null,"diagram":null,"simulation":null,"construction":{"tessellation":{},"curve":null}})}
+    #[test]fn insertion_recovery_keeps_original_draft_and_rejects_broken_links(){
+        let dir=tempfile::tempdir().unwrap();
+        let store=ArtworkRecovery::new(Storage::new(dir.path().join("data"),false).unwrap());
+        let id="11111111-1111-4111-8111-111111111111";
+        let mut value=artwork();let doc=value["editor"].clone();
+        let state=|id:&str|json!({"id":id,"doc":doc,"revision":0});
+        let step=|id:&str,before:&str,after:&str|json!({"id":id,"beforeId":before,"afterId":after,"pose":null,"title":"","description":""});
+        let original=json!({"format":"zhezhi-diagram","version":1,"name":"原折序",
+            "states":[state("start"),state("fork"),state("left")],"steps":[step("root","start","fork"),step("a","fork","left")],
+            "activeStepId":"a","branchSteps":[{"parentId":"root","step":step("b","fork","right"),"after":state("right")}]});
+        let draft=json!({"format":"zhezhi-diagram","version":1,"name":"插入",
+            "states":[state("fork"),state("new-cp"),state("tail-cp")],"steps":[step("new","fork","new-cp"),step("tail","new-cp","tail-cp")],
+            "activeStepId":"new","insertion":{"original":original,"targetStepId":"b","leafId":"b","continuationId":"tail"}});
+        value["diagram"]=draft;
+        let write=|v:&Value,rev:&Value|store.put(&json!({"id":id,"expectedRevision":rev,"text":v.to_string()}));
+        let saved=write(&value,&Value::Null).unwrap();
+        assert_eq!(saved["steps"],5);
+        assert_eq!(store.list().unwrap()["entries"][0]["steps"],5);
+        let restored=store.get(id).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(restored["text"].as_str().unwrap()).unwrap(),value);
+        for (path,change) in [
+            ("/targetStepId",json!("missing")),("/leafId",json!("a")),("/continuationId",json!("new")),
+            ("/original/states/1/doc",json!({})),("/original/steps/0/afterId",json!("incorrect")),
+            ("/original/branchSteps/0/step/id",json!("new")),
+        ]{
+            let mut bad=value.clone();*bad["diagram"]["insertion"].pointer_mut(path).unwrap()=change;
+            assert_eq!(write(&bad,&saved["revision"]).unwrap_err().status,400,"{path}");
+        }
+        let mut nested=value.clone();nested["diagram"]["insertion"]["original"]["insertion"]=json!(null);
+        assert!(write(&nested,&saved["revision"]).is_err());
+        let mut unexpected=value.clone();unexpected["diagram"]["insertion"]["extra"]=json!(true);
+        assert!(write(&unexpected,&saved["revision"]).is_err());
+        assert_eq!(store.get(id).unwrap(),restored);
+        let session=value["diagram"]["insertion"].as_object_mut().unwrap();
+        session.remove("leafId");session.remove("continuationId");session.insert("targetStepId".into(),json!("a"));
+        assert!(write(&value,&saved["revision"]).is_ok());
+    }
     #[test]fn branch_routes_and_labels_roundtrip_through_artwork_recovery(){
         let dir=tempfile::tempdir().unwrap();
         let store=ArtworkRecovery::new(Storage::new(dir.path().join("data"),false).unwrap());
@@ -334,6 +444,7 @@ mod tests{
         assert!(validate_artwork(&value.to_string()).is_ok(),"old drawings without basic settings remain supported");
         value["diagram"]["exportSettings"]=json!({"format":"images","coverCPSource":"file","pdf":{"author":"制图者","coverCPDoc":source,"coverCPLabel":"封面.cp"},"cp":{"source":"editor","format":"svg","print":{"paper":"A4","orientation":"portrait"},"snapshot":{"name":"折痕编辑区","doc":source}}});
         value["diagram"]["spatialContactSolutions"]=json!({"version":1,"groups":[]});
+        value["diagram"]["thumbnails"]=json!({"step-0":{"key":"thumbnail","src":"data:image/png;base64,AAAA"}});
         let mut lines=serde_json::Map::new();for (style,pattern) in [("valley","dashed"),("mountain","dash-dot"),("crease","solid"),("auxiliary","dotted"),("boundary","solid")]{lines.insert(style.into(),json!({"color":"#293d35","width":0.7,"strokePattern":pattern,"globalFields":["color","width","strokePattern"]}));}
         value["diagram"]["basicSettings"]=json!({"paper":{"shape":"rectangle","width":100,"height":200,"sides":6},"colors":{"front":"#c5dac2","back":"#f3e6ce","line":"#41634e"},"lineDefaults":lines,"adaptiveLines":true});
         let root=tempfile::tempdir().unwrap();let storage=Storage::new(root.path().join("data"),false).unwrap();let store=ArtworkRecovery::new(storage.clone());let id="11111111-1111-4111-8111-111111111111";

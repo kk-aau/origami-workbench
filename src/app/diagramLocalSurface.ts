@@ -1,7 +1,7 @@
 import {diagramPaperPrint} from './diagramPaperPatternSVG';
 import {diagramIllustrationMesh} from './diagramIllustrationMesh';
 import type {PaperPatterns} from './paperPatterns';
-import type {FlatFoldResult} from '../core/types';
+import type {FlatFoldResult,Point} from '../core/types';
 import {polygonArea} from '../core/geometry';
 import type {DiagramPose} from './diagramProject';
 import {flatPresentation,type FlatSide} from './flatPresentation';
@@ -80,19 +80,21 @@ export function diagramLocalSurfaceIssue(pose:DiagramPose,side:FlatSide=pose.vie
   return entryFor(pose,side)?.error;
 }
 
-export function diagramWithoutFlatJoints(pose:DiagramPose,data:ModelRegionSurfaceData):ModelRegionSurfaceData {
-  const graph=pose.result.geometry.graph;if(!graph||!data.boundaries)return data;
+/** Test the material joint, not just two coincident projected strokes. */
+export function diagramIsFlatJoint(pose:DiagramPose,left:number|undefined,right:number|undefined,a:Point,b:Point):boolean {
+  const graph=pose.result.geometry.graph;if(!graph||left===undefined||right===undefined||left===right)return false;
   const epsilon=Math.max(1e-8,Math.max(pose.sourceDoc.paper.width,pose.sourceDoc.paper.height)*1e-9);
-  const top=(region:number|null)=>{if(region===null)return;const layers=data.regions[region].layers;return layers.status==='ordered'?layers.topToBottom[0]:undefined;};
-  const edges=data.boundaries.edges.filter(edge=>{
-    const left=top(edge.leftRegion),right=top(edge.rightRegion);if(left===undefined||right===undefined)return true;
-    return !graph.edges_vertices.some(([u,v],index)=>{
-      const flat=graph.edges_assignment[index]==='F'||pose.spatial&&typeof pose.spatial.measuredAngles[index]==='number'&&Math.abs(pose.spatial.measuredAngles[index]!)<=1e-5;
-      if(!flat||!graph.edges_faces?.[index]?.includes(left)||!graph.edges_faces[index].includes(right))return false;
-      const a=graph.vertices_coords[u],b=graph.vertices_coords[v],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(length<=epsilon)return false;
-      return [edge.a,edge.b].every(p=>{const x=p[0]-a[0],y=p[1]-a[1],along=(x*dx+y*dy)/length;return Math.abs(x*dy-y*dx)<=epsilon*length&&along>=-epsilon&&along<=length+epsilon;});
-    });
+  return graph.edges_vertices.some(([u,v],index)=>{
+    const flat=graph.edges_assignment[index]==='F'||pose.spatial&&typeof pose.spatial.measuredAngles[index]==='number'&&Math.abs(pose.spatial.measuredAngles[index]!)<=1e-5;
+    if(!flat||!graph.edges_faces?.[index]?.includes(left)||!graph.edges_faces[index].includes(right))return false;
+    const start=graph.vertices_coords[u],end=graph.vertices_coords[v],dx=end[0]-start[0],dy=end[1]-start[1],length=Math.hypot(dx,dy);if(length<=epsilon)return false;
+    return [a,b].every(p=>{const x=p[0]-start[0],y=p[1]-start[1],along=(x*dx+y*dy)/length;return Math.abs(x*dy-y*dx)<=epsilon*length&&along>=-epsilon&&along<=length+epsilon;});
   });
+}
+export function diagramWithoutFlatJoints(pose:DiagramPose,data:ModelRegionSurfaceData):ModelRegionSurfaceData {
+  if(!pose.result.geometry.graph||!data.boundaries)return data;
+  const top=(region:number|null)=>{if(region===null)return;const layers=data.regions[region].layers;return layers.status==='ordered'?layers.topToBottom[0]:undefined;};
+  const edges=data.boundaries.edges.filter(edge=>!diagramIsFlatJoint(pose,top(edge.leftRegion),top(edge.rightRegion),edge.a,edge.b));
   return {...data,boundaries:{...data.boundaries,edges}};
 }
 

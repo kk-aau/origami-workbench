@@ -4,12 +4,16 @@ import {strainInk,type SimulationDisplayOptions,type SimulationDisplayMode,type 
 import {DEFAULT_SIMULATION_SOLVER_SETTINGS,FLEXIBLE_PAPER_SOLVER_SETTINGS,type SimulationSolverSettings} from '../engine/simSettings';
 import {compileSimTargetAnimation,evaluateSimTargetAnimation,validateSimTargetAnimationSteps,type SimTargetAnimationStep,type SimTargetAnimationPath} from '../engine/simTargetAnimation';
 import {defaultSimulationPreferences,readSimulationPreferences,saveSimulationPreferences,type SimulationPreferences} from '../app/simulationPreferences';
+import {useSimulationScene} from './useSimulationScene';
 import type {ModelColors} from '../app/modelColors';
 import type {SimulationMeshQuality} from '../engine/simFlexibleMesh';
 import ColorPicker from '../ui/ColorPicker';
+import {NumberInput, NumberSetting} from './SimulationNumberSetting';
+import SimulationSceneControls from './SimulationSceneControls';
 import './simulation-controls.css';
 
-type SettingsTab='material'|'display'|'animation'|'export';
+const settingsTabs=[['material','材质'],['display','显示'],['scene','场景'],['animation','目标播放'],['export','导出']] as const;
+type SettingsTab=typeof settingsTabs[number][0];
 type SolverNumber='axialStiffness'|'faceStiffness'|'creaseStiffness'|'panelStiffness'|'damping'|'timeStepScale';
 const numericSettings:readonly [SolverNumber,string,number,number,number,string][]=[
   ['axialStiffness','轴向刚度',10,100,1,'约束纸面的拉伸与压缩'],
@@ -22,22 +26,6 @@ const numericSettings:readonly [SolverNumber,string,number,number,number,string]
 const viewModes:readonly [SimulationDisplayMode,string,string][]=[['paper','纸面着色','纸面'],['wireframe','只看折线','折线'],['xray','透视纸面','透视'],['strain','应变热图','应变'],['normals','面法向着色','法向']];
 const viewDirections:readonly [SimulationCameraPreset,string][]=[['front','正面'],['back','背面'],['left','左面'],['right','右面'],['top','顶面'],['bottom','底面'],['isometric','立体']];
 
-function NumberInput({label,value,min,max,step=1,disabled=false,onChange,onInvalid,onEdit}:{label:string;value:number;min:number;max:number;step?:number;disabled?:boolean;onChange:(value:number)=>void;onInvalid?:(value:number)=>void;onEdit?:()=>void}){
-  const [draft,setDraft]=useState(String(value));
-  useEffect(()=>{setDraft(String(value));},[value]);
-  const number=Number(draft),invalid=draft!==''&&(!Number.isFinite(number)||number<min||number>max);
-  return <input aria-label={label} aria-invalid={invalid||undefined} type="number" min={min} max={max} step={step} value={draft} disabled={disabled}
-    onChange={event=>{onEdit?.();const text=event.target.value;setDraft(text);const next=Number(text);if(text!==''&&Number.isFinite(next)){if(next>=min&&next<=max)onChange(next);else onInvalid?.(next);}}}
-    onBlur={()=>setDraft(String(value))} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/>;
-}
-
-function NumberSetting({label,value,min,max,step,help,disabled,onChange}:{label:string;value:number;min:number;max:number;step:number;help:string;disabled:boolean;onChange:(value:number)=>void}){
-  return <div className="sim-number-setting"><span>{label}<small>{help}</small></span>
-    <input type="range" aria-label={label} min={min} max={max} step={step} value={value} disabled={disabled} onChange={e=>onChange(Number(e.target.value))}/>
-    <NumberInput label={`${label}数字`} value={value} min={min} max={max} step={step} disabled={disabled} onChange={onChange}/>
-  </div>;
-}
-
 function StrainLegend({clip,compact=false}:{clip:number;compact?:boolean}){
   const ramp=Array.from({length:8},(_,i)=>`${strainInk(clip/100*i/7,clip)} ${i/7*100}%`).join(',');
   return <div className={`sim-strain-legend${compact?' compact':''}`} aria-label={`轴向应变图例：蓝色 0%，中间 ${clip/2}%，红色 ${clip}%`}>
@@ -47,8 +35,9 @@ function StrainLegend({clip,compact=false}:{clip:number;compact?:boolean}){
 
 export interface SimulationControlsHandle {reset:()=>void;stop:()=>void}
 export default forwardRef<SimulationControlsHandle,{status:SimulatorStatus|null;progress:number;stale:boolean;onProgress:(n:number)=>void;onReset:()=>void;send:(command:SimulatorCommand)=>void;onCaptureImage?:()=>void;capturingImage?:boolean;paperPatterns?:import('../app/paperPatterns').PaperPatterns;diagramAppearance?:ModelColors;allowMeshRefinement?:boolean}>(function SimulationControls({status,progress,stale,onProgress,onReset,send,onCaptureImage,capturingImage=false,paperPatterns,diagramAppearance,allowMeshRefinement=true},ref){
-  const initialPreferences=(value:SimulationPreferences):SimulationPreferences=>diagramAppearance?{...value,mode:'paper',creaseStyle:'diagram',front:diagramAppearance.front,back:diagramAppearance.back,solver:{...value.solver,panelStiffness:FLEXIBLE_PAPER_SOLVER_SETTINGS.panelStiffness},display:{...value.display,background:'#fafbf7'}}:value;
-  const [preferences,setPreferences]=useState(()=>initialPreferences(readSimulationPreferences())),preferencesRef=useRef(preferences);
+  const initialPreferences=(value:SimulationPreferences):SimulationPreferences=>diagramAppearance?{...value,mode:'paper',creaseStyle:'diagram',front:diagramAppearance.front,back:diagramAppearance.back,solver:{...value.solver,panelStiffness:FLEXIBLE_PAPER_SOLVER_SETTINGS.panelStiffness}}:value;
+  const workspace=diagramAppearance?'diagram':'sim';
+  const [preferences,setPreferences]=useState(()=>initialPreferences(readSimulationPreferences(undefined,workspace))),preferencesRef=useRef(preferences);
   // The diagram's palette and display preset belong to this dialog, not to
   // unrelated simulations opened in the standalone workspace.
   const localPreferences=useRef(!!diagramAppearance);
@@ -63,6 +52,11 @@ export default forwardRef<SimulationControlsHandle,{status:SimulatorStatus|null;
   const ready=!!status&&['loaded','running','paused'].includes(status.status)&&!stale&&!capturingImage;
   const paused=ready&&status?.status==='paused',stepAnimation=!!status?.animation;
   const {solver,display,mode,creaseStyle,camera,front,back}=preferences;
+  const sceneAppearance=useSimulationScene(workspace,send,({scene,background})=>{
+    const current=preferencesRef.current;
+    const next={...current,scene,display:{...current.display,background}};
+    preferencesRef.current=next;setPreferences(next);
+  });
   progressRef.current=progress;onProgressRef.current=onProgress;sendRef.current=send;
 
   const stopPlayback=()=>{if(frameRef.current!==null)cancelAnimationFrame(frameRef.current);frameRef.current=null;timelineRef.current=null;setPlaying(false);};
@@ -76,6 +70,7 @@ export default forwardRef<SimulationControlsHandle,{status:SimulatorStatus|null;
     sendRef.current({type:'zhezhi-sim-crease-style',style:value.creaseStyle});
     sendRef.current({type:'zhezhi-sim-solver-settings',settings:value.solver});
     sendRef.current({type:'zhezhi-sim-display-settings',settings:value.display});
+    sendRef.current({type:'zhezhi-sim-scene',settings:value.scene});
     sendRef.current({type:'zhezhi-sim-collision',enabled:value.collision});
     sendRef.current({type:'zhezhi-sim-colors',front:value.front,back:value.back,diagramLine:diagramAppearance?.line});
     if(value.camera!=='free')sendRef.current({type:'zhezhi-sim-camera',preset:value.camera});
@@ -121,6 +116,7 @@ export default forwardRef<SimulationControlsHandle,{status:SimulatorStatus|null;
       // with preferences from another project or start solving on load.
       const saved=preferencesRef.current;
       sendRef.current({type:'zhezhi-sim-view',mode:saved.mode});sendRef.current({type:'zhezhi-sim-crease-style',style:saved.creaseStyle});
+      sendRef.current({type:'zhezhi-sim-scene',settings:saved.scene});
       sendRef.current({type:'zhezhi-sim-display-settings',settings:saved.display});sendRef.current({type:'zhezhi-sim-colors',front:saved.front,back:saved.back,diagramLine:diagramAppearance?.line});
       if(status.collisionEnabled!==undefined)updatePreferences({collision:status.collisionEnabled});
       return;
@@ -186,7 +182,13 @@ export default forwardRef<SimulationControlsHandle,{status:SimulatorStatus|null;
       frameRef.current=requestAnimationFrame(tick);
     }catch(error){setAnimationError(error instanceof Error?error.message:'目标播放设置无效。');}
   };
-  const restoreSettings=()=>{stopPlayback();const defaults=initialPreferences(defaultSimulationPreferences());updatePreferences(defaults);applyPreferences(defaults);setAnimationError('');};
+  const restoreSettings=()=>{
+    stopPlayback();
+    const defaults=initialPreferences(defaultSimulationPreferences());
+    updatePreferences(defaults);applyPreferences(defaults);
+    sceneAppearance.reset({scene:defaults.scene,background:defaults.display.background});
+    setAnimationError('');
+  };
   const animationDuration=preferences.animation.reduce((total,step)=>total+step.duration,0);
 
   return <div className="sim-controls" aria-label="三维模拟控制">
@@ -209,7 +211,7 @@ export default forwardRef<SimulationControlsHandle,{status:SimulatorStatus|null;
       </div>
       <details className="sim-advanced"><summary>模拟设置</summary>
         <div className="sim-advanced-panel">
-          <div className="sim-settings-tabs" role="tablist" aria-label="模拟设置分类">{([['material','材质'],['display','显示'],['animation','目标播放'],['export','导出']] as const).map(([key,label])=><button id={`${tabsId}-${key}-tab`} key={key} type="button" role="tab" aria-selected={tab===key} aria-controls={`${tabsId}-${key}`} tabIndex={tab===key?0:-1} onClick={()=>setTab(key)} onKeyDown={e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();const keys:SettingsTab[]=['material','display','animation','export'],next=keys[(keys.indexOf(tab)+(e.key==='ArrowRight'?1:3))%4];setTab(next);document.getElementById(`${tabsId}-${next}-tab`)?.focus();}}>{label}</button>)}</div>
+          <div className="sim-settings-tabs" role="tablist" aria-label="模拟设置分类">{settingsTabs.map(([key,label])=><button id={`${tabsId}-${key}-tab`} key={key} type="button" role="tab" aria-selected={tab===key} aria-controls={`${tabsId}-${key}`} tabIndex={tab===key?0:-1} onClick={()=>setTab(key)} onKeyDown={e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();const keys=settingsTabs.map(([id])=>id),next=keys[(keys.indexOf(tab)+(e.key==='ArrowRight'?1:-1)+keys.length)%keys.length];setTab(next);document.getElementById(`${tabsId}-${next}-tab`)?.focus();}}>{label}</button>)}</div>
           <div id={`${tabsId}-${tab}`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}-tab`} className="sim-settings-body">
             {tab==='material'&&<>
               <div className="sim-presets" role="group" aria-label="材质预设"><span>纸张手感</span>
@@ -241,9 +243,10 @@ export default forwardRef<SimulationControlsHandle,{status:SimulatorStatus|null;
               <p className="sim-settings-note">主图样式以深色实线显示折边、浅色显示已有折痕，隐藏网格辅助边；红蓝样式可检查山谷方向。</p>
               <NumberSetting label="应变色阶上限" value={display.strainClip} min={.1} max={30} step={.1} help="单位为百分比；只调整热图颜色" disabled={!ready} onChange={strainClip=>changeDisplay({strainClip})}/>
               <StrainLegend clip={display.strainClip}/>
-              <div className="sim-settings-grid sim-color-settings"><label>背景色<ColorPicker aria-label="背景色" value={display.background} disabled={!ready} onChange={color=>changeDisplay({background:color})}/></label><label>正面色<ColorPicker aria-label="正面色" value={paperPatterns?.styles?.front?.color??front} disabled={!ready||!!paperPatterns?.front||!!paperPatterns?.styles?.front} onChange={color=>changeColor('front',color)}/></label><label>背面色<ColorPicker aria-label="背面色" value={paperPatterns?.styles?.back?.color??back} disabled={!ready||!!paperPatterns?.back||!!paperPatterns?.styles?.back} onChange={color=>changeColor('back',color)}/></label>
+              <div className="sim-settings-grid sim-color-settings"><label>正面色<ColorPicker aria-label="正面色" value={paperPatterns?.styles?.front?.color??front} disabled={!ready||!!paperPatterns?.front||!!paperPatterns?.styles?.front} onChange={color=>changeColor('front',color)}/></label><label>背面色<ColorPicker aria-label="背面色" value={paperPatterns?.styles?.back?.color??back} disabled={!ready||!!paperPatterns?.back||!!paperPatterns?.styles?.back} onChange={color=>changeColor('back',color)}/></label>
                 <label>视图方向<select aria-label="视图方向" value={camera} disabled={!ready} onChange={e=>chooseCamera(e.target.value as SimulationCameraPreset)}>{camera==='free'&&<option value="free">自由视角</option>}{viewDirections.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label></div>
             </>}
+            {tab==='scene'&&<SimulationSceneControls {...sceneAppearance.controls} disabled={!ready}/>}
             {tab==='animation'&&<>
               <p className="sim-settings-note">从当前目标比例开始，统一驱动全部折痕。此序列不修改工程，也不替代逐折痕步骤动画。</p>
               {stepAnimation&&<p className="sim-settings-note">当前为逐折痕步骤动画，请使用步骤播放。</p>}
@@ -263,14 +266,14 @@ export default forwardRef<SimulationControlsHandle,{status:SimulatorStatus|null;
               {window.desktop?.sendToBlender&&<button className="outline" disabled={!ready} onClick={()=>send({type:'zhezhi-sim-send-blender'})}>发送到 Blender</button>}
               <div className="sim-export-buttons"><button className="outline" aria-label="导出三维 FOLD" disabled={!ready} onClick={()=>send({type:'zhezhi-sim-export-fold'})}>三维 FOLD</button><button className="outline" aria-label="导出 OBJ 网格" disabled={!ready} onClick={()=>send({type:'zhezhi-sim-export-obj'})}>OBJ 网格</button><button className="outline" aria-label="导出 STL 网格" disabled={!ready} onClick={()=>send({type:'zhezhi-sim-export-stl'})}>STL 网格</button><button className="outline" aria-label="导出当前 SVG" disabled={!ready} onClick={()=>send({type:'zhezhi-sim-export-svg'})}>当前 SVG</button></div>
               <div className="sim-png-export"><label>PNG 倍率<select aria-label="PNG 倍率" value={preferences.pngScale} onChange={e=>updatePreferences({pngScale:Number(e.target.value) as 1|2|4})}>{[1,2,4].map(scale=><option key={scale} value={scale}>{scale}×</option>)}</select></label><button className="outline" aria-label="导出当前 PNG" disabled={!ready} onClick={()=>send({type:'zhezhi-sim-export-png',scale:preferences.pngScale})}>当前 PNG</button></div>
-              <p className="sim-settings-note">图片只输出三维画布，不包含界面和鼠标。OBJ/STL 为零厚度网格。</p>
+              <p className="sim-settings-note">图片仅导出三维画布。PNG 保留当前场景效果，SVG 保留纸面光照、折线和纯色背景。OBJ/STL 为零厚度网格。</p>
             </>}
           </div>
           <div className="sim-settings-footer"><button className="outline" onClick={restoreSettings}>恢复全部模拟设置</button><span>不重置模型姿态</span></div>
         </div>
       </details>
     </div>
-    {(saveError||animationError)&&<div className="sim-settings-feedback" role="alert">{saveError||animationError}</div>}
+    {(saveError||sceneAppearance.saveError||animationError)&&<div className="sim-settings-feedback" role="alert">{saveError||sceneAppearance.saveError||animationError}</div>}
   </div>;
 });
 

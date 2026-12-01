@@ -1,6 +1,6 @@
 import {fitDiagramArtwork,prepareDiagramFigureFrame} from './diagramProcessFigureFrame';
 import {decodePaperTextures} from '../engine/simPaperTexture';
-import type {DiagramCPState,DiagramStep} from './diagramProject';
+import type {DiagramCPState,DiagramStep,DiagramProject} from './diagramProject';
 import type {DiagramLineDefaults} from './diagramLineStyles';
 import type {DiagramZoomRegion} from './diagramZoomGeometry';
 import type {DiagramPDFRect} from './diagramPDFLayout';
@@ -25,7 +25,7 @@ export interface DiagramThumbnailSnapshot {
   status:'idle'|'loading'|'ready'|'preparation'|'error';
   message?:string;
 }
-interface CachedImage {src:string;bytes:number}
+interface CachedImage {src:string;bytes:number;dataURL?:string}
 interface Entry {
   key?:string;session?:object;version:number;image?:CachedImage;
   snapshot:DiagramThumbnailSnapshot;listeners:Set<()=>void>;touched:number;
@@ -39,14 +39,51 @@ async function renderImage(source:DiagramThumbnailSource):Promise<CachedImage> {
   const blob=await rasterizeDiagramThumbnail(normalizeDiagramPDFStrokes(svg)),src=URL.createObjectURL(blob);
   // Commit only after the replacement itself can be decoded. A failed refresh
   // must not discard the last good image or flash an empty card.
-  try{const image=new Image();image.src=src;await image.decode();return {src,bytes:blob.size};}
+  try{const image=new Image();image.src=src;await image.decode();const dataURL=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});return {src,bytes:blob.size,dataURL};}
   catch(error){URL.revokeObjectURL(src);throw error;}
 }
 
-/** Session-only PNGs. Saved projects and full-resolution exports never depend
- * on these disposable previews. Object identity keys do not retain old geometry. */
+/** Small PNG previews are portable; full-resolution exports never use them. */
+export function diagramThumbnailStepIds(project:Pick<DiagramProject,'steps'|'branchSteps'>){
+  return new Set([...project.steps.map(s=>s.id),...(project.branchSteps??[]).map(e=>e.step.id)]);
+}
+// Memoized content digests do not retain the geometry. No large JSON copy is made.
+const digests=new WeakMap<object,string>();
+function digest(value:unknown):string {
+  if(value===null||typeof value!=='object')return JSON.stringify(value)??'undefined';
+  const cached=digests.get(value);if(cached)return cached;
+  let a=2166136261,b=5381;
+  const feed=(text:string)=>{for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}};
+  if(Array.isArray(value)){feed('[');for(const item of value){feed(digest(item??null));feed(',');}}
+  else for(const key of Object.keys(value).sort()){const item=(value as Record<string,unknown>)[key];if(item!==undefined){feed(JSON.stringify(key));feed(':');feed(digest(item));feed(';');}}
+  const result=(a>>>0).toString(16)+':'+(b>>>0).toString(16);digests.set(value,result);return result;
+}
+function portableKey(source:DiagramThumbnailSource){
+  const {step,states}=source,pose=step.pose,view=pose?.view??defaultModelView(),{cameras:_,...appearance}=view;
+  const ids=new Set([step.beforeId,step.afterId]);for(const c of step.callouts??[]){if(c.source.kind==='cp')ids.add(c.source.stateId);if(c.comparison)ids.add(c.comparison.stateId);}
+  return 'thumbnail-v1:'+digest([pose?{vertices:pose.result.geometry.vertices,faces:pose.result.geometry.faces,order:pose.displayOrder??pose.result.layers.faceOrder,spatial:pose.spatial,displayOrder:pose.displayOrder,hiddenFaces:pose.hiddenFaces,paperDeformation:pose.paperDeformation,view:appearance}:null,
+    step.simulationSurface,step.annotations,step.images,step.callouts,step.paperVisible!==false,step.foldLink?.enabled,step.foldLink?.precreases,step.canvas?.drawingRotation??0,
+    [...ids].map(id=>{const state=states.find(s=>s.id===id);return [id,state?.revision,state?.doc];}),source.lineDefaults,source.paperPatterns,source.symbolStyles,source.adaptiveLines,source.zoom??null,source.size]);
+}
 export class DiagramThumbnailCache {
   private entries=new Map<string,Entry>();
+  private saved:NonNullable<DiagramProject['thumbnails']>=Object.create(null);
+  private remember(id:string,record:{key:string;src:string}){
+    delete this.saved[id];this.saved[id]=record;
+    let bytes=Object.values(this.saved).reduce((sum,r)=>sum+r.src.length*2,0);
+    for(const key of Object.keys(this.saved)){if(bytes<=32*1024*1024)break;bytes-=this.saved[key].src.length*2;delete this.saved[key];}
+  }
+  hydrate(records:DiagramProject['thumbnails']){
+    if(!records||typeof records!=='object'||Array.isArray(records))return;
+    for(const [id,r] of Object.entries(records))if(r&&typeof r.key==='string'&&typeof r.src==='string'&&/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(r.src))this.remember(id,{key:r.key,src:r.src});
+  }
+  canRestore(source:DiagramThumbnailSource):boolean {return this.saved[source.step.id]?.key===portableKey(source);}
+  withThumbnails(project:DiagramProject):DiagramProject {
+    const ids=diagramThumbnailStepIds(project),thumbnails=Object.fromEntries(Object.entries(this.saved).filter(([id])=>ids.has(id)));
+    if(!Object.keys(thumbnails).length)return project.thumbnails?{...project,thumbnails:undefined}:project;
+    if(JSON.stringify(project.thumbnails)===JSON.stringify(thumbnails))return project;
+    return {...project,thumbnails};
+  }
   private identities=new WeakMap<object,number>();
   private serial=0;
   private clock=0;
@@ -97,6 +134,11 @@ export class DiagramThumbnailCache {
     if(session&&entry.session===session&&(entry.image||entry.snapshot.status==='loading'))return;
     entry.session=session;
     const key=this.key(source);if(entry.key===key)return;
+    const saved=this.saved[id];
+    if(!entry.image&&saved&&saved.key===portableKey(source)){
+      entry.image={src:saved.src,bytes:saved.src.length};this.bytes+=saved.src.length;entry.key=key;
+      this.publish(entry,{src:saved.src,status:'ready'});this.trim();return;
+    }
     entry.key=key;const version=++entry.version,generation=this.generation;
     this.queued.delete(id);
     if(source.preparation){
@@ -109,6 +151,7 @@ export class DiagramThumbnailCache {
       try{
         const image=await this.render(source);
         if(!current()){this.release(image.src);return;}
+        if(image.dataURL)this.remember(id,{key:portableKey(source),src:image.dataURL});
         const previous=entry.image;entry.image=image;this.bytes+=image.bytes-(previous?.bytes??0);
         this.publish(entry,{src:image.src,status:'ready'});
         if(previous)this.release(previous.src);
@@ -141,6 +184,7 @@ export class DiagramThumbnailCache {
     }
   }
   prune(ids:ReadonlySet<string>):void {
+    for(const id of Object.keys(this.saved))if(!ids.has(id))delete this.saved[id];
     for(const [id,entry] of this.entries){if(ids.has(id))continue;
       this.queued.delete(id);entry.version++;if(entry.image){this.bytes-=entry.image.bytes;this.release(entry.image.src);}
       this.entries.delete(id);

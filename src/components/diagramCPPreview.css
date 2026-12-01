@@ -25,7 +25,15 @@
 .diagram-cp-detached .diagram-cp-zoom button{padding:3px 8px}
 
 .diagram-cp-detached>.cp-window-titlebar{display:flex;align-items:stretch;flex:none;height:32px;margin:-8px -8px 6px;padding:0;border-bottom:1px solid #dbe0d8;user-select:none}
-.cp-window-titlebar>span{display:flex;align-items:center;flex:1;padding-left:12px}
+.cp-window-titlebar>span{display:flex;align-items:center;padding:0 12px;white-space:nowrap}
+.cp-title-spacer{flex:1}
+.cp-browser-titlebar{display:flex;align-items:center;gap:12px}
+.cp-check-button{font:inherit;padding:3px 10px}
+.cp-check-results{flex:none;max-height:150px;overflow:auto;border-top:1px solid #ccd6cc;font-size:12px}
+.cp-check-results>div{display:flex;align-items:center;gap:8px;padding:5px}
+.cp-check-results>.issue{display:block;text-align:left;width:100%;border:0;background:transparent;padding:5px 8px;font:inherit;color:inherit}
+.cp-check-results>.issue[aria-pressed=true]{background:#fce5dc}
+.cp-check-results>.issue.error{color:#ad3927}
 .cp-window-titlebar>button{min-width:40px;border:0;background:transparent;color:inherit;cursor:pointer}
 .cp-window-titlebar>button:hover{background:#e6ebe4}
 .cp-window-titlebar>button[aria-pressed]{min-width:32px;display:grid;place-items:center}
@@ -49,3 +57,6 @@
 .cp-layer-slot .canvas-layer-options small{font-size:10px;color:#526653}
 .diagram-cp-detached .diagram-cp-edit-canvas{position:relative;display:flex}
 .diagram-cp-detached .diagram-cp-edit-canvas>.canvas-pane{flex:1;min-width:0;min-height:0}
+
+.cp-change-button{font:inherit;padding:3px 10px;white-space:nowrap}
+.cp-browser-titlebar .cp-change-button[aria-pressed=true]{background:#e3eee6;color:#23624d}

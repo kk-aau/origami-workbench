@@ -24,6 +24,33 @@ test('folded-back tips sharing a node leave their own seed invariant while indep
   assert.deepEqual(perturbed.slice(6,9),perturbed.slice(9,12));
 });
 
+test('two folded sheets sharing a rounded contact tip preserve their seed and common rotation',()=>{
+  const rest=[3,4,2, 4,4,2, 3,5,2, 3.2,4.7,2, 3.2,4.7+1e-8,2+2e-8];
+  const folded={vertexCount:5,edgesVertices:[[0,1]] as [number,number][],creaseParams:[
+    {edge:0,face1:0,face2:1,vertex1:2,vertex2:3},
+    {edge:0,face1:0,face2:2,vertex1:2,vertex2:4},
+  ]};
+  const project=createClosedHingeTracker(folded,new Set([0,1]),true,[[3,4]])(new Set([0,1]),rest)!;
+  const initial=[...rest];project(initial);
+  assert.deepEqual(initial.slice(0,12),rest.slice(0,12));
+  assert.deepEqual(initial.slice(12),rest.slice(9,12));
+  // A quarter turn around the pinned edge satisfies both copies of the hinge.
+  const rotated=[3,4,2, 4,4,2, 3,4,3, 3.2,4,2.7, 3.2,4,2.7],shown=[...rotated];
+  project(shown);shown.forEach((n,i)=>near(n,rotated[i]));
+  shown[11]+=.1;project(shown);
+  near(shown[11]-2,.7*(shown[8]-2));near(shown[14],shown[11]);
+});
+
+test('nearly dependent contact rows do not displace the measured pose they were captured from',()=>{
+  const rest=[0,0,.8, 1,0,.8, 0,1,.8, .1,.99,.8+3e-8];
+  const banks=[[0,1,2,3],[0,2,1,3],[1,3,0,2],[2,3,0,1]];
+  const m={vertexCount:4,edgesVertices:banks.map(([a,b]):[number,number]=>[a,b]),
+    creaseParams:banks.map(([,,vertex1,vertex2],edge)=>({edge,vertex1,vertex2,face1:2*edge,face2:2*edge+1}))};
+  const project=createClosedHingeTracker(m,new Set(),false)(new Set([0,1,2,3]),rest)!;
+  const copy=[...rest];project(copy);
+  assert.deepEqual(copy,rest);
+});
+
 test('connected closed hinges move together, hold the actual pins and release an opening flap',()=>{
   const stack=createClosedHingeTracker(mesh,new Set([0,1]),true),pose=[...seed];
   pose[8]=1;pose[11]=-.3;pose[14]=.7;

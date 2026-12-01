@@ -51,6 +51,8 @@ export interface RenderMeshToSvgOptions {
   /** Optional verified material contact, shared with the playback depth buffer.
    * Receives original triangle indices, positive = first nearer. */
   compareContact?:(a:number,b:number,equalDepth?:boolean)=>number;
+  /** Original triangle IDs mapped to certified common-motion planes. */
+  contactPlaneGroups?:readonly number[];
   /**
    * Apply the perspective divide. True (the default) matches the WebGL
    * renderer; false matches the orthographic canvas-2D fallback.
@@ -189,7 +191,7 @@ export function renderMeshToSvg(
   // to retain the visible sheet's own strokes; ordinary SVG callers keep the
   // existing ink allowance for genuinely crossing/bent surfaces.
   const planeNormal=settings.creasePlaneNormal;
-  const planarCreases=!!planeNormal&&planeNormal.every(Number.isFinite)&&Math.hypot(...planeNormal)>0;
+  const planarCreases=settings.materialCreasePlanes||!!planeNormal&&planeNormal.every(Number.isFinite)&&Math.hypot(...planeNormal)>0;
   const edgeFaces=new Map<string,number[]>();
   if(options.compareContact)for(let source=0;source<topology.faceIndices.length/3;source++){
     const [a,b,c]=Array.from(topology.faceIndices.slice(source*3,source*3+3));
@@ -214,7 +216,7 @@ export function renderMeshToSvg(
     return values[0];
   }:undefined;
   const contactVisibility=compareItems&&(settings.faceAlpha??1)>=1;
-  const ordered = contactVisibility?visibleContactPieces(items,{compare:compareItems,owners}):traverseBsp(buildBsp(items, { edgeInk: planarCreases?0:settings.creaseWidthPx / 2, eye }), eye);
+  const ordered = contactVisibility?visibleContactPieces(items,{compare:compareItems,owners,planeGroup:item=>options.contactPlaneGroups?.[faces.triangles[item.ref]!.source]??-1}):traverseBsp(buildBsp(items, { edgeInk: planarCreases?0:settings.creaseWidthPx / 2, eye }), eye);
 
   // The pieces already carry screen coordinates; nothing needs re-projecting.
   const drawnPieces = ordered.map((item) => ({
@@ -557,7 +559,7 @@ function faceColor(
     return strainColor(mean, settings.strainClip ?? 5);
   }
   const base = triangle.winding >= 0 ? settings.frontColor : settings.backColor;
-  if(settings.diagramStyle&&settings.lighting){
+  if(settings.diagramStyle&&settings.lighting&&settings.studioLightIntensity===undefined){
     const {a,b,c}=triangle;
     const u=[0,1,2].map(axis=>projected.view[b*3+axis]!-projected.view[a*3+axis]!);
     const v=[0,1,2].map(axis=>projected.view[c*3+axis]!-projected.view[a*3+axis]!);
@@ -619,6 +621,7 @@ function lightIntensity(
   const [lx, ly, lz] = settings.lightDir;
   const lightLength = Math.hypot(lx, ly, lz) || 1;
   const diffuse = Math.max(0, (nx * lx + ny * ly + nz * lz) / lightLength);
+  if(settings.studioLightIntensity!==undefined)return .59+settings.studioLightIntensity*(.10+.40*diffuse);
   return Math.min(1.08, Math.max(0.68, 0.74 + diffuse * 0.3 + nz * 0.04));
 }
 

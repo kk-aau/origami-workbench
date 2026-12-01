@@ -103,3 +103,22 @@ export function createDiagramCPPresentation(doc:Doc,context?:DiagramCPPresentati
   };
   return {describe,segments:new Map(doc.segments.map(s=>[s.id,describe(s)]))};
 }
+
+export type DiagramCPChange={segment:Segment;kind:'changed'|'removed'};
+/** Compare material intervals rather than IDs or topological subdivisions. */
+export function diagramCPChanges(before:Doc,after:Doc):DiagramCPChange[]{
+  const eps=Math.max(epsilonFor(before),epsilonFor(after));
+  function difference(doc:Doc,other:Doc,removed:boolean):DiagramCPChange[]{
+    const source=indexed(other.segments);
+    return doc.segments.flatMap(s=>{
+      const length=distance(s.a,s.b);if(length<=eps)return [];
+      const matching=pieces(s,source,eps).filter(p=>removed||p.segment.assignment===s.assignment&&p.segment.angle===s.angle);
+      const ranges=matching.sort((a,b)=>a.lo-b.lo),gaps:[number,number][]=[];let end=0;
+      for(const r of ranges){if(r.lo>end)gaps.push([end,r.lo]);end=Math.max(end,r.hi);}
+      if(end<1)gaps.push([end,1]);
+      const at=(t:number):[number,number]=>[s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t];
+      return gaps.filter(([a,b])=>(b-a)*length>eps*2).map(([a,b])=>({segment:{...s,a:at(a),b:at(b)},kind:removed?'removed' as const:'changed' as const}));
+    });
+  }
+  return [...difference(after,before,false),...difference(before,after,true)];
+}

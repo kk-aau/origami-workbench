@@ -1,4 +1,5 @@
-import {useEffect,useRef,useState} from 'react';
+import {modelSourcePresentation} from '../app/modelPaperPrint';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import type {FoldedModelCollection,FoldedModelEntry} from '../app/foldedModelCollection';
 import {copyModelView,type ModelBoardPlacement,type ModelViewState} from '../app/modelViewState';
 import {defaultBoardPlacement,transformBoardPlacement} from '../app/modelBoard';
@@ -24,6 +25,7 @@ export default function ModelBoard({models,onSelect,onDetail,onPlace,onView}:Pro
  </section>;
 }
 function ModelCard({entry,placement,active,onSelect,onDetail,onPlace,onView}:{entry:FoldedModelEntry;placement:ModelBoardPlacement;active:boolean;onSelect:()=>void;onDetail:()=>void;onPlace:(p:ModelBoardPlacement)=>void;onView:(v:ModelViewState)=>void}){
+ const paper=useMemo(()=>modelSourcePresentation(entry.source).paper,[entry.source]);
  const [draft,setDraft]=useState<ModelBoardPlacement|null>(null),gesture=useRef<{id:number;x:number;y:number;start:ModelBoardPlacement;resize:boolean}|null>(null);
  const cancel=()=>{gesture.current=null;setDraft(null);};
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&gesture.current){e.preventDefault();cancel();}};window.addEventListener('keydown',key);window.addEventListener('blur',cancel);return()=>{window.removeEventListener('keydown',key);window.removeEventListener('blur',cancel);};},[]);
@@ -50,7 +52,7 @@ function ModelCard({entry,placement,active,onSelect,onDetail,onPlace,onView}:{en
    <ModelRotationControl rotation={view.rotation} onChange={angle=>{cancel();onView({...currentView.current,rotation:angle});}}/>
   </div>
   <div className="model-board-panes" style={{gridTemplateColumns:panes.length===1?'minmax(0,1fr)':'repeat(2,minmax(0,1fr))',gridTemplateRows:panes.length===4?'repeat(2,minmax(0,1fr))':'minmax(0,1fr)'}}>
-   {panes.map(pane=><ModelComparisonPane key={`${pane.key}:${view.rotation}:${view.displayStyle}:${view.layout}`} result={entry.history.present!} pane={pane} rotation={view.rotation} colors={view.colors??defaultModelColors()} shadows={view.shadows??false} antiAlias={view.antiAlias??true} displayNumbers={view.displayNumbers??false} stale={false} wireMode={wire} camera={view.cameras[pane.key]} onCamera={camera=>onView({...currentView.current,cameras:{...currentView.current.cameras,[pane.key]:camera}})} face={null} setFace={()=>onSelect()} moving={false} editing={false} vertexControls={{selection:{group:[],selected:[]},onSelect:()=>{},onMove:()=>{},disabled:true}} onHint={()=>{}}/>)}
+   {panes.map(pane=><ModelComparisonPane paper={paper} key={`${pane.key}:${view.rotation}:${view.displayStyle}:${view.layout}`} result={entry.history.present!} pane={pane} rotation={view.rotation} colors={view.colors??defaultModelColors()} shadows={view.shadows??false} antiAlias={view.antiAlias??true} displayNumbers={view.displayNumbers??false} stale={false} wireMode={wire} camera={view.cameras[pane.key]} onCamera={camera=>onView({...currentView.current,cameras:{...currentView.current.cameras,[pane.key]:camera}})} face={null} setFace={()=>onSelect()} moving={false} editing={false} vertexControls={{selection:{group:[],selected:[]},onSelect:()=>{},onMove:()=>{},disabled:true}} onHint={()=>{}}/>)}
   </div>
   <footer><span>{wire?'线框不表达纸层遮挡':entry.history.present!.layers.status==='solved'?'已求得层序':'层序未确认 · 半透明显示'}</span><button aria-label={`调整模型尺寸 ${entry.name}`} title="拖动或方向键调整尺寸" {...dragProps(true)}>↘</button></footer>
  </article>;

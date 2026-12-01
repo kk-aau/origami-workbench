@@ -1,7 +1,7 @@
 import {before,after,test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdir,mkdtemp,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,readFile,rm} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -41,6 +41,33 @@ test('a private-only HTTP draft opens and renames without pretending it has a sh
   const renamed=await request('projects/'+id+'/rename',{owner:A,body:{name:'甲私有新名称',baseRevision:null}});assert.equal(renamed.status,200);assert.equal(renamed.body.revision,null);
   const opened=await request('projects/'+id+'?draft=1',{owner:A});assert.equal(opened.body.workspaceDraft,true);assert.equal(opened.body.revision,null);assert.equal(opened.body.doc.name,'甲私有新名称');
 });
+test('library create, save and delete operate on the same configured file and its owned drafts',async()=>{
+  const {paths}= (await request('storage')).body;
+  const create=async name=>{
+    const result=await request('projects',{owner:A,body:{doc:source(name)}});
+    assert.equal(result.status,200);
+    return {...result.body,file:path.join(paths.projectsDir,result.body.id+'.json')};
+  };
+  const first=await create('新建工程'),other=await create('其他工程');
+  const original=await readFile(first.file),otherBytes=await readFile(other.file);
+  assert.deepEqual(JSON.parse(original).doc,source('新建工程'));
+  const write=await request('projects',{owner:A,body:{id:first.id,baseRevision:first.revision,doc:source('更新工程')}});
+  assert.equal(write.status,200);assert.equal(write.body.id,first.id);
+  assert.deepEqual(JSON.parse(await readFile(first.file)).doc,source('更新工程'));
+  assert.deepEqual(await readFile(first.file+'.bak'),original);
+  const draft=async(owner,name)=>assert.equal((await request('projects/draft',{owner,body:{id:first.id,baseRevision:write.body.revision,doc:source(name)}})).status,200);
+  await draft(A,'当前窗口编辑一');await draft(A,'当前窗口编辑二');await draft(B,'另一窗口尚未提交');
+  const ownedFile=owner=>path.join(paths.projectsDir,first.id+'.workspace-'+owner+'.draft.json');
+  const peerBytes=await readFile(ownedFile(B));assert.ok((await readFile(ownedFile(A)+'.bak')).length>0);
+  const deleted=await request('projects/'+first.id,{owner:A,method:'DELETE'});
+  assert.equal(deleted.status,200);assert.equal(deleted.body.deleted,true);
+  for(const file of [first.file,first.file+'.bak',ownedFile(A),ownedFile(A)+'.bak'])await assert.rejects(readFile(file),{code:'ENOENT'});
+  assert.deepEqual(await readFile(other.file),otherBytes);assert.deepEqual(await readFile(ownedFile(B)),peerBytes);
+  assert.equal((await request('projects/'+first.id+'?draft=1',{owner:B})).status,404);
+  const stale=await request('projects',{owner:B,body:{id:first.id,baseRevision:write.body.revision,doc:source('过期写入')}});
+  assert.equal(stale.status,409);await assert.rejects(readFile(first.file),{code:'ENOENT'});
+});
+
 test('two document scopes can run full real tessellation independently',async()=>{
   const results=await Promise.all([request('tessellate',{owner:A,body:{family:'twist',sides:4,angle:36,scale:.5}}),request('tessellate',{owner:B,body:{family:'twist',sides:4,angle:27,scale:.5}})]);
   for(const result of results){assert.equal(result.status,200,JSON.stringify(result.body));assert.equal(result.body.stats.checks.geometry.status,'passed');}

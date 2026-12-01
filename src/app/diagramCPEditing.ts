@@ -2,6 +2,7 @@ import type {Doc} from '../core/types';
 import {isDiagramPaperPulled} from './diagramPaperState';
 import {updateDiagramCP,updateDiagramFoldLink,type DiagramProject} from './diagramProject';
 import {adoptDiagramFoldCP} from './diagramFoldTransactions';
+import {diagramCPForTransfer} from './diagramEditorCP';
 
 export interface DiagramCPEditAccess {
   editable:boolean;
@@ -19,6 +20,7 @@ export function getDiagramCPEditAccess(project:DiagramProject,stepId:string,stat
   if(!step)return {editable:false,reason:'找不到当前折序步骤。'};
   const state=project.states.find(item=>item.id===stateId);
   if(!state||stateId!==step.beforeId&&stateId!==step.afterId)return {editable:false,reason:'此 CP 不属于当前步骤，不能在此处修改。'};
+  if(project.insertion&&index===0&&stateId===step.beforeId)return {editable:false,reason:'这是从原折序继承的插入起点。请在本步的操作后 CP 中编辑折痕。'};
   if(stateId===step.beforeId&&index>0)return {editable:false,reason:'操作前 CP 与上一步的操作后 CP 共享；请到上一步修改操作后 CP。',ownerStepId:project.steps[index-1].id};
   if(step.paperStates?.active==='pulled')return {editable:false,reason:'请切回平整状态或立体状态后再编辑 CP 折痕。'};
   if(stateId===step.beforeId&&step.foldLink?.enabled)return {editable:false,reason:'初始 CP 是本步折线联动的映射来源；请先停用联动再修改初始 CP，并重新计算操作前 CP。'};
@@ -39,6 +41,7 @@ export function applyDiagramCPEdit(project:DiagramProject,stepId:string,stateId:
   const access=getDiagramCPEditAccess(project,stepId,stateId);
   if(!access.editable)throw Error(access.reason);
   const step=project.steps.find(item=>item.id===stepId)!,state=project.states.find(item=>item.id===stateId)!;
+  doc=diagramCPForTransfer(doc,state.doc);
   if(same(state.doc,doc))return project;
   if(stateId===step.afterId&&step.foldLink?.enabled)return adoptDiagramFoldCP(project,stepId,doc);
   let next=updateDiagramCP(project,stateId,doc);
@@ -54,6 +57,7 @@ export function applyReturnedDiagramCP(project:DiagramProject,stepId:string,stat
   const step=project.steps.find(item=>item.id===stepId),state=project.states.find(item=>item.id===stateId);
   if(!step||!state||stateId!==step.beforeId&&stateId!==step.afterId)throw Error('来源步骤或 CP 已被移除。');
   if(state.revision!==revision)throw Error('来源 CP 已修改，请从折序重新打开 CP，以免覆盖新修改。');
+  doc=diagramCPForTransfer(doc,state.doc);
   if(same(state.doc,doc))return project;
   const access=getDiagramCPEditAccess(project,stepId,stateId);
   if(access.ownerStepId)return applyDiagramCPEdit(project,access.ownerStepId,stateId,doc);

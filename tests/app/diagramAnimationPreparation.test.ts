@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildDiagramStepAnimation} from '../../src/app/diagramStepAnimation';
-import {createDiagramProject,appendDiagramStep,updateDiagramCP} from '../../src/app/diagramProject';
-import {blankDoc} from '../../src/app/state';
+import {createDiagramProject,appendDiagramStep,duplicateDiagramStep,updateDiagramCP,updateDiagramStep,exportDiagramProject,importDiagramProject} from '../../src/app/diagramProject';
+import {blankDoc,line} from '../../src/app/state';
 import {diagramAnimationPreparation} from '../../src/app/diagramAnimationPreparation';
 
 test('repeat preview shares preparation, editing its target CP or drawing invalidates it',()=>{
@@ -39,4 +39,22 @@ test('a flat step sends its CP pair only, preserving the original label index in
   assert.equal(input.index,1);
   assert.equal(input.workerProject().steps.length,1);
   assert.deepEqual(input.workerProject().states,project.states.slice(1,3));
+});
+
+test('a saved closed spine cannot silently take an opening path after its CP changes',()=>{
+  const doc=blankDoc('折法设置',100,100),base=createDiagramProject(doc),step=base.steps[0];
+  const locked=updateDiagramStep(base,step.id,{insideReverseSpine:'closed'});
+  const edited=updateDiagramCP(locked,step.afterId,{...doc,segments:[...doc.segments,line([50,0],[50,100],'V')]});
+  const saved=importDiagramProject(exportDiagramProject(edited));
+  const input=diagramAnimationPreparation(saved,step.id);
+  assert.equal(input.workerProject().steps[0].insideReverseSpine,'closed');
+  assert.throws(()=>buildDiagramStepAnimation(input.workerProject(),step.id),/中间折痕保持闭合/);
+  const unlocked=updateDiagramStep(saved,step.id,{insideReverseSpine:'open'});
+  const fresh=diagramAnimationPreparation(unlocked,step.id);
+  assert.notEqual(fresh.preparation,input.preparation);
+  assert.equal(Object.hasOwn(unlocked.steps[0],'insideReverseSpine'),false);
+  assert.ok(buildDiagramStepAnimation(fresh.workerProject(),step.id).animation.ranges.some(r=>r.toAngle===180));
+  assert.equal(saved.steps[0].insideReverseSpine,'closed');
+  const copied=duplicateDiagramStep(saved,step.id);
+  assert.equal(copied.steps[1].insideReverseSpine,undefined);
 });

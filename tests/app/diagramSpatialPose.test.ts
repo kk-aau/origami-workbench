@@ -8,7 +8,7 @@ import {applyRigidFoldTransform} from '../../src/core/rigidFoldGeometry';
 import {createDiagramProject,adoptDiagramPose,exportDiagramProject,importDiagramProject,prepareParsedDiagramProject,type DiagramPose} from '../../src/app/diagramProject';
 import {artworkCRC32} from '../../src/app/artworkZipIntegrity';
 import {blankDoc} from '../../src/app/state';
-import {modelOverlapRegions} from '../../src/app/modelOverlapRegions';
+import {modelOverlapRegions,spatialOverlapRegions} from '../../src/app/modelOverlapRegions';
 import {modelRegionLayers} from '../../src/app/modelRegionLayers';
 import type {Doc,Point,Segment,FoldGraph} from '../../src/core/types';
 
@@ -213,6 +213,30 @@ test('top-down edge-on faces retain material identity without zero-sign layer ce
   const pose=spatialPose(document(90,0),undefined,{yaw:0,elevation:0});
   validateDiagramSpatialPose(pose,true);assert.equal(pose.result.geometry.faces.length,3);assert.equal(pose.result.layers.status,'solved');
   assert((pose.result.geometry.graph!.zhezhi_spatialEdgeOnFaces as number[]).length>0);assert(pose.result.layers.faceOrders!.every(row=>row[2]!==0));
+});
+
+test('a long panel exactly side-on stays indexed while a resolvable narrow projection covers its material',()=>{
+  const panel=(width:number,hinge:number,angle:number)=>{
+    const doc=blankDoc('窄长纸面',width,5);
+    doc.segments.push({id:'hinge',a:[hinge,0],b:[hinge,5],assignment:'V',angle});
+    return spatialPose(doc);
+  };
+  const exact=panel(10000,2,90);
+  assert.deepEqual(exact.result.geometry.graph!.zhezhi_spatialEdgeOnFaces,[1]);
+  assert.deepEqual(spatialOverlapRegions(exact.result).cells.map(c=>c.faces),[[0]]);
+  for(const yaw of [0,30,90,179,-90]){
+    const next=reprojectDiagramSpatialPose(exact,{yaw,elevation:0});
+    assert.deepEqual(next.result.geometry.graph!.zhezhi_spatialEdgeOnFaces,[1]);
+    assert.equal(next.result.layers.status,'solved');
+  }
+  const thin=panel(200,10,90-5e-13);
+  assert.deepEqual(thin.result.geometry.graph!.zhezhi_spatialEdgeOnFaces,[]);
+  const cells=spatialOverlapRegions(thin.result);
+  assert.equal(cells.omittedThinRegions,0);
+  assert.ok(cells.cells.some(c=>c.area>0&&c.faces.includes(1)));
+  const forged=structuredClone(thin.result);
+  forged.geometry.graph!.zhezhi_spatialEdgeOnFaces=[1];
+  for(const inspect of [modelOverlapRegions,spatialOverlapRegions])assert.throws(()=>inspect(forged),/侧立标记包含实际纸面面积/);
 });
 
 test('camera reprojection reveals an edge-on 180-degree hinge from physical mountain/valley contact',()=>{

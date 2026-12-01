@@ -1,13 +1,14 @@
 import {useEffect,useRef,useState} from 'react';
 import {confirmAction} from '../app/confirmAction';
 import type {FlatFoldResult} from '../core/types';
+import type {ModelPaperPrint} from '../app/modelPaperPrint';
 import {startLayerBatch,type LayerBatchResult} from '../app/layerBatch';
 import {layerBatchDocument} from '../app/layerBatchDocument';
 import {download,safeName} from '../app/api';
 import type {ModelViewState} from '../app/modelViewState';
 
 /** Always mounted: navigating away cancels work but keeps completed results available. */
-export default function LayerBatchPanel({result,name,disabled,visible,timeoutMs,xray,view}:{result:FlatFoldResult|null;name:string;disabled:boolean;visible:boolean;timeoutMs:number;xray:boolean;view?:ModelViewState}){
+export default function LayerBatchPanel({result,name,disabled,visible,timeoutMs,xray,view,paper}:{paper?:ModelPaperPrint;result:FlatFoldResult|null;name:string;disabled:boolean;visible:boolean;timeoutMs:number;xray:boolean;view?:ModelViewState}){
   const [count,setCount]=useState('100'),[side,setSide]=useState<'front'|'back'>('front');
   const [running,setRunning]=useState(false),[completed,setCompleted]=useState(0),[error,setError]=useState('');
   const [saved,setSaved]=useState<{name:string;result:LayerBatchResult}|null>(null);
@@ -21,7 +22,7 @@ export default function LayerBatchPanel({result,name,disabled,visible,timeoutMs,
     if(saved?.result.items.length&&!confirmAction('新批次会替换此前保留的结果图。请先下载并确认保存成功，是否继续？'))return;
     setError('');
     try{
-      const task=startLayerBatch(result,{name,side,xray,rotation:view?.rotation,colors:view?.colors,shadows:view?.shadows,antiAlias:view?.antiAlias,displayNumbers:view?.displayNumbers,displayStyle:view?.displayStyle,count:amount,timeoutMs,onProgress:p=>{if(mounted.current)setCompleted(p.completed);}});
+      const task=startLayerBatch(result,{name,side,xray,paper,rotation:view?.rotation,colors:view?.colors,shadows:view?.shadows,antiAlias:view?.antiAlias,displayNumbers:view?.displayNumbers,displayStyle:view?.displayStyle,count:amount,timeoutMs,onProgress:p=>{if(mounted.current)setCompleted(p.completed);}});
       job.current=task;setSaved(null);setCompleted(0);setRunning(true);
       const output=await task.promise;
       if(mounted.current)setSaved({name,result:output});

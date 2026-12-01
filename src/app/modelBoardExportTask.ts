@@ -1,4 +1,5 @@
 import type {FoldedModelCollection} from './foldedModelCollection';
+import {modelSourcePresentation} from './modelPaperPrint';
 import {copyModelView,validateModelBoardPlacement} from './modelViewState';
 import {defaultBoardPlacement} from './modelBoard';
 import type {ModelExportFraming} from './foldedModelComparisonSVG';
@@ -12,7 +13,8 @@ export function startModelBoardExport(collection:FoldedModelCollection,render:ty
  const entries=collection.entries.map((entry,index)=>({entry,placement:entry.view?.board??defaultBoardPlacement(index)})).filter(({placement})=>placement.visible).map(({entry,placement})=>{
   validateModelBoardPlacement(placement);
   if(!entry.history.present)throw new Error('模型缺少可导出的结果。');
-  return {id:entry.id,name:entry.name,result:structuredClone(entry.history.present),view:copyModelView(entry.view),placement:{...placement}};
+  const paper=modelSourcePresentation(entry.source).paper;
+  return {id:entry.id,name:entry.name,result:structuredClone(entry.history.present),view:{...copyModelView(entry.view),paper:structuredClone(paper)},placement:{...placement}};
  });
  if(!entries.length)throw new Error('没有可见模型，请先勾选要导出的模型。');
  // Match board paint order: inactive models in collection order, active model on top.

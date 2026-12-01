@@ -29,3 +29,14 @@ test('world half-space certificate requires a planar witness and cannot authoriz
  world[5][2]*=-1;world[3][2]=2**-52;
  assert.equal(exactMaterialSides(graph,world)(0,1),0);
 });
+
+test('a shared flat-stack correction must also preserve the plane of an adjoining upright bank',()=>{
+ const graph:FoldGraph={vertices_coords:[[0,0],[0,4],[-2,0],[-2,4],[2,0],[2,4],[4,0],[4,4]],
+  edges_vertices:[[0,1],[4,5]],edges_assignment:['V','V'],edges_foldAngle:[180,90],edges_faces:[[0,1],[1,2]],
+  faces_vertices:[[0,1,3,2],[0,4,5,1],[4,6,7,5]]};
+ const gap=5e-12;
+ const mirror={rotation:[-1,0,0,0,1,0,0,0,-1],translation:[0,0,0] as RigidFoldPoint3};
+ const upright={rotation:[0,0,-1,0,1,0,1,0,0],translation:[-2+gap,0,-2] as RigidFoldPoint3};
+ const world:RigidFoldPoint3[]=[[0,0,0],[0,4,0],[-2,0,0],[-2,4,0],[-2+gap,0,0],[-2+gap,4,0],[-2+gap,0,2],[-2+gap,4,2]];
+ assert.deepEqual(sharedFoldPositions(graph,world,[identity,mirror,upright],[180,90]),world);
+});

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {draftingGlyph} from './draftingGlyph';
 import './draftingGlyph.css';
-export function NumberField({label,value,onChange,onDraftChange,min=-1e6,max=1e6,step=1,suffix='',disabled=false,preservePrecision=false}:{label:string;value:number;onChange:(n:number)=>void;onDraftChange?:()=>void;min?:number;max?:number|null;step?:number;suffix?:string;disabled?:boolean;preservePrecision?:boolean}) {
+export function NumberField({label,value,onChange,onDraftChange,min=-1e6,max=1e6,step=1,suffix='',disabled=false,preservePrecision=false}:{label:string;value:number;onChange:(n:number)=>void;onDraftChange?:()=>void;min?:number;max?:number|null;step?:number|'any';suffix?:string;disabled?:boolean;preservePrecision?:boolean}) {
   const [text,setText]=useState(String(value)),[error,setError]=useState('');
   const skipCommit=useRef(false),edited=useRef(false);
   useEffect(()=>{setText(preservePrecision?String(value):String(Number(value.toFixed(5))));setError('');},[value,preservePrecision]);
@@ -12,6 +12,8 @@ export function Icon({name}:{name:string}) {
  const glyph=draftingGlyph(name);
  if(glyph)return <svg className={'icon'+(name==='alternatecollinear'?' icon-wide':'')} viewBox={name==='alternatecollinear'?'0 0 36 8':'0 0 24 24'} preserveAspectRatio={name==='alternatecollinear'?'none':undefined} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{glyph}</svg>;
  const paths:Record<string,string>={
+  sinkfold:'M3 7v11l9 3 9-3V7M3 7l9 6 9-6M12 13v8M12 2v8m-3-3 3 3 3-3',
+  predraw:'M3 4h18v16H3ZM6 16l2-2m2-2 2-2m2-2 2-2M5 15h2v2H5ZM16 5h2v2h-2Z',
   circleedit:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 7v10M7 12h10',
   mergevertex:'M3 15h18M9 11l3 4-3 4M15 11l-3 4 3 4M8 4h8',
   pan:'M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4',
@@ -23,6 +25,8 @@ export function Icon({name}:{name:string}) {
   undo:'M9 4 3 9l6 5M3 9h11a6 6 0 0 1 0 12',
   redo:'m15 4 6 5-6 5M21 9H10a6 6 0 0 0 0 12',
   grid:'M3 8h18M3 16h18M8 3v18M16 3v18',
+  list:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
+  search:'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-2 5 6 6',
   export:'M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6',
   help:'M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4M12 18v.1',
   mirror:'M12 2v20M3 7l5 5-5 5ZM21 7l-5 5 5 5Z',

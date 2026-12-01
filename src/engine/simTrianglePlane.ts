@@ -9,7 +9,7 @@ export const vectorDot=(a:Vector,b:Vector)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
  * cancellation near the origin must not make that uncertainty disappear. */
 const coordinateError=(value:number)=>2**Math.max(-150,Math.floor(Math.log2(Math.abs(value)||2**-149))-24);
 
-export function trianglePlaneLookup(positions:Float32Array,indices:Uint32Array){
+export function trianglePlaneLookup(positions:Float32Array|Float64Array,indices:Uint32Array){
   const planes=new Map<number,RasterPlane>();
   const plane=(face:number):RasterPlane=>{
     const old=planes.get(face);if(old)return old;
@@ -21,7 +21,7 @@ export function trianglePlaneLookup(positions:Float32Array,indices:Uint32Array){
     // Bound those earlier double operations in this triangle's own units;
     // neither the scene size nor another remote sheet changes the tolerance.
     const transformError=Math.max(Math.hypot(...u),Math.hypot(...v),Math.hypot(...subtract(vertices[2],vertices[1])))*Number.EPSILON*64;
-    const errors=vertices.map(p=>p.map(n=>coordinateError(n)+transformError) as Vector);
+    const errors=vertices.map(p=>p.map(n=>(positions instanceof Float64Array?Math.abs(n)*Number.EPSILON:coordinateError(n))+transformError) as Vector);
     const du=errors[1].map((e,k)=>e+errors[0][k]),dv=errors[2].map((e,k)=>e+errors[0][k]);
     const normal=vectorCross(u,v),normalError=[0,1,2].map(k=>{
       const j=(k+1)%3,l=(k+2)%3;

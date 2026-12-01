@@ -6,17 +6,23 @@ import type {ModelViewState} from './modelViewState';
 import {diagramBoundaryStrokeWidth,type DiagramLineDefaults} from './diagramLineStyles';
 import {defaultModelColors} from './modelColors';
 import {flatPresentation} from './flatPresentation';
-import {diagramLocalSurface,diagramWithoutFlatJoints} from './diagramLocalSurface';
+import {diagramLocalSurface,diagramWithoutFlatJoints,diagramIsFlatJoint} from './diagramLocalSurface';
 import {modelOverlapRegions} from './modelOverlapRegions';
 import {modelRegionLayers} from './modelRegionLayers';
 import {modelRegionBoundaries} from './modelRegionBoundaries';
 import {modelProjection} from './modelProjection';
 import {diagramSpatialEdgeMarkup} from './diagramSpatialEdges';
 import type {ModelRegionSurfaceData} from './modelRegionSVG';
+import {computeModelSurface} from './modelSurfaceAnalysis';
+import {modelExactSurfacePath,type ExactModelSurface} from './modelExactSurface';
+import {flatExactProof,releaseFlatExactProof} from './flatExactProof';
+
+const exactCache=new WeakMap<FlatFoldResult,Map<string,ExactModelSurface|null>>();
+
 
 const cache=new WeakMap<FlatFoldResult,Map<string,ModelRegionSurfaceData|null>>();
 type BoundarySide={a:Point;b:Point;inward:Point};
-export type DiagramBoundaryInk={markup:string;byFace:Map<number,BoundarySide[]>;visiblePaper:(face:number)=>string};
+export type DiagramBoundaryInk={replacesModelInk?:true;markup:string;byFace:Map<number,BoundarySide[]>;visiblePaper:(face:number)=>string};
 const noEdges:DiagramBoundaryInk={markup:'',byFace:new Map(),visiblePaper:()=>''};
 let clipId=0;
 
@@ -73,6 +79,43 @@ export function boundaryFoldInk(ink:string,units:number,offset?:DiagramBoundaryF
   return `<defs><clipPath id="${id}">${offset.paper}</clipPath></defs><g data-diagram-boundary-fold-hint="true" pointer-events="none" clip-path="url(#${id})"><g transform="translate(${nx*distance} ${ny*distance})">${ink}</g></g>`;
 }
 
+
+/** Use the existing complete surface verifier once; never promote a partial
+ * probe result to a visible edge or retain its working topology in the UI. */
+function completeBoundarySurface(result:FlatFoldResult,side:'front'|'back'):ExactModelSurface|null {
+  let variants=exactCache.get(result);if(!variants){variants=new Map();exactCache.set(result,variants);}
+  if(!variants.has(side)){
+    const previousProof=flatExactProof(result);
+    try{
+      const reply=computeModelSurface({result,side,bothSides:true,shadows:false});
+      variants.set(side,reply.status==='complete'&&reply.exact?reply.exact:null);
+      if(reply.status==='complete'&&reply.exact&&reply.opposite?.exact)variants.set(side==='front'?'back':'front',reply.opposite.exact);
+    }catch{variants.set(side,null);}
+    finally{if(!previousProof)releaseFlatExactProof(result);}
+  }
+  return variants.get(side)??null;
+}
+function exactBoundaryInk(pose:DiagramPose,view:ModelViewState,surface:ExactModelSurface,color:string,width:number,omitFlatCreases:boolean):DiagramBoundaryInk {
+  const project=modelProjection(pose.result.geometry.vertices,view.side==='back',view.rotation,view.projectionCenter).project;
+  const point=(id:number):Point=>[surface.vertexXY[id*2],surface.vertexXY[id*2+1]],mirror=view.side==='back'?-1:1;
+  const byFace=new Map<number,BoundarySide[]>(),paths:string[]=[],clips=new Map<number,string>();
+  for(let e=0;e<surface.boundaryVertices.length;e+=2){
+    const sourceA=point(surface.boundaryVertices[e]),sourceB=point(surface.boundaryVertices[e+1]);
+    const left=surface.boundaryFaces[e],right=surface.boundaryFaces[e+1];
+    if(omitFlatCreases&&diagramIsFlatJoint(pose,left<0?undefined:left,right<0?undefined:right,sourceA,sourceB))continue;
+    const a=project(sourceA),b=project(sourceB),dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(!length)continue;
+    paths.push(`M${a.join(',')}L${b.join(',')}`);
+    for(const [face,sign] of [[left,mirror],[right,-mirror]])if(face>=0){const row=byFace.get(face)??[];row.push({a,b,inward:[-dy*sign/length,dx*sign/length]});byFace.set(face,row);}
+  }
+  const visiblePaper=(face:number)=>{
+    if(!clips.has(face)){const fill=surface.faceIds.indexOf(face);clips.set(face,fill<0?'':`<path d="${modelExactSurfacePath(surface,fill,project)}" fill-rule="nonzero"/>`);}
+    return clips.get(face)!;
+  };
+  // One stroke operation, replacing the original per-face outlines. Separate
+  // near-coincident edges must not accumulate alpha or enlarge the pen width.
+  return {replacesModelInk:true,byFace,visiblePaper,markup:`<g data-diagram-boundary-overlay="true" data-diagram-exact-boundaries="true" pointer-events="none"><path data-diagram-top-boundary="true" d="${paths.join('')}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`};
+}
+
 /** Repaint only certified visible paper edges above authored ink. The paper
  * itself remains below the ink, so a later face never erases a drawn crease. */
 export function diagramBoundaryOverlay(pose:DiagramPose,view:ModelViewState,lineDefaults:DiagramLineDefaults,omitFlatCreases=false):DiagramBoundaryInk {
@@ -102,6 +145,14 @@ export function diagramBoundaryOverlay(pose:DiagramPose,view:ModelViewState,line
       variants.set(key,computed);if(variants.size>8)variants.delete(variants.keys().next().value!);
     }
     data=variants.get(key)??null;
+  }
+  // The lightweight probe can omit numerically narrow boundaries. For a
+  // complete ordinary flat model use the same exact fallback as surface export.
+  // Keep deformation, spatial/hidden-face and manual-order paths separate.
+  const order=pose.result.layers.faceOrder;
+  if(data?.boundaries?.ambiguousEdges&&flatPresentation(pose.result,view.side).hasOrder&&!pose.spatial&&!pose.hiddenFaces?.length&&(!pose.displayOrder||order&&pose.displayOrder.every((face,i)=>face===order[i]))){
+    const exact=completeBoundarySurface(pose.result,view.side);
+    if(exact)return exactBoundaryInk(pose,view,exact,color,diagramBoundaryStrokeWidth(lineDefaults,1.2),omitFlatCreases||view.showExistingCreases===false);
   }
   const boundaries=data&&(omitFlatCreases?diagramWithoutFlatJoints(pose,data):data).boundaries;
   if(!data||!boundaries?.edges.length)return {...noEdges,markup:spatial};

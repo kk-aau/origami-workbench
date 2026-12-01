@@ -1,4 +1,9 @@
-import {useEffect,useRef,useState} from 'react';
+import {DiagramCanvasStyleContext,defaultDiagramCanvasStyle,type DiagramCanvasStyle} from '../app/workspaceCanvasStyle';
+import {diagramCPChanges} from '../app/diagramCPPresentation';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {startDiagramGeometry} from '../app/diagramGeometryTask';
+import {diagnosticHighlights} from '../app/diagnosticHighlights';
+import type {DiagnosticResult} from '../core/types';
 import {JunctionWarningSwitch,JunctionWarnings} from './JunctionWarnings';
 import DiagramCPInteractive,{type DiagramCPHit} from './DiagramCPInteractive';
 import DiagramCPWorkspace from './DiagramCPWorkspace';
@@ -9,7 +14,7 @@ import type {Assignment,Doc,Point} from '../core/types';
 import type {DiagramCPPresentationContext} from '../app/diagramCPPresentation';
 import './diagramCPPreview.css';
 
-type CPOperation={type:'edit';doc:Doc}|{type:'undo'|'redo';historyVersion:number}|{type:'scope';face:number|null;sourceRevision:number}|{type:'sink';checked:boolean;sourceRevision:number};
+type CPOperation={type:'edit';doc:Doc}|{type:'undo'|'redo';historyVersion:number}|{type:'scope';face:number|null;sourceRevision:number}|{type:'sink';checked:boolean;sourceRevision:number}|{type:'preDraw';checked:boolean;sourceRevision:number}|{type:'applyPreDraw';sourceRevision:number}|{type:'selectAllPreDraw';sourceRevision:number};
 export type CPPreviewEdit=CPOperation & {
   stepId:string;stateId:string;revision:number;generation:number;request:string;
 };
@@ -18,25 +23,51 @@ export interface CPPreviewData {
   stepId:string;stateId:string;revision:number;generation:number;reason:string;
   title:string;cpLabel:string;
   doc:Doc;
+  afterDoc?:Doc;
   presentation:DiagramCPPresentationContext;
+  canvasStyle?:DiagramCanvasStyle;
   adaptive:boolean;spatial?:boolean;junctions?:import('../core/editedJunctions').JunctionWarning[];
   canUndo:boolean;canRedo:boolean;historyVersion:number;
   drawingFaceRegions?:Point[][][];
-  scopeReason:string;scopeFaces:number[];sourceRevision:number;sinkDrawing?:boolean;
+  scopeReason:string;scopeFaces:number[];sourceRevision:number;sinkDrawing?:boolean;preDrawing?:boolean;preDrawPending?:boolean;preDrawCount?:number;
 }
 
 export default function DiagramCPPreviewWindow({token}:{token:string}){
   const [data,setData]=useState<CPPreviewData|null>(null);
+  const theme=data?.canvasStyle?.theme??defaultDiagramCanvasStyle.theme;
+  useEffect(()=>{document.documentElement.dataset.theme=theme;},[theme]);
   const junctionWarnings=data?.junctions??[];
   const [hovered,setHovered]=useState<DiagramCPHit|null>(null),[selected,setSelected]=useState<DiagramCPHit|null>(null);
-  const [editMode,setEditMode]=useState<'line'|'assign'|null>(null),[preset,setPreset]=useState<Assignment>('V');
+  const [editMode,setEditMode]=useState<'select'|'line'|'assign'|null>(null),[preset,setPreset]=useState<Assignment>('V');
   const connection=useRef<BroadcastChannel|null>(null),pending=useRef<{request:string;revision?:number}|null>(null),latest=useRef<CPPreviewData|null>(null);
   const [waiting,setWaiting]=useState(false);
+  const [showChanges,setShowChanges]=useState(false);
+  const changes=useMemo(()=>showChanges&&data?.afterDoc?diagramCPChanges(data.presentation.before.doc,data.afterDoc):undefined,[showChanges,data?.presentation.before.doc,data?.afterDoc]);
   const [layerSlot,setLayerSlot]=useState<HTMLDivElement|null>(null);
   const [grid,setGrid]=useState({grid:false,snap:true,diagonalGrid:false,divisions:4});
   const [labels,setLabels]=useState({edges:false,faces:false});
   const [highlight,setHighlight]=useState({edges:true,faces:true}),[picking,setPicking]=useState(false);
   const native=window.cpWindowAction;
+  const [checkResult,setCheckResult]=useState<{key:string;result:DiagnosticResult}|null>(null);
+  const [focusedIssue,setFocusedIssue]=useState<string|null>(null),[checking,setChecking]=useState(false);
+  const checkTask=useRef<{cancel():void}|null>(null);
+  const checkKey=data?`${data.generation}:${data.stepId}:${data.stateId}:${data.revision}`:'';
+  const freshResult=checkResult?.key===checkKey?checkResult.result:null;
+  const issueMarks=diagnosticHighlights(freshResult,focusedIssue);
+  useEffect(()=>{checkTask.current?.cancel();checkTask.current=null;setChecking(false);setFocusedIssue(null);},[checkKey]);
+  useEffect(()=>()=>{checkTask.current?.cancel();checkTask.current=null;},[]);
+  function checkCreases(){
+    if(checkTask.current){checkTask.current.cancel();checkTask.current=null;setChecking(false);return;}
+    if(!data)return;
+    setError('');setChecking(true);setEditMode(null);setPicking(false);setCheckResult(null);setFocusedIssue(null);
+    const job=startDiagramGeometry('diagnose',[data.doc]);checkTask.current=job;
+    void job.promise.then(result=>{if(checkTask.current===job)setCheckResult({key:checkKey,result});})
+      .catch(error=>{if(checkTask.current===job)setError(String(error));})
+      .finally(()=>{if(checkTask.current===job){checkTask.current=null;setChecking(false);}});
+  }
+  const checkButton=<button className="cp-check-button" disabled={!data||waiting} onClick={checkCreases}>{checking?'停止检查':'检查折痕'}</button>;
+
+  const changeButton=<button className="cp-change-button" aria-pressed={showChanges} disabled={!data?.afterDoc} title="高亮本步新增、类型或折角改变的线段；删除部分显示为橙色虚线" onClick={()=>setShowChanges(value=>!value)}>本步变化</button>;
   const [notice,setNotice]=useState('');
   const [pinned,setPinned]=useState(true),[error,setError]=useState('');
   function act(action:Parameters<NonNullable<typeof native>>[0]){
@@ -79,7 +110,7 @@ export default function DiagramCPPreviewWindow({token}:{token:string}){
     return ()=>{window.removeEventListener('pagehide',leave);connection.current=null;channel.close();};
   },[token]);
   function submit(operation:CPOperation){
-    if(!data||(operation.type==='scope'||operation.type==='sink'?data.scopeReason:data.reason)||!connection.current||pending.current)return false;
+    if(!data||(operation.type==='scope'||operation.type==='sink'||operation.type==='preDraw'||operation.type==='applyPreDraw'||operation.type==='selectAllPreDraw'?data.scopeReason:data.reason)||!connection.current||pending.current)return false;
     if(operation.type==='undo'&&!data.canUndo||operation.type==='redo'&&!data.canRedo)return false;
     const request=crypto.randomUUID();
     setNotice('');setError('');pending.current={request};setWaiting(true);
@@ -116,23 +147,23 @@ export default function DiagramCPPreviewWindow({token}:{token:string}){
     window.addEventListener('keydown',keydown,true);
     return ()=>window.removeEventListener('keydown',keydown,true);
   },[data]);
-  return <main className="diagram-cp-detached">{native&&<header className="cp-window-titlebar">
-    <span onPointerDown={e=>{if(e.button===0&&e.detail<2)act('drag');}} onDoubleClick={()=>act('maximize')}>{data?.title??'CP 预览'}</span>
+  return <DiagramCanvasStyleContext.Provider value={data?.canvasStyle??defaultDiagramCanvasStyle}><main className="diagram-cp-detached">{native&&<header className="cp-window-titlebar">
+    <span onPointerDown={e=>{if(e.button===0&&e.detail<2)act('drag');}} onDoubleClick={()=>act('maximize')}>{data?.title??'CP 预览'}</span>{checkButton}{changeButton}<div className="cp-title-spacer" onPointerDown={e=>{if(e.button===0&&e.detail<2)act('drag');}} onDoubleClick={()=>act('maximize')}/>
     <button aria-label="窗口置顶" aria-pressed={pinned} title={pinned?'取消置顶':'窗口置顶'} onClick={()=>act(pinned?'unpin':'pin')}><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" style={{transform:pinned?undefined:'rotate(38deg)'}}><path fill={pinned?'currentColor':'none'} d="M8 3h8l-1 2v5l3 3v2H6v-2l3-3V5Z"/><path d="M12 15v6"/></svg></button>
     <button aria-label="最小化" title="最小化" onClick={()=>act('minimize')}>−</button>
     <button aria-label="最大化或还原" title="最大化或还原" onClick={()=>act('maximize')}>□</button>
     <button aria-label="关闭" title="关闭" onClick={()=>act('close')}>×</button>
-  </header>}{error&&<p role="alert">{error}</p>}{data?<>{!native&&<header>{data.title}</header>}
+  </header>}{error&&<p role="alert">{error}</p>}{data?<>{!native&&<header className="cp-browser-titlebar">{data.title}{checkButton}{changeButton}</header>}
     <div className="cp-detached-body"><div className="cp-detached-surface">
-    {editMode?<DiagramCPWorkspace junctions={junctionWarnings} key={data.stepId+data.stateId} detached={{mode:editMode,assignment:preset,layerSlot,labels,highlight,onHover:setHovered}}
+    {editMode?<DiagramCPWorkspace changes={changes} junctions={junctionWarnings} key={data.stepId+data.stateId} detached={{mode:editMode,revisionKey:checkKey,assignment:preset,layerSlot,labels,highlight,onHover:setHovered}}
       doc={data.doc} presentation={data.presentation} cpLabel={data.cpLabel}
       adaptiveLineStyle={data.adaptive} gridSettings={grid} onGridSettings={patch=>setGrid(old=>({...old,...patch}))}
       editable={!data.reason} disabled={waiting} reason={data.reason} showCursorHint={false} showToolGuide={false}
-      onMessage={setNotice} onReturn={()=>setEditMode(null)} onCommit={doc=>submit({type:'edit',doc})}/> : <DiagramCPInteractive junctions={junctionWarnings} expanded dragToPan doc={data.doc} presentation={data.presentation} adaptiveLineStyle={data.adaptive}
-      drawingFaceRegions={data.drawingFaceRegions} gridSettings={grid} labels={labels} scopeFaces={data.scopeFaces} scopePicking={picking&&!data.scopeReason}
+      onMessage={setNotice} onReturn={()=>setEditMode(null)} onCommit={doc=>submit({type:'edit',doc})}/> : <DiagramCPInteractive changes={changes} diagnosticHighlights={issueMarks} junctions={junctionWarnings} expanded dragToPan doc={data.doc} presentation={data.presentation} adaptiveLineStyle={data.adaptive}
+      drawingFaceRegions={data.drawingFaceRegions} gridSettings={grid} labels={labels} scopeFaces={data.scopeFaces} scopePicking={(picking||!!data.preDrawing)&&!data.scopeReason}
       cameraKey={data.stepId+data.stateId+data.generation} hovered={visibleHover} selected={selected}
       onHover={hit=>setHovered(old=>old?.kind===hit?.kind&&old?.index===hit?.index?old:hit)} onSelect={hit=>{
-        if(!picking||data.scopeReason){setSelected(hit);return;}
+        if(!(picking||data.preDrawing)||data.scopeReason){setSelected(hit);return;}
         if(hit.kind==='face')submit({type:'scope',face:hit.index,sourceRevision:data.sourceRevision});
       }}/>}</div>
     <aside className="cp-detached-settings" aria-label="CP 视图设置"><JunctionWarnings issues={junctionWarnings}/>
@@ -152,20 +183,25 @@ export default function DiagramCPPreviewWindow({token}:{token:string}){
         <label><input type="checkbox" checked={highlight.edges} onChange={e=>setHighlight({...highlight,edges:e.target.checked})}/>线段</label>
         <label><input type="checkbox" checked={highlight.faces} onChange={e=>setHighlight({...highlight,faces:e.target.checked})}/>纸面</label>
       </fieldset>
+      {data.presentation.phase==='after'&&<fieldset><legend>精确构造</legend><button disabled={!!data.scopeReason||waiting} title={data.scopeReason||'在主图画线，预览涉及的全部纸面'} aria-pressed={!!data.preDrawing} onClick={()=>{
+        if(submit({type:'preDraw',checked:!data.preDrawing,sourceRevision:data.sourceRevision})){setPicking(false);setEditMode(null);setSelected(null);}
+      }}>预画线</button>{data.preDrawing&&<small role="status">{data.preDrawPending?'正在查找涉及纸面…':`涉及 ${data.preDrawCount??0} 个纸面，已选 ${data.scopeFaces.length} 层；点击纸面选择`}</small>}{data.preDrawing&&<><button disabled={waiting||data.preDrawPending||!data.preDrawCount} onClick={()=>submit({type:'selectAllPreDraw',sourceRevision:data.sourceRevision})}>全选纸面</button><button disabled={waiting||!data.scopeFaces.length} onClick={()=>submit({type:'scope',face:null,sourceRevision:data.sourceRevision})}>清空选面</button><button disabled={waiting||data.preDrawPending||!data.scopeFaces.length} onClick={()=>submit({type:'applyPreDraw',sourceRevision:data.sourceRevision})}>应用折线</button></>}</fieldset>}
       <fieldset><legend>折线作用纸层</legend>
         <button disabled={!!data.scopeReason} aria-pressed={picking&&!data.scopeReason} onClick={()=>{setPicking(!picking);setEditMode(null);setSelected(null);}}>选择纸面</button>
         {data.scopeReason?<small>{data.scopeReason}</small>:<small>{data.scopeFaces.length?'已选 '+data.scopeFaces.length+' 层':picking?'点击纸面加入范围':'用于主图后续折线'}</small>}
-        <label title={data.scopeReason||(!data.scopeFaces.length?'请先选择参与沉折的纸面':'在主图用谷线或峰线画出沉折边界')}><input type="checkbox" checked={!!data.sinkDrawing} disabled={!!data.scopeReason||!data.scopeFaces.length||waiting} onChange={event=>{
+        <label title={data.scopeReason||(!data.scopeFaces.length?'请先选择参与开放沉折的纸面':'在主图用谷线或峰线画出开放沉折边界')}><input type="checkbox" checked={!!data.sinkDrawing} disabled={!!data.scopeReason||!data.scopeFaces.length||waiting} onChange={event=>{
           if(submit({type:'sink',checked:event.target.checked,sourceRevision:data.sourceRevision})){setPicking(false);setEditMode(null);setSelected(null);}
-        }}/>沉折</label>
-        {!!data.scopeFaces.length&&<button disabled={!!data.scopeReason||waiting} onClick={()=>submit({type:'scope',face:null,sourceRevision:data.sourceRevision})}>恢复最上层</button>}
+        }}/>开放沉折</label>
+        {!data.preDrawing&&!!data.scopeFaces.length&&<button disabled={!!data.scopeReason||waiting} onClick={()=>submit({type:'scope',face:null,sourceRevision:data.sourceRevision})}>恢复最上层</button>}
       </fieldset>
     </aside></div>
+    {(checkResult||checking)&&<section className="cp-check-results" aria-label="折痕检查结果"><div><strong>检查结果</strong><span role="status">{checking?'正在检查…':!freshResult?'结果已过期，请重新检查':`${freshResult.summary.errors} 个错误 · ${freshResult.summary.warnings} 个警告`}</span><button disabled={!freshResult} onClick={()=>{setFocusedIssue(null);setEditMode(null);}}>全部错误</button><button aria-label="关闭检查结果" onClick={()=>setCheckResult(null)}>×</button></div>{freshResult?.issues.map(issue=><button key={issue.id} className={'issue '+issue.severity} aria-pressed={focusedIssue===issue.id} onClick={()=>{setFocusedIssue(issue.id);setEditMode(null);}}>{issue.message}</button>)}{freshResult&&!freshResult.issues.length&&<p>未发现当前检查范围内的错误。局部条件通过不保证整体可折。</p>}</section>}
     <div className="cp-drawing-actions" role="toolbar" aria-label="CP 绘图工具" title={data.reason}>
       <div role="group" aria-label="线段类型">{lineTypes.map(([type,label])=><button key={type} disabled={locked} aria-pressed={preset===type} onClick={()=>setPreset(type)}>
         <i aria-hidden="true" style={{background:COLORS[type]}}/>{label}</button>)}</div>
       <div role="group" aria-label="工具">
         <button aria-pressed={!editMode&&!picking} onClick={()=>{setPicking(false);setEditMode(null);}}>查看</button>
+        <button disabled={waiting} aria-pressed={editMode==='select'} title="点击选线、Shift 多选或拖框选择" onClick={()=>{setPicking(false);setEditMode('select');}}>选择</button>
         <button disabled={locked} aria-pressed={editMode==='line'} onClick={()=>{setPicking(false);setEditMode('line');}}>画线</button>
         <button disabled={locked} aria-pressed={editMode==='assign'} onClick={()=>{setPicking(false);setEditMode('assign');}}>赋型</button>
       </div>
@@ -174,5 +210,5 @@ export default function DiagramCPPreviewWindow({token}:{token:string}){
         <button disabled={locked||!data.canRedo} title="重做 Ctrl+Y" onClick={()=>history('redo')}>重做</button>
       </div>
       {editMode&&<div ref={setLayerSlot} className="cp-layer-slot"/>}
-    </div>{(data.reason||editMode&&notice)&&<small role="status">{data.reason||notice}</small>}</>:<p role="status">等待来源 CP…</p>}</main>;
+    </div>{(data.reason||editMode&&notice)&&<small role="status">{editMode&&notice||data.reason}</small>}</>:<p role="status">等待来源 CP…</p>}</main></DiagramCanvasStyleContext.Provider>;
 }

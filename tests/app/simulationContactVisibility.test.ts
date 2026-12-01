@@ -36,3 +36,59 @@ test('fragment seam ink is bounded by fragment width and cannot turn a zero-area
   const width=polygonSeamWidth([[0,0],[100,0],[100,1e-10]],.5);
   assert.ok(width>0&&width<1e-10);
 });
+
+test('a hidden paper edge cannot leak through a contact seam because of stroke depth bias',()=>{
+  const front=face(0,[[0,0],[4,0],[4,4],[0,4]]),back=face(1,[[1,0],[3,0],[3,3],[1,3]]);
+  const buried:BspItem={kind:1,ref:10,points:[[1,0,1e-6],[3,0,1e-6]]};
+  const outline:BspItem={kind:1,ref:11,points:[[0,0,1e-6],[4,0,1e-6]]};
+  const pieces=visibleContactPieces([front,back,buried,outline],{
+    owners:p=>p.kind===0?[p.ref]:p.ref===10?[1]:[0],
+    // The two faces have contact order, but a fold seam has no whole-plane
+    // line/face comparison. This was the source of the captured black stroke.
+    compare:(a,b)=>a.kind===0&&b.kind===0?b.ref-a.ref:0,
+  });
+  assert.deepEqual(pieces.filter(p=>p.kind===1),[outline]);
+});
+
+test('partially hidden ink is clipped to its own visible sheet without changing exposed ink',()=>{
+  const back=face(0,[[0,0],[4,0],[4,4],[0,4]]),front=face(1,[[2,0],[4,0],[4,4],[2,4]]);
+  front.points=front.points.map(([x,y])=>[x,y,1e-8]);
+  const edge:BspItem={kind:1,ref:10,points:[[0,1,1e-6],[4,1,1e-6]]};
+  const snapshot=structuredClone([back,front,edge]);
+  const pieces=visibleContactPieces([back,front,edge],{owners:p=>p.kind===0?[p.ref]:[0],compare:()=>0});
+  assert.deepEqual(pieces.filter(p=>p.kind===1).map(p=>p.points),[[[0,1,1e-6],[2,1,1e-6]]]);
+  assert.deepEqual([back,front,edge],snapshot);
+});
+
+test('either visible incident sheet retains a crease, with no doubled ink on a shared boundary',()=>{
+  const a=face(0,[[0,0],[4,0],[4,2],[0,2]]),b=face(1,[[0,2],[4,2],[4,4],[0,4]]);
+  const edge:BspItem={kind:1,ref:10,points:[[0,2,1e-6],[4,2,1e-6]]};
+  const pieces=visibleContactPieces([a,b,edge],{owners:p=>p.kind===0?[p.ref]:[0,1],compare:()=>0});
+  assert.deepEqual(pieces.filter(p=>p.kind===1),[edge]);
+});
+
+test('edge-on and standalone line drawings keep geometric visibility without an area footprint',()=>{
+  const edge:BspItem={kind:1,ref:10,points:[[0,0,0],[4,0,0]]};
+  for(const owners of [[],[0]])assert.deepEqual(visibleContactPieces([edge],{owners:()=>owners,compare:()=>0}),[edge]);
+});
+
+test('certified common-motion planes remove depth wedges without merging buried edge ownership',()=>{
+  const front=face(0,[[100,100],[104,100],[104,104],[100,104]]),back=face(1,[[100,100],[104,100],[104,104],[100,104]]);
+  back.points=back.points.map(([x,y])=>[x,y,(x-102)*1e-12]);
+  const edge:BspItem={kind:1,ref:10,points:[[100,100,1e-6],[104,100,1e-6]]};
+  const options={owners:(p:BspItem)=>p.kind===0?[p.ref]:[1],compare:()=>0};
+  const independent=visibleContactPieces([front,back,edge],options);
+  assert.deepEqual(independent.filter(p=>p.kind===0&&contains(p.points,103,102)).map(p=>p.ref),[1]);
+  const merged=visibleContactPieces([front,back,edge],{...options,planeGroup:()=>0});
+  assert.deepEqual(merged.filter(p=>p.kind===0&&contains(p.points,103,102)).map(p=>p.ref),[0]);
+  assert.equal(merged.filter(p=>p.kind===1).length,0,'hidden owners do not inherit the visible packet footprint');
+});
+
+test('visible boundary survives coordinate subtraction roundoff but a real screen gap remains clipped',()=>{
+  const paper=face(0,[[100,100],[200,100],[100,200]]);
+  for(const [gap,expected] of [[Number.EPSILON*100,1],[1e-8,0]]){
+    const line:BspItem={kind:1,ref:1,points:[[100,100-gap,1e-6],[200,100-gap,1e-6]]};
+    const result=visibleContactPieces([paper,line],{owners:()=>[0],compare:()=>0});
+    assert.equal(result.filter(p=>p.kind===1).length,expected);
+  }
+});

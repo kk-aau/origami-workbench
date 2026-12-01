@@ -200,9 +200,11 @@ test('diagram save-as encodes the chosen name before writing and cancels without
   let wrote;
   const f=exportBridge({prepare:async args=>args.sizeTicket?true:{ticket:'chosen',fileName:'新名称.zds',chunkBytes:1024},write:async bytes=>{wrote=new TextDecoder().decode(bytes);return bytes.byteLength;}});
   const encode=async name=>new Blob([JSON.stringify({name})]);
-  assert.equal((await f.window.desktop.saveNamedDiagram('旧名称.zds',encode)).status,'saved');
+  const progress=[];
+  assert.equal((await f.window.desktop.saveNamedDiagram('旧名称.zds',encode,{onProgress:(written,total)=>progress.push([written,total])})).status,'saved');
   assert.equal(JSON.parse(wrote).name,'新名称.zds');
   assert.equal(f.calls[1].args.bytes,Buffer.byteLength(wrote));
+  assert.deepEqual(progress,[[0,Buffer.byteLength(wrote)],[Buffer.byteLength(wrote),Buffer.byteLength(wrote)]]);
   const cancelled=exportBridge({prepare:async()=>({cancelled:true})});
   assert.equal((await cancelled.window.desktop.saveNamedDiagram('旧名称.zds',()=>assert.fail('cancelled'))).status,'cancelled');
 });

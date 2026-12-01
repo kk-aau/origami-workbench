@@ -81,8 +81,8 @@ export function modelPlanarize(vertices:readonly Point[],edges:readonly [number,
  }
  const breaks:number[]=[],breakEnds:number[]=[];splitXs.sort((a,b)=>a-b);for(const x of splitXs){if(!breaks.length||x-breaks[breaks.length-1]>epsilon){breaks.push(x);breakEnds.push(x);}else breakEnds[breakEnds.length-1]=x;}
  const eventSegments:number[][]=Array.from({length:breaks.length},()=>[]);
- const output:Point[]=[],buckets=new Map<string,number[]>(),seenEdges=new Set<string>(),outputEdges:[number,number][]=[];
- const vertex=(p:Point)=>{const x=Math.floor(p[0]/epsilon),y=Math.floor(p[1]/epsilon);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const v of buckets.get(`${x+dx},${y+dy}`)??[]){const distance=Math.hypot(output[v][0]-p[0],output[v][1]-p[1]);if(distance<=epsilon){if(distance>Number.EPSILON*Math.max(1,Math.abs(p[0]),Math.abs(p[1]))*8)maximalFacesSafe=false;return v;}}const id=output.length;output.push([...p]);const key=`${x},${y}`,row=buckets.get(key);if(row)row.push(id);else buckets.set(key,[id]);return id;};
+ const output:Point[]=[],buckets=new Map<number,Map<number,number[]>>(),seenEdges=new Set<string>(),outputEdges:[number,number][]=[];
+ const vertex=(p:Point)=>{const x=Math.floor(p[0]/epsilon),y=Math.floor(p[1]/epsilon);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const v of buckets.get(x+dx)?.get(y+dy)??[]){const distance=Math.hypot(output[v][0]-p[0],output[v][1]-p[1]);if(distance<=epsilon){if(distance>Number.EPSILON*Math.max(1,Math.abs(p[0]),Math.abs(p[1]))*8)maximalFacesSafe=false;return v;}}const id=output.length;output.push([...p]);let column=buckets.get(x);if(!column){column=new Map();buckets.set(x,column);}const row=column.get(y);if(row)row.push(id);else column.set(y,[id]);return id;};
  // Use the same stable original-coordinate pivots for the full graph and for
  // a subset of visible faces. Culling buried faces must not move a boundary.
  for(const point of sourceVertices)vertex(point);

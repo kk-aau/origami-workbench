@@ -5,11 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>折纸工坊 · 三维模拟</title>
   <link rel="icon" href="data:," />
+  <script src="/view-entry.js"></script>
+  <link rel="stylesheet" href="/view-entry.css" />
   <style>
     :root{font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#37514a;background:#f0f3ef}
     *{box-sizing:border-box}body{margin:0;overflow:hidden}canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
     #status{position:fixed;top:16px;left:18px;max-width:calc(100% - 36px);padding:8px 12px;background:#ffffffed;border:1px solid #dce3db;border-radius:7px;font-size:12px;line-height:1.65;white-space:pre-line;pointer-events:none}
-    #status.error{color:#a93437;background:#fff1f0;border-color:#e9b6b6}
+    #status.error{max-height:min(40vh,14rem);overflow:auto;overflow-wrap:anywhere;pointer-events:auto;user-select:text;color:#802f2b;background:#fff8f5;border-color:#d9b8ae;scrollbar-color:#bd9385 transparent}
     #hint{position:fixed;bottom:20px;left:128px;max-width:calc(100% - 144px);color:#56675e;font-size:12px;pointer-events:none;background:#f0f3efdc;padding:5px 8px;border-radius:4px}
     #view-actions{position:fixed;right:16px;top:56px;display:flex;gap:5px;max-width:calc(100% - 32px);flex-wrap:wrap;justify-content:flex-end}
     #view-actions button{border:1px solid #ced8cf;background:#fff;color:#37514a;border-radius:5px;padding:7px 10px;cursor:pointer;font:inherit;font-size:12px}

@@ -133,7 +133,7 @@ function activeZoomInstruction(project:DiagramProject,stepId:string):(ZoomInstru
     }
   }
   if(!active)return null;
-  return {...active,targetPose:step.paperVisible===false?null:step.pose,target:diagramZoomPaperBounds(step.pose,step.images,step.paperVisible!==false,paper,step.simulationSurface)};
+  return {...active,targetPose:step.paperVisible===false?null:step.pose,target:step.canvas?.imageLayoutBounds??diagramZoomPaperBounds(step.pose,step.images,step.paperVisible!==false,paper,step.simulationSurface)};
 }
 
 /** Instruction symbols take effect in the following step. Replaying this pure
@@ -151,7 +151,7 @@ export function diagramStepZoom(project:DiagramProject,stepId:string):DiagramSte
  * is an image-only project with no local instruction history. */
 export function diagramProcessFigureZoom(project:DiagramProject,host:DiagramProject['steps'][number],figure:DiagramProject):DiagramZoomRegion|null {
   const step=figure.steps[0],targetPose=step.paperVisible===false?null:step.pose;
-  const bounds=()=>diagramZoomPaperBounds(targetPose,step.images,step.paperVisible!==false,figure.states[0].doc.paper,step.simulationSurface);
+  const bounds=()=>step.canvas?.imageLayoutBounds??diagramZoomPaperBounds(targetPose,step.images,step.paperVisible!==false,figure.states[0].doc.paper,step.simulationSurface);
   for(const annotation of [...(host.annotations??[])].reverse()){
     if(annotation.kind!=='symbol')continue;
     if(annotation.symbol==='zoomOut')return null;
@@ -171,7 +171,7 @@ export function diagramStepZooms(project:DiagramProject):Map<string,DiagramStepZ
     let zoom:DiagramStepZoom|null=null;
     const crop=step.figureCrop?{area:step.figureCrop,sourceStepId:step.id,symbolId:undefined}:active;
     if(crop){
-      const target=diagramZoomPaperBounds(step.pose,step.images,step.paperVisible!==false,states.get(step.beforeId)?.doc.paper,step.simulationSurface);
+      const target=step.canvas?.imageLayoutBounds??diagramZoomPaperBounds(step.pose,step.images,step.paperVisible!==false,states.get(step.beforeId)?.doc.paper,step.simulationSurface);
       const region=inheritedRegion(crop,target,step.paperVisible===false?null:step.pose);
       if(region)zoom={region,sourceStepId:crop.sourceStepId,symbolId:crop.symbolId};
     }

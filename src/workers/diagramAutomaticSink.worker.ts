@@ -10,5 +10,5 @@ self.onmessage=({data}:MessageEvent<{project:DiagramProject;pattern:AutomaticSin
     const {camera,cameraFrame}=diagramSinkDisplay(opening,closing,data.pattern.ring);
     const entries=[opening,closing].map(entry=>({...entry,cameraFrame,clip:{...entry.clip,camera}}));
     self.postMessage({type:'ready',project,entries});
-  }catch(error){self.postMessage({type:'error',message:error instanceof Error?error.message:'无法计算沉折的撑开姿态。'});}
+  }catch(error){self.postMessage({type:'error',message:error instanceof Error?error.message:'无法计算开放沉折的撑开姿态。'});}
 };

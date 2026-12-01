@@ -7,6 +7,7 @@ import {createDiagramProject,adoptDiagramPose,appendDiagramStep,updateDiagramFol
 import {getDiagramCPEditAccess,applyDiagramCPEdit,applyReturnedDiagramCP} from '../../src/app/diagramCPEditing';
 import {findDiagramCPEdge,editDiagramCPEdge} from '../../src/app/diagramCPEdgeEdit';
 import {moveFoldedVertices} from '../../src/app/foldedVertexEdit';
+import {beginDiagramInsertion} from '../../src/app/diagramInsertion';
 
 function fixture(linked=true){
   const doc=normalizeDiagramCP(blankDoc('CP 直接编辑保护',100,100)).doc;let sequence=0;
@@ -21,6 +22,18 @@ function changedDoc(project:DiagramProject,stateId:string,assignment:'F'|'V'='V'
   doc.segments.push({...line([0,50],[100,50],assignment),id:'direct-added-crease'});
   return normalizeDiagramCP(doc).doc;
 }
+
+test('插入段继承的起始 CP 同时保护直接编辑和外部返回，操作后 CP 仍可修改',()=>{
+  for(const linked of [false,true]){
+    const original=fixture(linked),draft=beginDiagramInsertion(original,original.activeStepId);
+    const first=draft.steps[0],input=draft.states[0],edited=changedDoc(draft,input.id);
+    assert.equal(getDiagramCPEditAccess(draft,first.id,input.id).editable,false);
+    assert.throws(()=>applyDiagramCPEdit(draft,first.id,input.id,edited),/插入起点/);
+    assert.throws(()=>applyReturnedDiagramCP(draft,first.id,input.id,input.revision,edited),/插入起点/);
+    assert.equal(getDiagramCPEditAccess(draft,first.id,first.afterId).editable,true);
+    assert.equal(original.states[0].revision,input.revision);
+  }
+});
 
 test('shared before CP is read-only and identifies its preceding owner even with linking disabled',()=>{
   let id=0;const project=appendDiagramStep(fixture(false),()=>`shared-next-${++id}`),step=project.steps[1];

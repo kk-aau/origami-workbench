@@ -1,3 +1,4 @@
+import {containsMaterialPoint as containing,diagramAnimationReference} from './diagramAnimationAnchor';
 import {diagramFlatAnimationCamera,diagramSimulationSurfaceViewFromCamera} from './diagramSimulationSurfaceCamera';
 import {diagramAnimationDisplayOrder} from './diagramAnimationDisplayOrder';
 import {buildDiagramFold,buildFold,distance,epsilonFor,pointOnSegment,polygonArea,splitIntersections} from '../core/geometry';
@@ -9,7 +10,7 @@ import {simulationSourceSignature} from '../engine/simLayerOrder';
 import {validateSimulationStepAnimationStructure,type SimulationStepAnimation} from '../engine/simStepAnimation';
 import {adjacentSimulationStepFoldedEdges,switchSimulationStepPrecreaseEdges} from '../engine/simStepRefold';
 import {buildDiagramPoseFold} from './diagramFoldGeometry';
-import {diagramAnimationTargetCreases} from './diagramAnimationCreases';
+import {DiagramNoFoldActionError,diagramAnimationTargetCreases} from './diagramAnimationCreases';
 import {diagramAnimationSourceSegments,diagramAnimationMaterialTimings} from './diagramAnimationTiming';
 import {inferDiagramPrecreaseActions} from './diagramInferredPrecrease';
 import {mapDiagramFoldLines} from './diagramFoldLink';
@@ -29,15 +30,6 @@ function angle(segment:Segment):number {
   if(['B','A','F'].includes(segment.assignment))return 0;
   if(segment.assignment==='U'||segment.angle===null)throw Error('步骤动画需要明确的山谷折类型和折角，请先处理未赋型或未知折角。');
   return segment.angle;
-}
-function containing(point:Point,polygon:Point[],eps:number,strict=false):boolean {
-  let inside=false;
-  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
-    const a=polygon[j],b=polygon[i];
-    if(pointOnSegment(point,{a,b,id:'boundary',assignment:'B',angle:0},eps))return !strict;
-    if((a[1]>point[1])!==(b[1]>point[1])&&point[0]<(b[0]-a[0])*(point[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;
-  }
-  return inside;
 }
 function liftedFlatFace(source:Point[],target:Point[],face:number[],eps:number):RigidFoldTransform3D {
   const a=face[0],b=face.find(v=>distance(source[a],source[v])>eps);
@@ -120,13 +112,13 @@ export function buildDiagramSpatialStepAnimation(project:DiagramProject,stepId:s
     return {segment:{...segment,id:`animation-edge-${index}`,assignment:toAngle<0?'M':toAngle>0?'V':'F',angle:toAngle},fromAngle,toAngle,...(viaAngle!==undefined?{viaAngle}:{})};
   });
   const moving=(r:{fromAngle:number;toAngle:number;viaAngle?:number})=>Math.abs(r.fromAngle-r.toAngle)>1e-5||r.viaAngle!==undefined&&Math.abs(r.viaAngle-r.fromAngle)>1e-5;
-  if(!options.allowStill&&!routes.some(moving))throw Error('这一步没有实际折叠变化或带方向的预折动作；绘图符号与已有折痕不产生折叠动画。');
+  if(!options.allowStill&&!routes.some(moving))throw new DiagramNoFoldActionError();
   const union:Doc={name:project.name,paper:before.doc.paper,segments:routes.map(r=>r.segment)},materialFold=buildFold(union).graph;
   if(!materialFold.faces_vertices?.length||materialFold.faces_holes?.some(r=>r.length))throw Error('步骤动画需要连续、无孔的单张纸面。');
   const base=prepareSimulationDocument(materialFold),warnings=[...base.warnings];
   const prepared=base.prepared;
   const fold=materialFold;
-  if(bendable)warnings.push('本步使用原始网格允许纸面弯曲；固定所选纸面，姿态由数值求解生成。');
+  if(bendable)warnings.push('本步使用原始网格，纸面可随数值求解弯曲。');
   if(prepared.vertexCount>1200||prepared.faceCount>2400)throw Error('步骤动画预览暂限 1,200 个顶点和 2,400 个三角片，请简化本步折痕。');
   const cp=prepared.fold.vertices_coords.map((p):Point=>[p[0],-p[2]]);
   const mapPoint=(point:Point)=>{
@@ -153,53 +145,45 @@ export function buildDiagramSpatialStepAnimation(project:DiagramProject,stepId:s
     if(Math.abs(length-distance(route.segment.a,route.segment.b))>eps*20)throw Error('部分折角动作包含未贯穿纸面的短痕，当前刚性网格不能完整驱动；请延伸至实际纸边或拆分步骤。');
   }
   const unionPolygons=materialFold.faces_vertices.map(face=>face.map(v=>materialFold.vertices_coords[v])),fixed=step.foldLink?.fixed;
-  let fixedFace:number;
-  if(fixed){
-    const hits=unionPolygons.flatMap((polygon,f)=>containing(fixed.point,polygon,eps,true)?[f]:[]);
-    if(hits.length===1)fixedFace=hits[0];
-    else{
-      const oldInterior=polygons.filter(polygon=>containing(fixed.point,polygon,eps,true)).length===1;
-      const touching=oldInterior&&!routes.some(r=>moving(r)&&pointOnSegment(fixed.point,r.segment,eps))?unionPolygons.flatMap((polygon,f)=>containing(fixed.point,polygon,eps)?[f]:[]):[];
-      if(!touching.length)throw Error('固定点落在本步折痕或纸边，请在固定侧内部重新指定。');
-      fixedFace=touching[0];
-    }
-  }else{
-    const candidates=unionPolygons.map((polygon,f)=>({f,area:Math.abs(polygonArea(polygon)),old:polygons[root]&&polygon.every(p=>containing(p,polygons[root],eps))}));
-    candidates.sort((a,b)=>Number(b.old)-Number(a.old)||b.area-a.area||a.f-b.f);fixedFace=candidates[0].f;
-    warnings.push('未指定固定侧，预览自动固定原起始纸面中的最大区域。');
-  }
-  const fixedSeedTriangles=prepared.facesVertices.flatMap((_,f)=>prepared.triangleSourceFaces?.[f]===fixedFace?[f]:[]);
-  const fixedSeedVertices=[...new Set(fixedSeedTriangles.flatMap(f=>prepared.facesVertices[f]))];
+  const {fixedFace,fixedVertices,viewAnchorVertices}=diagramAnimationReference(prepared,cp,unionPolygons,polygons,root,fixed?.point,eps);
+  if(!fixed)warnings.push('未指定固定侧，预览沿用起始纸面的默认朝向。');
   const changingEdges=new Set(ranges.filter(moving).map(r=>r.edge));
   const neighbours=new Set([...adjacentSimulationStepFoldedEdges(prepared,{ranges}),...switchSimulationStepPrecreaseEdges(prepared,{ranges,initialPositions})]);
   const adjacency=prepared.facesVertices.map(()=>[] as number[]);
   prepared.edgesFaces.forEach((owners,e)=>{if(owners.length!==2||changingEdges.has(e)||neighbours.has(e))return;const [a,b]=owners;adjacency[a].push(b);adjacency[b].push(a);});
-  const regionOf=prepared.facesVertices.map(()=>-1),regions:number[][]=[];
-  for(let f=0;f<regionOf.length;f++)if(regionOf[f]<0){const id=regions.length,region:number[]=[],todo=[f];regionOf[f]=id;while(todo.length){const face=todo.pop()!;region.push(face);for(const next of adjacency[face])if(regionOf[next]<0){regionOf[next]=id;todo.push(next);}}regions.push(region);}
+  const regionOf=prepared.facesVertices.map(()=>-1);
+  for(let f=0;f<regionOf.length;f++){
+    if(regionOf[f]>=0)continue;
+    const todo=[f];
+    regionOf[f]=f;
+    while(todo.length){
+      for(const next of adjacency[todo.pop()!]){
+        if(regionOf[next]>=0)continue;
+        regionOf[next]=f;todo.push(next);
+      }
+    }
+  }
   for(const edge of changingEdges){
     const [a,b]=prepared.edgesFaces[edge];
     if(a===undefined||b===undefined)throw Error('本步活动折痕缺少两侧材料纸面，无法生成动画。');
     // An unchanged F seam is bendable paper. A closed rigid component must
     // not veto the separately checked numerical material path before it runs.
-    if(!bendable&&regionOf[a]===regionOf[b])return buildDiagramSpatialStepAnimation(project,stepId,{bendable:true});
+    if(!bendable&&regionOf[a]===regionOf[b])return buildDiagramSpatialStepAnimation(project,stepId,{...options,bendable:true});
   }
-  const fixedRegion=regionOf[fixedSeedTriangles[0]];
-  if(fixedRegion===undefined||fixedSeedTriangles.some(f=>regionOf[f]!==fixedRegion))throw Error('固定侧被本步动作分开，请在保持不动的纸面内部重新选择固定侧。');
-  const fixedVertices=bendable?fixedSeedVertices:[...new Set(regions[fixedRegion].flatMap(f=>prepared.facesVertices[f]))];
   const parent=polygons.findIndex(p=>unionPolygons[fixedFace].every(v=>containing(v,p,eps)));
   if(parent<0)throw Error('无法确定固定子面的操作前材料来源。');
-  if(fixed)for(const v of fixedSeedVertices){
+  if(fixed&&viewAnchorVertices)for(const v of viewAnchorVertices){
     const expected=fixed.spatialTransform?applyRigidFoldTransform(fixed.spatialTransform,cp[v]):null;
     if(expected?distance3(expected,shown[v])>eps*20:distance([fixed.matrix[0]*cp[v][0]+fixed.matrix[2]*cp[v][1]+fixed.matrix[4],fixed.matrix[1]*cp[v][0]+fixed.matrix[3]*cp[v][1]+fixed.matrix[5]],pose?.spatial?projectDiagramSpatialPoint(shown[v],pose.spatial.camera).slice(0,2) as Point:[shown[v][0],shown[v][1]])>eps*20)throw Error('固定侧参考姿态已变化，请重新选择固定侧后播放。');
   }
   const endpoint=solveRigidFoldGeometry(materialFold,{startingFace:fixedFace,fixedFaceTransform:transforms[parent]});
-  if(endpoint.status!=='ready'&&!bendable)return buildDiagramSpatialStepAnimation(project,stepId,{bendable:true});
+  if(endpoint.status!=='ready'&&!bendable)return buildDiagramSpatialStepAnimation(project,stepId,{...options,bendable:true});
   if(endpoint.status==='ready')for(const v of fixedVertices){
     const owners=unionPolygons.flatMap((p,f)=>containing(cp[v],p,eps)?[f]:[]);
     if(!owners.length)throw Error('本步固定区域缺少材料来源。');
     if(owners.some(f=>distance3(applyRigidFoldTransform(endpoint.faceTransforms[f],cp[v]),shown[v])>eps*20)){
-      if(!bendable)return buildDiagramSpatialStepAnimation(project,stepId,{bendable:true});
-      throw Error('本步折叠会改变指定固定纸面的位置，请检查固定侧。');
+      if(!bendable)return buildDiagramSpatialStepAnimation(project,stepId,{...options,bendable:true});
+      throw Error('本步折叠的起始纸面无法与折后空间几何对齐，请检查作用纸层。');
     }
   }
   const sourceSignature=simulationSourceSignature(fold);if(!sourceSignature)throw Error('步骤动画材料网格超过支持范围。');
@@ -207,7 +191,7 @@ export function buildDiagramSpatialStepAnimation(project:DiagramProject,stepId:s
   if(!pose&&step.annotations?.some(a=>a.kind==='line'&&a.animationTiming))throw Error('请先计算操作前姿态，再为折线设置动画时序。');
   const timings=pose?diagramAnimationMaterialTimings(step.annotations??[],diagramAnimationSourceSegments(step.annotations??[],pose,before,step.foldLink),prepared.edgesVertices,cp,ranges,eps):undefined;
   const targetCreases=diagramAnimationTargetCreases(prepared.edgesVertices,cp,after.doc.segments,eps);
-  const animation:SimulationStepAnimation={version:1,sourceSignature,initialPositions,ranges,targetCreases,fixedVertices,bendingFixedVertices:fixedSeedVertices,retainedCreases,...(timings?{timings}:{}),...(bendable?{materialMode:'bendable' as const,motionPolicy:'allow-dynamic' as const}:{})};
+  const animation:SimulationStepAnimation={version:1,sourceSignature,initialPositions,ranges,targetCreases,fixedVertices,...(viewAnchorVertices?{viewAnchorVertices}:{}),bendingFixedVertices:fixedVertices,retainedCreases,...(timings?{timings}:{}),...(bendable?{materialMode:'bendable' as const,motionPolicy:'allow-dynamic' as const}:{})};
   validateSimulationStepAnimationStructure(animation,prepared,sourceSignature);
   const index=project.states.findIndex(s=>s.id===before.id);
   const rows:NonNullable<FlatFoldResult['layers']['faceOrders']>=[];

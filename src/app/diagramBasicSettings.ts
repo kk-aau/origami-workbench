@@ -87,6 +87,7 @@ export function diagramPolygonPaperDoc(name:string,vertices:Point[]):Doc {
  return diagramCustomPaperDoc(name,{name,paper:{width:200,height:200},segments:boundary.map((a,i)=>({id:crypto.randomUUID(),a,b:boundary[(i+1)%boundary.length],assignment:'B',angle:0}))});
 }
 export function canChangeDiagramBasicPaper(p:DiagramProject):boolean {
+ if(p.insertion)return false;
  const s=p.steps[0];return p.steps.length===1&&!s.simulationSurface&&!s.pose?.paperDeformation&&!s.pose?.spatial&&!s.foldLink?.fixed&&!(s.annotations?.length||s.images?.length||s.callouts?.length)&&p.states.every(st=>st.doc.segments.every(s=>s.assignment==='B')&&!st.doc.objects?.length&&!st.doc.background);
 }
 export function readDiagramBasicSettings(project:DiagramProject,fallbackLines?:DiagramLineDefaults,adaptiveLines=true):DiagramBasicSettings {

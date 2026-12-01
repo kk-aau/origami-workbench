@@ -8,6 +8,9 @@ use uuid::Uuid;
 
 #[path="desktop_documents.rs"]
 mod documents;
+#[cfg(windows)]
+#[path="desktop_script_dialogs.rs"]
+mod script_dialogs;
 #[path="desktop_update.rs"]
 mod update;
 #[path="desktop_associations.rs"]

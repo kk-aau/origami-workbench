@@ -1,7 +1,13 @@
 import {diagramDrawingFrame} from './diagramDrawing';
 import type {PreparedDiagramImage} from './diagramImageImport';
-import {updateDiagramImages,updateDiagramPoseViewport,type DiagramProject} from './diagramProject';
+import {createDiagramProcessFigure,updateDiagramImages,updateDiagramPoseViewport,updateDiagramStep,type DiagramProject} from './diagramProject';
 import type {DiagramImage} from './diagramImages';
+
+export function createImageProcessFigure(project:DiagramProject,stepId:string,input:PreparedDiagramImage):DiagramProject {
+  const figure=createDiagramProcessFigure(project,stepId,'image');
+  const result=insertDiagramImage(figure,figure.activeStepId,input,'image-'+crypto.randomUUID());
+  return updateDiagramStep(result.project,figure.activeStepId,{title:input.name});
+}
 
 /** Place artwork in the paper's coordinate system, independently from CPs. */
 export function insertDiagramImage(project:DiagramProject,stepId:string,input:PreparedDiagramImage,id:string):{project:DiagramProject;image:DiagramImage}{

@@ -1,6 +1,7 @@
 import {svgLineStroke} from '../app/adaptiveLineStyle';
 import {useAdaptiveLineStyle} from '../app/useAdaptiveLineStyle';
-import {useEffect,useRef,useState} from 'react';
+import {GeometryGridStyleContext} from '../app/workspaceCanvasStyle';
+import {useContext,useEffect,useRef,useState} from 'react';
 import {TessDialog} from './TessellationEditor';
 import {NumberField} from './Fields';
 import {DISCRETE_MIN_POINTS,DISCRETE_MAX_POINTS,type DiscreteCurveCPParams} from '../app/discreteCurveCP';
@@ -14,7 +15,7 @@ type Drag={pointer:number;kind:'pan'|DiscreteSourceHandle;index:number;start:XY;
 const names={foldPoints:'折线点',leftRulings:'左原向量',rightRulings:'右原向量'};
 const sourcePoints=(p:DiscreteCurveCPParams)=>p.source.foldPoints.flatMap((_,i)=>(['foldPoints','leftRulings','rightRulings'] as const).map(k=>discreteSourceHandlePoint(p,k,i)));
 export default function DiscreteCurveSourceEditor({initial,onApply,onClose}:Props){
- const [adaptive]=useAdaptiveLineStyle();
+ const [adaptive]=useAdaptiveLineStyle(),gridStyle=useContext(GeometryGridStyleContext);
  const [draft,setDraft]=useState(()=>structuredClone(initial)),[selected,setSelected]=useState(0),[pan,setPan]=useState(false),[grid,setGrid]=useState(true),[showOriginal,setShowOriginal]=useState(true),[error,setError]=useState('');
  const [aspect,setAspect]=useState(1.45),[height,setHeight]=useState(400),[view,setView]=useState<GeometryView>(()=>fitGeometryView(sourcePoints(initial),geometryFrame(sourcePoints(initial)),1.45,true));
  const frame=useRef(geometryFrame(sourcePoints(initial))).current,svg=useRef<SVGSVGElement>(null),viewport=useRef<HTMLDivElement>(null),coordinates=useRef<HTMLDivElement>(null),drag=useRef<Drag|null>(null),current=useRef(draft);current.current=draft;
@@ -43,7 +44,7 @@ export default function DiscreteCurveSourceEditor({initial,onApply,onClose}:Prop
    e.preventDefault();e.currentTarget.focus({preventScroll:true});e.currentTarget.setPointerCapture(e.pointerId);
   }} onPointerMove={e=>{const d=drag.current;if(!d||d.pointer!==e.pointerId)return;if(d.kind==='pan'){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(d.inverse);setView({...d.view,center:[d.view.center[0]+d.start[0]-p.x,d.view.center[1]+d.start[1]-p.y]});return;}change(moveDiscreteSourceHandle(current.current,d.kind,d.index,source(pointer(e.clientX,e.clientY))),d.index);}} onPointerUp={e=>{if(drag.current?.pointer===e.pointerId)drag.current=null;}} onPointerCancel={e=>{if(drag.current?.pointer===e.pointerId)drag.current=null;}} onLostPointerCapture={e=>{if(drag.current?.pointer===e.pointerId)drag.current=null;}}>
    <rect x={left} y={top} width={width} height={view.span} fill="var(--paper,#fff)"/>
-   {grid&&<g pointerEvents="none" stroke="var(--line,#d9e1db)" strokeWidth={.6}>{xs.map(x=><line key={'x'+x} x1={display([x,0])[0]} x2={display([x,0])[0]} y1={top} y2={bottom} vectorEffect="non-scaling-stroke"/>)}{ys.map(y=><line key={'y'+y} x1={left} x2={right} y1={display([0,y])[1]} y2={display([0,y])[1]} vectorEffect="non-scaling-stroke"/>)}</g>}
+   {grid&&<g pointerEvents="none" stroke={gridStyle.color} strokeWidth={gridStyle.width}>{xs.map(x=><line key={'x'+x} x1={display([x,0])[0]} x2={display([x,0])[0]} y1={top} y2={bottom} vectorEffect="non-scaling-stroke"/>)}{ys.map(y=><line key={'y'+y} x1={left} x2={right} y1={display([0,y])[1]} y2={display([0,y])[1]} vectorEffect="non-scaling-stroke"/>)}</g>}
    {showOriginal&&draw(initial,true)}{draw(draft)}
    {draft.source.foldPoints.flatMap((_,i)=>(['foldPoints','leftRulings','rightRulings'] as const).map(key=>{const p=display(discreteSourceHandlePoint(draft,key,i)),active=i===vertex;return <g key={key+i}><circle data-source-handle={key} data-source-index={i} cx={p[0]} cy={p[1]} r={radius*(key==='foldPoints'?1.2:.85)} fill={key==='foldPoints'?'#8b4bc0':'var(--paper,#fff)'} stroke={active?'#5b267e':'#8b4bc0'} strokeWidth={active?2:1.3} vectorEffect="non-scaling-stroke"><title>{`点 ${i+1} ${names[key]}（源坐标）`}</title></circle>{key==='foldPoints'&&<text x={p[0]+radius*1.7} y={p[1]-radius*1.4} fontSize={font} fill="#674181" pointerEvents="none">{i+1}</text>}</g>;}))}
    <g pointerEvents="none" fill="#536b5d">{xs.filter(x=>display([x,0])[0]>left+font*3&&display([x,0])[0]<right-font*2).map(x=><text key={'xt'+x} x={display([x,0])[0]} y={bottom-font*.7} fontSize={font} textAnchor="middle">{geometryNumber(x,step)}</text>)}{ys.filter(y=>display([0,y])[1]>top+font*2&&display([0,y])[1]<bottom-font*2).map(y=><text key={'yt'+y} x={left+font*.5} y={display([0,y])[1]-font*.3} fontSize={font}>{geometryNumber(y,step)}</text>)}<text x={right-font} y={top+font*1.5} textAnchor="end" fontSize={font}>X / Y · 源坐标</text></g>

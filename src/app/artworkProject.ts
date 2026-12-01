@@ -8,6 +8,7 @@ import {parseCurveDesign,type CurveDesign} from './curveDesign';
 import {validateSimulationPose,type SimulationPose} from '../engine/simPose';
 import {exportModelSnapshot} from '../core/modelSnapshot';
 import {validateBaseDesign,type BaseDesignProject} from './baseDesign';
+import {readPaperPatterns,withPaperPatterns} from './paperPatterns';
 
 export const ARTWORK_FORMAT='zhezhi-artwork';
 export interface ArtworkConstruction {tessellation:TessParams;curve:CurveDesign|null}
@@ -59,7 +60,11 @@ export interface ArtworkExportCodecs {snapshot?:typeof exportModelSnapshot;diagr
 export function exportArtworkProject(project:ArtworkProject,codecs:ArtworkExportCodecs={}):string {
   validateDoc(project.editor);
   const design=project.design?validateBaseDesign(project.design):null;
-  const payload={format:ARTWORK_FORMAT,version:design?2:1,...(design?{design}:{}),editor:project.editor,
+  // An explicit default distinguishes new simulations from files that used the editor's palette.
+  const metadata=project.editor.metadata;
+  const editor=project.simulation&&metadata?.paperPatterns&&!Object.hasOwn(metadata,'simulationPaperPatterns')
+    ?{...project.editor,metadata:{...metadata,simulationPaperPatterns:null}}:project.editor;
+  const payload={format:ARTWORK_FORMAT,version:design?2:1,...(design?{design}:{}),editor,
     models:exportModels(project.editor,project.models,codecs.snapshot??exportModelSnapshot),
     diagram:project.diagram===null?null:JSON.parse((codecs.diagram??exportDiagramProject)(project.diagram)),
     simulation:project.simulation===null?null:validateSimulationPose(project.simulation),
@@ -85,5 +90,8 @@ export function prepareParsedArtworkProject(parsed:unknown):ArtworkProject {
     models=prepareModels(editor,raw.models),
     diagram=raw.diagram===null?null:importDiagramProject(JSON.stringify(raw.diagram)),
     simulation=raw.simulation===null?null:validateSimulationPose(raw.simulation);
-  return {editor,models,diagram,simulation,construction:settings,...(version===2?{design:raw.design===null?null:validateBaseDesign(raw.design)}:{})};
+  const savedPaper=editor.metadata;
+  const restoredEditor=simulation&&savedPaper?.paperPatterns&&!Object.hasOwn(savedPaper,'simulationPaperPatterns')
+    ?withPaperPatterns(editor,structuredClone(readPaperPatterns(savedPaper.paperPatterns)),'simulationPaperPatterns'):editor;
+  return {editor:restoredEditor,models,diagram,simulation,construction:settings,...(version===2?{design:raw.design===null?null:validateBaseDesign(raw.design)}:{})};
 }

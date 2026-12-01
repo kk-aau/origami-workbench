@@ -6,7 +6,7 @@ import {trianglePlaneLookup,reliablePlane,sameTrianglePlane,vectorDot} from './s
 import {findSimulationStepCoincidentLayers} from './simStepCoincidentLayers';
 
 type Triangle=readonly number[];
-type Packet={vertices:number[];basis:Triangle;weights:number[][]};
+type Packet={vertices:number[];basis:Triangle;weights:number[][];registrationRoundoff:number};
 type Recording=NonNullable<SimulationStepAnimation['dynamic']>;
 
 function groups(prepared:PreparedOrigamiModel,closed:ReadonlySet<number>,seed:ReturnType<typeof trianglePlaneLookup>){
@@ -31,7 +31,7 @@ function groups(prepared:PreparedOrigamiModel,closed:ReadonlySet<number>,seed:Re
   return {bySource,members};
 }
 
-function planePacket(triangles:Triangle[],initial:ArrayLike<number>):Packet|null{
+function planePacket(triangles:Triangle[],initial:ArrayLike<number>,registered=false):Packet|null{
   const vertices=[...new Set(triangles.flatMap(triangle=>[...triangle]))];
   const anchor=vertices[0],a=3*anchor;
   let end=anchor,maxLength=0;
@@ -58,7 +58,10 @@ function planePacket(triangles:Triangle[],initial:ArrayLike<number>):Packet|null
     const w=(dy*(initial[b+x]-initial[a+x])-dx*(initial[b+y]-initial[a+y]))/greatest;
     return [1-u-w,u,w];
   });
-  const packet={basis:[anchor,end,third],vertices,weights};
+  // Registering the analytic wings in a rotated world basis may leave a
+  // zero material coordinate a few double-precision operations from zero.
+  // Scale that allowance to these panels, never to a distant part of the CP.
+  const packet={basis:[anchor,end,third],vertices,weights,registrationRoundoff:registered?64*Number.EPSILON*maxLength:0};
   return matchesPacket(packet,initial)?packet:null;
 }
 
@@ -70,7 +73,7 @@ function matchesPacket(packet:Packet,positions:ArrayLike<number>){
       const x=u*positions[a+k],y=w*positions[b+k],z=t*positions[c+k],actual=positions[3*v+k];
       // Coordinate-local Float32 storage errors, scaled by the actual weights.
       // A large coordinate on another sheet cannot hide real slip at this one.
-      const tolerance=Math.max(2**-145,(Math.abs(x)+Math.abs(y)+Math.abs(z)+Math.abs(actual))*2**-22);
+      const tolerance=Math.max(2**-145,packet.registrationRoundoff,(Math.abs(x)+Math.abs(y)+Math.abs(z)+Math.abs(actual))*2**-22);
       if(!Number.isFinite(actual)||Math.abs(x+y+z-actual)>tolerance)return false;
     }
     return true;
@@ -81,7 +84,7 @@ function track(packet:Packet,frames:Recording['keyframes']){
   const basis=(p:ArrayLike<number>)=>packet.basis.flatMap(v=>[p[v*3],p[v*3+1],p[v*3+2]]);
   const staysInvertible=createContactEmbeddingVerifier([0,1,2]);
   let through=-1,failedAt=Infinity;
-  return (frame:number,current:Float32Array)=>{
+  return (frame:number,current:ArrayLike<number>)=>{
     while(through<frame&&failedAt===Infinity){
       const i=through+1,p=frames[i].positions;
       if(!matchesPacket(packet,p)||i>0&&!staysInvertible(basis(frames[i-1].positions),basis(p),0)){failedAt=i;break;}
@@ -92,6 +95,31 @@ function track(packet:Packet,frames:Recording['keyframes']){
     // never collapses. Seeking back before a failed segment still works.
     return frame<failedAt&&matchesPacket(packet,current)&&staysInvertible(basis(frames[frame].positions),basis(current),0);
   };
+}
+
+function sourceTriangles(prepared:PreparedOrigamiModel){
+  const groups=new Map<number,Triangle[]>();
+  prepared.facesVertices.forEach((triangle,index)=>{
+    const face=prepared.triangleSourceFaces?.[index]??index;
+    const triangles=groups.get(face)??[];
+    triangles.push(triangle);groups.set(face,triangles);
+  });
+  return groups;
+}
+
+/** A newly joined pair can keep its contact side as it rotates as one planar
+ * packet. Check its material coordinates throughout the recorded interval,
+ * including between keyframes, before carrying an arrival order forward. */
+export function continuedPlanarContacts(prepared:PreparedOrigamiModel,frames:Recording['keyframes'],rows:readonly [number,number,number][]){
+  if(!frames.length||!rows.length)return [];
+  const trianglesByFace=sourceTriangles(prepared);
+  const last=frames.length-1;
+  return rows.filter(([a,b])=>{
+    const first=trianglesByFace.get(a),second=trianglesByFace.get(b);
+    if(!first||!second)return false;
+    const packet=planePacket([...first,...second],frames[0].positions,true);
+    return packet!==null&&track(packet,frames)(last,frames[last].positions);
+  });
 }
 
 function prepare(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation){
@@ -105,11 +133,7 @@ function prepare(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation
   if(!initial.size)return;
   const held=groups(prepared,closed,seed),start=initial.size===closed.size?held:groups(prepared,initial,seed);
   const frames=animation.dynamic!.keyframes,checks=new Map<number,ReturnType<typeof track>|null>();
-  const trianglesByFace=new Map<number,Triangle[]>();
-  prepared.facesVertices.forEach((triangle,i)=>{
-    const face=prepared.triangleSourceFaces?.[i]??i;
-    const list=trianglesByFace.get(face)??[];list.push(triangle);trianglesByFace.set(face,list);
-  });
+  const trianglesByFace=sourceTriangles(prepared);
   // A remote flap can open in the same connected stack. The two pinned
   // sheets keep their own initial order throughout every stationary segment.
   const pins=new Set(animation.fixedVertices),stationary=new Map<number,{vertices:number[];until:number}>();
@@ -141,7 +165,7 @@ function prepare(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation
       if(group===undefined||group<0||group!==held.bySource.get(b)||!frames.length)return false;
       if(!result.has(group)){
         if(!checks.has(group)){
-          const packet=planePacket(held.members.get(group)!,animation.initialPositions);
+          const packet=planePacket(held.members.get(group)!,animation.initialPositions,animation.insideReverseSpine==='closed');
           checks.set(group,packet?track(packet,frames):null);
         }
         result.set(group,checks.get(group)?.(frame,current)??false);
@@ -151,7 +175,7 @@ function prepare(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation
       // two actual panels with the same continuous affine-contact proof.
       const key=a<b?`${a}:${b}`:`${b}:${a}`;
       if(!pairs.has(key)){
-        const local=planePacket([...trianglesByFace.get(a)!,...trianglesByFace.get(b)!],animation.initialPositions);
+        const local=planePacket([...trianglesByFace.get(a)!,...trianglesByFace.get(b)!],animation.initialPositions,animation.insideReverseSpine==='closed');
         pairs.set(key,local?track(local,frames):null);
       }
       return pairs.get(key)?.(frame,current)??false;

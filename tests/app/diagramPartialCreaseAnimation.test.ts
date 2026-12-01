@@ -63,11 +63,24 @@ test('an existing CP network remains visible while helper seams and future finit
   assert.ok(assignments.every((a,e)=>prepared.edgesAssignment[e]==='B'||retained.has(e)||a==='F'),'generated support lines never become visible CP marks');
 });
 
-test('fixed points on expanded old F marks still pin a triangle containing the actual material point',()=>{
+test('a reference on an expanded F mark follows the clicked triangle without changing the short-crease mechanics',()=>{
   const {project,stepId}=partialCreaseDiagramProjectFixture({activeRoutes:[0],fixed:[88,88]}),clip=buildDiagramStepAnimation(project,stepId),prepared=prepareSimulationDocument(clip.fold).prepared;
-  assert.ok(clip.animation.flexRequest);assert.equal(clip.animation.fixedVertices.length,3);
-  const vertices=clip.animation.fixedVertices.map(v=>[prepared.fold.vertices_coords[v][0],-prepared.fold.vertices_coords[v][2]]),signs=vertices.map((a,i)=>{const b=vertices[(i+1)%3];return (b[0]-a[0])*(88-a[1])-(b[1]-a[1])*(88-a[0]);});
+  const {viewAnchorVertices,...mechanics}=clip.animation;
+  assert.ok(mechanics.flexRequest);assert.equal(viewAnchorVertices!.length,3);
+  const automatic=structuredClone(project);delete automatic.steps[0].foldLink!.fixed;
+  assert.deepEqual(mechanics,buildDiagramStepAnimation(automatic,stepId).animation);
+  const vertices=viewAnchorVertices!.map(v=>[prepared.fold.vertices_coords[v][0],-prepared.fold.vertices_coords[v][2]]),signs=vertices.map((a,i)=>{const b=vertices[(i+1)%3];return (b[0]-a[0])*(88-a[1])-(b[1]-a[1])*(88-a[0]);});
   assert.ok(signs.every(v=>v>=-1e-6)||signs.every(v=>v<=1e-6));
   const fixed=project.steps[0].foldLink!.fixed!;fixed.matrix=[-1,0,0,-1,176,176];
   assert.throws(()=>buildDiagramStepAnimation(project,stepId),/参考方向|参考姿态/,'matching a single point cannot conceal a stale fixed-face orientation');
+});
+
+test('a short crease through a saved view reference can still be planned normally',()=>{
+  const {project,stepId,routes}=partialCreaseDiagramProjectFixture({activeRoutes:[0]});
+  const base=buildDiagramStepAnimation(project,stepId),{a,b}=routes[0];
+  project.steps[0].foldLink!.fixed={point:[(a[0]+b[0])/2,(a[1]+b[1])/2],matrix:[1,0,0,1,0,0]};
+  const clip=buildDiagramStepAnimation(project,stepId),{viewAnchorVertices,...physics}=clip.animation;
+  assert.equal(viewAnchorVertices!.length,3);assert.deepEqual(physics,base.animation);
+  const planned=planVerifiedSimulationStepAnimation(clip.fold,clip.animation,undefined,{initialGeometry:clip.initialGeometry});
+  assert.equal(planned.method,'local-flex');assert.deepEqual(planned.animation.viewAnchorVertices,viewAnchorVertices);
 });

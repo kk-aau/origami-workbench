@@ -7,6 +7,8 @@ import {startSimulationEndpointLayers} from '../../src/engine/simEndpointLayersC
 import {simulationLayerOrderSupported,validateSimulationLayerOrder,simulationSourceSignature} from '../../src/engine/simLayerOrder';
 import {prepareSimulationDocument} from '../../src/engine/simmodel';
 import {SimulationSurfaceLayers} from '../../src/engine/simSurfaceLayers';
+import {blankDoc} from '../../src/app/state';
+import {buildDiagramFold} from '../../src/core/geometry';
 
 const fixture=()=>JSON.parse(readFileSync(new URL('../fixtures/craneGpuFlatPose.json',import.meta.url),'utf8').replace(/^\uFEFF/,'')) as SimulationPose;
 
@@ -33,6 +35,22 @@ test('partial or different targets cannot inherit a flat contact certificate',()
   const order=computeSimulationEndpointLayers(source)!;
   const changed={...source,vertices_coords:source.vertices_coords.map(p=>[...p])};changed.vertices_coords[0][0]+=.1;
   assert.equal(validateSimulationLayerOrder(order,simulationSourceSignature(changed),source.faces_vertices!.length),null);
+});
+
+test('a folded stack beside an upright flap uses diagram world-space contacts',()=>{
+  const doc=blankDoc('三层纸带',90,90);
+  doc.segments.push(
+    {id:'stack',a:[30,0],b:[30,90],assignment:'V',angle:180},
+    {id:'flap',a:[60,0],b:[60,90],assignment:'M',angle:-90},
+  );
+  const {graph}=buildDiagramFold(doc),saved=structuredClone(graph);
+  for(const root of [undefined,2]){
+    const order=computeSimulationEndpointLayers(graph,root);
+    assert.equal(order?.scope,'spatial');
+    assert.equal(order?.targetVertices?.length,graph.vertices_coords.length);
+    assert.equal(order?.faceOrders.length,1,'the transverse flap is never ordered against the stack');
+  }
+  assert.deepEqual(graph,saved);
 });
 
 test('closing/reloading terminates layer work and rejects its late result',async()=>{

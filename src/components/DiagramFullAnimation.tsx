@@ -10,6 +10,9 @@ import {sinkMotionProgress} from '../app/diagramPlaybackProgress';
 import {SimulatorBridge,type SimulatorStatus} from '../engine/simulator';
 import AppDialog from './AppDialog';
 import BlenderAnimationExport from './BlenderAnimationExport';
+import AnimationSceneControls from './AnimationSceneControls';
+import {useSimulationScene} from './useSimulationScene';
+import {useDiagramAnimationCaptures} from './useDiagramAnimationCaptures';
 import './DiagramStepAnimation.css';
 import './DiagramFullAnimation.css';
 
@@ -30,9 +33,8 @@ export default function DiagramFullAnimation({project,initialIndex,onClose,sink}
   const numbering=useMemo(()=>authored.branchSteps?.length?diagramBranchNumbering(authored):undefined,[authored]);
   const stepLabel=(i:number)=>numbering?.stepLabels.get(authored.steps[i]?.id)??String(i+1);
   const cpLabel=(i:number)=>numbering?.cpLabels.get(authored.states[i]?.id)??'CP'+i;
-  const [quality,setQuality]=useState<'standard'|'fine'>(sink?'fine':'standard');
-  const qualityRef=useRef(quality);qualityRef.current=quality;
   const iframe=useRef<HTMLIFrameElement>(null),bridge=useRef<SimulatorBridge|null>(null);
+  const {apply:applyScene,saveError:sceneSaveError,controls:sceneControls}=useSimulationScene('diagram',command=>bridge.current?.send(command));
   const trigger=useRef(document.activeElement instanceof HTMLElement?document.activeElement:null);
   const task=useRef<ReturnType<typeof startDiagramFullAnimation>|null>(null),prefetch=useRef<Prefetch|null>(null);
   const ticket=useRef(0),alive=useRef(false),closeRef=useRef(onClose);
@@ -46,7 +48,7 @@ export default function DiagramFullAnimation({project,initialIndex,onClose,sink}
   const [continuityNote,setContinuityNote]=useState(''),[seekValue,setSeekValue]=useState<number|null>(null);
   const [coloredCreases,setColoredCreases]=useState(false),[fixedInactive,setFixedInactive]=useState(false);
   const modes=useRef({coloredCreases,fixedInactive});modes.current={coloredCreases,fixedInactive};
-  const captureTask=useRef<AbortController|null>(null),[capturing,setCapturing]=useState(false);
+  const captureTask=useRef<AbortController|null>(null);
   const seekTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   closeRef.current=onClose;
   const pause=useCallback(()=>{running.current=false;setPlaying(false);setWaiting(false);bridge.current?.send({type:'zhezhi-sim-pause'});},[]);
@@ -61,7 +63,7 @@ export default function DiagramFullAnimation({project,initialIndex,onClose,sink}
     const current=++ticket.current;
     loadingRef.current=true;running.current=play;setPlaying(play);setLoaded(false);setWaiting(false);setFailure(null);setStatus(null);setBundle(null);
     indexRef.current=target;setIndex(target);setSeekValue(null);setProgress(0);position.current=0;
-    startRef.current=start;setPreparing(sink?'正在准备完整沉折动画…':`正在准备第 ${stepLabel(target)} 步…`);bridge.current?.send({type:'zhezhi-sim-pause'});
+    startRef.current=start;setPreparing(sink?'正在准备完整开放沉折动画…':`正在准备第 ${stepLabel(target)} 步…`);bridge.current?.send({type:'zhezhi-sim-pause'});
     try{
       const prepare=(i:number,phase=0)=>{
         const saved=sink?.entries?.[i-first];
@@ -89,7 +91,7 @@ export default function DiagramFullAnimation({project,initialIndex,onClose,sink}
       const connection=bridge.current!;
       connection.send({type:'zhezhi-sim-load',revision,fold:opening.plan.fold??opening.clip.fold,animation:opening.plan.animation,
         ...(closing?{sinkContinuation:{fold:closing.plan.fold??closing.clip.fold,animation:closing.plan.animation},initialProgress:desiredProgress.current}:{})});
-      connection.send({type:'zhezhi-sim-render-quality',quality:qualityRef.current});
+      applyScene();
       if(sink){
         connection.send({type:'zhezhi-sim-fixed-inactive-layers',enabled:modes.current.fixedInactive});
         connection.send({type:'zhezhi-sim-crease-style',style:modes.current.coloredCreases?'assignment':'crease'});
@@ -112,7 +114,7 @@ export default function DiagramFullAnimation({project,initialIndex,onClose,sink}
       loadingRef.current=false;pause();setPreparing('');
       setFailure({index:(error as {stepIndex?:number}).stepIndex??target,message:error instanceof Error?error.message:'未能生成此步骤。'});
     }
-  },[project,cancelWork,pause,first,last,sink]);
+  },[project,cancelWork,pause,first,last,sink,applyScene]);
   const openRef=useRef(openStep);openRef.current=openStep;
 
   useEffect(()=>{
@@ -159,7 +161,7 @@ export default function DiagramFullAnimation({project,initialIndex,onClose,sink}
   useEffect(()=>{
     if(!playing||!loaded||!bundle||progress<1||status?.status!=='paused'||(status.progress??0)<1||failure)return;
     if((status.strain??0)>.03||[bundle.opening,bundle.closing].some(e=>(e?.plan.animation.dynamic?.endAngleError??0)>1)){
-      pause();setFailure({index,message:sink?'当前轨迹尚未达到保存的沉折姿态，请核对该步的目标折角与固定纸面。':'本步数值姿态尚未达到目标折角，已停止连续播放。可返回本步调整，或跳过后从下一步重新开始。'});return;
+      pause();setFailure({index,message:sink?'当前轨迹尚未达到保存的开放沉折姿态，请核对该步的目标折角与固定纸面。':'本步数值姿态尚未达到目标折角，已停止连续播放。可返回本步调整，或跳过后从下一步重新开始。'});return;
     }
     const next=index+bundle.span;
     if(next>last){pause();return;}
@@ -194,49 +196,46 @@ export default function DiagramFullAnimation({project,initialIndex,onClose,sink}
   function restart(start:number){cancelWork();frameRef.current=null;setContinuityNote('');void openStep(start,true,0,start);}
   function stop(){cancelWork();pause();setPreparing('');setLoaded(false);setFailure(null);setContinuityNote('计算已停止；点击播放可重新准备当前步骤。');}
   function skip(){if(!failure)return;const next=failure.index+1;cancelWork();frameRef.current=null;setContinuityNote(`已跳过第 ${stepLabel(failure.index)} 步；从第 ${stepLabel(next)} 步独立开始。`);void openStep(next,true,0,next);}
-  async function capture(save:DiagramStepAnimationProps['onCapture']){
-    const connection=bridge.current;
-    if(!save||!loaded||failure||!connection||captureTask.current)return;
-    const controller=new AbortController();captureTask.current=controller;
-    pause();setCapturing(true);setContinuityNote('');
-    try{
-      const frame=await connection.captureImage({signal:controller.signal,trimTransparent:true,vectorFrame:true});
-      if(controller.signal.aborted)return;
-      await save(frame,`沉折 · 第 ${displayedStep} 步 · ${displayPercent}%`,controller.signal);
-      if(!controller.signal.aborted)onClose();
-    }catch(error){if(!controller.signal.aborted)setContinuityNote(error instanceof Error?error.message:'无法截取当前画面。');}
-    finally{captureTask.current=null;if(alive.current)setCapturing(false);}
-  }
   const secondHalf=!!bundle?.closing&&progress>=.5;
   const splitSteps=bundle?.span===2;
   const displayedIndex=index+(splitSteps&&secondHalf?1:0),sourceProgress=splitSteps?(progress*2-(secondHalf?1:0)):progress;
   const currentStep=project.steps[displayedIndex],complete=loaded&&progress===1&&index+(bundle?.span??1)>last&&!playing&&!failure;
-  const stateText=failure?'演示已停止':preparing?preparing:waiting?(pauseSeconds<0?'本步完成，等待继续':'本步完成，稍后继续'):complete?(sink?'沉折完成':'全程演示结束'):playing?'正在播放':loaded?'已暂停':'已停止';
+  const stateText=failure?'演示已停止':preparing?preparing:waiting?(pauseSeconds<0?'本步完成，等待继续':'本步完成，稍后继续'):complete?(sink?'开放沉折完成':'全程演示结束'):playing?'正在播放':loaded?'已暂停':'已停止';
   const warnings=[...(entry?.clip.warnings??[]),...(entry?.plan.warnings??[])];
-  const timelineLabel=sink?'沉折进度':'全程折叠进度';
-  const phase=progress===1?'沉折完成':progress===.5?'撑开姿态':secondHalf?'向内沉折':'撑开纸层';
+  const timelineLabel=sink?'开放沉折进度':'全程折叠进度';
+  const phase=progress===1?'开放沉折完成':progress===.5?'撑开姿态':secondHalf?'向内沉入':'撑开纸层';
   const automaticLabel=bundle?.closing?` · ${phase}`:'';
   const displayedStep=stepLabel(sink?.operationIndex??displayedIndex),fromCP=sink?.operationIndex??first,toCP=sink?.operationIndex!==undefined?fromCP+1:last+1;
   const displayPercent=Math.round(100*(sink?progress:sourceProgress));
   const timelinePosition=seekValue??index+progress*(bundle?.span??1);
-  return <AppDialog title={sink?`步骤动画 · 沉折（${cpLabel(fromCP)} → ${cpLabel(toCP)}）`:`全程折叠演示 · ${project.name}`} onClose={onClose} size="workspace" className="diagram-animation-dialog diagram-full-animation" unwrapped>
+  const {busy:capturing,error:captureError,capture,controls:figurePoints}=useDiagramAnimationCaptures({
+    bridge,task:captureTask,progress,title:`开放沉折 · 第 ${displayedStep} 步`,ready:loaded&&!failure,
+    pauseAtFrame:()=>{if(running.current)showPosition(progress);pause();},close:onClose,saveFigures:sink?.step.onCaptureFigures,
+  });
+  return <AppDialog title={sink?`步骤动画 · 开放沉折（${cpLabel(fromCP)} → ${cpLabel(toCP)}）`:`全程折叠演示 · ${project.name}`} onClose={onClose} size="workspace" className="diagram-animation-dialog diagram-full-animation" unwrapped>
     <div className="diagram-full-heading"><div><strong>{sink?`第 ${displayedStep} 步 · ${phase}`:`第 ${displayedStep} / ${project.steps.length} 步${currentStep.title?' · '+currentStep.title:''}${automaticLabel}`}</strong><p role="status" className={failure?'is-error':''}>{stateText}</p></div><div className="diagram-full-views">
       {sink&&<><button aria-pressed={coloredCreases} disabled={!loaded} onClick={()=>{setColoredCreases(!coloredCreases);bridge.current?.send({type:'zhezhi-sim-crease-style',style:coloredCreases?'crease':'assignment'});}}>折痕样式</button>
         <button aria-pressed={fixedInactive} disabled={!loaded} onClick={()=>{setFixedInactive(!fixedInactive);bridge.current?.send({type:'zhezhi-sim-fixed-inactive-layers',enabled:!fixedInactive});}}>固定未参与纸层</button></>}
+      <AnimationSceneControls {...sceneControls}/>
       {(['front','back','isometric'] as const).map((preset,i)=><button key={preset} disabled={!loaded||!!failure} aria-pressed={status?.view===preset} onClick={()=>bridge.current?.send({type:'zhezhi-sim-camera',preset})}>{['正面','背面','立体'][i]}</button>)}</div></div>
     <div className="diagram-animation-stage">
-      <iframe ref={iframe} src={appAsset('simulator/index.html')} title={sink?'沉折步骤动画画布':'全程折叠演示画布'} inert={!loaded||!!failure} tabIndex={!loaded||failure?-1:0}/>
+      <iframe ref={iframe} src={appAsset('simulator/index.html')} title={sink?'开放沉折步骤动画画布':'全程折叠演示画布'} inert={!loaded||!!failure} tabIndex={!loaded||failure?-1:0}/>
       {preparing&&<div className="diagram-animation-loading"><span/><p>{preparing}</p><button onClick={stop}>停止计算</button></div>}
       {!loaded&&!preparing&&!failure&&<div className="diagram-animation-loading"><p>演示已停止，点击播放可重新准备第 {displayedStep} 步。</p><button onClick={play}>重新准备</button></div>}
-      {failure&&<div className="diagram-full-failure"><div className="diagram-animation-error" role="alert"><strong>第 {(sink?.operationIndex??failure.index)+1} 步暂时无法继续</strong><p>{failure.message}</p><div className="diagram-full-error-actions"><button onClick={()=>{cancelWork();void openStep(displayedIndex,false,sourceProgress);}}>重试</button>{!sink&&failure.index<last&&<button onClick={skip}>跳过此步，从下一步开始</button>}</div></div></div>}
+      {failure&&<div className="diagram-full-failure"><div className="diagram-animation-error" role="alert"><strong>第 {(sink?.operationIndex??failure.index)+1} 步暂时无法继续</strong><p>{failure.message}</p><div className="diagram-full-error-actions"><button onClick={()=>{
+        cancelWork();
+        if(status?.entryUnavailable)iframe.current?.contentWindow?.location.reload();
+        void openStep(displayedIndex,false,sourceProgress);
+      }}>{status?.entryUnavailable?'重新载入画布':'重试'}</button>{!status?.entryUnavailable&&!sink&&failure.index<last&&<button onClick={skip}>跳过此步，从下一步开始</button>}</div></div></div>}
       {!preparing&&!failure&&<div className="diagram-animation-viewhint">拖动旋转 · 滚轮缩放 · 切步保留视角</div>}
     </div>
     <footer className="diagram-animation-controls">
       {currentStep.description&&<p className="diagram-full-description">{currentStep.description}</p>}
-      <div className="diagram-full-progress"><span>{sink?'沉折进度':'全程进度'}</span><output>第 {displayedStep} 步 · {displayPercent}%</output></div>
+      <div className="diagram-full-progress"><span>{sink?'开放沉折进度':'全程进度'}</span><output>第 {displayedStep} 步 · {displayPercent}%</output></div>
       <input className="diagram-animation-timeline" aria-label={timelineLabel} aria-valuetext={`第 ${displayedStep} 步，${displayPercent}%`} type="range" min={first} max={last+1} step="0.001" disabled={capturing||!!sink&&!loaded} value={timelinePosition} onChange={event=>seek(Number(event.target.value))}/>
-      {sink?<nav className="diagram-full-steps" aria-label="沉折关键姿态">
-        {[[first,'起始'],[last,'撑开姿态'],[last+1,'沉折完成']].map(([at,label])=><button key={at} aria-current={timelinePosition===at?'step':undefined} disabled={capturing||!loaded} onClick={()=>seek(Number(at))}>{label}</button>)}
+      {figurePoints}
+      {sink?<nav className="diagram-full-steps" aria-label="开放沉折关键姿态">
+        {[[first,'起始'],[last,'撑开姿态'],[last+1,'开放沉折完成']].map(([at,label])=><button key={at} aria-current={timelinePosition===at?'step':undefined} disabled={capturing||!loaded} onClick={()=>seek(Number(at))}>{label}</button>)}
       </nav>:<nav className="diagram-full-steps" aria-label="演示步骤">{project.steps.map((s,i)=><button key={s.id} aria-current={i===displayedIndex?'step':undefined} title={`第 ${stepLabel(i)} 步${s.title?` · ${s.title}`:''}`} onClick={()=>seek(i)}>{stepLabel(i)}</button>)}</nav>}
       <div className="diagram-full-playbar">
         <div className="diagram-animation-play-buttons">
@@ -247,13 +246,14 @@ export default function DiagramFullAnimation({project,initialIndex,onClose,sink}
             {sink.step.onCaptureFigure&&<button disabled={!loaded||!!failure||capturing} onClick={()=>void capture(sink.step.onCaptureFigure)}>存为过程图</button>}</>
             :<button disabled={displayedIndex===last} onClick={()=>{if(splitSteps&&!secondHalf)showPosition(.5);else void openStep(displayedIndex+1);}}>下一步</button>}
         </div>
-        {!sink&&<label>渲染<select aria-label="全程演示渲染方式" value={quality} onChange={e=>{const mode=e.target.value==='fine'?'fine':'standard';setQuality(mode);qualityRef.current=mode;bridge.current?.send({type:'zhezhi-sim-render-quality',quality:mode});}}><option value="standard">标准渲染</option><option value="fine">精细渲染</option></select></label>}
-        <label>速度<select aria-label={sink?'沉折动画播放速度':'全程演示播放速度'} value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[.5,1,2].map(v=><option key={v} value={v}>{v}×</option>)}</select></label>
+        <label>速度<select aria-label={sink?'开放沉折动画播放速度':'全程演示播放速度'} value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[.5,1,2].map(v=><option key={v} value={v}>{v}×</option>)}</select></label>
         {!sink&&<label>步间停顿<select aria-label="步间停顿" value={pauseSeconds} onChange={e=>setPauseSeconds(Number(e.target.value))}><option value="0">不停顿</option><option value="0.5">0.5 秒</option><option value="1">1 秒</option><option value="2">2 秒</option><option value="-1">手动继续</option></select></label>}
         {!sink&&<div className="diagram-full-start"><button onClick={()=>restart(0)}>从头播放</button><button onClick={()=>restart(initialIndex)}>从第 {stepLabel(initialIndex)} 步播放</button></div>}
       </div>
       <BlenderAnimationExport source={{project,speed,pauseSeconds,...(sink?{range:{first,last},viewStep:last,view:sink.entries?.[0]?.clip.camera,operationIndex:sink.operationIndex}:{})}} position={loaded&&!failure?{stepIndex:displayedIndex,progress:sourceProgress}:undefined} target={sink?{documentId:sink.step.blenderDocumentId,stepId:sink.step.stepId}:undefined}/>
       {continuityNote&&<p className="diagram-full-note" role="status">{continuityNote}</p>}
+      {captureError&&<p className="diagram-full-note" role="alert">{captureError}</p>}
+      {sceneSaveError&&<p className="diagram-full-note" role="alert">{sceneSaveError}</p>}
       {warnings.length>0&&<details className="diagram-animation-warnings"><summary>本步提示 · {warnings.length}</summary><ul>{warnings.map((w,i)=><li key={i}>{w}</li>)}</ul></details>}
     </footer>
   </AppDialog>;

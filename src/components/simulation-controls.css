@@ -4,7 +4,7 @@
 .sim-progress-line strong{font-size:11px;white-space:nowrap}
 .sim-progress-line>input[type=range]{flex:1;min-width:50px;height:16px;margin:0;accent-color:var(--accent)}
 .sim-progress-line label{display:flex;align-items:center;gap:3px;font-size:11px;white-space:nowrap}
-.sim-controls input[type=number],.sim-controls select{box-sizing:border-box;min-height:26px;margin:0;padding:3px 5px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink);font:inherit;font-size:11px;font-variant-numeric:tabular-nums}
+.sim-controls input[type=number],.sim-controls select,.animation-scene-panel input[type=number]{box-sizing:border-box;min-height:26px;margin:0;padding:3px 5px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink);font:inherit;font-size:11px;font-variant-numeric:tabular-nums}
 .sim-progress-line input[type=number]{width:58px}
 .sim-angle-readout{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
 .sim-controls .sim-toolbar-row{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-top:5px;flex-wrap:wrap}
@@ -27,6 +27,9 @@
 .sim-settings-body{padding:12px}
 .sim-presets{margin-bottom:14px;font-size:11px}.sim-presets>span{margin-right:auto;color:var(--muted)}
 .sim-number-settings{display:grid;gap:12px}
+.sim-scene-options{min-width:0;margin:14px 0 0;padding:12px 0 0;border:0;border-top:1px solid var(--line)}
+.sim-scene-options legend{padding:0 8px 0 0;font-size:11px;color:var(--muted)}
+.sim-scene-options .sim-visibility-options{margin-bottom:12px}
 .sim-number-setting{display:grid;grid-template-columns:minmax(120px,1fr) minmax(70px,1fr) 64px;align-items:center;gap:8px;font-size:12px}
 .sim-number-setting>span{line-height:1.5}.sim-number-setting small{display:block;margin-top:1px;line-height:1.4;font-size:10px;color:var(--muted)}
 .sim-number-setting input[type=range]{width:100%;min-width:0;height:20px;margin:0;accent-color:var(--accent)}
@@ -37,7 +40,7 @@
 .sim-controls .sim-settings-note{margin:10px 0;color:var(--muted);font-size:11px;line-height:1.6}
 .sim-visibility-options{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin-bottom:8px}
 .sim-visibility-options label,.sim-checkbox-label{display:flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap}
-.sim-controls input[type=checkbox]{margin:0;accent-color:var(--accent)}
+.sim-controls input[type=checkbox],.animation-scene-panel input[type=checkbox]{margin:0;accent-color:var(--accent)}
 .sim-color-settings input[type=color]{width:36px;height:26px;padding:2px;border:1px solid var(--line);border-radius:4px;background:var(--paper);margin:0}
 .sim-strain-legend{display:flex;align-items:center;gap:12px;margin:12px 0;font-size:11px;color:var(--muted)}
 .sim-strain-legend>div{flex:1;min-width:70px}.sim-strain-legend i{display:block;height:8px;border-radius:2px}
@@ -52,5 +55,10 @@
 .sim-export-buttons{gap:6px}.sim-settings-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:8px 12px;font-size:10px;color:var(--muted)}
 .sim-controls .sim-settings-feedback{position:absolute;right:0;bottom:calc(100% + 8px);display:block;max-width:min(480px,100%);box-sizing:border-box;padding:7px 10px;background:var(--paper);border:1px solid var(--warn);border-radius:4px;color:var(--warn);font-size:11px;line-height:1.5;z-index:4}
 .sim-help summary{font-size:12px;color:var(--accent);cursor:pointer}.sim-help .note{margin:8px 0}
+.animation-scene-panel{position:fixed;inset:auto;box-sizing:border-box;margin:0;padding:14px;overflow:auto;overscroll-behavior:contain;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:6px;box-shadow:0 5px 18px #3a4a3426}
+.animation-scene-panel::backdrop{background:transparent}
+.animation-scene-panel input:disabled{opacity:.5;cursor:not-allowed}
+.diagram-animation-dialog .animation-scene-controls>button[aria-expanded=true]{color:var(--accent);background:var(--tint);border-color:var(--accent)}
+@media(max-width:720px){.diagram-full-animation .diagram-full-heading{flex-wrap:wrap}.diagram-full-heading .diagram-full-views{min-width:0;max-width:100%;flex-wrap:wrap}}
 @media(max-width:1200px){.simulation-view .sim-controls{left:12px;right:12px}.sim-controls .sim-toolbar-row{gap:4px}.sim-controls .sim-toolbar-row button{font-size:10px;padding:2px 4px}}
 @media(max-width:640px){.sim-controls{left:8px;right:8px}.sim-settings-grid{gap:10px}.sim-number-setting{grid-template-columns:minmax(105px,1fr) minmax(45px,1fr) 58px;gap:5px}.sim-number-setting input[type=number]{width:58px}.sim-animation-row{grid-template-columns:36px minmax(55px,1fr) minmax(55px,1fr) auto;gap:5px}.sim-strain-legend.compact{display:none}.sim-settings-footer{align-items:flex-start;flex-direction:column}}

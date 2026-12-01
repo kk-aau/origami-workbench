@@ -168,7 +168,7 @@ fn preference_lock(file:&Path)->Result<IntentLock,ApiError>{
 fn write_preference(file:&Path,key:&str,value:&str,entries:&Map<String,Value>)->Result<(),ApiError>{
     let mut next=entries.clone();if record_key(key)&&!value.is_empty(){next.remove(key);}else{next.insert(key.into(),Value::String(value.into()));}
     validate_entries(Value::Object(next.clone()))?;
-    if record_key(key){let record=file.parent().unwrap().join(format!("{key}.json"));if value.is_empty(){atomic_json(file,&Value::Object(next))?;if let Err(e)=fs::remove_file(record){if e.kind()!=std::io::ErrorKind::NotFound{return Err(e.into())}}}else{atomic_json(&record,&Value::String(value.into()))?;if entries.contains_key(key){atomic_json(file,&Value::Object(next))?;}}}
+    if record_key(key){let record=file.parent().unwrap().join(format!("{key}.json"));if value.is_empty(){atomic_json(file,&Value::Object(next))?;if let Err(e)=fs::remove_file(record){if e.kind()!=std::io::ErrorKind::NotFound{return Err(e.into())}}}else{atomic_json(&record,value)?;if entries.contains_key(key){atomic_json(file,&Value::Object(next))?;}}}
     else{atomic_json(file,&Value::Object(next))?;}Ok(())
 }
 fn directory(path:&Path)->Result<PathBuf,ApiError>{

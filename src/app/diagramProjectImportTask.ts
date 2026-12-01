@@ -3,43 +3,62 @@ import {createArtworkTransferReceiver,type ArtworkTransferOperation} from './art
 import {originalDiagramFileNames,registerDiagramProjectSaveBlob} from './diagramProjectTransport';
 import {recordActivity} from './activityLog';
 import {diagramFileCaptionEdits,type DiagramCaptionEdits} from './diagramProjectContent';
+import {readIndexedDiagram,writeIndexedDiagram,hasIndexedDiagramData,reusableIndexedArchive,INDEXED_DIAGRAM_MIME} from './diagramIndexedFile';
 
 export interface DiagramOpenTiming {stage:string;durationMs:number;count?:number;detail?:boolean}
 export interface DiagramOpenPreview {stepId:string;svg:string}
 
 export type DiagramProjectImportReply={type:'progress';message:string}|{type:'error';message:string}
+  |{type:'diagram-indexed';file:Blob;saveBlob?:Blob;portable?:boolean;restored?:boolean;storedName?:string;timings?:DiagramOpenTiming[]}
   |({type:'preview'}&DiagramOpenPreview)
   |{type:'diagram-begin';saveBlob:Blob}|{type:'diagram-chunk';index:number;operations:ArtworkTransferOperation[]}|{type:'diagram-complete';chunks:number;storedName?:string;timings?:DiagramOpenTiming[]};
 export type DiagramProjectImportInput=File|{storedText:string};
-export type DiagramProjectImportRequest=DiagramProjectImportInput|{type:'continue-diagram'}|{type:'export-diagram-file';project:DiagramProject}|{type:'export-captions';source:Blob;edits:DiagramCaptionEdits};
+export type DiagramProjectImportRequest=DiagramProjectImportInput|{type:'continue-diagram'}|{type:'export-diagram-file';project:DiagramProject;indexed?:boolean;snapshot?:boolean}|{type:'export-indexed-input';source:Blob;indexed:boolean;prepared?:boolean;restored?:boolean;snapshot?:boolean;validatedChunks?:number[]}|{type:'export-captions';source:Blob;edits:DiagramCaptionEdits};
 
 /** Use the import worker for file preparation too, so the native receipt binds
  * both operations to the exact same compiled geometry and drawing code. */
-export async function exportDesktopDiagramFile(project:DiagramProject,reuse?:{source:Blob;base:DiagramProject}):Promise<string>{
+export async function exportDesktopDiagramFile(project:DiagramProject,reuse?:{source:Blob;base:DiagramProject},onProgress?:(message:string)=>void,indexed=false,options?:{snapshot?:boolean;signal?:AbortSignal}):Promise<Blob>{
   const worker=new Worker(new URL('../workers/diagramProjectImport.worker.ts',import.meta.url),{type:'module'});
   const start=performance.now();
+  let rejectAborted:((reason:Error)=>void)|undefined;
+  const abort=()=>{worker.terminate();rejectAborted?.(new DOMException('保存准备已过期。','AbortError'));};
+  options?.signal?.addEventListener('abort',abort,{once:true});
   try{
-    return await new Promise<string>((resolve,reject)=>{
+    // Reuse compressed unchanged fields across the worker boundary. Ordinary
+    // objects retain the original detached-object path. Snapshot saves check
+    // changed data and cross-record references, without minting a computation
+    // receipt; the legacy portable JSON exporter retains full preparation.
+    const reusable=indexed&&!options?.snapshot?reusableIndexedArchive(project):undefined;
+    if(options?.signal?.aborted)throw new DOMException('保存准备已过期。','AbortError');
+    let validatedChunks:number[]=[];
+    const input:DiagramProjectImportRequest=hasIndexedDiagramData(project)?{type:'export-indexed-input',source:await writeIndexedDiagram(project,options?.snapshot?undefined:reusable?.archive,stats=>{validatedChunks=stats.validatedChunks;},options?.signal),validatedChunks,indexed,prepared:reusable?.prepared===true,restored:!!reusable&&!reusable.prepared,snapshot:options?.snapshot}:{type:'export-diagram-file',project,indexed,snapshot:options?.snapshot};
+    if(options?.signal?.aborted)throw new DOMException('保存准备已过期。','AbortError');
+    return await new Promise<Blob>((resolve,reject)=>{
+      rejectAborted=reject;
       worker.onerror=event=>reject(Error(event.message||'折序工程保存线程异常。'));
       worker.onmessageerror=()=>reject(Error('折序工程保存结果传输失败。'));
       worker.onmessage=event=>{
-        if(event.data?.type==='needs-full-export'){worker.postMessage({type:'export-diagram-file',project});return;}
-        if(event.data?.type==='diagram-file'&&typeof event.data.text==='string'){
-          recordActivity('diagram.save.stage',{stage:'工程编码',method:event.data.reused?'复用已验证的纸层与折痕':'完整准备',durationMs:Math.round(performance.now()-start)});
-          resolve(event.data.text);
+        try{
+        if(event.data?.type==='progress'){onProgress?.(event.data.message);return;}
+        if(event.data?.type==='needs-full-export'){worker.postMessage(input);return;}
+        if(event.data?.type==='diagram-file'&&event.data.blob instanceof Blob&&event.data.blob.type===(indexed?INDEXED_DIAGRAM_MIME:'application/json')&&event.data.blob.size>0){
+          recordActivity('diagram.save.stage',{stage:'工程编码',method:options?.snapshot?'分块快照准备':event.data.restored?'保留已保存图示':event.data.reused?'复用已验证的纸层与折痕':'完整准备',durationMs:Math.round(performance.now()-start)});
+          resolve(event.data.blob);
         }
         else reject(Error(event.data?.message||'折序工程保存结果无效。'));
+        }catch(error){reject(error);}
       };
-      const edits=reuse&&diagramFileCaptionEdits(reuse.base,project);
-      worker.postMessage(edits?{type:'export-captions',edits,source:reuse!.source}:{type:'export-diagram-file',project});
+      const edits=!indexed&&reuse&&diagramFileCaptionEdits(reuse.base,project);
+      onProgress?.('正在准备工程数据…');
+      worker.postMessage(edits?{type:'export-captions',edits,source:reuse!.source}:input);
     });
-  }finally{worker.terminate();}
+  }finally{options?.signal?.removeEventListener('abort',abort);worker.terminate();}
 }
 
 /** Send the immutable file handle; reading, validation and normalization all
  * run in the worker. Terminating it cancels even synchronous geometry work. */
 export function startDiagramProjectImport(file:DiagramProjectImportInput,onProgress:(message:string)=>void=()=>{},factory:()=>Worker=()=>new Worker(new URL('../workers/diagramProjectImport.worker.ts',import.meta.url),{type:'module'}),onPreview?:(preview:DiagramOpenPreview)=>void){
-  let worker:Worker|undefined,done=false,rejectTask!:(error:Error)=>void;
+  let worker:Worker|undefined,done=false,receivingIndexed=false,rejectTask!:(error:Error)=>void;
   let incoming:{receiver:ReturnType<typeof createArtworkTransferReceiver>;chunks:number;saveBlob:Blob;lastProgress:number}|undefined;
   const promise=new Promise<DiagramProject>((resolve,reject)=>{
     rejectTask=reject;
@@ -55,6 +74,18 @@ export function startDiagramProjectImport(file:DiagramProjectImportInput,onProgr
             onPreview?.({stepId:reply.stepId,svg:reply.svg});return;
           }
           if(reply?.type==='progress'){onProgress(reply.message);return;}
+          if(receivingIndexed)throw Error('分块工程重复提交，当前工程未替换。');
+          if(reply?.type==='diagram-indexed'){
+            if(incoming||!(reply.file instanceof Blob)||reply.file.type!==INDEXED_DIAGRAM_MIME||reply.saveBlob!==undefined&&(!(reply.saveBlob instanceof Blob)||reply.saveBlob.type!=='application/json'))throw Error('分块工程传输无效。');
+            receivingIndexed=true;
+            void readIndexedDiagram(reply.file,reply.portable===true,true,reply.restored===true).then(({project})=>{
+              if(done)return;
+              if(reply.storedName!==undefined)originalDiagramFileNames.set(project,reply.storedName);
+              registerDiagramProjectSaveBlob(project,reply.saveBlob,reply.file);
+              for(const timing of reply.timings??[])recordActivity('diagram.open.stage',{...timing});
+              done=true;worker!.terminate();resolve(project);
+            }).catch(error=>fail(error instanceof Error?error:Error(String(error))));return;
+          }
           if(reply?.type==='diagram-begin'){
             if(incoming||!(reply.saveBlob instanceof Blob)||reply.saveBlob.type!=='application/json'||!reply.saveBlob.size)throw Error('折序工程分批准备数据无效，当前工程未替换。');
             incoming={receiver:createArtworkTransferReceiver(),chunks:0,saveBlob:reply.saveBlob,lastProgress:0};

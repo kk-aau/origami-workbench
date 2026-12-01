@@ -14,7 +14,7 @@ export interface ModelRegionSurfaceData {regions:ModelLayerRegion[];omittedThinR
 export type ModelSurfaceData=ModelRegionSurfaceData|ExactSurfaceData;
 /** Regions are calculated for this exact result and side by the export task. */
 export function modelRegionSVG(result:FlatFoldResult,data:ModelSurfaceData,side:FlatSide,rotation:number,colors:ModelColors,paint?:{overlay?:string;faceColors?:readonly string[];boundaryWidth?:number}):string{
- if('exact' in data)return exactModelSurfaceSVG(result,data,side,rotation,colors);
+ if('exact' in data)return exactModelSurfaceSVG(result,data,side,rotation,colors,paint?.faceColors);
  if(!Number.isInteger(data.omittedThinRegions)||data.omittedThinRegions<0||!Array.isArray(data.regions))throw new Error('局部区域导出数据无效。');
  const display=flatPresentation(result,side,rotation),projection=modelProjection(result.geometry.vertices,side==='back',rotation);
  data.regions.forEach(region=>{

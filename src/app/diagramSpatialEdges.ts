@@ -30,7 +30,7 @@ export function diagramSpatialEdgeMarkup(pose:DiagramPose,view:ModelViewState,co
   const side=view.side==='back'?-1:1,projection=modelProjection(pose.result.geometry.vertices,side<0,view.rotation,view?.projectionCenter),scale=Math.max(1,...projected.flat().map(Math.abs)),epsilon=Number.EPSILON*scale*512;
   const above=new Map<number,number[]>();
   for(const pair of flatLayerEdges(pose.result.layers.faceOrders??[],faces.map(face=>polygonArea(face.map(v=>vertices[v]))>0?1:-1))){const [below,top]=side>0?pair:[pair[1],pair[0]],row=above.get(below)??[];row.push(top);above.set(below,row);}
-  const planes=mesh?null:depthPlanes(spatial);
+  const planes=mesh?null:depthPlanes(spatial,pose.result);
   const covers=faces.flatMap((_,face)=>{
     if(hidden.has(face)||edgeOn.has(face))return [];
     if(mesh)return mesh.triangles[face].map(ids=>{

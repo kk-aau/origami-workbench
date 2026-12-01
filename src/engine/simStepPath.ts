@@ -10,7 +10,7 @@ export interface SimulationStepMotionPhase {
   end:number;
   fromAngles:number[];
   toAngles:number[];
-  kind:'linear'|'tangent';
+  kind:'linear'|'tangent'|'right-angle';
   /** For a flat-foldable one-degree-of-freedom mechanism, the half-angle
    * tangents have constant ratios. Positive coefficients preserve each MV. */
   coefficients?:number[];
@@ -185,11 +185,42 @@ function validateInstructions(phases:SimulationStepMotionPhase[],expected:Return
   return batches;
 }
 
+/** A right-angle corner with 45-degree diagonals has three related dihedrals.
+ * Endpoints select a candidate only. The full mechanism must still close. */
+function rightAngleDirection(phase:Pick<SimulationStepMotionPhase,'fromAngles'|'toAngles'>):1|-1|undefined{
+  const {fromAngles:from,toAngles:to}=phase;
+  const diagonal=from.findIndex((angle,i)=>fullSweep(angle,to[i]));
+  if(diagonal<0)return;
+  const forward=isFlat(from[diagonal]),start=forward?from:to,end=forward?to:from;
+  let hasQuarterTurn=false;
+  for(let i=0;i<start.length;i++){
+    const a=start[i],b=end[i];
+    if(!different(a,b)||isFlat(a)&&isFolded(b))continue;
+    if(a*b<0||different(Math.abs(b),90)||!isFlat(a)&&!isFolded(a))return;
+    hasQuarterTurn=true;
+  }
+  if(hasQuarterTurn)return forward?1:-1;
+}
+
 function phaseAngles(phase:SimulationStepMotionPhase,progress:number):number[]{
   const p=clamp((progress-phase.start)/(phase.end-phase.start));
   if(p===0)return [...phase.fromAngles];
   if(p===1)return [...phase.toAngles];
   if(phase.kind==='linear')return phase.fromAngles.map((a,i)=>a+(phase.toAngles[i]-a)*p);
+  if(phase.kind==='right-angle'){
+    const forward=rightAngleDirection(phase)===1;
+    const alpha=(forward?p:1-p)*Math.PI,half=alpha/2;
+    const sine=Math.sin(half),cosine=Math.cos(half);
+    const quarter=Math.atan2(sine,Math.SQRT2*cosine);
+    const opening=Math.PI-2*Math.asin(sine/Math.SQRT2);
+    const start=forward?phase.fromAngles:phase.toAngles,end=forward?phase.toAngles:phase.fromAngles;
+    return start.map((a,i)=>{
+      const b=end[i];
+      if(!different(a,b))return a;
+      const angle=isFolded(b)?alpha:isFlat(a)?quarter:opening;
+      return Math.sign(b)*angle*180/Math.PI;
+    });
+  }
   const u=Math.tan(Math.PI*p/2);
   return phase.fromAngles.map((a,i)=>{
     const b=phase.toAngles[i];if(!different(a,b))return a;
@@ -218,8 +249,9 @@ export function validateSimulationStepMotion(prepared:PreparedOrigamiModel,anima
   for(const item of raw.phases){
     if(!item||typeof item!=='object'||Array.isArray(item))throw Error('步骤动画运动分段无效。');
     const p=item as Record<string,unknown>;
-    if(typeof p.start!=='number'||typeof p.end!=='number'||!Number.isFinite(p.start)||!Number.isFinite(p.end)||p.start<0||p.end>1||p.end-p.start<1e-8||!finiteAngles(p.fromAngles)||!finiteAngles(p.toAngles)||p.kind!=='linear'&&p.kind!=='tangent')throw Error('步骤动画运动分段或角度无效。');
+    if(typeof p.start!=='number'||typeof p.end!=='number'||!Number.isFinite(p.start)||!Number.isFinite(p.end)||p.start<0||p.end>1||p.end-p.start<1e-8||!finiteAngles(p.fromAngles)||!finiteAngles(p.toAngles)||p.kind!=='linear'&&p.kind!=='tangent'&&p.kind!=='right-angle')throw Error('步骤动画运动分段或角度无效。');
     const phase:SimulationStepMotionPhase={start:p.start,end:p.end,fromAngles:[...p.fromAngles],toAngles:[...p.toAngles],kind:p.kind};
+    if(phase.kind==='right-angle'&&!rightAngleDirection(phase))throw Error('直角联动路径的折角范围无效。');
     if(phase.kind==='tangent'){
       if(!Array.isArray(p.coefficients)||p.coefficients.length!==count||!Array.from(p.coefficients).every(k=>typeof k==='number'&&Number.isFinite(k)&&k>=1e-5&&k<=1e5)||phase.fromAngles.some((a,i)=>different(a,phase.toAngles[i])&&!fullSweep(a,phase.toAngles[i])))throw Error('步骤动画联动折角不符合完整平折路径。');
       phase.coefficients=[...p.coefficients] as number[];
@@ -639,7 +671,7 @@ export function planSimulationStepPath(prepared:PreparedOrigamiModel,animation:S
   }
   const searchCoupled=(index:number,coupled:SimulationStepMotionPhase[]):SimulationStepMotion|null=>{
     if(exhausted())return null;
-    if(index===base.length)return coupled.some(p=>p.kind==='tangent')?accept(coupled,'coupled'):null;
+    if(index===base.length)return coupled.some(p=>p.kind!=='linear')?accept(coupled,'coupled'):null;
     const phase=base[index],previous=coupled.at(-1);
     if(previous&&same(previous.fromAngles,phase.toAngles)&&same(previous.toAngles,phase.fromAngles)){
       return searchCoupled(index+1,[...coupled,{...phase,kind:previous.kind,...previous.coefficients?{coefficients:[...previous.coefficients]}:{}}]);
@@ -648,6 +680,9 @@ export function planSimulationStepPath(prepared:PreparedOrigamiModel,animation:S
     try{for(const p of [.125,.375,.625,.875]){const angles=phaseAngles(phase,phase.start+(phase.end-phase.start)*p);mechanism.validatePose(angles,mechanism.evaluateAngles(angles));}}
     catch{linear=false;}
     if(linear)return searchCoupled(index+1,[...coupled,phase]);
+    if(rightAngleDirection(phase)){
+      const result=searchCoupled(index+1,[...coupled,{...phase,kind:'right-angle'}]);if(result)return result;
+    }
     const vertex=threeAxisVertexPhase(prepared,phase);
     if(vertex){
       const result=searchCoupled(index+1,[...coupled,vertex]);if(result)return result;

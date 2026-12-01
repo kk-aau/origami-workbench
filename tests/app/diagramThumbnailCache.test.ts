@@ -156,3 +156,29 @@ test('memory trimming evicts unused images while visible or actively edited imag
   assert.equal(h.cache.getSnapshot('visible').status,'idle');assert.equal(h.cache.getSnapshot('editing').src,'editing-image');
   assert.deepEqual(h.released,['unused-image','visible-image']);h.cache.clear();
 });
+
+import {diagramThumbnailStepIds} from '../../src/app/diagramThumbnailCache';
+import {exportDiagramProject,importDiagramProject} from '../../src/app/diagramProject';
+import {readIndexedDiagram,writeIndexedDiagram} from '../../src/app/diagramIndexedFile';
+const png='data:image/png;base64,iVBORw0KGgo=';
+test('branch switches retain all branch images; true deletion still prunes them',async()=>{
+ const h=harness(),source=fixture();h.cache.request(source.step.id,source);await until(()=>h.calls.length===1);await h.complete(0,'branch-image');
+ const elsewhere={...source.step,id:'elsewhere'};
+ h.cache.prune(diagramThumbnailStepIds({steps:[elsewhere],branchSteps:[{step:source.step} as any]}));
+ assert.equal(h.cache.getSnapshot(source.step.id).src,'branch-image');assert.deepEqual(h.released,[]);
+ h.cache.prune(diagramThumbnailStepIds({steps:[elsewhere]}));assert.equal(h.cache.getSnapshot(source.step.id).status,'idle');h.cache.clear();
+});
+test('portable thumbnail reopens without rendering and invalidates only changed artwork',async()=>{
+ const source=fixture(),id=source.step.id,cache=new DiagramThumbnailCache(async()=>({src:'blob:test',bytes:20,dataURL:png}),()=>{});
+ cache.request(id,source);await until(()=>cache.getSnapshot(id).status==='ready');
+ const project:DiagramProject={format:'zhezhi-diagram',version:1,name:'portable',activeStepId:id,steps:[source.step],states:[...source.states]};
+ const saved=cache.withThumbnails(project);
+ const indexed=await readIndexedDiagram(await writeIndexedDiagram(saved));
+ let round=0;for(const restored of [JSON.parse(JSON.stringify(saved)),indexed.project,importDiagramProject(exportDiagramProject(saved))]){
+   let renders=0;const reopened=new DiagramThumbnailCache(async()=>{renders++;return {src:'updated',bytes:20};},()=>{});reopened.hydrate(restored.thumbnails);
+   const input={...structuredClone(source),step:restored.steps[0],states:restored.states};reopened.request(id,input);await tick();
+   assert.equal(renders,0,'reopen must reuse serialized image round '+round++);assert.equal(reopened.getSnapshot(id).src,png);
+   reopened.request(id,edit(input));await until(()=>renders===1);reopened.clear();
+ }
+ cache.clear();
+});

@@ -117,6 +117,19 @@ test('缩略图采用真实边界及山谷几何，采样和 XML 输出有界安
   const bad=projectThumbnail({paper:{width:Infinity,height:1e308},segments:[{a:[Infinity,0],b:[1,1],assignment:'M'}]});assert.doesNotMatch(bad,/NaN|Infinity/);
 });
 
+test('细分纸边保留内部折痕，密集图提供密度分布和原始山谷局部',()=>{
+  const base=doc(),border=Array.from({length:600},(_,i)=>({assignment:'B',a:[i/3,0],b:[(i+1)/3,0]}));
+  const interior=Array.from({length:6000},(_,i)=>({assignment:i%2?'V':'M',a:[i%100,Math.floor(i/100)],b:[i%100+1,Math.floor(i/100)+1]}));
+  const medium=projectThumbnail({...base,segments:[...border,...interior.slice(0,80)]});
+  assert.equal((medium.match(/<line /g)??[]).length,550);assert.match(medium,/stroke="#bd5147"/);assert.match(medium,/stroke="#477caa"/);
+  const value={...base,segments:[...border,...interior]};
+  const svg=projectThumbnail(value),detail=svg.split('data-cp-detail="true"')[1];
+  assert.match(svg,/data-density-grid="112x77"/);
+  assert.ok(svg.length<120000);
+  assert.match(detail,/stroke="#bd5147"/);assert.match(detail,/stroke="#477caa" stroke-dasharray/);
+  assert.equal(svg,projectThumbnail(value));
+});
+
 test('原生曲面文档以真实二维展开生成缩略图，图库 API 保留空直折痕并显示纸带和曲折线',async()=>{
   const fixtures=JSON.parse(await readFile(path.join(root,'tests','fixtures','curved-nonuniform-helix-native-20261001.json'),'utf8'));
   const result=fixtures.find(row=>row.name==='original-in3968').response,flat=result.flattening.result;

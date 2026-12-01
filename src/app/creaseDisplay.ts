@@ -1,4 +1,5 @@
 import {preferenceStorage} from './preferenceStorage';
+import {readWorkspaceStyle,workspaceStyleKey,type WorkspaceStyleScope} from './workspaceStyle';
 import {isCreaseLineStyle,isAuxiliaryLineStyle,type CreaseLineStyle,type AuxiliaryLineStyle} from './creaseLineStyle';
 /** Reference CSS pixels converted once to the document's millimetres. */
 export const DISPLAY_PIXEL_MM=25.4/96;
@@ -28,10 +29,10 @@ export function validateCreaseDisplay(value:unknown):CreaseDisplay{
  if(typeof showToolGuide!=='boolean'||typeof showCursorHint!=='boolean')throw new Error('操作提示设置须为布尔值。');
  return {lineWidth:v.lineWidth as number,auxLineWidth:v.auxLineWidth as number,auxLineStyle,markLineWidth,roundedEnds:v.roundedEnds,lineStyle,pointSize,pointStyle,antiAlias,showToolGuide,showCursorHint};
 }
-export function readCreaseDisplay(storage?:Pick<Storage,'getItem'>):CreaseDisplay{
- try{const raw=(storage??preferenceStorage).getItem(CREASE_DISPLAY_KEY);if(!raw)return defaultCreaseDisplay();const v=JSON.parse(raw);if(v.version!==1)throw Error('version');return validateCreaseDisplay(v.settings);}catch{return defaultCreaseDisplay();}
+export function readCreaseDisplay(storage:Pick<Storage,'getItem'>=preferenceStorage,workspace:WorkspaceStyleScope='edit'):CreaseDisplay{
+ try{const raw=readWorkspaceStyle(storage,CREASE_DISPLAY_KEY,workspace);if(!raw)return defaultCreaseDisplay();const v=JSON.parse(raw);if(v.version!==1)throw Error('version');return validateCreaseDisplay(v.settings);}catch{return defaultCreaseDisplay();}
 }
-export function saveCreaseDisplay(value:CreaseDisplay,storage:Pick<Storage,'setItem'>=preferenceStorage){const settings=validateCreaseDisplay(value);storage.setItem(CREASE_DISPLAY_KEY,JSON.stringify({version:1,settings}));}
+export function saveCreaseDisplay(value:CreaseDisplay,storage:Pick<Storage,'setItem'>=preferenceStorage,workspace:WorkspaceStyleScope='edit'){const settings=validateCreaseDisplay(value);storage.setItem(workspaceStyleKey(CREASE_DISPLAY_KEY,workspace),JSON.stringify({version:1,settings}));}
 /** Only exact application-model field matches; no Java anti-alias width compensation. */
 export function previewOrieditaDisplay(config:Record<string,unknown>,current:CreaseDisplay,native=false){
  const candidate=validateCreaseDisplay(current),ignored:string[]=[],issues:string[]=[],recognized:string[]=[];

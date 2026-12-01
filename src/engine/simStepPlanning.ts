@@ -18,6 +18,7 @@ import {adjacentSimulationStepFoldedCandidates,reopenSimulationStepFoldedCompone
 import {retimeSimulationStepFlexMotions} from './simStepFlexTiming';
 import {planSimulationStepDynamic,SimulationStepMaterialStrainError} from './simStepDynamic';
 import {refineSimulationStepForBending} from './simStepBending';
+import {insideReverseContactProgress,planInsideReverse} from './simStepInsideReverse';
 
 /** Strict callers require a continuous material-separation certificate. Diagram
  * previews can allow intersections, and separately opt into an approximate
@@ -25,6 +26,7 @@ import {refineSimulationStepForBending} from './simStepBending';
 export function planVerifiedSimulationStepAnimation(fold:FoldGraph,input:SimulationStepAnimation,onProgress?:(message:string)=>void,options:{initialGeometry?:FlatFoldResult;initialContactOrder?:SimulationStepInitialOrder;ignoreCollisions?:boolean;originalMeshOnly?:boolean}={}):SimulationStepPlanningResult{
   const unplanned={...input};delete unplanned.motion;delete unplanned.layerTimeline;delete unplanned.flex;delete unplanned.dynamic;
   const {prepared}=prepareSimulationDocument(fold),animation=validateSimulationStepAnimationStructure(unplanned,prepared,simulationSourceSignature(fold));
+  if(animation.insideReverseSpine&&animation.flexRequest)throw Error('局部压痕与闭脊内翻是不同的步骤动作，不能同时指定。');
   const contact=options.initialContactOrder;
   const inheritedContact=contact?validateSimulationLayerOrder({sourceSignature:animation.sourceSignature,...contact},animation.sourceSignature,prepared.sourceFaceCount??prepared.facesVertices.length):null;
   if(contact?.faceOrders.length&&!inheritedContact)throw Error('起态接触层序与当前材料纸面不匹配。');
@@ -100,6 +102,24 @@ export function planVerifiedSimulationStepAnimation(fold:FoldGraph,input:Simulat
   const solvedInitial=initial?(selectedInitial?initial:recomputeFlatLayers(initial)):null;
   const initialOrder=inheritedContact??(solvedInitial?.layers.status==='solved'?{sourceFaceCount:solvedInitial.geometry.faces.length,faceOrders:solvedInitial.layers.faceOrders??[]}:null);
   if(allowIntersections&&!initialOrder&&!spatialInitial)warn('操作前的纸层顺序尚未确认，重叠区域可能显示不完整；仍可播放本步动画。');
+  if(animation.temporaryCreases?.length&&(animation.insideReverseSpine||options.originalMeshOnly&&options.ignoreCollisions)){
+    const dynamic=planInsideReverse(prepared,animation);
+    if(dynamic){
+      const joinedAt=animation.insideReverseSpine==='closed'?insideReverseContactProgress:undefined;
+      const layerTimeline=buildSimulationStepDynamicLayerTimeline(prepared,{...animation,dynamic},initialOrder,joinedAt);
+      let checkedIntervals=0;
+      if(!options.ignoreCollisions){
+        const certificate=certifySimulationStepFlexPath(prepared,dynamic.keyframes);
+        if(certificate.status!=='clear'){
+          if(!allowIntersections)throw Error(certificate.reason??'闭脊内翻的纸层接触尚未通过连续检查。');
+          collisionWarning(certificate.status,certificate.reason);
+        }
+        checkedIntervals=certificate.certifiedIntervals;
+      }
+      return {animation:{...animation,dynamic,layerTimeline},method:'inside-reverse',checkedIntervals,warnings};
+    }
+    if(animation.insideReverseSpine)throw Error('当前纸面姿态无法沿两侧辅助折痕完成闭合内翻。可检查起始纸层，或关闭“中间折痕保持闭合”。');
+  }
   const dynamicResult=():SimulationStepPlanningResult=>{
     const dynamic=planSimulationStepDynamic(prepared,animation,{onProgress});
     const layerTimeline=buildSimulationStepDynamicLayerTimeline(prepared,{...animation,dynamic},initialOrder);

@@ -1,4 +1,5 @@
 import type {SimulationCreaseStyle,SimulationCameraPreset,SimulationDisplayMode,SimulationDisplayOptions} from './simDisplay';
+import type {SimulationSceneOptions} from './simScene';
 import type {SimulationSolverSettings} from './simSettings';
 import type {SimulationMeshQuality} from './simFlexibleMesh';
 import type {SimulationLayerOrder} from './simLayerOrder';
@@ -44,6 +45,8 @@ export interface SimulatorStatus {
   creaseStyle?: SimulationCreaseStyle;
   warnings?: string[];
   error?: string;
+  /** The frame itself failed to start, before any model was loaded. */
+  entryUnavailable?: boolean;
   layerOrder?: 'pending' | 'ready' | 'unavailable';
   layerDisplay?: 'inactive' | 'blending' | 'active';
   layerMessage?: string;
@@ -56,6 +59,7 @@ export interface SimulatorStatus {
   progress?:number;
   solverSettings?:SimulationSolverSettings;
   displayOptions?:SimulationDisplayOptions;
+  sceneOptions?:SimulationSceneOptions;
   meshQuality?:SimulationMeshQuality;
   meshVertices?:number;
   meshTriangles?:number;
@@ -78,7 +82,6 @@ export interface SimulatorStatus {
 
 export type SimulatorCommand =
   | {type:'zhezhi-sim-paper-print';patterns?:import('../app/paperPatterns').PaperPatterns}
-  | {type:'zhezhi-sim-render-quality';quality:'standard'|'fine'}
   | {type:'zhezhi-sim-fixed-inactive-layers';enabled:boolean}
   | { type: 'zhezhi-sim-load'; fold: unknown; revision: string | number; animation?:SimulationStepAnimation; pose?:SimulationPose; mesh?:SimulationMeshQuality; limitFoldAngles?:boolean; sinkContinuation?:{fold:unknown;animation:SimulationStepAnimation}; initialProgress?:number }
   | { type: 'zhezhi-sim-fold-limit'; enabled:boolean }
@@ -91,6 +94,7 @@ export type SimulatorCommand =
   | { type: 'zhezhi-sim-clear'; revision: string | number }
   | { type: 'zhezhi-sim-view'; mode: SimulationDisplayMode }
   | { type: 'zhezhi-sim-display-settings'; settings:Partial<SimulationDisplayOptions> }
+  | { type: 'zhezhi-sim-scene'; settings:SimulationSceneOptions }
   | { type: 'zhezhi-sim-solver-settings'; settings:Partial<SimulationSolverSettings> }
   | { type: 'zhezhi-sim-crease-style'; style: SimulationCreaseStyle }
   | { type: 'zhezhi-sim-camera'; preset: SimulationCameraPreset }
@@ -188,9 +192,11 @@ export class SimulatorBridge {
       this.rejectImageCaptures('模拟模型或步骤已切换，请重新截取当前画面。');
       this.currentRevision = message.revision;
       this.loadedRevision=undefined;
-      // Paper appearance belongs to the document. Its controls can mount
-      // before a pending load, while the simulator frame is still starting.
-      this.pending = message.type==='zhezhi-sim-load'?this.pending.filter(command=>command.type==='zhezhi-sim-paper-print').slice(-1):[];
+      // A scene belongs to the viewport and survives document changes. The
+      // pending paper print belongs to the document being loaded.
+      const scene=this.pending.filter(command=>command.type==='zhezhi-sim-scene').slice(-1);
+      const print=message.type==='zhezhi-sim-load'?this.pending.filter(command=>command.type==='zhezhi-sim-paper-print').slice(-1):[];
+      this.pending=[...scene,...print];
     }
     if (this.ready) this.post(message);
     else this.pending.push(message);

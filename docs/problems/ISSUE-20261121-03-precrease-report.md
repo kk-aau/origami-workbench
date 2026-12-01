@@ -17,6 +17,8 @@
 
 ## 历史比较
 
+2026-12-01 的[连续插入与接回](ISSUE-20261201-06-step-insertion.md)也区分预折动作与后续的 F／0° 材料痕迹。旧反馈的触发条件仍应独立复核。
+
 已检索预折／改型测试与之后提供的纸层错误工程。
 
 | 关联 | 判断与证据 | 尚需复核 |
@@ -28,3 +30,5 @@
 2026-11-21：58 项既有预折、下一步、CP 改型相关测试通过，但未复现用户具体现象。记录中的“通过”只说明那些测试覆盖的行为，不证明该反馈不存在。
 
 对应测试：`tests/app/diagramCPEdgeEdit.test.ts`、`diagramPrecrease.test.ts`、`diagramPrecreaseAdvance.test.ts`、`diagramCPEditing.test.ts`。解决方法仍待定；“改成已有折痕”是用户尝试，不是已验证的修复方案。
+
+后续入口关联：[25-06 CP 联动与折线效果入口统一](ISSUE-20261125-06-cp-link-crease-action-toolbar.md)。复用已有预折修改逻辑，不改变几何计算；不代表历史未复现案例已解决。

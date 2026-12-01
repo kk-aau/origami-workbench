@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {blankDoc} from '../../src/app/state';
-import {createDiagramProject,updateDiagramCP} from '../../src/app/diagramProject';
+import {createDiagramProject,updateDiagramCP,updateDiagramFoldLink} from '../../src/app/diagramProject';
+import type {Point} from '../../src/core/types';
 import {buildDiagramStepAnimation} from '../../src/app/diagramStepAnimation';
 import {prepareSimulationDocument} from '../../src/engine/simmodel';
 import {planVerifiedSimulationStepAnimation} from '../../src/engine/simStepPlanning';
@@ -28,7 +29,7 @@ test('a closed rigid loop can bend on its original material mesh without changin
   assert.equal(clip.animation.motionPolicy,'allow-dynamic');
   const {prepared}=prepareSimulationDocument(clip.fold);
   assert.equal(prepared.vertexCount,9,'keep the four corners, four crease ends and shared center of this CP');
-  assert.ok(clip.animation.fixedVertices.length<prepared.vertexCount,'a closed loop does not pin the entire paper');
+  assert.equal(clip.animation.fixedVertices.length,3,'a closed loop pins one triangle on its original material mesh');
   assert.ok(clip.animation.ranges.some(r=>r.fromAngle===0&&r.toAngle===90));
   assert.ok(clip.animation.ranges.filter(r=>r.toAngle!==0).every(r=>prepared.edgesAssignment[r.edge]==='V'));
   assert.doesNotThrow(()=>validateSimulationStepAnimationStructure(clip.animation,prepared,clip.animation.sourceSignature));
@@ -47,6 +48,21 @@ test('curved playback keeps its anchor and material metric and reports target er
   const mid=evaluator.evaluate(.5),end=evaluator.evaluate(1);
   assert.ok(mid.some((v,i)=>i%3===1&&Math.abs(v)>.01),'the sheet actually leaves the plane');
   assert.notDeepEqual(mid,end);
+  const anchors=new Set(clip.animation.fixedVertices);
+  const triangle=prepared.facesVertices.findIndex(face=>face.every(v=>anchors.has(v)));
+  assert.ok(triangle>=0);
+  const owner=prepared.triangleSourceFaces![triangle];
+  const free=prepared.facesVertices.flatMap((face,i)=>prepared.triangleSourceFaces![i]===owner?face.filter(v=>!anchors.has(v)):[]);
+  assert.ok(free.length>0,'this source face extends beyond the anchored triangle');
+  assert.ok(motion.keyframes.some(frame=>free.some(v=>Math.hypot(...[0,1,2].map(k=>frame.positions[3*v+k]-clip.animation.initialPositions[3*v+k]))>1e-4)),'an unpinned vertex of the very same source face moves as the sheet bends');
+  const reference=prepared.facesVertices.find((face,i)=>prepared.triangleSourceFaces![i]===owner&&face.includes(free[0]))!;
+  const point:Point=[0,0];
+  for(const v of reference){const p=prepared.fold.vertices_coords[v];point[0]+=p[0]/3;point[1]-=p[2]/3;}
+  const followed=updateDiagramFoldLink(project,stepId,{enabled:true,layers:'all',selectedFaces:[],fixed:{point,matrix:[1,0,0,1,0,0]}});
+  const selected=buildDiagramStepAnimation(followed,stepId);
+  assert.deepEqual(new Set(selected.animation.viewAnchorVertices),new Set(reference));
+  const replay=planVerifiedSimulationStepAnimation(selected.fold,{...selected.animation,collisionPolicy:'allow'});
+  assert.deepEqual(replay.animation.dynamic!.keyframes,motion.keyframes,'following a triangle that bends leaves every numerical frame unchanged');
   for(const progress of [.5,1,.1,0,.5]){
     const positions=evaluator.evaluate(progress);
     for(const v of clip.animation.fixedVertices)for(let k=0;k<3;k++)assert.ok(Math.abs(positions[3*v+k]-clip.animation.initialPositions[3*v+k])<2e-6);

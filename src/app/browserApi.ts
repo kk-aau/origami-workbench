@@ -3,7 +3,8 @@ import {VERSION} from './state';
 import {projectThumbnail} from '../core/projectThumbnail.mjs';
 import {browserRead,browserHasRecord,browserMutate,browserEntries,browserPreferences,flushBrowserPreferences,initializeBrowserStorage} from './browserStorage';
 
-type Saved={format:'zhezhi-project';version:1;id:string;doc:Doc;updated:string;draft:boolean};
+interface ArtworkAttachment{artwork:Record<string,unknown>;workspaceMode:'sim'|'tess'}
+type Saved={format:'zhezhi-project';version:1|2;id:string;doc:Doc;updated:string;draft:boolean}&Partial<ArtworkAttachment>;
 type ProjectRecord={saved?:Saved;draft?:Saved;revision:string;deleted?:boolean};
 const fail=(message:string,status=400,code?:string)=>Object.assign(new Error(message),{status,code});
 const uuid=(value:unknown):string=>{if(typeof value!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value))throw fail('工程编号无效。');return value;};
@@ -32,12 +33,27 @@ export async function browserRequest(route:string,method:'GET'|'POST'|'DELETE',i
   }
   if(name==='projects'&&method==='GET'){
     const entries=await browserEntries<ProjectRecord>('project:');
-    return {projects:entries.flatMap(([,record])=>{const library=url.searchParams.get('library')==='1',value=newest(record,library);return record.deleted||!value?[]:[{id:value.id,name:value.doc.name,updated:value.updated,segments:value.doc.segments.length,draft:value.draft,...(library?{thumbnail:projectThumbnail(value.doc)}:{})}];}).sort((a,b)=>b.updated.localeCompare(a.updated))};
+    return {projects:entries.flatMap(([,record])=>{const library=url.searchParams.get('library')==='1',value=newest(record,library);return record.deleted||!value?[]:[{id:value.id,name:value.doc.name,updated:value.updated,segments:value.doc.segments.length,draft:value.draft,...(record.saved?.workspaceMode?{workspaceMode:record.saved.workspaceMode}:{}),...(library?{thumbnail:projectThumbnail(value.doc)}:{})}];}).sort((a,b)=>b.updated.localeCompare(a.updated))};
   }
   if((name==='projects'||name==='projects/draft')&&method==='POST'){
-    validateDoc(input.doc);const id=uuid(input.id??crypto.randomUUID()),draft=name.endsWith('/draft'),updated=new Date().toISOString();
+    const id=uuid(input.id??crypto.randomUUID()),draft=name.endsWith('/draft'),updated=new Date().toISOString();
+    let doc=input.doc,attachment:ArtworkAttachment|undefined;
+    if(Object.hasOwn(input,'artwork')){
+      const full=input.artwork;
+      if(draft||Object.hasOwn(input,'doc')||!['sim','tess'].includes(input.workspaceMode)||!full||full.format!=='zhezhi-artwork'||![1,2].includes(full.version)
+        ||!['editor','construction','models','diagram','simulation',...(full.version===2?['design']:[])].every(key=>Object.hasOwn(full,key)))throw fail('完整作品工程记录无效。');
+      const {editor,...artwork}=full;doc=editor;attachment={artwork,workspaceMode:input.workspaceMode};
+    }
+    validateDoc(doc);
     const nextRevision=await revision(JSON.stringify(input)+updated+crypto.randomUUID());signal?.throwIfAborted();
-    return browserMutate<ProjectRecord,unknown>('project:'+id,record=>{checkRevision(record,input.baseRevision);const stamp=new Date(Math.max(Date.parse(updated),Date.parse(record?.saved?.updated??'')+1||0,Date.parse(record?.draft?.updated??'')+1||0)).toISOString();const value:Saved={format:'zhezhi-project',version:1,id,doc:input.doc,updated:stamp,draft};return {value:{...record,[draft?'draft':'saved']:value,revision:nextRevision},result:{id,updated:stamp,revision:nextRevision}};});
+    return browserMutate<ProjectRecord,unknown>('project:'+id,record=>{
+      checkRevision(record,input.baseRevision);
+      const stamp=new Date(Math.max(Date.parse(updated),Date.parse(record?.saved?.updated??'')+1||0,Date.parse(record?.draft?.updated??'')+1||0)).toISOString();
+      const prior=record?.saved;
+      const parts=attachment??(!draft&&prior?.artwork?{artwork:prior.artwork,workspaceMode:prior.workspaceMode}:undefined);
+      const value:Saved={format:'zhezhi-project',version:parts?2:1,id,doc,updated:stamp,draft,...parts};
+      return {value:{...record,[draft?'draft':'saved']:value,revision:nextRevision},result:{id,updated:stamp,revision:nextRevision}};
+    });
   }
   const project=/^projects\/([^/]+)(?:\/(revision|rename))?$/.exec(name);
   if(project){
@@ -50,7 +66,9 @@ export async function browserRequest(route:string,method:'GET'|'POST'|'DELETE',i
     }
     const record=await browserRead<ProjectRecord>(key);if(!record||record.deleted)throw fail('工程不存在。',404);
     if(project[2]==='revision')return {id,revision:record.revision};
-    const saved=newest(record,url.searchParams.get('draft')==='1');if(!saved)throw fail('工程尚未手动保存。',404);return {...saved,revision:record.revision};
+    const saved=newest(record,url.searchParams.get('draft')==='1');if(!saved)throw fail('工程尚未手动保存。',404);
+    const parts=saved.draft&&record.saved?.artwork?{artwork:record.saved.artwork,workspaceMode:record.saved.workspaceMode}:undefined;
+    return {...saved,...parts,revision:record.revision};
   }
   if(name==='artwork-recovery'&&method==='GET')return {entries:(await browserEntries<any>('artwork:')).map(([,value])=>value.summary).sort((a,b)=>b.updated.localeCompare(a.updated)),warnings:[]};
   if(name==='artwork-recovery'&&method==='POST'){

@@ -6,15 +6,15 @@ const entryLimit=8*1024*1024;
 
 /** The sidecar comes only from this installation. The complete document text,
  * envelope type and content-hashed worker build bind the ordered solver calls. */
-export async function openDiagramContactCache(raw:string,stored:boolean){
-  if(WEB_APP||!import.meta.env?.PROD||raw.length<256*1024)return;
+export async function openDiagramContactCache(raw:string|Blob,stored:boolean){
+  if(WEB_APP||!import.meta.env?.PROD||(typeof raw==='string'?raw.length:raw.size)<256*1024)return;
   const workerPath=self.location.pathname;
   if(!/\/diagramProjectImport\.worker-[\w-]+\.js$/.test(workerPath))return;
   try{
     const encoder=new TextEncoder();
     const digest=async(input:Uint8Array<ArrayBuffer>)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',input)),n=>n.toString(16).padStart(2,'0')).join('');
     const version=import.meta.env.VITE_DIAGRAM_OPEN_VERSION||workerPath;
-    const key=await digest(encoder.encode(JSON.stringify([version,stored,await digest(encoder.encode(raw))])));
+    const key=await digest(encoder.encode(JSON.stringify([version,stored,await digest(typeof raw==='string'?encoder.encode(raw):new Uint8Array(await raw.arrayBuffer()))])));
     const health=await fetch('/api/health',{signal:AbortSignal.timeout(3000)});
     if(!health.ok)return;
     const {token}=await health.json();
@@ -22,17 +22,20 @@ export async function openDiagramContactCache(raw:string,stored:boolean){
     const headers={'X-Zhezhi-Token':token},url='/api/diagram-open-cache/'+key;
     const response=await fetch(url,{headers,cache:'no-store',signal:AbortSignal.timeout(3000)});
     if(!response.ok)return;
-    let saved:Orders[]|undefined,prepared=false;
+    let saved:Orders[]|undefined,prepared=false,restored=false;
     if(response.status!==204){
       try{
         const value:unknown=await response.json();
         prepared=!!value&&typeof value==='object'&&'preparedDiagram' in value&&value.preparedDiagram===1;
+        restored=!!value&&typeof value==='object'&&'restoredDiagram' in value&&value.restoredDiagram===1;
         if(Array.isArray(value)&&value.every(rows=>Array.isArray(rows)&&rows.every(row=>Array.isArray(row)&&row.length===3&&row.slice(0,2).every(f=>Number.isSafeInteger(f)&&f>=0)&&row[0]!==row[1]&&Math.abs(row[2])===1)))saved=value;
       }catch{/* Recreate an unreadable entry from the source. */}
     }
     let parts:string[]|undefined=[];
     let size=2;
-    return {saved,prepared,async markPrepared(){
+    return {saved,prepared,restored,async markRestored(){
+      try{await fetch(url,{method:'POST',headers,body:'{"restoredDiagram":1}',signal:AbortSignal.timeout(3000)});}catch{/* Ordinary snapshot validation remains available. */}
+    },async markPrepared(){
       try{await fetch(url,{method:'POST',headers,body:'{"preparedDiagram":1}',signal:AbortSignal.timeout(3000)});}catch{/* The next open can verify the file again. */}
     },collect(orders:Orders){
       if(!parts)return;

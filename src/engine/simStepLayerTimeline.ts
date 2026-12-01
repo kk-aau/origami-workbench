@@ -5,7 +5,7 @@ import type {SimulationStepInitialOrder} from './simStepContactOrder';
 import {createSimulationStepTangentProjector} from './simStepCollision';
 import {compileSimulationStepRigidMechanism,createSimulationStepPhaseMechanisms} from './simStepRigid';
 import type {SimulationStepMotionPhase} from './simStepPath';
-import {dynamicPacketContact,mergedStepContactAt} from './simStepAffineContacts';
+import {continuedPlanarContacts,dynamicPacketContact,mergedStepContactAt} from './simStepAffineContacts';
 
 export interface SimulationStepLayerFrame {progress:number;faceOrders:[number,number,number][]}
 export interface SimulationStepLayerTimelineOptions {
@@ -170,10 +170,9 @@ export function buildSimulationStepLayerTimeline(prepared:PreparedOrigamiModel,a
  * over the entire overlap; it is not a continuous collision certificate.
  * Coincident trajectories, mixed sides and contradictory daughter triangles
  * remain unknown instead of selecting an arbitrary flat stacking solution. */
-export function buildSimulationStepDynamicLayerTimeline(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation,initialOrder:SimulationStepInitialOrder|null|undefined):SimulationStepLayerFrame[]{
-  const frames:SimulationStepLayerFrame[]=[{progress:0,faceOrders:initialRows(prepared,initialOrder)},{progress:1,faceOrders:[]}];
-  const recorded=animation.dynamic?.keyframes,last=recorded?.at(-1),previous=recorded?.slice(0,-1).reverse().find(frame=>frame.progress<1);
-  if(!last||!previous||last.progress!==1||last.positions.length!==prepared.vertexCount*3||previous.positions.length!==last.positions.length||last.positions.some(v=>!Number.isFinite(v))||previous.positions.some(v=>!Number.isFinite(v)))return frames;
+function dynamicArrivalRows(prepared:PreparedOrigamiModel,recorded:NonNullable<SimulationStepAnimation['dynamic']>['keyframes'],index:number):Row[]{
+  const last=recorded[index],previous=recorded[index-1];
+  if(!last||!previous||previous.progress>=last.progress||last.positions.length!==prepared.vertexCount*3||previous.positions.length!==last.positions.length||last.positions.some(v=>!Number.isFinite(v))||previous.positions.some(v=>!Number.isFinite(v)))return [];
   const triangles=prepared.facesVertices,source=prepared.triangleSourceFaces??triangles.map((_,i)=>i),vertices=triangles.map(t=>t.map(v=>point(last.positions,v)));
   const normals=vertices.map(t=>{const n=cross(sub(t[1],t[0]),sub(t[2],t[0])),length=Math.hypot(...n);return n.map(v=>v/length) as V;});
   const bounds=vertices.map(t=>[0,1,2].map(axis=>({min:Math.min(...t.map(v=>v[axis])),max:Math.max(...t.map(v=>v[axis]))})));
@@ -181,7 +180,7 @@ export function buildSimulationStepDynamicLayerTimeline(prepared:PreparedOrigami
   for(let first=0;first<triangles.length;first++)for(let second=first+1;second<triangles.length;second++){
     // This path has the same public 2,400-triangle limit as the numerical
     // recording. Refuse partial traversal results if that invariant changes.
-    if(++work>3_000_000)return frames;
+    if(++work>3_000_000)return [];
     const fa=source[first],fb=source[second],pair=key(fa,fb);if(fa===fb||unknown.has(pair))continue;
     if(bounds[first].some((b,axis)=>b.max<bounds[second][axis].min-1e-7||bounds[second][axis].max<b.min-1e-7))continue;
     const nb=normals[second];
@@ -210,7 +209,27 @@ export function buildSimulationStepDynamicLayerTimeline(prepared:PreparedOrigami
     const existing=proved.get(pair);
     if(!complete||sign===undefined||existing&&existing[2]!==sign){unknown.add(pair);proved.delete(pair);}else proved.set(pair,[faceA,faceB,sign]);
   }
-  frames[1].faceOrders=[...proved.values()];return frames;
+  return [...proved.values()];
+}
+
+function includeArrivals(carried:Row[],arrived:Row[]):Row[]{
+  if(!carried.length)return arrived;
+  const known=new Set(carried.map(([a,b])=>key(a,b)));
+  return [...carried,...arrived.filter(([a,b])=>!known.has(key(a,b)))];
+}
+
+export function buildSimulationStepDynamicLayerTimeline(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation,initialOrder:SimulationStepInitialOrder|null|undefined,contactProgress?:number):SimulationStepLayerFrame[]{
+  const start={progress:0,faceOrders:initialRows(prepared,initialOrder)};
+  const recorded=animation.dynamic?.keyframes;
+  if(!recorded||recorded.at(-1)?.progress!==1)return [start,{progress:1,faceOrders:[]}];
+  const last=recorded.length-1;
+  const end={progress:1,faceOrders:dynamicArrivalRows(prepared,recorded,last)};
+  const join=contactProgress===undefined?-1:recorded.findIndex(frame=>frame.progress===contactProgress);
+  if(animation.insideReverseSpine!=='closed'||join<=0||join>=last)return [start,end];
+  const original=continuedPlanarContacts(prepared,recorded.slice(0,join+1),start.faceOrders);
+  const joined=includeArrivals(original,dynamicArrivalRows(prepared,recorded,join));
+  const carried=continuedPlanarContacts(prepared,recorded.slice(join),joined);
+  return [start,{progress:recorded[join].progress,faceOrders:carried},{progress:1,faceOrders:includeArrivals(carried,end.faceOrders)}];
 }
 
 /** Mid-motion zero-gap overlaps retain order only inside a current rigid
@@ -221,7 +240,11 @@ export function simulationStepLayerOrderAt(prepared:PreparedOrigamiModel,animati
   if(!Number.isFinite(progress)||!timeline.length)return [];
   const p=Math.max(0,Math.min(1,progress)),endpoint=timeline.find(frame=>Math.abs(frame.progress-p)<=1e-12);
   if(!animation.motion){
-    const arrived=endpoint?.faceOrders??[];
+    // In a closed-spine reverse, each tip panel lands on its wing before
+    // the two wings close together. The middle frame records only contacts
+    // verified to persist for the whole second stage, including interpolation.
+    const carried=animation.insideReverseSpine==='closed'&&timeline.length===3&&p>timeline[1].progress?timeline[1].faceOrders:[];
+    const arrived=endpoint?.faceOrders??carried;
     if(!positions||endpoint===timeline[0])return arrived;
     const merged=mergedStepContactAt(prepared,animation,positions);
     // A permanently joined pair cannot reverse its own stacking order by

@@ -120,7 +120,10 @@ test('a genuine coupled closed mechanism matches independent sphere-plane coordi
 test('incompatible closed-loop angles fail instead of returning a separated or stretched preview',()=>{
   const {graph}=spherical(.8);graph.edges_foldAngle=graph.edges_foldAngle.map(a=>a!*.5);
   const result=solveRigidFoldGeometry(graph);assert.equal(result.status,'inconsistent');
-  assert.ok(!('vertices' in result));assert.match(result.message,/闭合|冲突/);
+  assert.ok(!('vertices' in result));assert.equal(result.code,'CLOSURE');
+  const distance=Number(result.diagnostics!.maximumClosureErrorMm.toPrecision(4));
+  assert.match(result.message,/展开图坐标（[^）]+）mm.*纸面 F\d+ 和 F\d+/);
+  assert.ok(result.message.includes(`相差 ${distance} mm`));
 });
 
 test('a non-tree hinge conflict is detected even when every shared vertex closes',()=>{

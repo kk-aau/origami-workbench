@@ -43,7 +43,7 @@ declare global {
       storage: {pickDirectory:(kind:'projectsDir'|'diagramsDir'|'dataDir')=>Promise<{cancelled:boolean;selectionId?:string;path?:string}>};
       print: () => Promise<{success:boolean;failureReason?:string}>;
       openDataDirectory?: () => Promise<void>;
-      saveNamedDiagram?: (name:string,encode:(filename:string)=>Promise<Blob>) => Promise<DesktopExportResult>;
+      saveNamedDiagram?: (name:string,encode:(filename:string)=>Promise<Blob>,options?:DesktopExportOptions) => Promise<DesktopExportResult>;
       verifyProjectFile?: (binding:string) => Promise<string>;
       saveExport?: (blob:Blob,name:string,options?:DesktopExportOptions) => Promise<DesktopExportResult>;
       sendToBlender?: (blob:Blob) => Promise<{status:'launched'}>;

@@ -11,6 +11,15 @@ const model=(assignment:FoldAssignment='V',sameSource=false)=>({edgesAssignment:
 const positions=(degrees=0)=>new Float32Array([-1,0,0,1,0,0,0,1,0,0,-Math.cos(degrees*Math.PI/180),Math.sin(degrees*Math.PI/180)]);
 const clip=(fromAngle=0,toAngle=180,viaAngle?:number)=>({ranges:[{edge:4,fromAngle,toAngle,...(viaAngle===undefined?{}:{viaAngle})}]});
 
+test('a temporary reverse-fold guide is visible only while its unmarked paper facets bend',()=>{
+  const animation={...clip(0,0),temporaryCreases:[4],targetCreases:Array(5).fill(null)};
+  for(const ink of ['motion','target'] as const){
+    const render=(angle:number,p:number)=>simulationStepDisplayAssignments(model('F',true),animation,positions(angle),camera,p,ink)[4];
+    assert.equal(render(0,0),'F');assert.equal(render(45,.5),'V');
+    assert.equal(render(0,.75),'F');assert.equal(render(0,1),'F');
+  }
+});
+
 test('new MV creases are hidden initially and appear as soon as playback starts',()=>{
   for(const assignment of ['M','V'] as const){
     const prepared=model(assignment),animation=clip(0,assignment==='M'?-180:180);

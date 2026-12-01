@@ -353,7 +353,7 @@ export function createSimulationStepIntervalProjector(input:SimulationStepInterv
 
 export interface SimulationStepTangentProjectionPhase {
   start:number;end:number;fromAngles:readonly number[];toAngles:readonly number[];
-  kind:'linear'|'tangent';coefficients?:readonly number[];
+  kind:'linear'|'tangent'|'right-angle';coefficients?:readonly number[];
 }
 type Polynomial=number[];
 type RationalVector={n:[Polynomial,Polynomial,Polynomial];d:Polynomial};
@@ -434,6 +434,9 @@ export function createSimulationStepTangentProjector(input:SimulationStepInterva
   };
   const cache=new Map<string,RationalVector[]>();
   const build=(phase:SimulationStepTangentProjectionPhase,inverse:boolean,commonDepth=0):RationalVector[]|null=>{
+    // Partial-angle corner motion uses the monotone angle bounds. Its
+    // rotations do not share the rational polynomial used for full sweeps.
+    if(phase.kind==='right-angle')return null;
     const key=`${phases.indexOf(phase)}:${inverse}:${commonDepth}`;if(cache.has(key))return cache.get(key)!;
     const elementaryDenominators=new Map<string,Polynomial>();
     const matrices=bodies.map((body,index)=>{
@@ -604,7 +607,7 @@ export function createSimulationStepTangentProjector(input:SimulationStepInterva
     // zero coefficient at a fully folded precrease apex. Do not approximate
     // these comparisons: independently fitted near-equal branches are not a
     // certified retrace.
-    if(incoming&&outgoing&&incoming.kind===outgoing.kind&&incoming.fromAngles.every((angle,i)=>angle===outgoing.toAngles[i])&&incoming.toAngles.every((angle,i)=>angle===outgoing.fromAngles[i])&&(incoming.kind==='linear'||incoming.coefficients?.every((k,i)=>k===outgoing.coefficients?.[i])))return 'same-side';
+    if(incoming&&outgoing&&incoming.kind===outgoing.kind&&incoming.fromAngles.every((angle,i)=>angle===outgoing.toAngles[i])&&incoming.toAngles.every((angle,i)=>angle===outgoing.fromAngles[i])&&(incoming.kind==='linear'||incoming.kind==='right-angle'||incoming.coefficients?.every((k,i)=>k===outgoing.coefficients?.[i])))return 'same-side';
     const side=(before:boolean):Array<-1|0|1>|null=>{
       const firstIndex=before?phases.map(p=>p.start<progress&&p.end>=progress).lastIndexOf(true):phases.findIndex(p=>p.start<=progress&&p.end>progress);
       if(firstIndex<0)return null;

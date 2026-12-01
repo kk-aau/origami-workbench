@@ -1,4 +1,5 @@
 import {followDiagramDepthAnnotations} from './diagramPaperFollow';
+import type {DiagramSnapshotValidation} from './diagramSnapshotValidation';
 import {repairDiagramPaperStatesInPlace} from './diagramPaperPose';
 import {validateDoc,type Doc,type FlatFoldResult,type Point} from '../core/types';
 import {exportModelSnapshot,importModelSnapshot,checkedSnapshotModel} from '../core/modelSnapshot';
@@ -14,6 +15,7 @@ import {cleanDiagramAnimationTimings} from './diagramAnimationTiming';
 import {SYMBOL_CATALOG} from './diagramSymbolCatalog';
 import {diagramSymbolTurnDegrees} from './diagramSymbolRotation';
 import {diagramStepZoom,diagramZoomPaperBounds,validateDiagramZoomArea,type DiagramZoomArea} from './diagramStepZoom';
+import {validateDiagramZoomBounds,type DiagramZoomBounds} from './diagramZoomGeometry';
 import type {DiagramFoldLinkSettings} from './diagramFoldLinkTypes';
 import {DEFAULT_GRID_DIVISIONS,GRID_MIN,GRID_MAX} from './gridControls';
 import {validateDiagramAnglePreset} from './diagramAnglePreset';
@@ -43,6 +45,8 @@ export interface DiagramCanvasSettings {
   anglePreset?:number;
   /** Whole illustration rotation, shared by the canvas, thumbnails and exports. */
   drawingRotation?:number;
+  /** Stable layout basis while moving a captured illustration inside its crop. */
+  imageLayoutBounds?:DiagramZoomBounds;
 }
 export function defaultDiagramCanvas(paperWidth=200):DiagramCanvasSettings{
   const width=Number.isFinite(paperWidth)&&paperWidth>0?paperWidth:200;
@@ -79,6 +83,8 @@ export interface DiagramPaperStates {
 }
 export interface DiagramStep {
   id:string;title:string;description:string;beforeId:string;afterId:string;pose:DiagramPose|null;
+  /** Keep the old spine closed for this inside reverse fold's entire motion. */
+  insideReverseSpine?:'closed';
   /** Supplementary drawings have their own CP pair, outside the main folding sequence. */
   processFigures?:DiagramProject[];
   /** The inherited close-up retained when a drawing is detached from its sequence. */
@@ -112,6 +118,9 @@ export interface DiagramStep {
   orientationLocked?:boolean;
 }
 export interface DiagramProject {
+  /** The original route is frozen while a separate chain of steps is authored. */
+  insertion?:{original:DiagramProject;targetStepId:string;leafId?:string;continuationId?:string};
+  thumbnails?:Record<string,{key:string;src:string}>;
   format:'zhezhi-diagram';version:1;name:string;
   /** Ordered boundary states: N steps always reference N + 1 CP states. */
   states:DiagramCPState[];steps:DiagramStep[];activeStepId:string;
@@ -162,7 +171,7 @@ function generateId(existing:Set<string>,factory:DiagramIdFactory):string {
   existing.add(id);return id;
 }
 function projectIds(project:DiagramProject):Set<string> {
-  return new Set([...project.states.map(state=>state.id),...project.steps.map(step=>step.id),...(project.branchSteps??[]).flatMap(entry=>[entry.step.id,entry.after.id])]);
+  return new Set([...project.states.map(state=>state.id),...project.steps.map(step=>step.id),...(project.branchSteps??[]).flatMap(entry=>[entry.step.id,entry.after.id]),...(project.insertion?projectIds(project.insertion.original):[])]);
 }
 
 function validateDisplayOrder(value:unknown,count:number):asserts value is number[] {
@@ -202,7 +211,8 @@ function clearCutawayFaces(annotations:DiagramAnnotation[]|undefined):void {
 }
 
 export function validateDiagramCanvas(value:unknown):asserts value is DiagramCanvasSettings {
-  const canvas=record(value,['grid','snap','gridSpacing','gridSubdivisions','diagonalGrid'],['gridDivisions','constructionPoints','anglePreset','drawingRotation'],'折序画布');
+  const canvas=record(value,['grid','snap','gridSpacing','gridSubdivisions','diagonalGrid'],['gridDivisions','constructionPoints','anglePreset','drawingRotation','imageLayoutBounds'],'折序画布');
+  if(Object.hasOwn(canvas,'imageLayoutBounds'))validateDiagramZoomBounds(canvas.imageLayoutBounds);
   if(typeof canvas.grid!=='boolean'||typeof canvas.snap!=='boolean'||typeof canvas.diagonalGrid!=='boolean')throw new Error('折序画布网格与吸附设置必须为布尔值。');
   if(typeof canvas.gridSpacing!=='number'||!Number.isFinite(canvas.gridSpacing)||canvas.gridSpacing<0.1||canvas.gridSpacing>10_000)throw new Error('折序画布网格间距必须为 0.1 到 10,000 之间的有限毫米值。');
   if(typeof canvas.gridSubdivisions!=='number'||!Number.isInteger(canvas.gridSubdivisions)||canvas.gridSubdivisions<1||canvas.gridSubdivisions>32)throw new Error('折序画布网格分格数必须为 1 到 32 之间的整数。');
@@ -279,16 +289,17 @@ function checkedResult(source:Doc,value:unknown):FlatFoldResult {
   return result;
 }
 
-function validatePose(value:unknown,states:Map<string,DiagramCPState>,checkGeometry:boolean):DiagramPose {
+function validatePose(value:unknown,states:Map<string,DiagramCPState>,checkGeometry:boolean,known?:DiagramSnapshotValidation):DiagramPose {
   const pose=record(value,['sourceStateId','sourceRevision','sourceDoc','result'],['view','displayOrder','hiddenFaces','layerSolutionIndex','paperDeformation','spatial'],'步骤姿态');
   identifier(pose.sourceStateId,'姿态来源 CP 编号');const source=states.get(pose.sourceStateId);
   if(!source||!natural(pose.sourceRevision)||pose.sourceRevision>source.revision)throw new Error('步骤姿态引用了未知的 CP 状态或修订号。');
-  validateDoc(pose.sourceDoc);
+  if(!known?.documents.has(pose.sourceDoc as object))validateDoc(pose.sourceDoc);
   if(pose.sourceRevision===source.revision&&!same(pose.sourceDoc,source.doc))throw new Error('步骤姿态来源与对应 CP 修订不一致。');
   if(pose.view!==undefined)validateModelView(pose.view);
   if(Object.hasOwn(pose,'layerSolutionIndex')&&!natural(pose.layerSolutionIndex))throw new Error('纸层方案编号必须为有效的非负安全整数。');
-  if(checkGeometry)checkedResult(pose.sourceDoc,pose.result);
-  if(Object.hasOwn(pose,'spatial'))validateDiagramSpatialPose(pose as unknown as DiagramPose,checkGeometry);
+  const unchanged=known?.poses.has(pose);
+  if(checkGeometry&&!unchanged)checkedResult(pose.sourceDoc as Doc,pose.result);
+  if(Object.hasOwn(pose,'spatial'))validateDiagramSpatialPose(pose as unknown as DiagramPose,checkGeometry&&!unchanged);
   if(Object.hasOwn(pose,'paperDeformation'))validateDiagramPaperDeformation(pose as unknown as DiagramPose);
   if(pose.displayOrder!==undefined) {
     const result=pose.result as FlatFoldResult;
@@ -415,8 +426,8 @@ export function resyncDiagramStepViews(project:DiagramProject,reference:DiagramP
   validateProject(project,false);const next={...project,steps:[...project.steps]};syncStepViewsInPlace(next,reference);return syncDiagramReturnLabels(next);
 }
 
-function validateProject(value:unknown,checkGeometry:boolean,figure=false):asserts value is DiagramProject {
-  const project=record(value,['format','version','name','states','steps','activeStepId'],['basicSettings','exportSettings','spatialContactSolutions','branchSteps','branchOrder','branchLabels'],'折序工程');
+function validateProject(value:unknown,checkGeometry:boolean,figure=false,known?:DiagramSnapshotValidation):asserts value is DiagramProject {
+  const project=record(value,['format','version','name','states','steps','activeStepId'],['basicSettings','exportSettings','spatialContactSolutions','branchSteps','branchOrder','branchLabels','thumbnails','insertion'],'折序工程');
   if(project.basicSettings!==undefined)validateDiagramBasicSettings(project.basicSettings);
   if(checkGeometry&&project.exportSettings!==undefined)validateDiagramExportSettings(project.exportSettings);
   if(project.format!=='zhezhi-diagram'||project.version!==1)throw new Error('不支持的折序工程格式或版本。');
@@ -427,6 +438,24 @@ function validateProject(value:unknown,checkGeometry:boolean,figure=false):asser
   if(project.branchSteps!==undefined&&(!Array.isArray(project.branchSteps)||figure))throw Error('步骤分支列表无效。');
   if(project.branchOrder!==undefined&&(!Array.isArray(project.branchOrder)||project.branchOrder.some(id=>typeof id!=='string')||new Set(project.branchOrder).size!==project.branchOrder.length))throw Error('步骤分支顺序无效。');
   const branches=(project.branchSteps??[]) as DiagramBranchEntry[];
+  if(project.insertion!==undefined){
+    const session=record(project.insertion,['original','targetStepId'],['leafId','continuationId'],'插入草稿');
+    const original=session.original as DiagramProject;
+    if(figure||branches.length||!original||typeof original!=='object'||Object.hasOwn(original,'insertion'))throw Error('插入草稿不能嵌套或包含分支。');
+    if(checkGeometry)validateProject(original,true,false,known);
+    if(session.leafId!==undefined)identifier(session.leafId,'插入分支编号');
+    if(session.continuationId!==undefined&&session.continuationId!==project.steps.at(-1)?.id)throw Error('插入草稿的承接页编号无效。');
+    const target=original.steps?.find(step=>step.id===session.targetStepId)??original.branchSteps?.find(entry=>entry.step.id===session.targetStepId)?.step;
+    if(!target||target.beforeId!==project.states[0]?.id)throw Error('插入草稿与原步骤的起始 CP 不匹配。');
+    if(checkGeometry){
+      if(session.leafId!==undefined){
+        const route=projectDiagramBranch(original,session.leafId as string,false);
+        if(!route.steps.some(step=>step.id===target.id))throw Error('插入目标不属于选中的分支。');
+      }
+      const reserved=projectIds(original);
+      if([...project.steps,...project.states.slice(1)].some(item=>reserved.has(item.id)))throw Error('插入草稿与原工程编号冲突。');
+    }
+  }
   for(const entry of branches){record(entry,['parentId','step','after'],[],'步骤分支');identifier(entry.parentId,'分支父步骤编号');}
   const ids=new Set<string>(),states=new Map<string,DiagramCPState>();
   const allStates=branches.length?[...project.states,...branches.map(entry=>entry.after)]:project.states;
@@ -434,19 +463,20 @@ function validateProject(value:unknown,checkGeometry:boolean,figure=false):asser
     const raw=allStates[i];
     const state=record(raw,['id','doc','revision'],[],'CP 状态');identifier(state.id,'CP 状态编号');
     if(ids.has(state.id)||!natural(state.revision))throw new Error('CP 状态编号重复或修订号无效。');
-    if(checkGeometry||i<project.states.length)validateDoc(state.doc);
+    if((checkGeometry||i<project.states.length)&&!known?.documents.has(state.doc as object))validateDoc(state.doc);
     ids.add(state.id);states.set(state.id,state as unknown as DiagramCPState);
   }
   // Ordinary edits touch one route. Opening or saving validates every stored drawing.
   const drawings=checkGeometry&&branches.length?[...project.steps,...branches.map(entry=>entry.step)]:project.steps;
   for(let index=0;index<drawings.length;index++) {
-    const step=record(drawings[index],['id','title','description','beforeId','afterId','pose'],['annotations','images','callouts','paperVisible','canvas','foldLink','paperStates','firstSymbolPlaced','viewMode','pendingView','orientationLocked','simulationSurface','processFigures','figureCrop'],'折序步骤');identifier(step.id,'步骤编号');
+    const step=record(drawings[index],['id','title','description','beforeId','afterId','pose'],['annotations','images','callouts','paperVisible','canvas','foldLink','paperStates','firstSymbolPlaced','viewMode','pendingView','orientationLocked','simulationSurface','processFigures','figureCrop','insideReverseSpine'],'折序步骤');identifier(step.id,'步骤编号');
+    if(Object.hasOwn(step,'insideReverseSpine')&&step.insideReverseSpine!=='closed')throw Error('内翻折的中间折痕设置无效。');
     if(Object.hasOwn(step,'figureCrop'))validateDiagramZoomArea(step.figureCrop);
     if(Object.hasOwn(step,'processFigures')){
       if(figure||!Array.isArray(step.processFigures))throw Error('过程图须为单层图列表，不能嵌套。');
       const figureIds=new Set<string>();
       for(const drawing of step.processFigures){
-        validateProject(drawing,checkGeometry,true);
+        validateProject(drawing,checkGeometry,true,known);
         if(figureIds.has(drawing.activeStepId))throw Error('同一步骤中的过程图编号重复。');
         figureIds.add(drawing.activeStepId);
       }
@@ -477,12 +507,12 @@ function validateProject(value:unknown,checkGeometry:boolean,figure=false):asser
       if(Object.hasOwn(step,'paperStates'))throw new Error('纸面状态缺少当前步骤姿态。');
       validateCutawayFaces(step.annotations as DiagramAnnotation[]|undefined,null);continue;
     }
-    const pose=validatePose(step.pose,states,checkGeometry);
+    const pose=validatePose(step.pose,states,checkGeometry,known);
     validateCutawayFaces(step.annotations as DiagramAnnotation[]|undefined,pose);
     if(Object.hasOwn(step,'paperStates')) {
       const paper=record(step.paperStates,['active'],['flat','spatial','pulled','flatAnnotations','spatialAnnotations'],'纸面状态');
       if(!['flat','spatial','pulled'].includes(paper.active as string)||!paper[paper.active as string])throw new Error('当前纸面状态缺少对应姿态。');
-      const snapshots=['flat','spatial','pulled'].flatMap(key=>paper[key]?[validatePose(paper[key],states,checkGeometry)]:[]);
+      const snapshots=['flat','spatial','pulled'].flatMap(key=>paper[key]?[validatePose(paper[key],states,checkGeometry,known)]:[]);
       if(snapshots.some(p=>p.sourceStateId!==pose!.sourceStateId||p.sourceRevision!==pose!.sourceRevision||!same(p.sourceDoc,pose!.sourceDoc)))throw new Error('各纸面状态必须来自同一 CP 快照。');
       if(paper.spatial&&!(paper.spatial as DiagramPose).spatial)throw Error('立体状态缺少空间姿态。');
       if(!same(pose,paper[paper.active as string]))throw new Error('当前纸面状态与步骤姿态不一致。');
@@ -505,8 +535,8 @@ function validateProject(value:unknown,checkGeometry:boolean,figure=false):asser
   }
 }
 
-export function validateDiagramProject(value:unknown):asserts value is DiagramProject {
-  validateProject(value,true);
+export function validateDiagramProject(value:unknown,known?:DiagramSnapshotValidation):asserts value is DiagramProject {
+  validateProject(value,true,false,known);
 }
 
 /** Create independent before/after states from the current CP; no Doc metadata changes. */
@@ -535,6 +565,7 @@ function appendToDiagramRoute(project:DiagramProject,idFactory:DiagramIdFactory,
     ...(previousStep.orientationLocked?{orientationLocked:true}:{}),
     ...(previous?{foldLink:{enabled:previous.enabled,layers:previous.layers,selectedFaces:[]}}:{})});
   if(previousSurface)inheritSimulationSurfaceView(previousStep,next.steps.at(-1)!,before);
+  if(next.insertion)next.insertion={...next.insertion,continuationId:stepId};
   next.activeStepId=stepId;syncStepViewsInPlace(next,project);return syncDiagramReturnLabels(next);
 }
 
@@ -589,7 +620,7 @@ export function insertDiagramStepOnBranch(project:DiagramProject,
 
 /** Only the preceding operation changes boundary identity. Keep its historical
  * revision numbers: the replacement is an exact copy of the same CP state. */
-function replaceStepStateId(step:DiagramStep,oldId:string,newId:string):void {
+export function replaceStepStateId(step:DiagramStep,oldId:string,newId:string):void {
   if(step.beforeId===oldId)step.beforeId=newId;
   if(step.afterId===oldId)step.afterId=newId;
   for(const pose of [step.pose,step.paperStates?.flat,step.paperStates?.spatial,step.paperStates?.pulled,step.simulationSurface]){
@@ -606,18 +637,25 @@ function replaceStepStateId(step:DiagramStep,oldId:string,newId:string):void {
   }
 }
 
+export function newDiagramInsertionPage(project:DiagramProject,boundary:DiagramCPState,basis:DiagramStep,idFactory:DiagramIdFactory=newId){
+  const ids=projectIds(project),after={...boundary,id:generateId(ids,idFactory)};
+  const canvas=defaultDiagramCanvas(boundary.doc.paper.width);
+  if(basis.canvas?.drawingRotation)canvas.drawingRotation=basis.canvas.drawingRotation;
+  const step:DiagramStep={id:generateId(ids,idFactory),title:'',description:'',beforeId:boundary.id,afterId:after.id,
+    pose:null,annotations:[],canvas,viewMode:'manual',
+    ...(basis.orientationLocked?{orientationLocked:true}:{}),
+    ...(basis.foldLink?{foldLink:{enabled:basis.foldLink.enabled,layers:basis.foldLink.layers==='selected'?'top':basis.foldLink.layers,selectedFaces:[]}}:{})};
+  return {step,after};
+}
+
 /** Split a boundary without changing any existing following drawing or CP.
  * Editing the inserted after CP subsequently revises the original next input. */
 export function insertDiagramStepBefore(project:DiagramProject,stepId:string,idFactory:DiagramIdFactory=newId):DiagramProject {
   validateProject(project,false);
   const target=requireStep(project,stepId),index=project.steps.indexOf(target),boundary=project.states[index];
-  const ids=projectIds(project),start={...boundary,id:generateId(ids,idFactory),doc:structuredClone(boundary.doc)};
-  const canvas=defaultDiagramCanvas(start.doc.paper.width);
-  if(target.canvas?.drawingRotation)canvas.drawingRotation=target.canvas.drawingRotation;
-  const inserted:DiagramStep={id:generateId(ids,idFactory),title:'',description:'',beforeId:start.id,afterId:boundary.id,
-    pose:null,annotations:[],canvas,viewMode:index?'auto':'manual',
-    ...(target.orientationLocked?{orientationLocked:true}:{}),
-    ...(target.foldLink?{foldLink:{enabled:target.foldLink.enabled,layers:target.foldLink.layers==='selected'?'top':target.foldLink.layers,selectedFaces:[]}}:{})};
+  const {step:inserted,after:destination}=newDiagramInsertionPage(project,boundary,target,idFactory);
+  const start={...destination,doc:structuredClone(boundary.doc)};
+  inserted.beforeId=start.id;inserted.afterId=boundary.id;inserted.viewMode=index?'auto':'manual';
   const next={...project,steps:[...project.steps],states:[...project.states],activeStepId:inserted.id};
   const previous=project.steps[index-1];
   const fork=previous&&project.branchSteps?.some(entry=>entry.parentId===previous.id);
@@ -826,6 +864,8 @@ export function duplicateDiagramStep(project:DiagramProject,stepId:string,idFact
   next.states.splice(index+2,0,{id:stateId,doc:structuredClone(after.doc),revision:0});
   next.steps.splice(index+1,0,{...structuredClone(source),id:copyId,title:isDefaultStepTitle(source.title)?'':source.title,beforeId:source.afterId,afterId:stateId});
   const duplicate=next.steps[index+1];duplicate.viewMode='manual';delete duplicate.pendingView;
+  // The duplicate illustrates the previous end state; its new CP pair has no reverse fold.
+  delete duplicate.insideReverseSpine;
   const oldFollowing=project.steps[index+1];
   if(next.branchOrder&&oldFollowing)next.branchOrder=next.branchOrder.flatMap(id=>id===oldFollowing.id?[copyId,id]:[id]);
   for(const callout of duplicate.callouts??[])if(callout.source.kind==='cp'){
@@ -909,13 +949,16 @@ export function selectDiagramStep(project:DiagramProject,stepId:string):DiagramP
   return project.activeStepId===stepId?project:{...project,activeStepId:stepId};
 }
 
-export function updateDiagramStep(project:DiagramProject,stepId:string,patch:{title?:string;description?:string}):DiagramProject {
+export function updateDiagramStep(project:DiagramProject,stepId:string,patch:{title?:string;description?:string;insideReverseSpine?:'open'|'closed'}):DiagramProject {
   requireStep(project,stepId);
-  record(patch,[],['title','description'],'步骤修改');
+  record(patch,[],['title','description','insideReverseSpine'],'步骤修改');
+  if(patch.insideReverseSpine!==undefined&&patch.insideReverseSpine!=='open'&&patch.insideReverseSpine!=='closed')throw Error('内翻折的中间折痕设置无效。');
   if(patch.title!==undefined&&typeof patch.title!=='string'||patch.description!==undefined&&typeof patch.description!=='string')throw new Error('步骤标题与说明必须为文本。');
   const {next,step}=copyStepForEdit(project,stepId);
   if(patch.title!==undefined)step.title=patch.title;
   if(patch.description!==undefined)step.description=patch.description;
+  if(patch.insideReverseSpine==='closed')step.insideReverseSpine='closed';
+  if(patch.insideReverseSpine==='open')delete step.insideReverseSpine;
   return next;
 }
 
@@ -985,6 +1028,17 @@ export function updateDiagramImages(project:DiagramProject,stepId:string,images:
   const {next,step}=copyStepForEdit(project,stepId);
   step.images=images.map(image=>({...image,position:[...image.position]}));
   if(paperVisible!==undefined)step.paperVisible=paperVisible;
+  return next;
+}
+
+/** Moving the artwork must not move its inherited crop by the same amount. */
+export function updateDiagramProcessFigureImages(project:DiagramProject,stepId:string,images:DiagramImage[]):DiagramProject {
+  const previous=requireStep(project,stepId),next=updateDiagramImages(project,stepId,images,previous.paperVisible!==false);
+  const step=next.steps.find(item=>item.id===stepId)!;
+  if(previous.paperVisible===false&&previous.images?.length&&!previous.canvas?.imageLayoutBounds){
+    const before=project.states.find(state=>state.id===previous.beforeId)!;
+    step.canvas={...(previous.canvas??defaultDiagramCanvas(before.doc.paper.width)),imageLayoutBounds:diagramZoomPaperBounds(null,previous.images,false,before.doc.paper)};
+  }
   return next;
 }
 
@@ -1222,10 +1276,26 @@ function prepareStepSnapshots(step:DiagramStep,basis?:DiagramPose,contacts?:Rest
   for(const figure of step.processFigures??[])prepareStepSnapshots(figure.steps[0],undefined,contacts,portable);
 }
 
+/** Import has already restored spatial history. View synchronization may
+ * subsequently rebuild a flat display order; persist those flat snapshots
+ * with the same untrusted-layer semantics as a full save. Owned data only. */
+export function prepareRestoredFlatSnapshots(project:DiagramProject):void {
+  const prepare=(step:DiagramStep)=>{
+    if(step.pose&&!step.pose.spatial){preparePoseSnapshot(step.pose);syncPaperState(step);}
+    if(step.paperStates)for(const mode of ['flat','spatial','pulled'] as const){
+      const pose=step.paperStates[mode];
+      if(pose&&!pose.spatial&&mode!==step.paperStates.active)preparePoseSnapshot(pose);
+    }
+    for(const figure of step.processFigures??[])prepare(figure.steps[0]);
+  };
+  for(const step of project.steps)prepare(step);
+  for(const entry of project.branchSteps??[])prepare(entry.step);
+}
+
 const snapshotBasis=(step:DiagramStep,previous?:DiagramPose)=>step.paperStates?.spatial??step.paperStates?.flat??step.pose??previous;
 
 /** Walk each parked arm from its actual parent, carrying that arm's spatial basis. */
-function prepareBranchSnapshots(project:DiagramProject,bases:Map<string,DiagramPose|undefined>,detach:boolean,contacts?:RestoreContactSolution,portable?:DiagramPortableContacts):DiagramBranchEntry[]{
+function prepareBranchSnapshots(project:DiagramProject,bases:Map<string,DiagramPose|undefined>,detach:boolean,contacts?:RestoreContactSolution,portable?:DiagramPortableContacts,onPrepared?:(entry:DiagramBranchEntry,index:number)=>void):DiagramBranchEntry[]{
   const branches=project.branchSteps!;
   const children=new Map<string,number[]>();
   branches.forEach((entry,i)=>{
@@ -1239,6 +1309,7 @@ function prepareBranchSnapshots(project:DiagramProject,bases:Map<string,DiagramP
       const entry=branches[index],step=detach?structuredClone(entry.step):entry.step;
       prepareStepSnapshots(step,basis,contacts,portable);
       if(detach)output[index]={...entry,step};
+      onPrepared?.(output[index],index);
       bases.set(step.id,snapshotBasis(step,basis));parents.push(step.id);
     }
   }
@@ -1246,26 +1317,35 @@ function prepareBranchSnapshots(project:DiagramProject,bases:Map<string,DiagramP
 }
 
 /** Persist geometry snapshots, views and illustration order without old solver certificates. */
-function serializeDiagramSteps(project:DiagramProject,write:(step:DiagramStep)=>void){
+function serializeDiagramSteps(project:DiagramProject,write:(step:DiagramStep)=>void,consumeInput=false){
   validateDiagramProject(project);let next=syncDiagramReturnLabels(project);
+  if(next.insertion){
+    const original=prepareDiagramFileSteps(next.insertion.original,consumeInput);
+    next={...next,insertion:{...next.insertion,original:{...original.project,...(original.archive?{spatialContactSolutions:original.archive}:{})}}};
+  }
   // Prepare one detached step at a time. Saving still produces the same full
   // portable project, without allocating a second complete geometry bank.
   const portable=new DiagramPortableContacts(true),bases=next.branchSteps?.length?new Map<string,DiagramPose|undefined>():undefined;let basis:DiagramPose|undefined;
-  for(const original of next.steps){
+  for(const [index,original] of next.steps.entries()){
     const step=structuredClone(original);
     prepareStepSnapshots(step,basis,undefined,portable);
     write(step);
+    // Only a dedicated export worker may consume its detached input. Replace
+    // each completed drawing as we go, so original and prepared geometry banks
+    // are not both retained until the last step. Clone before preparation to
+    // preserve shared poses on unvisited steps and different branch histories.
+    if(consumeInput){next.steps[index]=step;project.steps[index]=step;}
     basis=snapshotBasis(step,basis);bases?.set(step.id,basis);
   }
-  if(bases)next={...next,branchSteps:prepareBranchSnapshots(next,bases,true,undefined,portable)};
+  if(bases)next={...next,branchSteps:prepareBranchSnapshots(next,bases,true,undefined,portable,consumeInput?(entry,index)=>{next.branchSteps![index]=entry;project.branchSteps![index]=entry;}:undefined)};
   return {next,archive:portable.archive()};
 }
 
 /** The file worker owns the detached computed steps and can prepare the canvas
  * directly without another serialize/parse/restore of every paper pose. */
-export function prepareDiagramFileSteps(project:DiagramProject){
+export function prepareDiagramFileSteps(project:DiagramProject,consumeInput=false){
   const steps:DiagramStep[]=[];
-  const {next,archive}=serializeDiagramSteps(project,step=>steps.push(step));
+  const {next,archive}=serializeDiagramSteps(project,step=>steps.push(step),consumeInput);
   return {project:{...next,steps},archive};
 }
 
@@ -1293,6 +1373,7 @@ export function prepareParsedDiagramProject(value:unknown,contacts?:RestoreConta
     value=project;
   }
   validateDiagramProject(value);
+  if(value.insertion)value.insertion={...value.insertion,original:prepareParsedDiagramProject(value.insertion.original,contacts)};
   onStage?.('validate');
   // JSON.parse already creates a private object graph. Normalizing that graph
   // avoids a second full copy of large multi-step projects at import time.
@@ -1322,6 +1403,7 @@ export async function prepareParsedDiagramProjectProgressively(value:unknown,opt
     const {spatialContactSolutions,...project}=value;portable=new DiagramPortableContacts(false,spatialContactSolutions);value=project;
   }
   validateDiagramProject(value);options.onStage?.('validate');
+  if(value.insertion)value.insertion={...value.insertion,original:await prepareParsedDiagramProjectProgressively(value.insertion.original,{contacts:options.contacts,restore:options.restore})};
   const next=syncDiagramReturnLabels(value),bases=new Map<string,DiagramPose|undefined>();
   const restore=async(pose:DiagramPose,basis?:DiagramPose)=>{
     const compute=()=>preparePoseSnapshot(pose,basis,options.contacts,portable);

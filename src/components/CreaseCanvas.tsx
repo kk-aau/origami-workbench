@@ -19,7 +19,6 @@ import {pointBounds} from '../core/pointBounds';
 import { COLORS, NAMES, distance, distanceToSegment, line } from '../app/state';
 import {applyDrawingFoldAngle} from '../app/foldAngles';
 import type {CreaseSegmentPresentation} from '../app/diagramCPPresentation';
-import {readPaperPatterns} from '../app/paperPatterns';
 import { getDrawingBounds, getPaperBounds, getGridReferenceBounds, paperPath, paperFillRule } from '../app/paper';
 import { constructionEnd, directionCandidates, perpendicularFoot, referenceDirection } from '../app/construction';
 import { editorJunctionPoints, nearestSnapPoint, type SnapPoint } from '../app/snapPoints';
@@ -436,7 +435,6 @@ export default function CreaseCanvas(input:Props) {
   const outline=useMemo(()=>paperPath(p.doc),[p.doc]);
   const gridReference=p.gridPattern?getGridReferenceBounds(p.doc):paper;
   const gridOutline=outline||(p.gridPattern?`M${gridReference.x} ${gridReference.y}h${gridReference.width}v${gridReference.height}h${-gridReference.width}Z`:'');
-  const paperPrint=useMemo(()=>readPaperPatterns(p.doc.metadata?.paperPatterns)?.front,[p.doc.metadata?.paperPatterns]);
   const gridId='paper-grid-'+useId().replace(/[^a-zA-Z0-9_-]/g,'');
   const gridScope=p.gridScope??'paper';
   const divisions=Number.isFinite(p.divisions)&&p.divisions>0?Math.min(1000,p.divisions):DEFAULT_GRID_DIVISIONS;
@@ -1906,7 +1904,6 @@ export default function CreaseCanvas(input:Props) {
     {display.showCursorHint!==false&&gpuEnabled&&gpuHoverTitle&&<title data-crease-gpu-tooltip="true">{gpuHoverTitle}</title>}
     <defs><pattern id={gridId} data-grid-pattern={p.gridPattern??'square'} data-grid-rotation={gridGeometry.rotation??0} width={triangularTile?.width??step} height={triangularTile?.height??stepY} patternUnits="userSpaceOnUse" patternTransform={`translate(${gridGeometry.origin[0]} ${gridGeometry.origin[1]}) rotate(${gridGeometry.rotation??0})`}><path d={triangularTile?.path??`M 0 0 H ${step} V ${stepY} H 0 Z`} fill="none" stroke={gridAppearance.gridColor} strokeWidth={gridAppearance.lineWidth*units}/>{!triangularTile&&p.diagonalGrid&&p.diagonalAngle===undefined&&<path d={`M 0 0 L ${step} ${stepY} M ${step} 0 L 0 ${stepY}`} fill="none" stroke={gridAppearance.diagonalColor} strokeWidth={Math.max(.1,gridAppearance.lineWidth*.64)*units}/>}</pattern>{gridOutline&&<clipPath id={`${gridId}-angle-clip`}><path d={gridOutline} clipRule={paperFillRule(p.doc)}/></clipPath>}</defs>
     {outline&&<path d={outline} fill="#fffefb" fillRule={paperFillRule(p.doc)} data-paper-outline="true"/>}
-    {outline&&paperPrint&&<g pointerEvents="none"><defs><clipPath id={gridId+'-print'}><path d={outline} clipRule={paperFillRule(p.doc)}/></clipPath></defs><image href={paperPrint} x={paper.x} y={paper.y} width={paper.width} height={paper.height} preserveAspectRatio="none" clipPath={`url(#${gridId}-print)`}/></g>}
     {!outline&&p.gridPattern&&<rect data-grid-reference-outline="true" x={gridReference.x} y={gridReference.y} width={gridReference.width} height={gridReference.height} fill="#fffefb" fillOpacity={0} pointerEvents="none"/>}
     {p.doc.background?.visible&&<g transform={backgroundOuter?`translate(${backgroundOuter.x} ${backgroundOuter.y}) scale(${backgroundOuter.scale})`:undefined}><image data-background-image="true" href={p.doc.background.dataUrl} width={p.doc.background.width} height={p.doc.background.height} transform={`matrix(${backgroundMatrix(p.doc.background.placement).join(' ')})`} opacity={p.doc.background.opacity} preserveAspectRatio="xMidYMid meet" pointerEvents="none" onError={()=>p.onMessage('底图无法显示，图片可能已损坏；原始数据仍保留，请替换底图。')}/></g>}
     {backgroundPreview&&p.doc.background&&<g pointerEvents="none"><image data-background-preview="true" href={p.doc.background.dataUrl} width={p.doc.background.width} height={p.doc.background.height} transform={`matrix(${backgroundMatrix(backgroundPreview).join(' ')})`} opacity=".35" preserveAspectRatio="xMidYMid meet"/><polygon data-background-outline="true" points={backgroundCorners(backgroundPreview,p.doc.background).map(q=>q.join(',')).join(' ')} fill="none" stroke={REFERENCE_COLOR} strokeWidth={2*units} strokeDasharray={`${6*units} ${4*units}`}/></g>}

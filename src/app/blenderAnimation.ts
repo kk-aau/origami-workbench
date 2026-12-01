@@ -1,3 +1,4 @@
+import {stepViewTransform,transformViewPositions} from '../engine/simStepViewFrame';
 import {diagramAnimationEvaluator,type DiagramFullAnimationEntry} from './diagramFullAnimation';
 import {DiagramPlaybackSequence} from './diagramPlaybackSequence';
 import {localProgressAt,sinkPhaseAt,playbackBoundaryPause,sinkMotionProgress} from './diagramPlaybackProgress';
@@ -63,7 +64,7 @@ export function bakeBlenderAnimation(source:BlenderAnimationSource,onProgress:(m
     try{
       const entry='project' in source?session!.prepare(index,first,(_,message)=>onProgress(`第 ${index+1} 步 · ${message}`),position):source.step;
       const phase='project' in source?entry.automaticSinkPhase:undefined;
-      const title='project' in source?`第 ${(source.operationIndex??index)+1} 步 ${source.project.steps[index].title||''}`.trim()+(phase===undefined?'':phase===0?' · 撑开纸层':' · 向内沉折'):source.title;
+      const title='project' in source?`第 ${(source.operationIndex??index)+1} 步 ${source.project.steps[index].title||''}`.trim()+(phase===undefined?'':phase===0?' · 撑开纸层':' · 向内沉入'):source.title;
       const patterns='project' in source?source.project.basicSettings?.paperPatterns??readPaperPatterns(source.project.states.find(s=>s.id===source.project.steps[index].beforeId)?.doc.metadata?.paperPatterns):source.patterns;
       const {prepared,path}=diagramAnimationEvaluator(entry);
       if(!initialView||'project' in source&&!source.view&&source.viewStep===index&&entry.clip.camera)initialView=viewRotationFor(entry.clip.camera??DEFAULT_SIMULATION_VIEW);
@@ -92,7 +93,7 @@ export function bakeBlenderAnimation(source:BlenderAnimationSource,onProgress:(m
         const frames=Math.min(chunkFrames,intervals+1-start),xyz=new Float32Array(frames*stride);
         for(let j=0;j<frames;j++){
           const progress=sinkMotionProgress(entry.sinkPoseClock,(start+j)/intervals),pose=path.evaluate(progress);
-          const p=layers?.positionsAt(pose,progress)??pose,offset=j*stride;
+          const p=transformViewPositions(stepViewTransform(entry.plan.animation,pose),layers?.positionsAt(pose,progress)??pose),offset=j*stride;
           for(let i=0;i<p.length;i+=3){xyz[offset+i]=p[i];xyz[offset+i+1]=p[i+2];xyz[offset+i+2]=p[i+1];}
         }
         geometry.push(new Blob([xyz]));

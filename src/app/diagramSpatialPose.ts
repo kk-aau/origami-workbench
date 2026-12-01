@@ -7,7 +7,7 @@ import {buildDiagramFold,polygonArea} from '../core/geometry';
 import type {Doc,FoldGraph,FlatFoldResult,Point,Segment} from '../core/types';
 import {solveRigidFoldGeometry,rigidFoldReferenceFace,applyRigidFoldTransform,type RigidFoldTransform3D,type RigidFoldPoint3} from '../core/rigidFoldGeometry';
 import {recomputeFlatLayers} from '../core/flatFold';
-import {spatialOverlapRegions} from './modelOverlapRegions';
+import {collinearProjectedFace,spatialOverlapRegions} from './modelOverlapRegions';
 import type {DiagramPose} from './diagramProject';
 import type {DiagramFoldAnchor,DiagramFoldMatrix} from './diagramFoldLinkTypes';
 import {solveSpatialLayerContacts,solveSpatialLayerContactsUsing,solveSpatialLayerContactsAsync,spatialContactGeometry,type RestoreContactGroup,type SpatialLayerRequest} from './diagramSpatialLayerSolver';
@@ -34,11 +34,19 @@ function checkCamera(camera:DiagramSpatialPose['camera']){
   if(camera.rotation)checkTransform({rotation:camera.rotation,translation:[0,0,0]});
   if(camera.pivot&&!vector(camera.pivot,3)||camera.offset&&!vector(camera.offset,3))throw Error('视角旋转中心无效。');
 }
+function cameraTrig(degrees:number):[number,number]{
+  if(degrees%90===0){
+    const turns=(degrees/90+4)%4;
+    return [[1,0,-1,0][turns],[0,1,0,-1][turns]];
+  }
+  const radians=degrees*Math.PI/180;
+  return [Math.cos(radians),Math.sin(radians)];
+}
 export function projectDiagramSpatialPoint(p:readonly number[],camera=DEFAULT_DIAGRAM_SPATIAL_CAMERA):[number,number,number]{
   checkCamera(camera);if(!vector(p,3))throw Error('空间投影顶点无效。');
   if(camera.frame){const {rotation:r,translation:t}=camera.frame,q=p.map((v,k)=>v-t[k]);p=[r[0]*q[0]+r[3]*q[1]+r[6]*q[2],r[1]*q[0]+r[4]*q[1]+r[7]*q[2],r[2]*q[0]+r[5]*q[1]+r[8]*q[2]];}
   if(camera.rotation){const r=camera.rotation,q=p.map((v,k)=>v-(camera.pivot?.[k]??0));return [0,1,2].map(i=>r[i*3]*q[0]+r[i*3+1]*q[1]+r[i*3+2]*q[2]+(camera.offset?.[i]??0)) as [number,number,number];}
-  const y=camera.yaw*Math.PI/180,e=camera.elevation*Math.PI/180,c=Math.cos(y),s=Math.sin(y),ce=Math.cos(e),se=Math.sin(e);
+  const [c,s]=cameraTrig(camera.yaw),[ce,se]=cameraTrig(camera.elevation);
   return [c*p[0]+s*p[1],(-s*p[0]+c*p[1])*ce-p[2]*se,(-s*p[0]+c*p[1])*se+p[2]*ce];
 }
 function checkTransform(t:RigidFoldTransform3D){
@@ -66,10 +74,13 @@ export function liftDiagramFoldMatrix(m:DiagramFoldMatrix):RigidFoldTransform3D 
   if(!vector(m,6))throw Error('原固定纸面二维变换无效。');
   const [a,b,c,d,x,y]=m,t={rotation:[a,c,0,b,d,0,0,0,a*d-b*c],translation:[x,y,0] as RigidFoldPoint3};checkTransform(t);return t;
 }
-export function depthPlanes(spatial:DiagramSpatialPose){
-  return spatial.faceTransforms.map(t=>{
+export function depthPlanes(spatial:DiagramSpatialPose,result:FlatFoldResult){
+  return spatial.faceTransforms.map((t,f)=>{
     const {o,x,y}=projectedFaceBasis(t,spatial.camera),d=x[0]*y[1]-x[1]*y[0];
-    if(Math.abs(d)<Number.EPSILON*64)return null; // Exact edge-on faces remain indexed and render as edges, with no area to occlude.
+    // Angular roundoff alone cannot decide the coverage of a long, narrow
+    // panel. Its projected boundary must also fit on a line in this view.
+    if(Math.abs(d)<Number.EPSILON*64&&collinearProjectedFace(result,f))return null;
+    if(!d)throw Error('侧立纸面的投影顶点与刚性姿态不一致，请重新计算。');
     const a=(x[2]*y[1]-y[2]*x[1])/d,b=(y[2]*x[0]-x[2]*y[0])/d;
     return {origin:o,a,b,normalSign:Math.sign(d),condition:1+Math.abs(a)+Math.abs(b)};
   });
@@ -227,7 +238,7 @@ function parentFaces(source:FoldGraph,old:FoldGraph):number[]{
 interface SpatialInheritance {graph:FoldGraph;parents:number[];orders:ContactOrders}
 function prepareSpatialLayers(result:FlatFoldResult,spatial:DiagramSpatialPose,source:FoldGraph,previous?:DiagramPose,prepared?:SpatialInheritance,chosen?:ContactOrders){
   if(previous?.spatial&&!prepared)validateDiagramSpatialPose(previous,true);
-  const planes=depthPlanes(spatial),faces=result.geometry.faces,vertices=result.geometry.vertices,relations=new Map<number,[number,number]>();
+  const planes=depthPlanes(spatial,result),faces=result.geometry.faces,vertices=result.geometry.vertices,relations=new Map<number,[number,number]>();
   const diagnostic=(kind:DiagramSpatialDiagnostic['kind'],message:string,faceIds:number[],polygon?:Point[],cycle?:number[])=>{
     // Build the two material footprints only on failure. A projected overlap
     // cell itself is not a world-space collision polygon.
@@ -454,7 +465,7 @@ function spatialPoseGeometry(doc:Doc,startingFace=0,fixed?:DiagramFoldAnchor,pre
   // both the camera rotation and pivot on every click of Next.
   if(previous?.spatial&&fixed&&!worldCamera&&camera.frame&&
     (!same(camera.frame.rotation,rootFrame.rotation)||!same(camera.frame.translation,rootFrame.translation))){
-    const old=camera.frame,next=rootFrame,r=camera.rotation??(()=>{const y=camera.yaw*Math.PI/180,e=camera.elevation*Math.PI/180,c=Math.cos(y),s=Math.sin(y),ce=Math.cos(e),se=Math.sin(e);return [c,s,0,-s*ce,c*ce,-se,-s*se,c*se,ce];})();
+    const old=camera.frame,next=rootFrame,r=camera.rotation??(()=>{const [c,s]=cameraTrig(camera.yaw),[ce,se]=cameraTrig(camera.elevation);return [c,s,0,-s*ce,c*ce,-se,-s*se,c*se,ce];})();
     const multiply=(a:readonly number[],b:readonly number[])=>Array.from({length:9},(_,k)=>{const i=Math.floor(k/3),j=k%3;return a[3*i]*b[j]+a[3*i+1]*b[j+3]+a[3*i+2]*b[j+6];});
     const transpose=(a:readonly number[])=>[a[0],a[3],a[6],a[1],a[4],a[7],a[2],a[5],a[8]];
     const worldPivot=applyRigidFoldTransform(old,camera.pivot??[0,0,0]),delta=worldPivot.map((v,k)=>v-next.translation[k]),t=transpose(next.rotation);
@@ -463,7 +474,7 @@ function spatialPoseGeometry(doc:Doc,startingFace=0,fixed?:DiagramFoldAnchor,pre
   camera={...camera,frame:structuredClone(worldCamera?{rotation:[1,0,0,0,1,0,0,0,1],translation:[0,0,0]}:rootFrame)};
   const spatial:DiagramSpatialPose={version:1,referenceFace,vertices:sharedFoldPositions(graph,solved.vertices,solved.faceTransforms,solved.measuredAngles),faceTransforms:solved.faceTransforms,measuredAngles:solved.measuredAngles,camera:{...camera}},vertices=spatial.vertices.map(p=>projectDiagramSpatialPoint(p,camera)).map(([x,y]):Point=>[x,y]);
   const result:FlatFoldResult={geometry:{status:'ready',message:'已按设定折角生成真实空间姿态。',vertices,faces:structuredClone(graph.faces_vertices!),graph:{...structuredClone(graph),vertices_coords:vertices},startingFace},layers:{status:'unknown',message:'正在确认空间遮挡。'},warnings:[]};
-  result.geometry.graph!.zhezhi_spatialEdgeOnFaces=depthPlanes(spatial).flatMap((plane,f)=>plane?[]:[f]);
+  result.geometry.graph!.zhezhi_spatialEdgeOnFaces=depthPlanes(spatial,result).flatMap((plane,f)=>plane?[]:[f]);
   return {result,spatial,graph};
 }
 export function createDiagramSpatialPose(...args:Parameters<typeof spatialPoseGeometry>){
@@ -510,7 +521,7 @@ function spatialProjectionGeometry(pose:DiagramPose,verified:readonly DiagramPos
     const spatial:DiagramSpatialPose={...base.spatial!,camera:{...camera,frame:base.spatial!.camera.frame}};
     const vertices=spatial.vertices.map(p=>projectDiagramSpatialPoint(p,spatial.camera)).map(([x,y]):Point=>[x,y]);
     const result:FlatFoldResult={...base.result,geometry:{...base.result.geometry,vertices,graph:{...base.result.geometry.graph!,vertices_coords:vertices}},layers:{status:'unknown',message:'正在确认新视角遮挡。'}};
-    result.geometry.graph!.zhezhi_spatialEdgeOnFaces=depthPlanes(spatial).flatMap((plane,f)=>plane?[]:[f]);
+    result.geometry.graph!.zhezhi_spatialEdgeOnFaces=depthPlanes(spatial,result).flatMap((plane,f)=>plane?[]:[f]);
     const args:SpatialLayersInput=[result,spatial,source,base,prepared,contacts];
     return {result,spatial,args};
   };
@@ -539,7 +550,7 @@ function restoredGeometry(pose:DiagramPose){
   // Canonicalize tolerated JSON roundoff before evaluating the depth planes.
   spatial.vertices=sharedFoldPositions(graph,check.vertices,check.faceTransforms,check.measuredAngles);spatial.faceTransforms=check.faceTransforms;spatial.measuredAngles=check.measuredAngles;
   const vertices=spatial.vertices.map(p=>projectDiagramSpatialPoint(p,spatial.camera)).map(([x,y]):Point=>[x,y]);pose.result.geometry.vertices=vertices;pose.result.geometry.graph!.vertices_coords=vertices;
-  pose.result.geometry.graph!.zhezhi_spatialEdgeOnFaces=depthPlanes(spatial).flatMap((plane,f)=>plane?[]:[f]);
+  pose.result.geometry.graph!.zhezhi_spatialEdgeOnFaces=depthPlanes(spatial,pose.result).flatMap((plane,f)=>plane?[]:[f]);
   return graph;
 }
 function applyRestoredLayers(pose:DiagramPose,layers:FlatFoldResult['layers']){

@@ -205,7 +205,7 @@
     print: () => invoke('desktop_print'),
     openDataDirectory: () => invoke('desktop_open_data_directory'),
     verifyProjectFile:binding=>invoke('desktop_prepare_export',{name:'project.zds',bytes:0,projectFile:true,binding,verifyOnly:true}).then(result=>result.path),
-    saveNamedDiagram:(name,encodeDiagram)=>saveExport(new Blob([]),name,{projectFile:true,encodeDiagram}),
+    saveNamedDiagram:(name,encodeDiagram,options={})=>saveExport(new Blob([]),name,{...options,projectFile:true,encodeDiagram}),
     saveExport:(blob,name,options)=>saveExport(blob,name,options),
     sendToBlender:blob=>saveExport(blob,'folded-paper.obj',{},true),
     sendAnimationToBlender:(blob,options)=>saveExport(blob,'folded-paper.zzanim',options,true),

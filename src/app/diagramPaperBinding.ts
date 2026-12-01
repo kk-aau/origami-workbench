@@ -19,7 +19,7 @@ function weights(point:Point,triangle:Point[],eps:number,inside=true):number[]|n
   const wb=cross(a,point,c)/den,wc=cross(a,b,point)/den;return [1-wb-wc,wb,wc];
 }
 const interpolate=(triangle:Point[],w:number[]):Point=>[triangle.reduce((sum,p,i)=>sum+p[0]*w[i],0),triangle.reduce((sum,p,i)=>sum+p[1]*w[i],0)];
-function material(mesh:DiagramIllustrationMesh,face:number):DiagramPaperBinding['material'] {
+export function diagramBindingMaterial(mesh:DiagramIllustrationMesh,face:number):DiagramPaperBinding['material'] {
   const graph=mesh.baseGraph,outer=graph.faces_vertices?.[face];if(!outer)return [];
   return [outer,...(graph.faces_holes?.[face]??[])].map(ring=>ring.map(id=>[id,...graph.vertices_coords[id]] as [number,number,number]));
 }
@@ -46,7 +46,7 @@ export function bindDiagramArrow(pose:DiagramPose,annotation:DiagramSymbolAnnota
   for(const cell of mesh.triangles[face]??[]){
     const target=cell.map(v=>shown[v]),w=weights(baseline.start,target,eps);if(!w)continue;
     const source=cell.map(v=>mesh.graph.vertices_coords[v]),tipWeights=weights(baseline.end,target,eps,false)!;
-    const paperBinding:DiagramPaperBinding={face,material:material(mesh,face),root:interpolate(source,w),tip:interpolate(source,tipWeights),handedness:((annotation.mirrored?-1:1)*Math.sign(cross(...target as [Point,Point,Point])/cross(...source as [Point,Point,Point]))) as 1|-1};
+    const paperBinding:DiagramPaperBinding={face,material:diagramBindingMaterial(mesh,face),root:interpolate(source,w),tip:interpolate(source,tipWeights),handedness:((annotation.mirrored?-1:1)*Math.sign(cross(...target as [Point,Point,Point])/cross(...source as [Point,Point,Point]))) as 1|-1};
     const result={...annotation,paperBinding};validateDiagramAnnotations([result]);return result;
   }
   throw Error('箭尾不在所选纸面内。请移回该纸面，或先解除绑定。');
@@ -74,7 +74,7 @@ export function resolveDiagramArrowBinding(pose:DiagramPose|null,annotation:Diag
   try{
     if(!canBindDiagramArrow(annotation))throw Error('符号类型已改变，请解除绑定。');
     const {mesh,shown,eps}=frame(pose);
-    if(JSON.stringify(material(mesh,binding.face))!==JSON.stringify(binding.material))throw Error('原纸面已变化，请重新绑定。');
+    if(JSON.stringify(diagramBindingMaterial(mesh,binding.face))!==JSON.stringify(binding.material))throw Error('原纸面已变化，请重新绑定。');
     for(const cell of mesh.triangles[binding.face]??[]){
       const source=cell.map(v=>mesh.graph.vertices_coords[v]),w=weights(binding.root,source,eps);if(!w)continue;
       const target=cell.map(v=>shown[v]),area=cross(...target as [Point,Point,Point]);

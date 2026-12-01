@@ -5,6 +5,8 @@ import type {SimulationStepAnimation} from '../../src/engine/simStepAnimation';
 import {prepareSimulationDocument} from '../../src/engine/simmodel';
 import {planSimulationStepDynamic,validateSimulationStepDynamicMotion,createSimulationStepDynamicEvaluator} from '../../src/engine/simStepDynamic';
 import {OrigamiModel} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/model';
+import {simulationStepRenderLayers} from '../../src/engine/simStepRenderLayers';
+import type {PreparedOrigamiModel} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/types';
 
 function foldedFlaps() {
   // The first two triangles fold back onto each other about edge 0. The
@@ -17,6 +19,37 @@ function foldedFlaps() {
     ranges:[{edge:0,fromAngle:180,toAngle:180},{edge:1,fromAngle:0,toAngle:90},{edge:2,fromAngle:0,toAngle:-90}]};
   return {mesh,animation};
 }
+
+test('capture shares coplanar planes only for common motion across every phase, without changing material positions',()=>{
+  function fixture(){
+    const {mesh,animation}=foldedFlaps();
+    animation.motion={version:1,method:'sequential',maxClosureResidual:0,knots:[],phases:[
+      {start:0,end:1,fromAngles:[180,0,0],toAngles:[180,90,-90],kind:'linear'},
+    ]};
+    const prepared={...mesh,indices:Uint32Array.from(mesh.facesVertices.flat())} as PreparedOrigamiModel;
+    return {prepared,animation};
+  }
+  const {prepared,animation}=fixture(),positions=Float32Array.from(animation.initialPositions),before=positions.slice();
+  const merged=simulationStepRenderLayers(prepared,animation,positions);
+  assert.deepEqual(merged.planeGroups,[0,0,2,2]);
+  assert.deepEqual(positions,before);assert.notEqual(merged.positions,positions);
+  animation.motion!.phases=[
+    {start:0,end:.5,fromAngles:[180,0,0],toAngles:[180,90,0],kind:'linear'},
+    {start:.5,end:1,fromAngles:[180,90,0],toAngles:[180,90,-90],kind:'linear'},
+  ];
+  const separating=simulationStepRenderLayers(prepared,animation,positions);
+  assert.notEqual(separating.planeGroups[2],separating.planeGroups[3]);
+  const gap=fixture();gap.animation.initialPositions[11]=1e-9;
+  const apart=simulationStepRenderLayers(gap.prepared,gap.animation,Float32Array.from(gap.animation.initialPositions));
+  assert.notEqual(apart.planeGroups[0],apart.planeGroups[1]);
+  const angled=fixture();angled.animation.ranges[0]={edge:0,fromAngle:90,toAngle:90};
+  angled.animation.motion!.phases[0].fromAngles[0]=90;angled.animation.motion!.phases[0].toAngles[0]=90;
+  angled.animation.initialPositions.splice(9,3,0,0,1);
+  const nonplanar=simulationStepRenderLayers(angled.prepared,angled.animation,Float32Array.from(angled.animation.initialPositions));
+  assert.notEqual(nonplanar.planeGroups[0],nonplanar.planeGroups[1],'one rigid body can still contain differently oriented faces');
+  const bent=fixture();bent.animation.materialMode='bendable';
+  assert.ok(simulationStepRenderLayers(bent.prepared,bent.animation,positions).planeGroups.every(g=>g===-1));
+});
 
 test('signed world-space hinge motion carries coincident layers, including a second hinge beyond the first',()=>{
   const {animation,mesh}=foldedFlaps();

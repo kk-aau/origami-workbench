@@ -34,10 +34,10 @@ export function readPaperPatterns(value:unknown):PaperPatterns|undefined {
   }
   return result.front||result.back||result.styles?result:undefined;
 }
-export function withPaperPatterns(doc:Doc,patterns:PaperPatterns|undefined):Doc {
-  if(!patterns&&!doc.metadata?.paperPatterns)return doc;
+export function withPaperPatterns(doc:Doc,patterns:PaperPatterns|undefined,key:'paperPatterns'|'simulationPaperPatterns'='paperPatterns'):Doc {
+  if(!patterns&&!Object.hasOwn(doc.metadata??{},key))return doc;
   const metadata={...doc.metadata};
-  if(patterns?.front||patterns?.back||patterns?.styles)metadata.paperPatterns=patterns;
-  else delete metadata.paperPatterns;
+  if(patterns?.front||patterns?.back||patterns?.styles)metadata[key]=patterns;
+  else delete metadata[key];
   return {...doc,metadata:Object.keys(metadata).length?metadata:undefined};
 }

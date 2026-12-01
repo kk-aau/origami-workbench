@@ -22,17 +22,17 @@ export function creasePlaneInverseDepthGradient(
 export const CREASE_PLANE_DEPTH_GLSL=`
 uniform vec3 u_creasePlaneNormal;
 
-float creasePlaneDepthOffset(vec3 anchorView,vec2 offsetPx){
-  vec3 normal=u_view*u_creasePlaneNormal;
+float creasePlaneDepthOffset(vec4 plane,vec2 offsetPx){
+  vec3 normal=plane.xyz;
   float normalLength=length(normal);
-  float denominator=normal.z*u_camDist-dot(normal,anchorView);
+  float denominator=plane.w;
   if(normalLength==0.0||abs(denominator)<=normalLength*u_camDist*0.000001)return 0.0;
   float inverseOffset=-dot(normal.xy,offsetPx)/(u_scale*u_camDist*denominator);
   return -(u_camDist*u_camDist-u_depthRange*u_depthRange)/u_depthRange*inverseOffset;
 }
 
-vec4 creaseViewPlane(vec3 anchorView){
-  vec3 normal=u_view*u_creasePlaneNormal;
+vec4 creaseViewPlane(vec3 worldNormal,vec3 anchorView){
+  vec3 normal=u_view*worldNormal;
   return vec4(normal,normal.z*u_camDist-dot(normal,anchorView));
 }
 `;

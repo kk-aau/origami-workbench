@@ -91,11 +91,21 @@ async fn blocking_json<F>(work:F)->Result<Response,ApiError>where F:FnOnce()->Re
 }
 async fn handle(State(state):State<Arc<AppState>>,request:Request)->Response{
     let method=request.method().clone();let uri=request.uri().clone();let route=uri.path().to_owned();
+    let page_request = method == Method::GET && !route.starts_with("/api/") && (
+        matches!(request.headers().get("sec-fetch-dest").and_then(|v| v.to_str().ok()), Some("document" | "iframe"))
+        || ((route == "/" || route.ends_with(".html")) && request.headers().get(header::ACCEPT)
+            .and_then(|v| v.to_str().ok()).is_some_and(|s| s.split(',').any(|item| item.trim() == "text/html")))
+    );
     let response=dispatch(state.clone(),request).await;
     let mut response=match response{Ok(response)=>response,Err(error)=>{
         if route.starts_with("/api/")&&!route.starts_with("/api/activity"){
             let _=state.activity.append(&json!({"action":"api.failure","level":if error.status>=500{"error"}else{"warning"},"details":{"method":method.as_str(),"status":error.status,"operation":route.split('/').nth(2).unwrap_or("unknown"),"reason":error.message}}));
-        }error.into_response()
+        }
+        if page_request {
+            let status = StatusCode::from_u16(error.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+            (status, [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-store")],
+                include_str!("../page-unavailable.html")).into_response()
+        } else { error.into_response() }
     }};
     let headers=response.headers_mut();headers.insert("X-Content-Type-Options",HeaderValue::from_static("nosniff"));headers.insert("Referrer-Policy",HeaderValue::from_static("no-referrer"));headers.insert("Cross-Origin-Resource-Policy",HeaderValue::from_static("same-origin"));
     // The app, simulator iframe and computation workers all use this origin.
@@ -182,10 +192,14 @@ async fn dispatch(state:Arc<AppState>,request:Request)->Result<Response,ApiError
         if route=="/api/storage/thumbnail"&&method==Method::GET{let key=query.get("key").cloned().unwrap_or_default();let storage=state.storage.clone();return Ok(json_response(blocking(move||storage.diagram_thumbnail(&key)).await?))}
         if route=="/api/storage/preferences"&&method==Method::GET{let key=query.get("key").cloned().unwrap_or_default();let storage=state.storage.clone();return blocking_json(move||Ok(json!({"value":storage.get_item(&key)?}))).await}
         if route=="/api/storage/preferences"&&method==Method::POST{
-            let input=body(request,if small_preference{Some(16384)}else{None},false).await?;
+            let mut input=body(request,if small_preference{Some(16384)}else{None},false).await?;
             if !input.as_object().is_some_and(|o|o.keys().all(|k|["key","value","expectedValue"].contains(&k.as_str())))||input.get("expectedValue").is_some_and(|v|!v.is_null()&&!v.is_string()){return Err(ApiError::new(400,"设置写入请求无效。"))}
-            let key=input["key"].as_str().ok_or_else(||ApiError::new(400,"设置写入请求无效。"))?.to_owned();let value=input["value"].as_str().ok_or_else(||ApiError::new(400,"设置写入请求无效。"))?.to_owned();let storage=state.storage.clone();
-            let changed=blocking(move||{let changed=if input.get("expectedValue").is_some(){storage.compare_and_set(&key,input["expectedValue"].as_str(),&value)?}else if key=="zhezhi.diagram-library.v1"{storage.compare_and_set(&key,None,&value)?}else{storage.set_item(&key,&value)?;true};Ok(json!(changed))}).await?;
+            let key=input["key"].as_str().ok_or_else(||ApiError::new(400,"设置写入请求无效。"))?.to_owned();
+            // Move the potentially large snapshot out of the parsed request;
+            // keep null CAS distinct from a missing expectedValue field.
+            let value=match input["value"].take(){Value::String(value)=>value,_=>return Err(ApiError::new(400,"设置写入请求无效。"))};
+            let expected=input.get_mut("expectedValue").map(Value::take);drop(input);let storage=state.storage.clone();
+            let changed=blocking(move||{let changed=if let Some(expected)=expected{storage.compare_and_set(&key,expected.as_str(),&value)?}else if key=="zhezhi.diagram-library.v1"{storage.compare_and_set(&key,None,&value)?}else{storage.set_item(&key,&value)?;true};Ok(json!(changed))}).await?;
             if changed!=true{return Err(ApiError::new(409,"绘图库已在其他窗口修改，请重新打开或另存当前绘图。"))}return Ok(json_response(json!({"ok":true})))
         }
         if route=="/api/artwork-recovery"&&method==Method::GET{let s=state.clone();return blocking_json(move||if cached_list{s.artwork.list_cached()}else{s.artwork.list()}).await}
@@ -201,7 +215,7 @@ async fn dispatch(state:Arc<AppState>,request:Request)->Result<Response,ApiError
             if let Some(id)=path.strip_suffix("/rename").filter(|id|!id.contains('/')){if method==Method::POST{let id=id.to_owned();let input=body(request,Some(16384),false).await?;let s=state.clone();return Ok(json_response(blocking(move||match worker_owner{Some(owner)=>s.projects.rename_workspace(&id,&input,&owner),None=>s.projects.rename(&id,&input)}).await?))}}
             if !path.contains('/'){
                 let id=path.to_owned();if method==Method::GET{let s=state.clone();let draft=query.get("draft").is_some_and(|v|v=="1");return blocking_json(move||match worker_owner{Some(owner)=>s.projects.get_workspace(&id,draft,&owner),None=>s.projects.get(&id,draft)}).await}
-                if method==Method::DELETE{let s=state.clone();let value=blocking(move||s.projects.delete(&id)).await?;let _=state.activity.append(&json!({"action":"project.delete","level":if value.get("warning").is_some(){"warning"}else{"info"},"details":{"target":value["id"],"files":value["files"],"result":if value.get("warning").is_some(){"deleted-with-cleanup-warning"}else if value["deleted"]==true{"deleted"}else{"already-absent"}}}));let mut result=value;result.as_object_mut().unwrap().remove("files");return Ok(json_response(result))}
+                if method==Method::DELETE{let s=state.clone();let value=blocking(move||s.projects.delete(&id,worker_owner.as_deref())).await?;let _=state.activity.append(&json!({"action":"project.delete","level":if value.get("warning").is_some(){"warning"}else{"info"},"details":{"target":value["id"],"files":value["files"],"result":if value.get("warning").is_some(){"deleted-with-cleanup-warning"}else if value["deleted"]==true{"deleted"}else{"already-absent"}}}));let mut result=value;result.as_object_mut().unwrap().remove("files");return Ok(json_response(result))}
             }
         }
         if route=="/api/recovery"&&method==Method::GET{
@@ -248,6 +262,32 @@ mod shutdown_tests{
 
     async fn service(root:&std::path::Path)->RunningServer{
         start(ServerConfig{data_root:root.join("data"),dist_dir:root.join("dist"),engine_executable:root.join("absent-engine.exe"),engine_args:vec![],version:"shutdown-tests".into(),native_dialogs:false,port:0}).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn missing_pages_render_recovery_while_api_and_module_errors_keep_their_protocol() {
+        use http_body_util::BodyExt;
+        let dir = tempdir().unwrap();
+        let mut server = service(dir.path()).await;
+        for (path, destination, accept, html) in [
+            ("/", "document", "text/html", true),
+            ("/simulator/index.html", "iframe", "text/html", true),
+            ("/missing.html", "", "text/html,application/xhtml+xml", true),
+            ("/assets/missing.js", "script", "*/*", false),
+            ("/api/missing", "document", "text/html", false),
+        ] {
+            let req = Request::builder().uri(path)
+                .header(header::HOST, format!("127.0.0.1:{}", server.state.port))
+                .header("sec-fetch-dest", destination).header(header::ACCEPT, accept)
+                .body(Body::empty()).unwrap();
+            let response = handle(State(server.state.clone()), req).await;
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+            let content_type = response.headers()[header::CONTENT_TYPE].to_str().unwrap();
+            assert!(content_type.starts_with(if html { "text/html" } else { "application/json" }), "{path}");
+            let bytes = response.into_body().collect().await.unwrap().to_bytes();
+            assert_eq!(String::from_utf8_lossy(&bytes).contains("重新载入页面"), html, "{path}");
+        }
+        server.shutdown().await;
     }
 
     #[tokio::test(flavor="multi_thread",worker_threads=2)]

@@ -1,11 +1,11 @@
 import {importParsedDocument} from '../core/formats';
 import {readProjectFile} from '../app/importFile';
-import {prepareProjectImport,prepareSavedProjectImport} from '../app/prepareProjectImport';
+import {parseSavedProjectRecord,prepareProjectImport,prepareSavedProjectImport} from '../app/prepareProjectImport';
 import {prepareArtworkImport,type PreparedArtworkImport} from '../app/artworkImportPreparation';
 import {artworkTransferChunks} from '../app/artworkImportTransfer';
 import {parseCurveDesign} from '../app/curveDesign';
 import {curveDesignDocument,curveDesignFromDocument} from '../app/curveDesignProject';
-import {type ProjectImportReply,type ProjectImportRequest,type SavedProjectImportInfo} from '../app/projectImportProtocol';
+import {type ProjectImportReply,type ProjectImportRequest,type SavedProjectImportInfo,type SavedArtworkInfo} from '../app/projectImportProtocol';
 import type {Doc} from '../core/types';
 import {appendImportedSegments} from '../app/appendImport';
 import {prepareEditorCommit} from '../app/editorCommit';
@@ -20,12 +20,12 @@ const scope=globalThis as unknown as {
 let nextChunk:(()=>void)|undefined;
 let nextArtworkChunk:(()=>void)|undefined;
 let nextEditorChunk:(()=>void)|undefined;
-async function publishArtwork(value:PreparedArtworkImport):Promise<void>{
+async function publishArtwork(value:PreparedArtworkImport,savedArtwork?:SavedArtworkInfo):Promise<void>{
   const send=async(reply:ProjectImportReply)=>{const received=new Promise<void>(resolve=>{nextArtworkChunk=resolve;});scope.postMessage(reply);await received;};
   // A Blob crosses workers as immutable backing bytes. The UI can forward it
   // to its save Worker without stringifying or cloning this large graph again.
   const diagramSaveBlob=value.project.diagram?createDiagramProjectSaveBlob(value.project.diagram):undefined;
-  await send({type:'artwork-begin',...(diagramSaveBlob?{diagramSaveBlob}:{})});let chunks=0;
+  await send({type:'artwork-begin',...(diagramSaveBlob?{diagramSaveBlob}:{}),...(savedArtwork?{savedArtwork}:{})});let chunks=0;
   for(const operations of artworkTransferChunks(value))await send({type:'artwork-chunk',index:chunks++,operations});
   scope.postMessage({type:'artwork-complete',chunks});
 }
@@ -50,7 +50,16 @@ scope.onmessage=async event=>{
         await publishArtwork(prepared);return;
       }
       scope.postMessage({type:'stage',message:'正在读取本地工程并整理完整交点'});
-      const result=prepareSavedProjectImport(typeof event.data.text==='string'?event.data.text:await event.data.text.text());event.data.text='';
+      const record=parseSavedProjectRecord(typeof event.data.text==='string'?event.data.text:await event.data.text.text());event.data.text='';
+      if(Object.hasOwn(record,'artwork')||Object.hasOwn(record,'workspaceMode')){
+        const mode=record.workspaceMode;
+        if(!record.artwork||typeof record.artwork!=='object'||(mode!=='sim'&&mode!=='tess'))throw Error('本地完整作品记录损坏，当前作品未替换。');
+        const value=prepareArtworkImport({...record.artwork,editor:record.doc},message=>scope.postMessage({type:'stage',message}));
+        const info:SavedArtworkInfo={workspaceMode:mode,revision:record.revision as string|null,draft:record.draft===true,
+          upgraded:JSON.stringify(record.doc)!==value.preparation.editorSignature,workspaceDraft:record.workspaceDraft===true,workspaceDraftConflict:record.workspaceDraftConflict===true};
+        await publishArtwork(value,info);return;
+      }
+      const result=prepareSavedProjectImport(record);
       await publishCrease(result.doc,[],result.savedProject);return;
     }
     const {file,prepare,appendPlacement}=event.data;

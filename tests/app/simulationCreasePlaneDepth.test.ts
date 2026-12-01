@@ -43,6 +43,18 @@ test('without an explicit plane, existing bent/moving-mesh rendering keeps its p
   assert.equal(redPixels(raster.render(fixture.positions,fixture.model,fixture.camera,{...settings,creaseDepthBias:0,creasePlaneNormal:fixture.normal})),0,'the fix works even without depth bias');
 });
 
+test('spatial contact banks keep their own ink and hide the lower bank using a local plane',()=>{
+  const raster=new SimulationRasterizer(),paint={...settings,valleyColor:settings.mountainColor,materialCreasePlanes:true};
+  for(const rotate of [-.3,.37])for(const visible of [true,false]){
+    const {positions,model,camera,normal}=planarPair({yaw:.5,pitch:.7,roll:.2,zoom:.9},visible,1,rotate);
+    const edgeHeight=normal.reduce((n,k,i)=>n+k*positions[24+i],0),opposite=edgeHeight>2.5e-5?4:0;
+    const joined={...model,indices:Uint32Array.from([...model.indices,8,9,opposite])};
+    const pixels=redPixels(raster.render(positions,joined,camera,paint));
+    if(visible)assert.ok(pixels>40);
+    else assert.equal(pixels,0,'a buried edge cannot leak through an oblique covering sheet');
+  }
+});
+
 test('inverse-depth gradients agree with exact perspective projection on an arbitrary world plane',()=>{
   const anchor:V=[.1,.3,-.2],u:V=[.7,.2,.1],v:V=[-.2,.1,.8],normal:V=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
   for(const pitch of [.3,1.3,2.6]){
