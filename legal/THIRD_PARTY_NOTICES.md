@@ -1,5 +1,11 @@
 # Third-party notices / 第三方软件声明
 
+## 自动预折工作区（2026-12-10）
+
+引入 Ori Studio 提交 `00b0028dd800deac6e9d142984cab81ce94bfb87` 的 `oristudio-precrease` 和 `oristudio-geometry`（MIT OR Apache-2.0），完整许可、源码和来源见 `vendor/precrease/ori-studio/`。规划器以 Rust 原生运行，未升级原基础形设计引擎。
+
+定位搜索使用同一上游保留的 Robert J. Lang / Mu-Tsun Tsai / Omri Shavit ReferenceFinder（原始 GPLv2 文件及包元数据均保留）。它以独立可执行程序运行，通过标准输入输出交换几何数据；不链接到工作台程序中。独立控制台适配源码 `src-tauri/reference-finder/` 按 GPL-2.0-only 提供。相应引擎、适配器和构建脚本完整源码收入同版本 Source 附件，原始许可收入 `resources/legal/licenses/precrease/`。所有计算在本机离线完成。
+
 ## 独立 Tauri 版追加（2026-10-26）
 
 本目录的 Tauri 发行版不分发 Electron 或 Node 运行时；下文 Electron 段落保留为原版历史说明。新宿主使用锁定的 Tauri、Wry、Tao、Axum、Tokio 等 Rust 依赖，复用系统 Microsoft Edge WebView2 Runtime。完整 Rust crate 源码、原始许可及包元数据随对应源码交付，实际清单见生成的 `TAURI-THIRD-PARTY-NOTICES.txt` 和 `licenses/RUST-PACKAGES.json`。NSIS 与所用插件仅用于安装/解压外壳，其许可和来源也随包保留；不改变各上游许可。
@@ -9,6 +15,8 @@
 ## 折序矢量 PDF 导出追加（2026-10-28）
 
 本机 Rust 服务使用 svg2pdf 0.13.0（MIT OR Apache-2.0，https://github.com/typst/svg2pdf）将整页 SVG 转为矢量 PDF；roxmltree 0.20.0（MIT OR Apache-2.0）用于校验自包含页面。usvg/resvg、fontdb、subsetter 及其传递依赖按 `src-tauri/Cargo.lock` 锁定，并纳入现有 Rust 许可与对应源码收集流程。转换保留路径、裁剪、蒙版与文字，仅原有图片及 SVG 滤镜内容按需要保留像素。字体从本机读取，导出文件嵌入用到的字体子集；应用不分发或在线下载字体文件。
+
+自 2026-12-05 起，本机转换器使用 `vendor/svg2pdf/` 的 0.13.0 本地修订，在单次 PDF 转换中复用重复的纸纹图像。源码、上游 NOTICE 和 MIT / Apache-2.0 许可证一并交付，修改说明见该目录的 `UPSTREAM.md`。
 
 ## 折序 PDF 导出基础组件（2026-10-13；2026-10-28 更新用途）
 
@@ -134,6 +142,7 @@ PERFORMANCE OF THIS SOFTWARE.
 
 | 包 | 版本 | 安装元数据／原声明 |
 |---|---|---|
+| opencv-python-headless | 4.13.0.92 | 照片转折图使用 OpenCV 的静态图像解码和处理功能。Windows 引擎保留 `cv2.pyd`，构建时排除可选视频插件。随包提供原始 wheel 的完整许可和发行元数据；独立源码附件含 OpenCV 及 Python 绑定的对应源码。 |
 | fastcluster | 1.3.0 | `BSD-2-clause OR GPL-2.0-or-later`，另见 `COPYING.txt` |
 | pycairo | 1.29.1 | `LGPL-2.1-only OR MPL-1.1`；不能按 MIT 处理 |
 | tqdm | 4.70.1 | `MPL-2.0 AND MIT`，另见 `LICENCE` |
