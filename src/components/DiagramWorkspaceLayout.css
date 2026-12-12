@@ -42,8 +42,9 @@
 .diagram-drawing-tools .diagram-fold-action-toggle{grid-column:1/-1;margin:0;display:flex;min-width:0}
 .diagram-drawing-tools .diagram-fold-action-toggle button{flex:1;min-width:0;padding:4px 2px}
 .diagram-fold-action-toggle .checkbox,.diagram-cp-sink-tools .checkbox{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;padding:0 5px}
-.diagram-cp-sink-tools{display:flex;align-items:center;gap:5px;padding:3px 8px;font-size:11px}
-.diagram-cp-sink-tools button{flex:1}
+.diagram-cp-sink-tools{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:3px 8px;font-size:11px}
+.diagram-cp-sink-tools button{flex:1;white-space:nowrap}
+.diagram-cp-sink-tools small{flex-basis:100%}
 .diagram-drawing-tools .diagram-precision-panel{position:relative;inset:auto;transform:none;width:100%;margin-top:7px;padding:10px 7px;box-shadow:none}
 .diagram-view-tools:empty{display:none}
 .app.web-tablet .diagram-workspace .diagram-drawing-tools .diagram-tool-group{flex-wrap:wrap}

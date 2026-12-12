@@ -4,6 +4,59 @@
 
 ## 使用与维护
 
+- [20261212-01 教学播放栏拥挤、空格继续与鼠标引导落点](ISSUE-20261212-01-player-and-guide.md)
+- [20261210-02 折序线型高亮与整窗拾取条的目标类型切换](ISSUE-20261210-02-diagram-line-type-pick.md)
+- [20261210-01 自动预折工作区、持久化及折序草稿兼容](ISSUE-20261210-01-precrease-workspace.md)：引入原生预折规划与独立工作区，保持 F/0° 材料和操作意图分离；源码与桌面开发运行已验证，未打包。
+
+- [20261209-05 图教学的折痕身份、拖线修订及恢复位置](ISSUE-20261209-05-graph-visit-and-crease.md)
+- [20261209-04 整窗教学拾取、菜单失焦与密集 CP 悬停](ISSUE-20261209-04-semantic-picking.md)
+
+- [20261209-03 折序工具栏到主图的分步画线教学](ISSUE-20261209-03-diagram-guided-stroke.md)
+- [20261209-01 折序主图教学目标绑定](ISSUE-20261209-01-tutorial-main-view.md)
+- [20261209-02 教学作者窗口自由移动](ISSUE-20261209-02-tutorial-author-panel.md)
+
+- [20261208-05 独立 CP 首次进入、暂停恢复及作者工程身份](ISSUE-20261208-05-tutorial-window-identity.md)
+- [20261208-04 桌面教学播放栏遮住隔离纸面的右下角](ISSUE-20261208-04-practice-controls.md)
+- [20261208-03 鸟基精确区域自检后缺省总解数](ISSUE-20261208-03-bird-count-baseline.md)
+- [20261208-02 宽纸折序 PDF 回归断言只读取 SVG 直接子元素](ISSUE-20261208-02-wide-pdf-baseline.md)
+- [20261208-01 教学作者直接点取 CP 面域（V2 阶段 2 已实测）](ISSUE-20261208-01-tutorial-cp-face-pick.md)
+- [20261207-07 添加图示符号时折序画布清空折痕并重新加载](ISSUE-20261207-07-symbol-canvas-refresh.md)
+- [20261207-06 导出的 PDF 在阅读器中放大后迟迟才清晰，后续增加自定义 DPI](ISSUE-20261207-06-pdf-reader-zoom.md)
+- [20261207-05 校徽折序第 18、21、25 步的操作虚线被纸边或纸层盖住](ISSUE-20261207-05-open-hinge-boundary-ink.md)
+- [20261207-04 保留已有折痕时平折误报三张纸接触冲突](ISSUE-20261207-04-subdivided-hinges.md)
+- [20261207-03 开放沉折、折图改属性与局部 CP 写回时保留原折痕端点](ISSUE-20261207-03-crease-tool-material-coordinates.md)
+- [20261207-02 闭合沉折换山谷时原有折痕端点发生偏移](ISSUE-20261207-02-closed-sink-material-geometry.md)
+- [20261207-01 校徽折序点击下一步等待过长](ISSUE-20261207-01-badge-next-performance.md)
+- [20261206-06 校徽第 33、34 步实体表层的沉折折痕显示错误](ISSUE-20261206-06-badge-sink-crease-display.md)
+- [20261206-05 校徽 CP34 贴合折痕被判为穿过第三张纸](ISSUE-20261206-05-badge-penetration.md)
+- [20261206-04 操作后 CP 小窗连续画线时切换工具、画布抖动](ISSUE-20261206-04-cp-popout-strokes.md)
+- [20261206-03 操作后 CP 小窗停在打开时的步骤](ISSUE-20261206-03-cp-popout-follow.md)
+- [20261206-02 闭合沉折的封口线选择、外圈换型与内部保护](ISSUE-20261206-02-closed-sink.md)
+- [20261206-01 校徽最后一步的操作后 CP 无法生成平折结果](ISSUE-20261206-01-badge-next-fold.md)
+- [20261205-03 校徽最后一步生成后误入拖角状态](ISSUE-20261205-03-flat-step-pulled.md)
+- [20261205-02 PDF 密排折图的纸边过粗、相邻虚线相压](ISSUE-20261205-02-dense-panel-ink.md)
+- [20261205-01 折序图解导出 PDF 耗时](ISSUE-20261205-01-pdf-export-performance.md)
+- [20261204-09 多张 CP 同图时局部框选与缺口纸局部平折](ISSUE-20261204-09-local-cp-touzi.md)
+- [20261204-08 从三维模拟的折叠中间状态插入矢量过程图](ISSUE-20261204-08-simulation-process-figure.md)
+- [20261204-07 按住鼠标滑过 CP 连续选面，12 月 6 日补充拖动撤选](ISSUE-20261204-07-cp-face-sweep.md)
+- [20261204-06 第 31 步局部层序折图缺少两段外轮廓](ISSUE-20261204-06-local-surface-outline.md)
+- [20261204-05 开放沉折可以沿原纸边围成沉口](ISSUE-20261204-05-open-sink-paper-edge.md)
+- [20261204-04 局部 CP 返回时提示未保存、没有改动也显示应用返回](ISSUE-20261204-04-local-cp-return.md)
+- [20261204-02 局部 CP 导入纸边舍入误差阻止框选](ISSUE-20261204-02-local-cp-imported-boundary.md)
+- [20261204-03 局部 CP 的选框随纸面缩放、平移](ISSUE-20261204-03-local-cp-frame-camera.md)
+- [20261204-01 局部 CP 框选、独立编辑与应用返回](ISSUE-20261204-01-local-cp.md)
+- [20261203-02 作品标签拖出成为独立窗口](ISSUE-20261203-02-tab-detach.md)
+- [20261203-01 照片转折图的结构优先模式与静态照片引擎](ISSUE-20261203-01-photo-structure-engine.md)
+- [20261202-09 帽子第 54 步 F38/F63 的自动校准、保存重开复核与实件回归（12 月 3 日续）](ISSUE-20261202-09-hat-contact-f38-f63.md)
+- [20261202-08 照片转折图工作区、折序步骤插图与矢量 PDF](ISSUE-20261202-08-photo-illustration.md)
+- [20261202-07 对边折角统一显示幅值，按对接结果切换山谷类型](ISSUE-20261202-07-seam-angle-type-switch.md)
+- [20261202-06 对边求折角按折痕类型转动](ISSUE-20261202-06-seam-fold-direction.md)
+- [20261202-05 对边三维预览与折序主画布的纸面外观](ISSUE-20261202-05-seam-preview-paper.md)
+- [20261202-04 折序中临时切开纸面、对接边界求折角](ISSUE-20261202-04-seam-assembly.md)
+- [20261202-03 盒角三条自适应折痕产生遮挡循环与平折顶点提示](ISSUE-20261202-03-adaptive-box-corner.md)
+- [20261202-02 保存并传递未完成的插入草稿](ISSUE-20261202-02-insertion-draft-transfer.md)
+- [20261202-01 原位粘贴到步骤 CP 后出现重叠赋型冲突](ISSUE-20261202-01-cp-paste-overlap.md)
+- [20261201-14 帽子第 52 步折后纸面的接触判定](ISSUE-20261201-14-hat-spatial-contact.md)
 - [20261201-13 步骤 CP 应用返回串色与工作区显示偏好混用](ISSUE-20261201-13-workspace-paper-appearance.md)
 - [20261201-12 平整步骤中沿已折纸边画线的方向与作用范围](ISSUE-20261201-12-completed-fold-overlap.md)
 - [20261201-11 从结果页查看上一步折叠动画](ISSUE-20261201-11-result-step-animation.md)
@@ -134,3 +187,10 @@
 用户已更正：[ISSUE-20261122-03 F2 在 F1、F4 上方](ISSUE-20261122-03-left-material-region.md)。此前 F4/F1 共边矛盾针对误述的目标；新目标局部求解成功，无须改变峰谷方向。完整应用与保存重开结果见记录；未改应用源码或原工程。
 
 遇到未入索引的历史问题，读取原文后补录必要字段并保留原文链接；没有足够证据的触发步骤、版本、修复原因不要补猜。索引不是唯一历史来源，也不因新增档案而删除旧文档。
+
+- [宽纸 PDF 嵌套画稿断言](ISSUE-20261208-06-wide-cp-pdf-assertion.md)
+- [鸟基补全后的层序计数](ISSUE-20261208-07-bird-base-count.md)
+- [练习设置、教学窗口队列与 CP 索引](ISSUE-20261208-08-practice-and-relay.md)
+
+- [作者录制的折痕分段、计算中止与练习控制条](ISSUE-20261209-06-author-recording.md)
+

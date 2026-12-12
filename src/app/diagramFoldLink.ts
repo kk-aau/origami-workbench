@@ -1,10 +1,11 @@
 import {DiagramWorkCounter} from './diagramWork';
-import {buildDiagramFold,distance,epsilonFor,polygonArea} from '../core/geometry';
+import {buildDiagramFold,distance,epsilonFor,interpolateMaterialPoint as lerp,polygonArea} from '../core/geometry';
 import {buildDiagramPoseDocFold} from './diagramFoldGeometry';
 import {coincidentFoldMotion} from './diagramCoincidentFoldMotion';
 import {diagramIllustrationMesh} from './diagramIllustrationMesh';
 import {diagramDepthActive} from './diagramDepth';
 import {diagramPiecesStrictlyCoverPoint} from './diagramFoldOcclusion';
+import {diagramLocalSurface} from './diagramLocalSurface';
 import {flatLayerEdges} from '../core/flatLayerOrder';
 import {hasMaterialTopology} from '../core/materialTopology';
 import {defaultAngle,validateDoc,type Assignment,type Doc,type FlatFoldResult,type FoldGraph,type Point,type Segment} from '../core/types';
@@ -19,6 +20,8 @@ import type {RigidFoldTransform3D} from '../core/rigidFoldGeometry';
 export type {DiagramFoldAnchor,DiagramFoldLinkSettings,DiagramFoldMatrix,DiagramFoldPreviewSegment} from './diagramFoldLinkTypes';
 type Interval=[number,number];
 type Line={a:Point;b:Point};
+type OpeningMaterial=Segment&{openingActionId:string};
+type OpeningDisplay={spans:{range:Interval;id:string}[];top:Point[][]};
 type SourceSegment={s:Segment;source:Segment};
 type ProjectedStroke={face:number;lo:number;hi:number;line:Line;matrix:DiagramFoldMatrix;strokeSpan?:DiagramFoldPreviewSegment['strokeSpan']};
 type FacePiece={cp:Point[];shown:Point[];matrix:DiagramFoldMatrix;cpHoles?:Point[][];shownHoles?:Point[][]};
@@ -35,7 +38,6 @@ function foldMotionFor(before:Doc,after:Doc,beforeGraph:FoldGraph,afterGraph:Fol
 
 const cross=(a:Point,b:Point)=>a[0]*b[1]-a[1]*b[0];
 const sub=(a:Point,b:Point):Point=>[a[0]-b[0],a[1]-b[1]];
-const lerp=(a:Point,b:Point,t:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 const dot=(a:Point,b:Point)=>a[0]*b[0]+a[1]*b[1];
 const finitePoint=(p:Point)=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<=1_000_000);
 function pointCheck(p:Point){if(!finitePoint(p))throw Error('折痕联动坐标无效或超出范围。');}
@@ -104,7 +106,7 @@ function validateIllustrationFace(graph:FoldGraph,raw:Point[],rings:number[][],i
   const expected=Math.abs(polygonArea(rings[0].map(v=>graph.vertices_coords[v])))-rings.slice(1).reduce((sum,ring)=>sum+Math.abs(polygonArea(ring.map(v=>graph.vertices_coords[v]))),0);
   if(!ids.length||Math.abs(area-expected)>eps*Math.max(1,Math.sqrt(expected))*20)throw Error('纸面三角划分不完整，不能映射折痕。');
 }
-function prepare(pose:DiagramPose,source?:DiagramCPState,rigidOnly=false):Prepared {
+function prepare(pose:DiagramPose,source?:DiagramCPState,mode:'drawing'|'rigid'|'projection'='drawing'):Prepared {
   ordinary(pose.sourceDoc);
   if(source&&(source.id!==pose.sourceStateId||source.revision!==pose.sourceRevision||JSON.stringify(source.doc)!==JSON.stringify(pose.sourceDoc)))throw Error('折图来源 CP 已变化，请重新计算折图后再联动。');
   const {vertices:baseRaw,faces,status}=pose.result.geometry;
@@ -124,13 +126,15 @@ function prepare(pose:DiagramPose,source?:DiagramCPState,rigidOnly=false):Prepar
     try{
       if(edgeOn.has(f)&&Math.abs(polygonArea(face.map(v=>raw[v])))<=Number.EPSILON*128*projectionScale**2)return null;
       const matrix=pose.spatial?spatialFaceMatrix(pose.spatial,f):faceMatrix(cp,physical,face,eps,budget);
-      // Projection may foreshorten a perfectly rigid 3D face. It must still
-      // be invertible and agree with every indexed material point.
+      // A known CP point still has a unique image on a foreshortened face.
+      // Mapping screen ink back onto material also needs a reliable inverse.
       if(pose.spatial){
         if(matrix.some(n=>!Number.isFinite(n)))throw Error('空间投影无效。');
         if(Math.abs(det(matrix))<Number.EPSILON*64)return null;
-        if(Math.abs(det(matrix))<1e-10||Math.abs(polygonArea(face.map(v=>physical[v])))<=eps*eps)throw Error('纸面接近侧立，无法可靠映射折痕，请调整空间视角。');
-        inverse(matrix);
+        if(mode!=='projection'){
+          if(Math.abs(det(matrix))<1e-10||Math.abs(polygonArea(face.map(v=>physical[v])))<=eps*eps)throw Error('纸面接近侧立，无法可靠映射折痕，请调整空间视角。');
+          inverse(matrix);
+        }
         for(const v of face){budget.tick();if(distance(applyDiagramFoldMatrix(matrix,cp[v]),physical[v])>eps*20)throw Error('空间纸面的投影与真实姿态不一致，请重新计算。');}
       }
       // A pulled F endpoint can live inside a physically unsplit face. Its
@@ -138,7 +142,7 @@ function prepare(pose:DiagramPose,source?:DiagramCPState,rigidOnly=false):Prepar
       for(const v of new Set([...(holes[f]??[]).flat(),...triangles[f].flat()])){budget.tick();if(distance(applyDiagramFoldMatrix(matrix,cp[v]),physical[v])>eps*20)throw Error('纸面已被非等距修形，请恢复真实平折图后再联动 CP。');}
       return matrix;
     }
-    catch(error){if(rigidOnly||!(error instanceof Error)||!/(非等距|等距变换)/.test(error.message)&&!(flatFoldCells[f]&&/存在退化纸面/.test(error.message)))throw error;return null;}
+    catch(error){if(mode==='rigid'||!(error instanceof Error)||!/(非等距|等距变换)/.test(error.message)&&!(flatFoldCells[f]&&/存在退化纸面/.test(error.message)))throw error;return null;}
   });
   // Illustration-only anchors must not recenter the saved model's camera.
   const view=pose.view,projection=modelProjection(baseRaw,view?.side==='back',view?.rotation??0,view?.projectionCenter),o=projection.project([0,0]),x=projection.project([1,0]),y=projection.project([0,1]);
@@ -261,9 +265,13 @@ function sinkRimAssignment(prepared:Prepared,line:Line,pen:Assignment,parts:Diag
   const face=order(prepared,reference.faces)[0];
   return screenAssignment(pen,strokePartMatrix(prepared,face,reference.point));
 }
-function previewLine(prepared:Prepared,line:Line,faceAssignments:Map<number,Assignment>,displayOnly=false,strokeSpan?:DiagramFoldPreviewSegment['strokeSpan'],visibleOnly=false):DiagramFoldPreviewSegment[]{
+function previewLine(prepared:Prepared,line:Line,faceAssignments:Map<number,Assignment>,displayOnly=false,strokeSpan?:DiagramFoldPreviewSegment['strokeSpan'],visibleOnly=false,action?:OpeningDisplay):DiagramFoldPreviewSegment[]{
   const {faces,eps,budget}=prepared,preserveBreaks=displayOnly||diagramDepthActive(prepared.pose),clips=faces.map((_,f)=>clipShownFace(prepared,f,line,preserveBreaks)),length=distance(line.a,line.b);
-  const breaks=sortedBreaks([0,1,...clips.flat(2)],length,eps),out:DiagramFoldPreviewSegment[]=[],lastDisplayPart=new Map<number,DiagramFoldPreviewSegment>();
+  // A crease exactly on a local cell boundary can be exposed on either bank.
+  // Only a certified top cell on the authored material supplies that evidence.
+  const exposed=action?.top.flatMap(polygon=>clip(line,polygon,eps,budget))??[];
+  const actionBreaks=action?.spans.flatMap(s=>s.range)??[];
+  const breaks=sortedBreaks([0,1,...clips.flat(2),...exposed.flat(),...actionBreaks],length,eps),out:DiagramFoldPreviewSegment[]=[],lastDisplayPart=new Map<number,DiagramFoldPreviewSegment>();
   for(let i=1;i<breaks.length;i++){
     const lo=breaks[i-1],hi=breaks[i],mid=(lo+hi)/2;if((hi-lo)*length<=eps)continue;
     budget.tick(clips.reduce((n,row)=>n+row.length,0));const cover=clips.flatMap((row,f)=>(!displayOnly&&!visibleOnly||diagramFaceVisible(prepared.pose,f))&&row.some(([a,b])=>mid>a-eps/length&&mid<b+eps/length)?[f]:[]),sorted=order(prepared,cover);
@@ -273,11 +281,13 @@ function previewLine(prepared:Prepared,line:Line,faceAssignments:Map<number,Assi
       // Display a lower crease over a coincident upper paper outline. Only
       // actual interior coverage hides it; material targeting for new strokes
       // keeps the original top-face rule and never expands its CP scope.
-      const hidden=displayOnly?sorted.slice(0,sorted.indexOf(face)).some(strictlyCovered):sorted[0]!==face;
+      const openingActionId=action?.spans.find(({range:[a,b]})=>mid>a&&mid<b)?.id;
+      const topHere=!!openingActionId&&exposed.some(([a,b])=>mid>a&&mid<b);
+      const hidden=displayOnly?!topHere&&sorted.slice(0,sorted.indexOf(face)).some(strictlyCovered):sorted[0]!==face;
       const materialSpan=clips[face].find(([a,b])=>mid>=a-eps/length&&mid<=b+eps/length)!;
       const span=strokeSpan?{length:strokeSpan.length,offset:strokeSpan.offset+lo*length}:{length:(materialSpan[1]-materialSpan[0])*length,offset:(lo-materialSpan[0])*length};
-      const part:DiagramFoldPreviewSegment={face,a:lerp(line.a,line.b,lo),b:lerp(line.a,line.b,hi),assignment:assignment as DiagramFoldPreviewSegment['assignment'],visibility:hidden?'hidden':'visible',strokeSpan:span},previous=lastDisplayPart.get(face);
-      if(displayOnly&&previous&&previous.assignment===part.assignment&&previous.visibility===part.visibility&&distance(previous.b,part.a)<=eps)previous.b=part.b;
+      const part:DiagramFoldPreviewSegment={face,a:lerp(line.a,line.b,lo),b:lerp(line.a,line.b,hi),assignment:assignment as DiagramFoldPreviewSegment['assignment'],visibility:hidden?'hidden':'visible',strokeSpan:span,...(openingActionId?{openingActionId}:{})},previous=lastDisplayPart.get(face);
+      if(displayOnly&&previous&&previous.assignment===part.assignment&&previous.visibility===part.visibility&&previous.openingActionId===openingActionId&&distance(previous.b,part.a)<=eps)previous.b=part.b;
       else{out.push(part);if(displayOnly)lastDisplayPart.set(face,part);}
       }
   }
@@ -304,7 +314,7 @@ function sameSegmentKey(s:Segment){
 /** Shared triangulation boundaries belong to one displayed crease, not two. */
 function appendPreview(out:DiagramFoldPreviewSegment[],part:DiagramFoldPreviewSegment,prepared:Prepared){
   const candidate:Segment={id:'preview',a:part.a,b:part.b,assignment:part.assignment,angle:defaultAngle(part.assignment)};
-  const prior=out.filter(p=>p.face===part.face&&p.assignment===part.assignment&&p.visibility===part.visibility&&p.style===part.style&&p.existing===part.existing&&p.unfolding===part.unfolding).map(p=>({...candidate,a:p.a,b:p.b}));
+  const prior=out.filter(p=>p.face===part.face&&p.assignment===part.assignment&&p.visibility===part.visibility&&p.style===part.style&&p.existing===part.existing&&p.unfolding===part.unfolding&&p.openingActionId===part.openingActionId).map(p=>({...candidate,a:p.a,b:p.b}));
   for(const piece of segmentPieces(candidate,prior,prepared.eps,prepared.budget))out.push({...part,a:piece.a,b:piece.b,...(part.strokeSpan?{strokeSpan:{length:part.strokeSpan.length,offset:part.strokeSpan.offset+distance(part.a,piece.a)}}:{})});
 }
 function uniqueIds(segments:Segment[],reserved:Iterable<string>=[]){const ids=new Set(reserved);return segments.map((s,i)=>{let id=s.id,index=0;while(ids.has(id))id=`${s.id}~link-${i}-${++index}`;ids.add(id);return id===s.id?s:{...s,id};});}
@@ -373,7 +383,7 @@ export function retainDiagramPrecreaseIntents(before:Doc,after:Doc,intents:Segme
  * completed-hinge filtering or layer selection is changed by this query. */
 export function previewDiagramLineFaces(pose:DiagramPose,line:Line,source?:DiagramCPState):number[] {
   pointCheck(line.a);pointCheck(line.b);
-  const prepared=prepare(pose,source,true),length=distance(line.a,line.b);
+  const prepared=prepare(pose,source,'rigid'),length=distance(line.a,line.b);
   if(length<=prepared.eps)return [];
   return prepared.faces.flatMap((_,face)=>clipShownFace(prepared,face,line,true)
     .some(([lo,hi])=>(hi-lo)*length>prepared.eps)?[face]:[]);
@@ -383,16 +393,20 @@ type FoldBank={part:DiagramFoldPreviewSegment;matrix:DiagramFoldMatrix;assignmen
 
 // Intervals are measured on the old material hinge. Two faces bordering it
 // have opposite projected winding, but describe one physical operation.
-function hingeOverlap(hinge:Segment,stroke:Line,eps:number):Interval|null{
+function hingeOverlap(hinge:Line,stroke:Line,eps:number):Interval|null{
   if(!onLine(stroke.a,hinge,eps)||!onLine(stroke.b,hinge,eps))return null;
   const a=parameter(stroke.a,hinge),b=parameter(stroke.b,hinge);
-  const lo=Math.max(0,Math.min(a,b)),hi=Math.min(1,Math.max(a,b));
-  return (hi-lo)*distance(hinge.a,hinge.b)>eps?[lo,hi]:null;
+  const lo=Math.max(0,Math.min(a,b)),hi=Math.min(1,Math.max(a,b)),length=distance(hinge.a,hinge.b);
+  if((hi-lo)*length<=eps)return null;
+  // Both banks refer to this material hinge. Matrix inversion and clipping
+  // can leave a full opening a few ulps short even at a snapped paper corner.
+  const roundoff=64*Number.EPSILON*Math.max(1,length,...hinge.a.map(Math.abs),...hinge.b.map(Math.abs));
+  return [lo*length<=roundoff?0:lo,(1-hi)*length<=roundoff?1:hi];
 }
 
-export function mapDiagramFoldLines(pose:DiagramPose,lines:DiagramLineAnnotation[],settings:DiagramFoldLinkSettings,source?:DiagramCPState,previousOpenings?:Segment[],onOpening?:(face:number,piece:Segment)=>void):{segments:Segment[];preview:DiagramFoldPreviewSegment[];warnings:string[];precreases:Segment[];openings:Segment[]} {
-  const prepared=prepare(pose,source,true),selected=new Set(settings.selectedFaces),segments:Segment[]=[],precreases:Segment[]=[],preview:DiagramFoldPreviewSegment[]=[];
-  const openings:Segment[]=[];
+export function mapDiagramFoldLines(pose:DiagramPose,lines:DiagramLineAnnotation[],settings:DiagramFoldLinkSettings,source?:DiagramCPState,previousOpenings?:Segment[],onOwnedMaterial?:(face:number,piece:Segment)=>void) {
+  const prepared=prepare(pose,source,'rigid'),selected=new Set(settings.selectedFaces),segments:Segment[]=[],precreases:Segment[]=[],preview:DiagramFoldPreviewSegment[]=[];
+  const openings:Segment[]=[],sinkRim:{face:number;segment:Segment}[]=[];
   if(lines.length&&settings.layers==='selected'&&settings.selectedFaces.some(f=>!prepared.pieces[f]?.length))throw Error('所选纸面正对视线侧立，请调整空间视角后画折痕。');
   const completed=pose.spatial?completedSpatialCreases(pose):pose.sourceDoc.segments.filter(s=>(s.assignment==='M'||s.assignment==='V')&&s.angle!==0);
   const boundaries=pose.sourceDoc.segments.filter(s=>s.assignment==='B');
@@ -412,17 +426,30 @@ export function mapDiagramFoldLines(pose:DiagramPose,lines:DiagramLineAnnotation
     const topFaces=settings.layers==='top'?new Set(parts.filter(part=>part.visibility==='visible').map(part=>part.face)):undefined;
     const scope=settings.layers==='selected'?selected:topFaces;
     const participating=scope?parts.filter(part=>scope.has(part.face)):parts;
+    // A snapped pen endpoint is already the displayed material vertex. Read
+    // back only an exact hit with a unique vertex on this material face.
+    const penVertices=prepared.shown.flatMap(([x,y],vertex)=>
+      x===line.a[0]&&y===line.a[1]||x===line.b[0]&&y===line.b[1]?[vertex]:[]);
     const rimAssignment=line.sinkFold?line.sinkAssignment??sinkRimAssignment(prepared,line,displayAssignment,parts,scope):undefined;
     const mayOpen=previousOpenings?.length!==0&&!pose.spatial&&!pose.paperDeformation?.nodes.length&&!line.sinkFold&&line.foldAction!=='precrease'&&(line.foldAngle===undefined||line.foldAngle===180);
     const banks=new Map<Segment,FoldBank[]>();
     for(const part of participating){
       const matrix=strokePartMatrix(prepared,part.face,lerp(part.a,part.b,.5));
-      const back=inverse(matrix),assignment=rimAssignment??screenAssignment(displayAssignment,matrix),a=applyDiagramFoldMatrix(back,part.a),b=applyDiagramFoldMatrix(back,part.b);
+      const back=inverse(matrix),assignment=rimAssignment??screenAssignment(displayAssignment,matrix);
+      const materialPoint=(point:Point):Point=>{
+        const owners=penVertices.filter(v=>prepared.shown[v][0]===point[0]&&prepared.shown[v][1]===point[1]&&
+          (prepared.faces[part.face].includes(v)||prepared.holes[part.face].some(ring=>ring.includes(v))));
+        return owners.length===1?[...prepared.cp[owners[0]]]:applyDiagramFoldMatrix(back,point);
+      };
+      const a=materialPoint(part.a),b=materialPoint(part.b);
       const magnitude=line.foldAngle===undefined?180:line.foldAngle;
       if(magnitude!==null&&(!Number.isFinite(magnitude)||magnitude<0||magnitude>180))throw Error('折叠角度须为 0 到 180 度。');
       const intent:Segment={id:`fold-link:${line.id}:${part.face}:${segments.length}`,a,b,assignment,angle:magnitude===null||magnitude===0?magnitude:assignment==='M'?-magnitude:magnitude};
       if(magnitude===null&&line.foldAction==='precrease')throw Error('预折后展开需要明确折角，请指定角度后再预折。');
       const precrease=line.foldAction==='precrease',candidate:Segment=precrease?{...intent,assignment:'F',angle:0}:intent;
+      // An explicitly traced paper edge identifies the intended sink region.
+      // It remains excluded from the ordinary, writable crease segments.
+      if(line.sinkFold)sinkRim.push({face:part.face,segment:candidate});
       const unfolded=precrease||line.sinkFold||!completed.length?[candidate]:segmentPieces(candidate,completed,prepared.eps,prepared.budget,false);
       const clippedToCompleted=unfolded.length!==1||distance(unfolded[0].a,a)>prepared.eps||distance(unfolded[0].b,b)>prepared.eps;
       // A paper edge is not a hinge, even for a press-and-return instruction.
@@ -443,6 +470,10 @@ export function mapDiagramFoldLines(pose:DiagramPose,lines:DiagramLineAnnotation
       }
       if(clippedToBoundary)skippedBoundary=true;
       for(const piece of pieces){
+        if(onOwnedMaterial&&!precrease){
+          const outside=segmentPieces(piece,settings.generated??[],prepared.eps,prepared.budget);
+          for(const owned of segmentPieces(piece,outside,prepared.eps,prepared.budget))onOwnedMaterial(part.face,owned);
+        }
         segments.push(...segmentPieces(piece,segments,prepared.eps,prepared.budget));
         const clipped=clippedToProtected?{...part,a:applyDiagramFoldMatrix(matrix,piece.a),b:applyDiagramFoldMatrix(matrix,piece.b)}:part;
         const marked=precrease?{...clipped,assignment:'F' as const,style:line.style,existing:false,foldAngle:magnitude}:{...clipped,foldAngle:magnitude};
@@ -465,7 +496,7 @@ export function mapDiagramFoldLines(pose:DiagramPose,lines:DiagramLineAnnotation
         if(!previousOpenings&&reference.assignment===hinge.assignment){skippedCompleted=true;continue;}
         const opened=previousOpenings?segmentPieces(mark,segmentPieces(mark,previousOpenings,prepared.eps,prepared.budget,false),prepared.eps,prepared.budget,false):[mark];
         for(const piece of opened.flatMap(s=>segmentPieces(s,boundaries,prepared.eps,prepared.budget,'geometry'))){
-          onOpening?.(reference.part.face,piece);
+          onOwnedMaterial?.(reference.part.face,piece);
           openings.push(...segmentPieces(piece,openings,prepared.eps,prepared.budget));
           segments.push(...segmentPieces(piece,segments,prepared.eps,prepared.budget));
           const {part,matrix}=reference;
@@ -480,7 +511,7 @@ export function mapDiagramFoldLines(pose:DiagramPose,lines:DiagramLineAnnotation
   const warnings=prepared.displayFallback?['按当前绘图顺序确定上层，实际层序尚未确认。']:preview.some(p=>p.visibility==='unknown')?['部分折线的遮挡层序尚未确认。']:[];
   if(skippedCompleted)warnings.push('已跳过与操作前已完成折叠的折痕重合的部分，原有折叠保持不变。');
   if(skippedBoundary)warnings.push('已跳过与纸张边界重合的部分，原有纸边保持不变。');
-  return {segments:uniqueIds(segments,pose.sourceDoc.segments.map(s=>s.id)),precreases:uniqueIds(precreases),openings:uniqueIds(openings),preview,warnings};
+  return {segments:uniqueIds(segments,pose.sourceDoc.segments.map(s=>s.id)),precreases:uniqueIds(precreases),openings:uniqueIds(openings),sinkRim,preview,warnings};
 }
 /** A shared indexed source boundary can continue a stroke; coincident screen
  * coordinates alone never establish material identity. */
@@ -533,8 +564,8 @@ function projectSourceStroke(prepared:Prepared,source:Segment):ProjectedStroke[]
 }
 /** Display CP creases on a safe piecewise-affine illustration. This never edits
  * the CP; drawing new physical creases and fixing the next fold remain rigid. */
-export function projectDiagramFoldCP(pose:DiagramPose,before:Doc,after:Doc,source?:DiagramCPState,precreases:Segment[]=[],openingHandles?:{owned:Segment[];byFace?:Map<number,Segment[]>}):{preview:DiagramFoldPreviewSegment[];warnings:string[]} {
-  const prepared=prepare(pose,source),changed=diffSourceSegments(before,after),preview:DiagramFoldPreviewSegment[]=[];
+export function projectDiagramFoldCP(pose:DiagramPose,before:Doc,after:Doc,source?:DiagramCPState,precreases:Segment[]=[],openingHandles?:{owned:Segment[];byFace?:Map<number,OpeningMaterial[]>}):{preview:DiagramFoldPreviewSegment[];warnings:string[]} {
+  const prepared=prepare(pose,source,'projection'),changed=diffSourceSegments(before,after),preview:DiagramFoldPreviewSegment[]=[];
   const material=new Map<DiagramFoldPreviewSegment,Line>();
   const beforeGraph=buildDiagramPoseDocFold(before,pose).graph;
   if(JSON.stringify(beforeGraph.faces_vertices)!==JSON.stringify(prepared.faces)||JSON.stringify(beforeGraph.vertices_coords)!==JSON.stringify(prepared.baseCP))throw Error('本步操作前 CP 与主图纸面不一致，请重新计算操作前折图。');
@@ -555,8 +586,18 @@ export function projectDiagramFoldCP(pose:DiagramPose,before:Doc,after:Doc,sourc
     const passive=openingHandles?segmentPieces(item.s,openingHandles.owned,prepared.eps,prepared.budget,false):[item.s];
     lines.push(...passive.map(s=>({...item,s,existing:true})));
     for(const [face,coverage] of openingHandles?.byFace??[]){
-      const uncovered=segmentPieces(item.s,coverage,prepared.eps,prepared.budget,false);
+      const uncovered=segmentPieces(item.s,coverage.filter(s=>s.assignment==='F'),prepared.eps,prepared.budget,false);
       lines.push(...segmentPieces(item.s,uncovered,prepared.eps,prepared.budget,false).map(s=>({...item,s,existing:false,operationFace:face})));
+    }
+  }
+  const topByFace=new Map<number,Point[][]>();
+  const local=openingHandles?.byFace?.size&&!diagramDepthActive(pose)?diagramLocalSurface(pose):null;
+  if(local){
+    const view=pose.view,projection=modelProjection(pose.result.geometry.vertices,view?.side==='back',view?.rotation??0,view?.projectionCenter);
+    for(const region of local.regions){
+      if(region.layers.status!=='ordered')continue;
+      const face=region.layers.topToBottom[0];if(!openingHandles?.byFace?.has(face))continue;
+      const polygons=topByFace.get(face)??[];polygons.push(region.polygon.map(projection.project));topByFace.set(face,polygons);
     }
   }
   for(const item of lines){const {s}=item,parent=item.source;
@@ -567,7 +608,14 @@ export function projectDiagramFoldCP(pose:DiagramPose,before:Doc,after:Doc,sourc
       const lo=Math.max(start,piece.lo),hi=Math.min(end,piece.hi);if((hi-lo)*distance(parent.a,parent.b)<=prepared.eps)continue;
       const f=piece.face,matrix=piece.matrix,line=projectedStrokePart(piece,lo,hi),span=piece.strokeSpan&&{length:piece.strokeSpan.length,offset:piece.strokeSpan.offset+distance(piece.line.a,line.a)};
       const assignment=screenAssignment(s.assignment,matrix);
-      for(const part of previewLine(prepared,line,new Map([[f,assignment]]),true,span)){
+      const materialPart={a:lerp(parent.a,parent.b,lo),b:lerp(parent.a,parent.b,hi)};
+      const coverage=item.operationFace!==undefined||item.existing===undefined?openingHandles?.byFace?.get(f):undefined;
+      const spans=coverage?.flatMap(mark=>{
+        if(mark.assignment!==s.assignment||mark.angle!==s.angle)return [];
+        const range=hingeOverlap(materialPart,mark,prepared.eps);return range?[{range,id:mark.openingActionId}]:[];
+      });
+      const action=spans?.length?{spans,top:topByFace.get(f)??[]}:undefined;
+      for(const part of previewLine(prepared,line,new Map([[f,assignment]]),true,span,false,action)){
         const opened=item.openingDirection?screenAssignment(item.openingDirection,matrix):undefined;
         const marked=item.existing!==undefined?{...part,assignment:'F' as const,existing:item.existing,
           ...(opened?{unfolding:true}:{}),
@@ -575,8 +623,10 @@ export function projectDiagramFoldCP(pose:DiagramPose,before:Doc,after:Doc,sourc
         const first=preview.length;
         appendPreview(preview,{...marked,...(item.operationFace!==undefined?{foldAngle:180}:!item.existing?{foldAngle:s.angle===null?null:Math.abs(s.angle)}:{})},prepared);
         if(item.existing===undefined&&(s.assignment==='M'||s.assignment==='V')){
-          const back=inverse(matrix);
-          for(let i=first;i<preview.length;i++)material.set(preview[i],{a:applyDiagramFoldMatrix(back,preview[i].a),b:applyDiagramFoldMatrix(back,preview[i].b)});
+          // Visibility clips this particular projected stroke. Its affine
+          // segment parameter is the same on screen and on the original CP.
+          const onSource=(p:Point)=>lerp(parent.a,parent.b,lo+(hi-lo)*parameter(p,line));
+          for(let i=first;i<preview.length;i++)material.set(preview[i],{a:onSource(preview[i].a),b:onSource(preview[i].b)});
         }
       }
       
@@ -619,7 +669,7 @@ export function diagramFoldFacesAtPoint(pose:DiagramPose,point:Point,source?:Dia
   pointCheck(point);const prepared=prepare(pose,source),hits=prepared.faces.flatMap((_,f)=>diagramFaceVisible(pose,f)&&containsFace(prepared,f,point)?[f]:[]);return order(prepared,hits)??hits;
 }
 export function pickDiagramFoldAnchor(pose:DiagramPose,point:Point,face?:number,source?:DiagramCPState):DiagramFoldAnchor {
-  pointCheck(point);const prepared=prepare(pose,source,true),hits=prepared.faces.flatMap((_,f)=>diagramFaceVisible(pose,f)&&containsFace(prepared,f,point)?[f]:[]),sorted=order(prepared,hits);
+  pointCheck(point);const prepared=prepare(pose,source,'rigid'),hits=prepared.faces.flatMap((_,f)=>diagramFaceVisible(pose,f)&&containsFace(prepared,f,point)?[f]:[]),sorted=order(prepared,hits);
   const chosen=face??sorted?.[0];if(chosen===undefined||!hits.includes(chosen))throw Error(hits.length?'重合纸面缺少确定层序，请明确选择固定纸面。':'请在要保持不动的纸面内部点击。');
   const display=prepared.displayMatrices[chosen]??prepared.pieces[chosen].find(piece=>contains(point,piece.shown,prepared.eps))?.matrix;
   if(!display||!prepared.matrices[chosen])throw Error('无法对应固定纸面的原始位置。');

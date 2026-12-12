@@ -13,12 +13,16 @@ export interface DiagramSpatialDiagnosticViewProps {diagnostic:DiagramSpatialDia
 const names:Record<DiagramSpatialDiagnostic['kind'],string>={
   intersection:'纸面相交', 'layer-cycle':'局部层序循环',
   'missing-layer-order':'缺少上下层关系', 'layer-conflict':'纸层关系冲突',
+  'contact-precision':'纸面接触待确认',
+  'projection-precision':'视角遮挡精度不足',
 };
 const guidance:Record<DiagramSpatialDiagnostic['kind'],string>={
   intersection:'转动查看相交区域，并在 CP 中找到对应纸面；检查附近折角与作用纸层。',
   'layer-cycle':'查看同一重叠区域内的循环关系，检查这些纸面已设置的上下关系与作用纸层。',
   'missing-layer-order':'这些纸面重叠，但当前资料不能确定上下关系；返回后检查或指定上下关系。',
   'layer-conflict':'当前纸层关系无法同时满足。高亮表示涉及的纸面，尚不能定位到唯一错误折痕。',
+  'contact-precision':'自动复核后仍无法区分数值误差与实际间隙。可勾选“只看相关纸面”，对照 CP 检查相邻折痕的目标角度。',
+  'projection-precision':'高亮区域在这个视角下无法可靠排序。可返回绘图，转动视角查看这两张纸面。',
 };
 function centerAndRadius(points:readonly Point3[]){
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];

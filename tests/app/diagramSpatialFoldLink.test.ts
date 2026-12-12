@@ -7,7 +7,7 @@ import type {Doc,Point} from '../../src/core/types';
 import type {DiagramPose} from '../../src/app/diagramProject';
 import type {DiagramLineAnnotation} from '../../src/app/diagramAnnotations';
 import {createDiagramSpatialPose,spatialFaceMatrix,projectDiagramSpatialPoint} from '../../src/app/diagramSpatialPose';
-import {applyDiagramFoldMatrix,mapDiagramFoldLines,pickDiagramFoldAnchor,diagramFoldStartingFace,alignDiagramFoldResult,retainDiagramPrecreaseIntents} from '../../src/app/diagramFoldLink';
+import {applyDiagramFoldMatrix,mapDiagramFoldLines,projectDiagramFoldCP,pickDiagramFoldAnchor,diagramFoldStartingFace,alignDiagramFoldResult,retainDiagramPrecreaseIntents} from '../../src/app/diagramFoldLink';
 import {isDiagramPaperPoseIsometric} from '../../src/app/diagramPaperState';
 import {inheritDiagramFixedAnchor} from '../../src/app/diagramStepInheritance';
 import {chooseDiagramPrecreaseAnchor} from '../../src/app/diagramPrecreaseAdvance';
@@ -88,6 +88,18 @@ test('side-on projection is still rigid in 3D but cannot supply an ambiguous dra
   const pose=fixture();pose.spatial!.camera={yaw:0,elevation:0};pose.result.geometry.vertices=pose.spatial!.vertices.map(p=>projectDiagramSpatialPoint(p,pose.spatial!.camera).slice(0,2) as Point);pose.result.geometry.graph!.vertices_coords=structuredClone(pose.result.geometry.vertices);
   assert(isDiagramPaperPoseIsometric(pose));assert.deepEqual(mapDiagramFoldLines(pose,[],all).segments,[]);
   const face=materialFace(pose,true);assert.throws(()=>mapDiagramFoldLines(pose,[stroke(pose,face,[60,30],[90,30])],{...all,layers:'selected',selectedFaces:[face]}),/侧立/);
+});
+
+test('known material creases can project onto a nearly edge-on face whose screen ink cannot be inverted',()=>{
+  const doc=fixture().sourceDoc,pose=spatialPose(doc,undefined,{yaw:1e-9,elevation:30}),face=materialFace(pose,true);
+  const matrix=spatialFaceMatrix(pose.spatial!,face),determinant=Math.abs(matrix[0]*matrix[3]-matrix[1]*matrix[2]);
+  assert(determinant>Number.EPSILON*64&&determinant<1e-10);
+  const after=structuredClone(doc),a:Point=[75,15],b:Point=[75,85];
+  after.segments.push({id:'known',a,b,assignment:'V',angle:60});
+  const segments=projectDiagramFoldCP(pose,doc,after).preview.filter(p=>p.face===face);
+  assert(segments.length>0);
+  close(segments[0].a,shown(pose,face,a));close(segments.at(-1)!.b,shown(pose,face,b));
+  assert.throws(()=>mapDiagramFoldLines(pose,[stroke(pose,face,a,b)],{...all,layers:'selected',selectedFaces:[face]}),/侧立/);
 });
 
 test('tampered spatial geometry and mirrored fixed frames never become accepted rigid material',()=>{

@@ -75,6 +75,26 @@ test('a trimmed animation screenshot carries its paper bounds across the simulat
   }finally{f.cleanup();}
 });
 
+test('a live solver figure requires vector artwork from its own revision without advancing or pausing',async()=>{
+  const f=fixture();
+  try{
+    f.load('ordinary-solver');
+    const options={vectorFrame:true,trimTransparent:true};
+    const missing=f.bridge.captureImage(options),missingRequest=f.request();
+    assert.equal(missingRequest.vectorFrame,true);
+    f.reply(missingRequest);
+    await assert.rejects(missing,/矢量/);
+    const valid=f.bridge.captureImage(options),request=f.request();
+    const artwork={box:{x:10,y:20,width:30,height:40},pieces:[
+      {kind:'face',color:'#edd399',points:[10,20,15,60,40,30]},
+      {kind:'line',lineStyle:'valley',color:'#334488',points:[10,20,15,60]}]};
+    const capture={...image,croppedToContent:true,artwork};
+    f.reply(request,{image:capture});
+    assert.deepEqual(await valid,capture);
+    assert.ok(!f.posted.some(command=>['zhezhi-sim-progress','zhezhi-sim-pause','zhezhi-sim-reset','zhezhi-sim-step'].includes(command.type)));
+  }finally{f.cleanup();}
+});
+
 test('switching models or closing a view cancels pending complete artwork captures',async()=>{
   for(const action of ['switch','close','reload']as const){
     const f=fixture();try{

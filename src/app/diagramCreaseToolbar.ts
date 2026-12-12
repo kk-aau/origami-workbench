@@ -3,8 +3,8 @@ import type {Point} from '../core/types';
 export interface DiagramToolbarBounds {x:number;y:number;width:number;height:number}
 export interface DiagramCreaseToolbarPosition {left:number;top:number;anchor:Point;side:'above'|'below'}
 
-/** Clip a presented screen-space crease to the visible canvas before anchoring its controls. */
-function clipSegment(a:Point,b:Point,rect:DiagramToolbarBounds):[Point,Point]|null {
+/** Clip screen-space geometry to the visible drawing or CP viewport. */
+export function clipDiagramCanvasSegment(a:Point,b:Point,rect:DiagramToolbarBounds):[Point,Point]|null {
   const dx=b[0]-a[0],dy=b[1]-a[1],p=[-dx,dx,-dy,dy];
   const q=[a[0]-rect.x,rect.x+rect.width-a[0],a[1]-rect.y,rect.y+rect.height-a[1]];
   let from=0,to=1;
@@ -33,7 +33,7 @@ export function diagramCreaseToolbarPosition(points:readonly Point[],viewport:Di
   for(let i=0;i<points.length;i+=2){
     const a=points[i],b=points[i+1]??a;
     if(![...a,...b].every(Number.isFinite))continue;
-    const clipped=clipSegment(a,b,viewport);if(clipped)visible.push(...clipped);
+    const clipped=clipDiagramCanvasSegment(a,b,viewport);if(clipped)visible.push(...clipped);
   }
   if(!visible.length)return null;
   const xs=visible.map(p=>p[0]),ys=visible.map(p=>p[1]);

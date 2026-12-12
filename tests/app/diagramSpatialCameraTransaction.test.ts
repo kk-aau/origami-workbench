@@ -77,6 +77,8 @@ test('legacy side-on ink without metadata recovers from the matching CP span wit
 test('camera failure leaves source and linkage untouched; stale whole-face display order is cleared',()=>{
   const {project,id}=fixture(false),original=structuredClone(project),answer=reprojectDiagramSpatialPose(project.steps[0].pose!,{yaw:-30,elevation:20}),bad=structuredClone(answer);
   bad.spatial.vertices[0][0]+=.5;assert.throws(()=>applyDiagramSpatialCamera(project,id,bad),/真实折角/);assert.deepEqual(project,original);
+  const changedCalibration={...answer,spatial:{...answer.spatial,flatHingeCalibration:2 as const}};
+  assert.throws(()=>applyDiagramSpatialCamera(project,id,changedCalibration),/视角操作/);
   delete answer.result.layers.faceOrder;
   const next=applyDiagramSpatialCamera(project,id,answer);assert.equal(next.steps[0].pose!.displayOrder,undefined);
 });

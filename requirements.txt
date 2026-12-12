@@ -1,5 +1,6 @@
 # Only the modules imported by our fixed Pleat generation path, not its extras.
 numpy>=2.1,<2.4
+opencv-python-headless==4.13.0.92
 scipy>=1.14,<1.18
 matplotlib>=3.9,<3.11
 networkx>=3.3,<3.6

@@ -20,7 +20,7 @@
 
   const hostContext=window.__zhezhiHostContext??{role:'document',documentId:null};
   const documentListeners=new Set(),documentCommands=new Set();
-  const documentCommandNames=new Set(['open','new','save','save-file','save-file-as','save-artwork','save-crease','undo','redo','library','artwork-overview','export','settings','print','workspace:edit','workspace:design','workspace:tess','workspace:sim','workspace:diagram']);
+  const documentCommandNames=new Set(['open','new','save','save-file','save-file-as','save-artwork','save-crease','undo','redo','library','artwork-overview','export','settings','print','workspace:edit','workspace:design','workspace:tess','workspace:sim','workspace:diagram','workspace:precrease']);
   const documentRequest=(action,input={})=>invoke('desktop_documents',{action,input});
   const scopePreferenceKey=key=>{
     if(key!=='zhezhi.diagram-project.v1'||hostContext.role!=='document'||!hostContext.documentId)return key;
@@ -39,7 +39,7 @@
   let token;
   const preferenceValues = new Map(), preferenceVersions = new Map(), smallPreferenceKeys = new Set();
   const preferenceRecords = new Map(), retainedPreferenceRecords = new Map(), evictedPreferenceRecords = new Set();
-  const recordPreference = key => /^zhezhi\.document-[a-p]{32}-diagram-project\.v1$/.test(key)||key==='zhezhi.diagram-project.v1'||key==='zhezhi.base-design-library.v1'||/^zhezhi\.diagram-library-doc-[a-p]{32}\.v1$/.test(key);
+  const recordPreference = key => /^zhezhi\.document-[a-p]{32}-diagram-project\.v1$/.test(key)||key==='zhezhi.diagram-project.v1'||key==='zhezhi.base-design-library.v1'||key==='zhezhi.precrease-library.v1'||/^zhezhi\.diagram-library-doc-[a-p]{32}\.v1$/.test(key);
   let preferenceEpoch = 0, preferenceSequence = 0;
   const preferenceVersion = key => preferenceVersions.get(key) ?? 0;
   function trimPreferenceRecords() {
@@ -165,9 +165,11 @@
       getContext:()=>documentRequest('context'),list:()=>documentRequest('list'),
       checkUpdate:()=>documentRequest('check-update'),openReleasePage:()=>documentRequest('open-release-page'),
       activate:id=>documentRequest('activate',{id}),setBounds:(rects,viewport={width:window.innerWidth,height:window.innerHeight})=>documentRequest('bounds',{rects,viewport}),
+      detach:id=>documentRequest('detach',{id}),attach:(id,targetWindowId)=>documentRequest('attach',{id,targetWindowId}),
       openWorkspace:(workspace,initialCommand,transfer,libraryKey,returnToOrigin)=>documentRequest('open-workspace',{workspace,initialCommand,transfer,libraryKey,returnToOrigin}),
-      openCPPreview:(phase,token)=>documentRequest('cp-preview',{phase,token}),
+      openCPPreview:(phase,token,tutorial=false)=>documentRequest('cp-preview',{phase,token,tutorial}),
       setLibraryIdentity:key=>documentRequest('library-identity',{key}),focusOrigin:()=>documentRequest('focus-origin'),close:id=>documentRequest('close',{id}),
+      returnLocalCP:origin=>documentRequest('return-local-cp',{origin}),
       sendCommand:(id,command)=>{if(!documentCommandNames.has(command))return Promise.reject(new Error('不支持此作品操作。'));return documentRequest('command',{id,command});},
       report:metadata=>documentRequest('report',metadata),
       subscribe:callback=>{documentListeners.add(callback);return()=>documentListeners.delete(callback);},

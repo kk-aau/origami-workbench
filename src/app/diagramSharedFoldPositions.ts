@@ -23,7 +23,7 @@ function across(frame:Frame,x:bigint,y:bigint,dx:bigint,dy:bigint):Frame{
 /** Evaluate fully folded material banks in one local frame. Only geometrically
  * coincident corners share a world position. Material vertices, faces, and
  * layer ordering keep their original indices, including on separate sheets. */
-export function sharedFoldPositions(graph:FoldGraph,world:RigidFoldPoint3[],transforms:RigidFoldTransform3D[],angles:(number|null)[]){
+export function sharedFoldPositions(graph:FoldGraph,world:RigidFoldPoint3[],transforms:RigidFoldTransform3D[],angles:(number|null)[],aliasesOnly=false){
   const faces=graph.faces_vertices!;
   const neighbors=faces.map(()=>[] as {face:number;edge:number;reflect:boolean}[]);
   for(const [edge,banks] of (graph.edges_faces??[]).entries()){
@@ -124,7 +124,9 @@ export function sharedFoldPositions(graph:FoldGraph,world:RigidFoldPoint3[],tran
   }
   // Check the final transitive alias as well as its individual hinge links.
   const shared=straight.map((_,v)=>{
-    const p=straight[representative(v)],q=world[v];
+    // Footprint queries keep every supplied coordinate except vertices
+    // proved identical in one exact, flat-connected material frame.
+    const p=aliasesOnly?world[representative(v)]:straight[representative(v)],q=world[v];
     return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<=closureLimitMm?p:q;
   });
   // A corner can belong to other, inclined banks. A tiny correction along

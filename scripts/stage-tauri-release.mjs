@@ -14,13 +14,15 @@ for(const format of ['zip','7z']){
  const archive=sourceVerification.archives[format],reference=availability.archives.find(a=>a.format===format);
  if(!reference||reference.file!==archive.file||reference.bytes!==archive.bytes||reference.sha256!==archive.sha256||await sha(path.join(sourceBase,archive.file))!==archive.sha256)throw Error(`Corresponding source ${format} reference does not match the verified archive`);
 }
+const engine=path.join(root,'build/tessellation/zhezhi-tess');
+if((await readdir(engine,{recursive:true})).some(name=>/^opencv_videoio_ffmpeg.*\.dll$/i.test(path.basename(name))))throw Error('Rebuild the offline engine without the OpenCV video plugin before staging.');
 await mkdir(output,{recursive:true});
 try{await stat(payload);throw Error('Payload exists. Preserve prior candidates and use a fresh staging directory.');}catch(e){if(e.code!=='ENOENT')throw e;}
 await mkdir(payload);
 async function copy(source,destination,skip=()=>false){const info=await stat(source);if(info.isDirectory()){await mkdir(destination,{recursive:true});for(const e of await readdir(source,{withFileTypes:true})){if(e.isSymbolicLink())throw Error('Runtime symlink is not permitted');if(!skip(e.name))await copy(path.join(source,e.name),path.join(destination,e.name),skip);}}else{await mkdir(path.dirname(destination),{recursive:true});await copyFile(source,destination);}}
 await copy(path.resolve(root,process.env.CARGO_TARGET_DIR || 'src-tauri/target','release/zhezhi-workbench-tauri.exe'),path.join(payload,'zhezhi-workbench-tauri.exe'));
 await copy(path.join(root,'dist'),path.join(payload,'resources/dist'),name=>name.endsWith('.map'));
-await copy(path.join(root,'build/tessellation/zhezhi-tess'),path.join(payload,'resources/engine'));
+await copy(engine,path.join(payload,'resources/engine'));
 await copy(legal,path.join(payload,'resources/legal'));
 for(const file of ['LICENSE','THIRD_PARTY_NOTICES.md'])await copy(path.join(root,file),path.join(payload,'resources',file));
 await copy(path.join(root,'desktop-tauri/使用说明.txt'),path.join(payload,'使用说明.txt'));

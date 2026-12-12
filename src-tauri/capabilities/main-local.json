@@ -23,7 +23,9 @@
     "allow-desktop-write-export",
     "allow-desktop-finish-export",
     "allow-desktop-cancel-export",
-    "allow-desktop-documents"
+    "allow-desktop-documents",
+    "allow-desktop-tutorial",
+    "allow-desktop-author"
   ],
   "webviews": [
     "doc-*"

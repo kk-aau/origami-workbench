@@ -1,16 +1,19 @@
 import {loadPDFRuntime} from './diagramPDF';
+import {diagramPDFPanelPixels} from './diagramPDFRasterImage';
 
-/** Browser export uses lossless page images at 300 dpi, including local CJK
- * fonts and SVG clips. Desktop export remains the original vector pipeline. */
-export async function browserSVGToPDF(svg:string,signal?:AbortSignal):Promise<Uint8Array>{
+/** Browser-only export samples the complete page once, including local fonts. */
+export async function browserSVGToPDF(svg:string,signal?:AbortSignal,kind?:'diagram',rasterDpi?:number):Promise<Uint8Array>{
   signal?.throwIfAborted();await document.fonts.ready;
   const parsed=new DOMParser().parseFromString(svg,'image/svg+xml'),root=parsed.documentElement;
   if(parsed.querySelector('parsererror')||root.localName!=='svg')throw Error('PDF 页面图像格式无效。');
   const box=root.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number),width=box?.[2]??parseFloat(root.getAttribute('width')??''),height=box?.[3]??parseFloat(root.getAttribute('height')??'');
   if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw Error('PDF 页面尺寸无效。');
-  const scale=300/72,canvas=document.createElement('canvas');canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
+  const size={width,height},pixels=kind==='diagram'?diagramPDFPanelPixels(size,size,undefined,rasterDpi,'整页'):{width:Math.ceil(width*300/72),height:Math.ceil(height*300/72)};
+  const canvas=document.createElement('canvas');canvas.width=pixels.width;canvas.height=pixels.height;
   const context=canvas.getContext('2d');if(!context)throw Error('浏览器无法创建 PDF 绘图画布。');
-  const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+  if(!box)root.setAttribute('viewBox',`0 0 ${width} ${height}`);
+  root.setAttribute('width',String(canvas.width));root.setAttribute('height',String(canvas.height));
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)],{type:'image/svg+xml'}));
   try{
     const image=new Image();image.src=url;await image.decode();signal?.throwIfAborted();
     context.fillStyle='white';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0,canvas.width,canvas.height);

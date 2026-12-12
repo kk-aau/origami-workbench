@@ -2,6 +2,7 @@ import { distance, epsilonFor, parameter, pointOnSegment, segmentIntersection } 
 import type { Doc, Point, Segment } from '../core/types';
 import {hasMaterialTopology,inspectMaterialTopology} from '../core/materialTopology';
 import {overlappingSegmentPairs} from '../core/segmentPairs';
+import {BoundsIndex,type Bounds2} from '../core/boundsIndex';
 
 export interface EditableSplitResult {
   doc: Doc;
@@ -31,6 +32,8 @@ function splitEditable(doc:Doc,trackDescendants:boolean):EditableSplitResult {
     return {doc,descendants:trackDescendants?new Map(doc.segments.map(s=>[s.id,[s.id]])):new Map()};
   }
   const source = doc.segments, eps = epsilonFor(doc);
+  const frame=source.filter(s=>s.assignment==='B'&&s.localCPFrame&&(s.a[0]===s.b[0]||s.a[1]===s.b[1]));
+  const frameIndex=frame.length?new BoundsIndex(frame.map(({a,b}):Bounds2=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])])):undefined;
   const descendants = new Map<string, string[]>();
   const lengths = source.map(segment => distance(segment.a, segment.b));
   const cuts: (Cut[]|undefined)[] = [];
@@ -54,10 +57,30 @@ function splitEditable(doc:Doc,trackDescendants:boolean):EditableSplitResult {
   source.flatMap(segment => [segment.a, segment.b]).filter(finitePoint)
     .sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(vertex);
 
+  // A crop frame is an exact clipping plane. A segment staying on one
+  // side cannot have an interior intersection on it, even when the editor
+  // snaps a nearby crease or frame vertex there. True material edges keep
+  // the usual editor join rules.
+  const acceptsFrameCut=frameIndex?(s:Segment,p:Point)=>{
+    if(s.localCPFrame&&s.assignment==='B'){
+      const axis=s.a[0]===s.b[0]?0:1;
+      if(p[axis]!==s.a[axis])return false;
+    }
+    return frameIndex.query([p[0],p[1],p[0],p[1]]).every(i=>{
+      const edge=frame[i],axis=edge.a[0]===edge.b[0]?0:1;
+      return s.a[axis]===s.b[axis] ? s.a[axis]===p[axis]
+        : Math.min(s.a[axis],s.b[axis])<p[axis]&&p[axis]<Math.max(s.a[axis],s.b[axis]);
+    });
+  }:undefined;
   const addCut = (index: number, point: Point) => {
     const length = lengths[index];
     if (!Number.isFinite(length) || length <= eps) return;
-    const canonical = vertex(point), t = parameter(canonical, source[index]);
+    let canonical=vertex(point);
+    if(acceptsFrameCut&&!acceptsFrameCut(source[index],canonical)){
+      if(!acceptsFrameCut(source[index],point))return;
+      canonical=point;
+    }
+    const t = parameter(canonical, source[index]);
     // Endpoints are already vertices, and tiny fragments are not generated.
     if (t * length <= eps || (1 - t) * length <= eps) return;
     (cuts[index]??=[]).push({ t, point: canonical });

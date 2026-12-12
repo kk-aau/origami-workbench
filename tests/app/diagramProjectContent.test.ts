@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {blankDoc} from '../../src/app/state';
 import {computeFlatFold} from '../../src/core/flatFold';
-import {createDiagramProject,adoptDiagramPose,appendDiagramStep,updateDiagramPoseViewport,type DiagramProject} from '../../src/app/diagramProject';
+import {createDiagramProject,adoptDiagramPose,appendDiagramStep,selectDiagramStep,updateDiagramPoseViewport,type DiagramProject} from '../../src/app/diagramProject';
+import {beginDiagramInsertion} from '../../src/app/diagramInsertion';
 import {diagramFileCaptionEdits,sameDiagramFileSnapshot,sameDiagramProjectContent,diagramProjectNeedsReplacementConfirmation} from '../../src/app/diagramProjectContent';
 import {encodePreparedDiagramFile,encodePreparedCaptionEdits,inspectPreparedDiagram} from '../../src/app/diagramPreparedFile';
 
@@ -30,6 +31,14 @@ test('navigation, viewport rectangles and regenerated layer certificates do not 
   const browsed={...moved,activeStepId:stepId};assert.equal(sameDiagramProjectContent(original,browsed),true);
   const certificate=structuredClone(browsed);certificate.steps[0].pose!.result.layers={...certificate.steps[0].pose!.result.layers,message:'重分析完成',solutionCount:9};
   certificate.steps[0].pose!.result.warnings=['运行诊断'];assert.equal(sameDiagramProjectContent(original,certificate),true);
+});
+test('library checkpoints retain the selected page in an insertion session',()=>{
+  const original=fixture(),draft=appendDiagramStep(beginDiagramInsertion(original,original.activeStepId));
+  const first=selectDiagramStep(draft,draft.steps[0].id);
+  assert.notEqual(first.activeStepId,draft.activeStepId);
+  assert.equal(sameDiagramProjectContent(first,draft),false);
+  assert.equal(first.insertion,draft.insertion);
+  assert.equal(first.states,draft.states);
 });
 test('authored orientation, colors, geometry and explicit layer choices still require persistence',()=>{
   const original=fixture();

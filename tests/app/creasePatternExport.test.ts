@@ -1,12 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {XMLParser} from 'fast-xml-parser';
+import {svgElements,type SvgElementNode} from '../helpers/svgElements';
 import {blankDoc} from '../../src/app/state';
 import {defaultCreaseDisplay} from '../../src/app/creaseDisplay';
 import {creasePatternSVG} from '../../src/app/creasePatternSVG';
 import {completeCreasePatternSVG,cpPrintPageSVG,cpPrintHTML,cpPrintSize} from '../../src/app/creasePatternExport';
 import {createDiagramProject} from '../../src/app/diagramProject';
-import {defaultDiagramPDFOptions,planDiagramPDF} from '../../src/app/diagramPDFLayout';
+import {defaultDiagramPDFOptions,planDiagramPDF,diagramPDFIntroLayout} from '../../src/app/diagramPDFLayout';
 import {diagramPDFPageSVG} from '../../src/app/diagramPDFPage';
 import {defaultDiagramLineDefaults} from '../../src/app/diagramLineStyles';
 const parser=new XMLParser({ignoreAttributes:false});
@@ -34,9 +35,29 @@ test('offset and extreme-aspect CP fits completely inside each allocated printab
 });
 test('cover and unfurled step CP use allocated boxes with complete bounds',()=>{
  const project=createDiagramProject(blankDoc('large',900,300)),options={...defaultDiagramPDFOptions(project),cover:'diagram' as const};
- const plan=planDiagramPDF(project,options),svg=diagramPDFPageSVG(project,options,plan,0,defaultDiagramLineDefaults(),true),nested=parser.parse(svg).svg.svg;
- const rows=Array.isArray(nested)?nested:[nested];assert(rows.length>=2);
- for(const item of rows){assert.equal(item['@_preserveAspectRatio'],'xMidYMid meet');const [x,y,w,h]=item['@_viewBox'].split(' ').map(Number);assert(x<0&&y<0&&x+w>900&&y+h>300);}
+ const plan=planDiagramPDF(project,options),svg=diagramPDFPageSVG(project,options,plan,0,defaultDiagramLineDefaults(),true);
+ assert.equal(plan.pages.length,1);
+ const intro=diagramPDFIntroLayout(plan,options,project.name),cell=plan.pages[0].cells[0];
+ assert.ok(intro.cp);
+ const boxes=[intro.image,intro.cp,cell];
+ function checkArt(markup:string){
+   const nodes=svgElements(markup),panels=nodes.filter(n=>n.tag==='svg'&&n.attrs['data-pdf-artwork']==='true');
+   assert.equal(panels.length,boxes.length,'封面、展开 CP 和步骤图必须全部存在');
+   for(const box of boxes){
+     const panel=panels.find(n=>Number(n.attrs.x)===box.x&&Number(n.attrs.y)===box.y);
+     assert.ok(panel,'图稿必须进入分配的版面位置');
+     assert.equal(panel.attrs.preserveAspectRatio,'xMidYMid meet');
+     assert.equal(Number(panel.attrs.width),box.width);
+     assert.ok(Number(panel.attrs.height)>0&&Number(panel.attrs.height)<=box.height);
+     const [x,y,w,h]=panel.attrs.viewBox.split(' ').map(Number);
+     assert.ok(x<0&&y<0&&x+w>900&&y+h>300);
+     const inPanel=(n:SvgElementNode)=>{let p=n.parent;while(p&&p!==panel)p=p.parent;return !!p;};
+     const lines=nodes.filter(n=>n.tag==='line'&&inPanel(n)).map(n=>[n.attrs.x1,n.attrs.y1,n.attrs.x2,n.attrs.y2].join(','));
+     assert.deepEqual(new Set(lines),new Set(['0,0,900,0','900,0,900,300','900,300,0,300','0,300,0,0']));
+   }
+ }
+ checkArt(svg);
+ assert.throws(()=>checkArt(svg.replace(/<svg\b[^>]*data-pdf-artwork="true"[\s\S]*?<\/svg>/,'')),/必须全部存在/);
 });
 test('browser and native print include a real A4 page and explicit fit instead of original mm oversize',()=>{
  const html=cpPrintHTML(completeCreasePatternSVG(blankDoc('large',300,300),defaultCreaseDisplay()));

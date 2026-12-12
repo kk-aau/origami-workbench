@@ -28,6 +28,17 @@ test('collapsed edge and inconsistent cached graph return errors, never reuse so
   const inconsistent=structuredClone(original);inconsistent.geometry.vertices=structuredClone(inconsistent.geometry.vertices);inconsistent.geometry.vertices[0][0]-=1;
   assert.equal(recomputeFlatLayers(inconsistent).layers.status,'error');
 });
+test('a nearly straight run with a distant corner outside its half-plane can be reanalysed',()=>{
+  const vertices:Point[]=[[0,0],[1,1e-7],[2,0],[100,0],[100,10],[0,10]];
+  const face=vertices.map((_,i)=>i),faces=[face],edges=face.map(i=>[i,(i+1)%face.length] as [number,number]);
+  const input:FlatFoldResult={geometry:{status:'ready',message:'',modified:true,vertices,faces,graph:{
+    vertices_coords:vertices,faces_vertices:faces,edges_vertices:edges,edges_assignment:edges.map(()=>'B'),edges_foldAngle:edges.map(()=>0),
+  }},layers:{status:'unknown',message:''},warnings:[]};
+  const result=recomputeFlatLayers(input);
+  assert.equal(result.layers.status,'solved',result.layers.message);
+  assert.deepEqual(result.geometry.vertices,vertices);
+  assert.deepEqual(result.geometry.faces,faces);
+});
 test('self-crossing star is rejected even though successive turns have the same sign',()=>{
   const vertices:Point[]=Array.from({length:5},(_,i)=>[Math.cos(i*2*Math.PI/5)*100,Math.sin(i*2*Math.PI/5)*100]);
   const faces=[[0,2,4,1,3]],edges=faces[0].map((v,i)=>[v,faces[0][(i+1)%5]] as [number,number]);

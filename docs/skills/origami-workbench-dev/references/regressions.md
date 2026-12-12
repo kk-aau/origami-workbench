@@ -26,7 +26,7 @@
 |---|---|
 | 预折、赋型、已有折痕、下一步 | `tests/app/diagramPrecrease.test.ts`、`diagramPrecreaseAdvance.test.ts`、`diagramCPEdgeEdit.test.ts`、`diagramCPEditing.test.ts` |
 | 纸层约束、覆盖与候选 | `tests/core/relativeLayerConstraints.test.ts`、`layerAdjustment.test.ts`、`flatLayerSelfDiagnosis.test.ts` |
-| 空间接触与继承 | `tests/app/diagramSpatialLayerSolver.test.ts`、`diagramSpatialLayerGuard.test.ts`、`diagramSpatialContactGroups.test.ts`、`diagramSpatialContactTransition.test.ts`、`diagramSpatialContactPrecision.test.ts` |
+| 空间接触与继承 | `tests/app/diagramSpatialLayerSolver.test.ts`、`diagramSpatialLayerGuard.test.ts`、`diagramSpatialContactGroups.test.ts`、`diagramSpatialContactTransition.test.ts`、`diagramSpatialContactPrecision.test.ts`。涉及平折校准或已保存姿态时，另跑 `diagramSpatialFlatCalibration.test.ts`、`diagramSpatialPose.test.ts` 与 `diagramSpatialCalibrationProject.test.ts`；最后一项可从 `ZHEZHI_HAT_CONTACT_FIXTURE` 读入原始第 54 步工程，见[实件与反例记录](../../../problems/ISSUE-20261202-09-hat-contact-f38-f63.md)。 |
 | PDF 缓存、连续滚动、彩带 | `tests/app/diagramPDFPreviewPlan.test.ts`、`diagramPDFScrollWindow.test.ts`、`diagramPDFRibbonPaint.test.ts`、`diagramPDFBranchColors.test.ts`、`diagramPDFVector.test.ts` |
 
 这些是选取入口，不是每次全部运行的清单。新语义需要有意义的补充断言。快速断言通过后，仅因新失败、后续修改或未解决风险才扩大测试。

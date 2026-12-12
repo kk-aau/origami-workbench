@@ -11,6 +11,7 @@ import {modelProjection} from '../../src/app/modelProjection';
 import {diagramPresentation} from '../../src/app/diagramDrawing';
 import {materialSlitFixture} from '../fixtures/materialModel';
 import {previewDiagramLineFaces} from '../../src/app/diagramFoldLink';
+import {projectDiagramStepCP} from '../../src/app/diagramFoldTransactions';
 import {mapDiagramFoldLines,diffDiagramFoldCP,subtractDiagramFoldSegments,applyDiagramFoldSegments,projectDiagramFoldCP,pickDiagramFoldAnchor,diagramFoldStartingFace,alignDiagramFoldResult,diagramFoldFacesAtPoint,applyDiagramFoldMatrix,type DiagramFoldLinkSettings} from '../../src/app/diagramFoldLink';
 
 const settings:DiagramFoldLinkSettings={enabled:true,layers:'all',selectedFaces:[]};
@@ -53,6 +54,16 @@ test('back-side and model rotation are inverted before mapping, while back-facin
   const doc=blankDoc('背面映射',100,100),pose=poseOf(doc);pose.view={...defaultModelView(),side:'back',rotation:90};
   const p=modelProjection(pose.result.geometry.vertices,true,90),mapped=mapDiagramFoldLines(pose,[line(p.project([10,30]),p.project([90,30]))],settings);
   assert.equal(mapped.segments.length,1);assert.equal(mapped.segments[0].assignment,'M');close(mapped.segments[0].a,[10,30]);close(mapped.segments[0].b,[90,30]);
+});
+
+test('drawing between snapped displayed corners uses their exact material positions and keeps nearby pen points distinct',()=>{
+  const doc=blankDoc('纸角',100,100),pose=poseOf(doc);pose.view={...defaultModelView(),rotation:37};
+  const project=modelProjection(pose.result.geometry.vertices,false,37).project;
+  const draw=(a:Point,b:Point)=>mapDiagramFoldLines(pose,[line(project(a),project(b))],settings).segments[0];
+  const exact=draw([0,100],[100,0]);
+  assert.deepEqual([exact.a,exact.b],[[0,100],[100,0]]);
+  const inset=3e-7,near=draw([inset,100-inset],[100-inset,inset]);
+  assert.ok(Math.abs(near.a[0]-inset)<1e-11&&Math.abs(near.b[1]-inset)<1e-11);
 });
 
 test('selected paper identity includes its hidden crease, and top mode excludes the hidden layer',()=>{
@@ -154,6 +165,45 @@ test('opening a hinge to F shows the direction toward zero on each material bank
   }
 });
 
+test('an opening stroke follows only its owned material through a locally ordered seam',()=>{
+  // Left of the seam, face 2 covers 3 and 1. Right of it, face 0 covers 1.
+  // Faces 0 and 2 meet only along the line and have no relative layer order.
+  const doc=blankDoc('局部可见展开折线',70,40);
+  const hinges=[20,50,60].map((x,i)=>segment([x,0],[x,40],i===1?'M':'V',`hinge-${x}`));
+  doc.segments.push(...hinges);
+  const pose=poseOf(doc),{vertices,faces}=pose.result.geometry,material=buildFold(doc).graph.vertices_coords;
+  const strips=faces.map((ring,face)=>({face,x:Math.min(...ring.map(v=>material[v][0]))})).sort((a,b)=>a.x-b.x);
+  const [right,middle,exposed,buried]=strips.map(strip=>strip.face);
+  const normal=faces.map(ring=>Math.sign(polygonArea(ring.map(v=>vertices[v]))));
+  delete pose.result.layers.faceOrder;
+  pose.result.layers.faceOrders=[[exposed,buried,-normal[buried]],[buried,middle,-normal[middle]],[right,middle,-normal[middle]]];
+  pose.view={...defaultModelView(),side:'back',rotation:23,projectionCenter:[37,21]};
+  const projection=modelProjection(vertices,true,23,[37,21]);
+  const tip=(y:number)=>projection.project(vertices[material.findIndex(([x,v])=>x===60&&v===y)]);
+  const hinge=hinges[2],flat={...hinge,assignment:'F' as const,angle:0};
+  const fold=segment([40,0],[40,40],'V','fold'),after=applyDiagramFoldSegments(doc,[flat,fold]);
+  // The author generated only the first half of the valley. The CP operator
+  // extended the same material line independently afterwards.
+  const ownedHalf={...fold,b:[40,20] as Point};
+  const drawing=(foldFaces:number[])=>({
+    annotations:[{...line(tip(0),tip(40),'open-this-bank'),opensFlatHinge:true,foldFaces}],
+    settings:{...settings,generatedOriginals:[hinge],generated:[flat,ownedHalf]},
+  });
+  const project=(foldFaces:number[])=>projectDiagramStepCP(pose,doc,after,undefined,[],drawing(foldFaces)).preview;
+  const parts=project([exposed,middle]),opening=parts.filter(p=>p.unfolding);
+  assert.deepEqual(opening.map(p=>[p.face,p.visibility,p.openingActionId]),[[exposed,'visible','open-this-bank']]);
+  const valley=parts.filter(p=>p.face===middle&&p.assignment==='V');
+  assert.equal(valley.length,2);
+  assert.deepEqual(valley.map(p=>p.openingActionId),['open-this-bank',undefined]);
+  assert.ok(valley.every(p=>Math.abs(length(p)-20)<1e-6));
+  assert.ok(Math.abs(valley[1].strokeSpan!.offset-20)<1e-6);
+  const hidden=project([buried]).filter(p=>p.unfolding);
+  assert.deepEqual(hidden.map(p=>[p.face,p.visibility,p.openingActionId]),[[buried,'hidden','open-this-bank']]);
+  const cpOnly=projectDiagramFoldCP(pose,doc,after).preview;
+  assert.ok(cpOnly.every(p=>p.openingActionId===undefined));
+  assert.ok(cpOnly.some(p=>p.face===exposed&&p.unfolding&&p.visibility==='hidden'));
+});
+
 test('unchanged disjoint creases do not exhaust the fold-link budget',()=>{
   const before=blankDoc('大 CP 差分',100,100);
   for(let i=0;i<1600;i++){
@@ -165,6 +215,24 @@ test('unchanged disjoint creases do not exhaust the fold-link budget',()=>{
   after.segments.at(-1)!.assignment='V';after.segments.at(-1)!.angle=180;
   const changed=diffDiagramFoldCP(before,after);
   assert.equal(changed.length,1);assert.equal(changed[0].id,after.segments.at(-1)!.id);
+});
+
+test('material intervals keep untouched ends exactly through subtraction, assignment and opening',()=>{
+  const doc=blankDoc('线段端点',100,100),old=segment([72.345,98.7],[0.13,0.1],'F','old'),other=segment([20,30],[40,70],'V','other');
+  const updated=applyDiagramFoldSegments({...doc,segments:[...doc.segments,old]},[other]);
+  assert.deepEqual(updated.segments.find(s=>s.id===old.id),old);
+  const changed=applyDiagramFoldSegments(updated,[{...old,assignment:'M',angle:-180}]);
+  const mark=changed.segments.find(s=>s.assignment==='M')!;
+  assert.deepEqual([mark.a,mark.b],[old.a,old.b]);
+  const {pose}=fixture(51.13);pose.view={...defaultModelView(),rotation:13};
+  const hinge=pose.sourceDoc.segments.find(s=>s.id==='old-fold')!;
+  const project=modelProjection(pose.result.geometry.vertices,false,13).project;
+  const stroke={...line(project(hinge.a),project(hinge.b)),style:'mountain' as const};
+  const saved=[{...hinge,assignment:'F' as const,angle:0}];
+  const opened=mapDiagramFoldLines(pose,[stroke],settings,undefined,saved).openings;
+  assert.deepEqual(opened.map(s=>[s.a,s.b]),[[hinge.a,hinge.b]]);
+  const partial=mapDiagramFoldLines(pose,[{...stroke,a:project([51.13,.00001])}],settings,undefined,saved).openings;
+  assert.ok(partial[0].a[1]>.000009);
 });
 
 test('geometry difference returns only changed assignment or the uncovered extension',()=>{

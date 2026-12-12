@@ -40,6 +40,7 @@ export function diagramPDFDrawingLayout(pose:DiagramPose,annotations:DiagramAnno
   }
   // This frame is identical with and without any detached view instructions.
   const frame=diagramDrawingFrame(pose,[...main,...extra],undefined,images,true,callouts,zoom,undefined,fitArtwork,symbolStyles),margin=zoom ? .04 : DIAGRAM_STEP_FRAME_MARGIN,padding=Math.max(frame.width,frame.height)*margin/(1+2*margin);
+  const naturalSize={width:frame.width,height:frame.height};
   const content={x:frame.x+padding,y:frame.y+padding,width:frame.width-2*padding,height:frame.height-2*padding};
   const fitAspect=()=>{if(size&&size.width>0&&size.height>0){
     const ratio=size.width/size.height;
@@ -87,5 +88,5 @@ export function diagramPDFDrawingLayout(pose:DiagramPose,annotations:DiagramAnno
       start=at+length+gap;remaining-=length+gap;
     }
   }
-  return {frame,paper,main,symbols};
+  return {frame,naturalSize,paper,main,symbols};
 }

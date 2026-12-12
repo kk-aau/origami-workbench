@@ -7,9 +7,11 @@ pub mod tess;
 pub mod server;
 pub mod operations;
 pub mod design;
+pub mod precrease;
 pub mod pdf;
 pub mod document_workers;
 mod diagram_open_cache;
+mod photo_illustration;
 
 pub use server::{start, AppState, RunningServer, ServerConfig};
 pub use validation::validate_doc;

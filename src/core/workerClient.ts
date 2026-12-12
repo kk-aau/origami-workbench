@@ -1,4 +1,4 @@
-import { emptyFoldResult } from './flatFold';
+import { emptyFoldResult,unresolvedDiagramTimeout } from './flatFold';
 import { type Doc, type FlatFoldOptions, type FlatWorkerRequest, type FlatFoldResult, type FoldGraph } from './types';
 import {rememberCompletedModelSurface,type ModelOverlapProgress} from '../app/modelOverlapTask';
 import type {FlatFoldPublication} from '../app/flatFoldPublication';
@@ -14,7 +14,7 @@ export function startFlatFold(doc: Doc, options: FlatFoldOptions & TaskOptions =
   return startTask({ doc, ...(options.onSource||options.timeoutForFaces?{includeSource:true}:{}), options: { startingFace: options.startingFace, ...(options.flatCreases===undefined?{}:{flatCreases:options.flatCreases}), ...(options.solutionIndex===undefined?{}:{solutionIndex:options.solutionIndex}), ...(options.constraints===undefined?{}:{constraints:options.constraints}), ...(options.layerAdjustment===undefined?{}:{layerAdjustment:options.layerAdjustment}), ...(options.layerPreferences===undefined?{}:{layerPreferences:options.layerPreferences}), ...(options.relativeConstraints===undefined?{}:{relativeConstraints:options.relativeConstraints}) } }, options);
 }
 /** Reanalyse the edited model itself, never regenerate it from the source document. */
-export function startFlatLayerReanalysis(result: FlatFoldResult, options: TaskOptions & Pick<FlatFoldOptions,'solutionIndex'|'constraints'|'layerAdjustment'|'layerPreferences'|'relativeConstraints'> = {}): FlatFoldTask {
+export function startFlatLayerReanalysis(result: FlatFoldResult, options: TaskOptions & Pick<FlatFoldOptions,'solutionIndex'|'constraints'|'layerAdjustment'|'layerPreferences'|'relativeConstraints'> = {},sourceDoc?:Doc): FlatFoldTask {
   options={...options,relativeConstraints:options.relativeConstraints??result.layers.relativeConstraints, constraints:options.constraints??result.layers.constraints};
   const pending = structuredClone(result);
   delete pending.computationTimeMs;
@@ -22,7 +22,12 @@ export function startFlatLayerReanalysis(result: FlatFoldResult, options: TaskOp
   if (pending.geometry.graph) {
     for (const key of ['faceOrders', 'faces_normal', 'faces_matrix', 'faces_matrix2']) delete pending.geometry.graph[key];
   }
-  return startTask({ kind: 'layers', result: pending, ...(options.solutionIndex===undefined&&options.constraints===undefined&&options.layerAdjustment===undefined&&options.layerPreferences===undefined&&options.relativeConstraints===undefined?{}:{options:{...(options.solutionIndex===undefined?{}:{solutionIndex:options.solutionIndex}), ...(options.constraints===undefined?{}:{constraints:options.constraints}), ...(options.layerAdjustment===undefined?{}:{layerAdjustment:options.layerAdjustment}), ...(options.layerPreferences===undefined?{}:{layerPreferences:options.layerPreferences}), ...(options.relativeConstraints===undefined?{}:{relativeConstraints:options.relativeConstraints})}}) }, options, pending);
+  // The worker can replay a saved witness or derive one from an unresolved timeout.
+  // Cancellation and pending display still use the clean snapshot above.
+  const savedFailure=sourceDoc&&!pending.geometry.modified&&!options.layerAdjustment&&(
+    result.layers.status==='no-solution'&&result.layers.conflicts?.length||unresolvedDiagramTimeout(result));
+  const input=savedFailure?{...pending,layers:{status:result.layers.status,message:result.layers.message,conflicts:result.layers.conflicts}}:pending;
+  return startTask({ kind: 'layers', result: input, ...(sourceDoc&&!pending.geometry.modified?{sourceDoc}:{}), ...(options.solutionIndex===undefined&&options.constraints===undefined&&options.layerAdjustment===undefined&&options.layerPreferences===undefined&&options.relativeConstraints===undefined?{}:{options:{...(options.solutionIndex===undefined?{}:{solutionIndex:options.solutionIndex}), ...(options.constraints===undefined?{}:{constraints:options.constraints}), ...(options.layerAdjustment===undefined?{}:{layerAdjustment:options.layerAdjustment}), ...(options.layerPreferences===undefined?{}:{layerPreferences:options.layerPreferences}), ...(options.relativeConstraints===undefined?{}:{relativeConstraints:options.relativeConstraints})}}) }, options, pending);
 }
 /** Each task gets its own worker; cancellation terminates a blocking solver, not just a UI flag. */
 function startTask(request: FlatWorkerRequest, options: TaskOptions, initial?: FlatFoldResult): FlatFoldTask {

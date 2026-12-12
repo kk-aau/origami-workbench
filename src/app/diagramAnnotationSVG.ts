@@ -614,7 +614,7 @@ export function diagramAnnotationMarkup(annotation:DiagramAnnotation,lineDisplay
     const [ax,ay]=(shared?.reverse?annotation.b:annotation.a).map(finite),[bx,by]=(shared?.reverse?annotation.a:annotation.b).map(finite);
     const originalDash=diagramLineDasharray(annotation.style,width,annotation.strokePattern);
     const length=Math.hypot(bx-ax,by-ay),span=shared??lineDisplay?.span;
-    const paint=resolveLineStroke(length,width,originalDash,{enabled:true,units:lineDisplay?.units??1,span,pen:'paper',linecap:'round'});
+    const paint=resolveLineStroke(length,width,originalDash,{enabled:true,units:lineDisplay?.units??1,outputUnits:lineDisplay?.outputUnits,span,pen:'paper',linecap:'round'});
     const attributes=`x1="${n(ax)}" y1="${n(ay)}" x2="${n(bx)}" y2="${n(by)}" fill="none" stroke="${stroke}" stroke-width="${n(paint.width)}" stroke-linecap="round"${paint.dash?` stroke-dasharray="${paint.dash}"`:''}${paint.pathLength!==undefined?` pathLength="${n(paint.pathLength)}" stroke-dashoffset="${n(paint.dashOffset!)}"`:''}`;
     const adjusted=paint.width!==width||paint.dash!==originalDash||paint.dashOffset!==undefined||paint.limited;
     return adjusted?`<line ${attributes} data-adaptive-line="true"${paint.limited?' data-line-detail-limited="true"':''}><title>${LINE_LABELS[annotation.style]}${paint.limited?' · 当前显示过小，放大查看线型':''}</title></line>`:`<line ${attributes}/>`;

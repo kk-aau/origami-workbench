@@ -28,7 +28,8 @@ import {diagramLocalSurfaceMarkup,diagramLocalSurfaceClips} from './diagramLocal
 import {diagramDrawingRotationFrame,diagramDrawingRotationMarkup} from './diagramDrawingRotation';
 import {diagramSpatialFaceColor} from './diagramSpatialAppearance';
 import {diagramSpatialEdgeMarkup} from './diagramSpatialEdges';
-import {boundaryFoldInk,diagramBoundaryFoldOffsets,diagramBoundaryOverlay} from './diagramBoundaryOverlay';
+import {boundaryFoldInk,diagramBoundaryFoldOffsets,diagramBoundaryOverlay,type DiagramBoundaryFoldOffset} from './diagramBoundaryOverlay';
+import {diagramOpeningInkParts,type DiagramOpeningInkPart} from './diagramOpeningInk';
 import {processFigureImageBounds,processFigureImageRegion} from './diagramProcessFigureFrame';
 import {diagramDepthActive} from './diagramDepth';
 
@@ -57,8 +58,9 @@ export function diagramModelMarkup(pose:DiagramPose,view=diagramPoseView(pose),o
   // A valid cyclic global relation can still have a unique top paper in every
   // local overlap. Paint those regions instead of exposing all buried faces.
   // Per-face cutaways and pulled illustrations keep their established fallback.
-  if(drawBoundaryInk&&!p.solid&&!p.manual&&!view.xray&&!cutaway.definitions){
-    const local=diagramLocalSurfaceMarkup(pose,view,colors,omitFlatCreases,patterns,diagramBoundaryStrokeWidth(lineDefaults,shade?1.35:.8));if(local!==null)return local+diagramSpatialEdgeMarkup(pose,view,colors.line,diagramBoundaryStrokeWidth(lineDefaults,1.35));
+  if(!p.solid&&!p.manual&&!view.xray&&!cutaway.definitions){
+    const local=diagramLocalSurfaceMarkup(pose,view,colors,omitFlatCreases,patterns,diagramBoundaryStrokeWidth(lineDefaults,shade?1.35:.8),drawBoundaryInk);
+    if(local!==null)return drawBoundaryInk?local+diagramSpatialEdgeMarkup(pose,view,colors.line,diagramBoundaryStrokeWidth(lineDefaults,1.35)):local;
   }
   const graph=pose.result.geometry.graph,flatEdges=new Set<string>(),mesh=diagramIllustrationMesh({...pose,view}),depth=diagramDepthActive({...pose,view});
   // Side-on outlines still need their own precise depth clipping. The spatial
@@ -286,16 +288,41 @@ export function diagramFoldPreviewPaint(segment:Pick<DiagramFoldPreviewSegment,'
 export function diagramFoldPreviewCreaseVisible(segment:{existing?:boolean;unfolding?:boolean;assignment?:string;style?:string},showExistingCreases?:boolean){
   return showExistingCreases!==false||!!segment.unfolding||!segment.existing&&segment.assignment!=='F'&&segment.style!=='crease';
 }
-export function diagramFoldPreviewDrawingOrder<T extends Pick<DiagramFoldPreviewSegment,'visibility'|'existing'|'unfolding'|'redundantFold'> & {assignment?:string;style?:string}>(preview:readonly T[],options:{xray?:boolean;cutaway?:boolean;clipped?:boolean;showExistingCreases?:boolean}={}):T[] {
+export function diagramFoldPreviewDrawingOrder<T extends Pick<DiagramFoldPreviewSegment,'visibility'|'existing'|'unfolding'|'redundantFold'> & {assignment?:string;style?:string}>(preview:readonly T[],options:{xray?:boolean;cutaway?:boolean;clipped?:boolean;showExistingCreases?:boolean;sink?:boolean}={}):T[] {
   const rank={hidden:0,unknown:1,visible:2};
   // Old physical creases are part of their paper, not instructions on top of
   // the stack. Only explicit X-ray / cutaway views reveal buried old ink.
-  return preview.filter(segment=>!segment.redundantFold||options.xray||options.cutaway).filter(segment=>diagramFoldPreviewCreaseVisible(segment,options.showExistingCreases)).filter(segment=>!segment.existing||segment.unfolding||segment.visibility!=='hidden'||options.xray||options.cutaway||options.clipped).sort((a,b)=>rank[a.visibility]-rank[b.visibility]);
+  const inspectLayers=options.xray||options.cutaway;
+  // A sink reverses creases inside the selected stack as well as at its rim.
+  // Only the exposed portions describe the action on the opaque drawing.
+  return preview.filter(segment=>inspectLayers||!(segment.redundantFold||options.sink&&segment.visibility==='hidden'))
+    .filter(segment=>diagramFoldPreviewCreaseVisible(segment,options.showExistingCreases))
+    .filter(segment=>!segment.existing||segment.unfolding||segment.visibility!=='hidden'||inspectLayers||options.clipped)
+    .sort((a,b)=>rank[a.visibility]-rank[b.visibility]);
+}
+/** Paint the same visible intervals in the editor and in the exported figure.
+ * The source line and its full dash phase are also used by editing and snapping. */
+export function diagramLinkedFoldInk(line:DiagramLineAnnotation,display:NonNullable<Parameters<typeof diagramAnnotationMarkup>[1]>&{units:number},
+  offset:DiagramBoundaryFoldOffset|undefined,parts:readonly DiagramOpeningInkPart[]|undefined,face:number,clip?:string,opacity?:number):string {
+  const paint=(line:DiagramLineAnnotation,options:typeof display,inset?:DiagramBoundaryFoldOffset)=>{
+    const stroke=boundaryFoldInk(diagramAnnotationMarkup(line,options),options.units,inset);
+    const ink=opacity===undefined?stroke:`<g opacity="${opacity}">${stroke}</g>`;
+    return clip&&!inset?.usesRimPaper?`<g data-diagram-local-ink-face="${face}" clip-path="${clip}">${ink}</g>`:ink;
+  };
+  if(!parts)return paint(line,display,offset);
+  const dx=line.b[0]-line.a[0],dy=line.b[1]-line.a[1],length=Math.hypot(dx,dy);
+  const at=(t:number):Point=>[line.a[0]+dx*t,line.a[1]+dy*t];
+  return parts.map(({lo,hi,offset:inset})=>{
+    if(lo===0&&hi===1)return paint(line,display,inset);
+    const shared=display.projectedSpan,span=display.span??{length,offset:0};
+    return paint({...line,a:at(lo),b:at(hi)},{...display,span:{...span,offset:span.offset+lo*length},
+      projectedSpan:shared&&{...shared,offset:shared.offset+(shared.reverse?1-hi:lo)*length}},inset);
+  }).join('');
 }
 /** Preview points already use the same presented paper coordinates as the pose.
  * Supplying an empty preview deliberately removes original mountain/valley paint;
  * omitting it preserves the independent drawing export used by older projects. */
-export function drawingSVG(pose:DiagramPose|null,annotations:DiagramAnnotation[],title:string,description:string,preview?:DiagramFoldPreviewSegment[],images:readonly DiagramImage[]=[],paperVisible=true,lineDefaults:DiagramLineDefaults=readDiagramLineDefaults(),callouts:readonly DiagramCallout[]=[],cpMarkup?:(stateId:string,sourceUnits?:number,hideExistingCreases?:boolean)=>string,lineDisplay?:{enabled?:boolean;units?:number;symbolStyles?:import('./diagramSymbolStyles').DiagramSymbolStyles;fitArtwork?:DiagramArtworkFit;outputSize?:{width:number;height:number}},zoom?:DiagramZoomRegion|null,drawingRotation=0,surface?:DiagramSimulationSurface,patterns?:PaperPatterns) {
+export function drawingSVG(pose:DiagramPose|null,annotations:DiagramAnnotation[],title:string,description:string,preview?:DiagramFoldPreviewSegment[],images:readonly DiagramImage[]=[],paperVisible=true,lineDefaults:DiagramLineDefaults=readDiagramLineDefaults(),callouts:readonly DiagramCallout[]=[],cpMarkup?:(stateId:string,sourceUnits?:number,hideExistingCreases?:boolean)=>string,lineDisplay?:{enabled?:boolean;units?:number;outputUnits?:number;symbolStyles?:import('./diagramSymbolStyles').DiagramSymbolStyles;fitArtwork?:DiagramArtworkFit;outputSize?:{width:number;height:number}},zoom?:DiagramZoomRegion|null,drawingRotation=0,surface?:DiagramSimulationSurface,patterns?:PaperPatterns) {
   annotations=resolveDiagramPaperBindings(pose,annotations,lineDisplay?.symbolStyles).filter(a=>diagramAnnotationCreaseVisible(a,pose?.view))
     .map(annotation=>annotation.kind==='symbol'?resolveDiagramSymbolGeometry(annotation,lineDisplay?.symbolStyles):annotation);
   if(!paperVisible){pose=null;preview=undefined;annotations=annotations.filter(isDiagramImageAnnotationVisible);}
@@ -304,7 +331,7 @@ export function drawingSVG(pose:DiagramPose|null,annotations:DiagramAnnotation[]
   const independent=annotations.filter(annotation=>(!pose||annotation.kind==='symbol'||!annotation.foldFaces?.length||annotation.foldFaces.some(face=>diagramFaceVisible(pose,face)))&&(!paperVisible||!isDiagramBackgroundLine(annotation))&&(preview===undefined||!isDiagramCPLine(annotation)&&(annotation.kind!=='line'||(annotation.style!=='valley'&&annotation.style!=='mountain')||annotation.foldFaces?.length===0)));
   const background=paperVisible?diagramBackgroundLinesForDrawing(pose,annotations,preview!==undefined):[];
   const styles:Record<DiagramFoldPreviewSegment['assignment'],DiagramLineAnnotation['style']>={M:'mountain',V:'valley',F:'crease',U:'auxiliary'};
-  const orderedPreview=diagramFoldPreviewDrawingOrder(diagramFoldPreviewAppearanceSegments((preview??[]).filter(segment=>!pose||diagramFaceVisible(pose,segment.face)),annotations),{showExistingCreases:pose?.view?.showExistingCreases,xray:pose?.view?.xray,cutaway:!!cutaway.definitions,clipped:!!localClips});
+  const orderedPreview=diagramFoldPreviewDrawingOrder(diagramFoldPreviewAppearanceSegments((preview??[]).filter(segment=>!pose||diagramFaceVisible(pose,segment.face)),annotations),{showExistingCreases:pose?.view?.showExistingCreases,xray:pose?.view?.xray,cutaway:!!cutaway.definitions,clipped:!!localClips,sink:annotations.some(a=>a.kind==='line'&&a.sinkFold)});
   const linked:DiagramLineAnnotation[]=orderedPreview.map((segment,index)=>{const attributes=diagramFoldPreviewAttributes(segment,annotations,pose?.view?.colors?.line??defaultModelColors().line,lineDefaults);return {id:`linked-fold-${index}`,kind:'line',a:segment.a,b:segment.b,style:segment.style??styles[segment.assignment],color:attributes.color,width:attributes.width,...(attributes.strokePattern?{strokePattern:attributes.strokePattern}:{})};});
   const paint=(annotation:DiagramAnnotation)=>annotation.kind==='line'?applyDiagramLineAppearance(annotation,lineDefaults):annotation;
   const shownBackground=background.map(paint),shownIndependent=independent.map(paint);
@@ -318,13 +345,15 @@ export function drawingSVG(pose:DiagramPose|null,annotations:DiagramAnnotation[]
   const definitions=cutaway.definitions||localClips?`<defs>${cutaway.definitions}${localClips?.definitions??''}</defs>`:'';
   const boundaryOverlay=pose&&!cutaway.definitions&&(linked.length||shownIndependent.some(annotation=>annotation.kind==='line'))?diagramBoundaryOverlay(pose,diagramPoseView(pose),lineDefaults,preview!==undefined):null;
   const paperArtwork=(surface&&paperVisible?renderDiagramSimulationSurface(surface,{patterns}).markup:'')+(pose?diagramModelMarkup(pose,undefined,preview!==undefined,annotations,lineDefaults,patterns,!boundaryOverlay?.replacesModelInk):'')+diagramImageSVG(images,lineDisplay?.fitArtwork&&!zoom?processFigureImageRegion:undefined,lineDefaults);
-  const boundaryOffsets=diagramBoundaryFoldOffsets(boundaryOverlay,orderedPreview.map((part,index)=>({...part,strokePattern:linked[index].strokePattern})));
+  const inkSegments=orderedPreview.map((part,index)=>({...part,...linked[index]}));
+  const boundaryOffsets=diagramBoundaryFoldOffsets(boundaryOverlay,inkSegments);
+  const openingParts=diagramOpeningInkParts(inkSegments,boundaryOffsets,boundaryOverlay?.epsilon??1e-7);
   const artworkFor=(units:number,includeSymbols=true)=>{
-    const options={...renderStyle,units};
+    const options={...renderStyle,units,outputUnits:lineDisplay?.outputUnits===undefined?undefined:lineDisplay.outputUnits*units/renderStyle.units};
     const linkedMarkup=linked.map((line,index)=>{
-      const segment=orderedPreview[index],stroke=diagramAnnotationMarkup(line,{...options,span:segment.strokeSpan,projectedSpan:linkedSpans.get(index)});
-      const ink=`<g opacity="${diagramFoldPreviewPaint(segment,line.color).opacity}">${boundaryFoldInk(stroke,units,boundaryOffsets.get(index))}</g>`;
-      return cutaway.wrapFaces([segment.face],localClips?`<g data-diagram-local-ink-face="${segment.face}" clip-path="${localClips.clipForFace(segment.face)}">${ink}</g>`:ink);
+      const segment=orderedPreview[index],ink=diagramLinkedFoldInk(line,{...options,span:segment.strokeSpan,projectedSpan:linkedSpans.get(index)},
+        boundaryOffsets.get(index),openingParts.get(index),segment.face,localClips?.clipForFace(segment.face),diagramFoldPreviewPaint(segment,line.color).opacity);
+      return ink?cutaway.wrapFaces([segment.face],ink):'';
     }).join('');
     const independentLines=independentInk.map((annotation,index)=>cutaway.wrapFaces(annotation.foldFaces,diagramAnnotationMarkup(annotation,{...options,projectedSpan:independentSpans.get(index)}))).join('');
     const independentSymbols=includeSymbols?shownIndependent.filter(annotation=>annotation.kind==='symbol').map(annotation=>diagramAnnotationMarkup(annotation,options)).join(''):'';

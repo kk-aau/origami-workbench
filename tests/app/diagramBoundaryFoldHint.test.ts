@@ -46,3 +46,38 @@ test('gaps, bends, and different fold styles do not inherit another crease offse
   assert.deepEqual([...diagramBoundaryFoldOffsets(outline,parts).keys()],[0]);
 });
 
+test('a material-backed opening uses the exposed rim across new and unfolded parts of the same stroke',()=>{
+  const boundary:DiagramBoundaryInk={...outline,byFace:new Map([
+    [2,[{a:[0,0],b:[8,0],inward:[0,1]}]],
+    [3,[{a:[0,0],b:[4,0],inward:[0,-1]}]],
+  ]),visiblePaper:face=>face===2?visiblePaper:''};
+  const opening={...valley,openingActionId:'drawn',face:4};
+  const segments:DiagramFoldPreviewSegment[]=[
+    {...opening,assignment:'F',style:'valley',unfolding:true,a:[4,0],b:[0,0]},
+    {...opening,a:[4,0],b:[8,0]},
+    {...opening,openingActionId:undefined,a:[4,0],b:[8,0]},
+    {...opening,visibility:'hidden',a:[4,0],b:[8,0]},
+    {...opening,visibility:'unknown',a:[4,0],b:[8,0]},
+    {...opening,openingActionId:'other',a:[8,0],b:[10,0]},
+  ];
+  const plan=diagramBoundaryFoldOffsets(boundary,segments);
+  assert.deepEqual([...plan.keys()],[0,1]);
+  for(const offset of plan.values()){
+    assert.deepEqual(offset.normal,[0,1]);assert.equal(offset.paper,visiblePaper);assert.equal(offset.usesRimPaper,true);
+  }
+});
+
+test('a partial rim on a locally visible bank shifts the whole action once towards that bank',()=>{
+  const boundary:DiagramBoundaryInk={...outline,byFace:new Map([
+    [7,[{a:[0,0],b:[3,0],inward:[0,-1]}]],
+    [2,[{a:[3,0],b:[0,0],inward:[0,1]}]],
+  ]),visiblePaper:face=>`<path id="face-${face}"/>`};
+  const stroke={...valley,openingActionId:'open'};
+  const plan=diagramBoundaryFoldOffsets(boundary,[
+    {...stroke,a:[0,0],b:[3,0]}, {...stroke,face:8,a:[8,0],b:[3,0]},
+  ]);
+  assert.deepEqual(plan.get(0)?.normal,[0,-1]);assert.deepEqual(plan.get(1)?.normal,[0,-1]);
+  assert.equal(plan.get(0)?.paper,'<path id="face-7"/>');assert.equal(plan.get(1)?.paper,'<path id="face-8"/>');
+  assert.equal(plan.get(1)?.usesRimPaper,false);
+});
+

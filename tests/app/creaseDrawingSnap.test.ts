@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type {Doc,Point,Segment} from '../../src/core/types';
 import type {SnapPoint} from '../../src/app/snapPoints';
 import type {DiagramLineAnnotation} from '../../src/app/diagramAnnotations';
-import {buildSnapPoints} from '../../src/app/snapPoints';
+import {buildSnapPoints,localCreaseSnapPoints} from '../../src/app/snapPoints';
 import {canvasInteractionDocument} from '../../src/app/canvasInteraction';
 import {circleIntersectionPoints} from '../../src/app/circleConstructions';
 import {paperGridGeometry} from '../../src/app/gridGeometry';
@@ -17,6 +17,36 @@ const segment=(id:string,a:Point,b:Point,assignment:Segment['assignment']='M'):S
 const relation=(s:Segment):DiagramLineAnnotation=>({id:s.id,kind:'line',a:s.a,b:s.b,style:'crease',color:'#000000',width:1});
 const grid:CreaseDrawingSnapGrid={visible:true,scope:'paper',snap:paperGridGeometry({x:0,y:0,width:100,height:100},10).snap,
   contains:p=>p[0]>=0&&p[0]<=100&&p[1]>=0&&p[1]<=100&&!(p[0]>40&&p[0]<60&&p[1]>40&&p[1]<60)};
+
+test('local line snapping on a changing 20k CP matches the full current topology at the Shift projection and hysteresis edge',()=>{
+  const horizontal=segment('horizontal',[0,0],[100,0]),vertical=segment('hidden',[40,-10],[40,10],'A');
+  const distant=Array.from({length:20000},(_,i)=>segment('d'+i,[200+i*2,100],[201+i*2,101],'A'));
+  const base:Doc={name:'密集 CP',paper:{width:100,height:100},segments:[...distant,horizontal,vertical]};
+  const visible=new Set([horizontal.id]),anchor:Point=[0,0],pointer:Point=[40.1,12];
+  const options={enabled:true,radius:1,shift:true,anchor,segments:[horizontal],relationLines:[horizontal],grid};
+  const local=(doc:Doc)=>{
+    const query=localCreaseSnapPoints(doc);
+    return (point:Point,radius:number)=>visibleCreaseSnapPoints(query(point,radius),visible);
+  };
+  const complete=(doc:Doc)=>visibleCreaseSnapPoints(buildSnapPoints(doc),visible);
+  const query=local(base),full=complete(base);
+  const snapped=snapCreaseDrawingPoint(pointer,{...options,points:query});
+  assert.deepEqual(snapped,snapCreaseDrawingPoint(pointer,{...options,points:full}));
+  assert.deepEqual(snapped.target?.segmentIds,['hidden','horizontal']);
+  const retained=snapCreaseDrawingPoint([41.3,12],{...options,points:query,previous:snapped});
+  assert.deepEqual(retained.point,[40,0]);
+  const edited={...base,segments:[...distant,horizontal,segment('new',[42,-10],[42,10],'A')]};
+  const fresh=local(edited),expected=complete(edited);
+  for(const p of [pointer,[41.8,12],[39.8,1],[0,0]] as Point[]){
+    const result=snapCreaseDrawingPoint(p,{...options,previous:retained,points:fresh});
+    assert.deepEqual(result,snapCreaseDrawingPoint(p,{...options,previous:retained,points:expected}));
+    assert.notEqual(result.target?.id,snapped.target?.id);
+  }
+  assert.deepEqual(snapCreaseDrawingPoint([42,12],{...options,points:fresh}).target?.point,[42,0]);
+  let called=false;
+  snapCreaseDrawingPoint(pointer,{...options,enabled:false,points:()=>{called=true;return [];}});
+  assert.equal(called,false);
+});
 
 test('a disabled, hidden, paper-exterior or cut-out grid cannot attract the pointer',()=>{
   const options={enabled:true,radius:3,points:[],grid};

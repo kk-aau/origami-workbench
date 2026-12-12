@@ -6,6 +6,23 @@ export type DocumentLayoutNode=DocumentGroup|DocumentSplit;
 export interface DocumentWindowLayout {root:DocumentLayoutNode;activeId:string|null}
 export type LayoutIdFactory=()=>string;
 
+/** Native child views occupy only the part of their CSS slot inside the window. */
+export function documentViewBounds(id:string,slot:Pick<DOMRect,'left'|'right'|'top'|'bottom'>|undefined,viewport:{width:number;height:number}){
+ if(slot){
+  const x=Math.max(0,slot.left),y=Math.max(0,slot.top);
+  const width=Math.min(viewport.width,slot.right)-x,height=Math.min(viewport.height,slot.bottom)-y;
+  if(width>=1&&height>=1)return {id,x,y,width,height,visible:true};
+ }
+ return {id,x:0,y:0,width:0,height:0,visible:false};
+}
+
+/** A pointer captured by the tab keeps source-window coordinates, even over another native view. */
+export function tabInsertionIndex(x:number,y:number,strip:{left:number;right:number;top:number;bottom:number},tabs:readonly {left:number;right:number}[]):number|null {
+ if(x<strip.left||x>=strip.right||y<strip.top||y>=strip.bottom)return null;
+ const index=tabs.findIndex(tab=>x<(tab.left+tab.right)/2);
+ return index<0?tabs.length:index;
+}
+
 export function documentGroups(node:DocumentLayoutNode):DocumentGroup[]{return node.kind==='group'?[node]:[...documentGroups(node.first),...documentGroups(node.second)];}
 export function layoutDocumentIds(layout:DocumentWindowLayout):string[]{return documentGroups(layout.root).flatMap(group=>group.documentIds);}
 function unique(ids:readonly string[]){return [...new Set(ids.filter(Boolean))];}

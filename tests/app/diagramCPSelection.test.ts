@@ -11,7 +11,8 @@ import {createDiagramSpatialPose,reprojectDiagramSpatialPose} from '../../src/ap
 import {defaultModelView} from '../../src/app/modelViewState';
 import type {DiagramCPState,DiagramPose} from '../../src/app/diagramProject';
 import type {Doc,Point,Segment} from '../../src/core/types';
-import {mapDiagramCPSelection,fixedDiagramCPSelection,fixedDiagramCPItem,diagramCPFaceTriangles} from '../../src/app/diagramCPSelection';
+import {mapDiagramCPSelection,mapDiagramCPFaceScope,fixedDiagramCPSelection,fixedDiagramCPItem,diagramCPFaceTriangles} from '../../src/app/diagramCPSelection';
+import {updateDiagramScopeFaces} from '../../src/app/diagramFoldTransactions';
 import {mapDiagramFoldLines,applyDiagramFoldSegments,diagramFoldStartingFace,alignDiagramFoldResult,applyDiagramFoldMatrix} from '../../src/app/diagramFoldLink';
 import {materialDoc} from '../fixtures/materialModel';
 
@@ -32,6 +33,34 @@ function afterHorizontal(pose:DiagramPose,doc:Doc):Doc {
   const mapped=mapDiagramFoldLines(pose,[{id:'next-fold',kind:'line',a:[0,40],b:[50,40],style:'valley',color:'#314b3c',width:.7}],{enabled:true,layers:'all',selectedFaces:[]});
   return applyDiagramFoldSegments(doc,mapped.segments);
 }
+
+test('a swept group maps once to the same material faces as picking each after-CP cell',()=>{
+  const {doc,pose,source}=stacked();
+  assert.deepEqual(mapDiagramCPFaceScope(pose,source,[0,1,0],source),[0,1]);
+  const after=stateOf(afterHorizontal(pose,doc),'cp-after');
+  const cells=buildDiagramFold(after.doc).graph.faces_vertices!.map((_,i)=>i);
+  assert.ok(cells.length>2);
+  const individually=new Set(cells.flatMap(index=>mapDiagramCPSelection(pose,after,{kind:'face',index},source).faces));
+  assert.deepEqual(new Set(mapDiagramCPFaceScope(pose,after,cells,source)),individually);
+  assert.deepEqual([...individually].sort(),[0,1]);
+  assert.throws(()=>mapDiagramCPFaceScope(pose,after,[-1],source),/纸面不存在/);
+});
+
+test('a sweep adds or removes mapped material faces in one direction for the whole stroke',()=>{
+  const {doc,pose,source}=stacked(),after=stateOf(afterHorizontal(pose,doc),'cp-after');
+  const cells=buildDiagramFold(after.doc).graph.faces_vertices!.map((_,i)=>i);
+  const stroke=mapDiagramCPFaceScope(pose,after,[...cells,...[...cells].reverse()],source);
+  const added=updateDiagramScopeFaces([0],stroke,'add');
+  assert.deepEqual(added,[0,1]);
+  assert.strictEqual(updateDiagramScopeFaces(added,stroke,'add'),added);
+  assert.deepEqual(updateDiagramScopeFaces([0],stroke,'remove'),[]);
+  const removed=updateDiagramScopeFaces(added,[0,0],'remove');
+  assert.deepEqual(removed,[1]);
+  assert.strictEqual(updateDiagramScopeFaces(removed,[0],'remove'),removed);
+  assert.deepEqual(updateDiagramScopeFaces(removed,stroke,'toggle'),added);
+  assert.deepEqual(updateDiagramScopeFaces(added,stroke,'toggle'),[]);
+  assert.deepEqual(updateDiagramScopeFaces(added,[],'clear'),[]);
+});
 
 test('CP face and vertex highlights follow the rendered spatial pose after camera and back-side changes',()=>{
   const {doc,pose,source}=stacked();

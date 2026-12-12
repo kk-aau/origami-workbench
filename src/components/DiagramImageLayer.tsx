@@ -1,6 +1,7 @@
 import {memo,useEffect,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react';
 import type {Point} from '../core/types';
 import {frameInkSVG,type DiagramFrameArtwork} from '../app/diagramFrameArtwork';
+import {photoIllustrationSVG,type PhotoIllustrationArtwork} from '../app/photoIllustrationArtwork';
 import {diagramImageCorners,type DiagramImage} from '../app/diagramImages';
 import {resizeDiagramImage,translateDiagramImage,type DiagramImageCorner} from './diagramImageGesture';
 import './DiagramImageLayer.css';
@@ -10,6 +11,9 @@ type ImageDrag={pointer:number;element:SVGGElement;image:DiagramImage;source:Dia
 
 const VectorInk=memo(function VectorInk({frame,lineDefaults}:{frame:DiagramFrameArtwork;lineDefaults?:DiagramLineDefaults}){
   return <g dangerouslySetInnerHTML={{__html:frameInkSVG(frame,lineDefaults)}}/>;
+});
+const PhotoInk=memo(function PhotoInk({art}:{art:PhotoIllustrationArtwork}){
+  return <g dangerouslySetInnerHTML={{__html:photoIllustrationSVG(art,0,0,art.box.width,art.box.height)}}/>;
 });
 
 export default function DiagramImageLayer({images,lineDefaults,selectedId,interactive,units,commandToken,inBounds,onSelect,onStart,onChange,onGestureChange}:{
@@ -73,7 +77,7 @@ export default function DiagramImageLayer({images,lineDefaults,selectedId,intera
         onDoubleClick={event=>{event.preventDefault();event.stopPropagation();}}
         onContextMenu={event=>{event.preventDefault();event.stopPropagation();finish();callbacks.current.onSelect(null);}}>
         <title>{image.name} · 拖动移动，四角等比缩放</title>
-        {image.artwork?<g transform={`rotate(${image.rotation} ${image.position[0]+image.width/2} ${image.position[1]+image.height/2})`} ><svg x={image.position[0]} y={image.position[1]} width={image.width} height={image.height}
+        {image.photoIllustration?<g transform={`rotate(${image.rotation} ${image.position[0]+image.width/2} ${image.position[1]+image.height/2}) translate(${image.position.join(' ')}) scale(${image.width/image.photoIllustration.box.width} ${image.height/image.photoIllustration.box.height})`}><PhotoInk art={image.photoIllustration}/></g>:image.artwork?<g transform={`rotate(${image.rotation} ${image.position[0]+image.width/2} ${image.position[1]+image.height/2})`} ><svg x={image.position[0]} y={image.position[1]} width={image.width} height={image.height}
           viewBox={`${image.artwork.box.x} ${image.artwork.box.y} ${image.artwork.box.width} ${image.artwork.box.height}`}
           preserveAspectRatio="none" overflow="hidden" strokeLinejoin="round" strokeLinecap="round"><VectorInk frame={image.artwork} lineDefaults={lineDefaults}/></svg></g>:<image href={image.dataUrl} x={image.position[0]} y={image.position[1]} width={image.width} height={image.height} preserveAspectRatio="none" transform={image.rotation?`rotate(${image.rotation} ${image.position[0]+image.width/2} ${image.position[1]+image.height/2})`:undefined}/>}
         {selected&&<g data-diagram-image-selection={image.id}>

@@ -29,6 +29,35 @@ function sameCP(a:Doc,b:Doc){
   assert.deepEqual(diffDiagramFoldCP(a,b),[]);assert.deepEqual(diffDiagramFoldCP(b,a),[]);
 }
 
+test('闭合沉折随步骤重开与重算保持选线、外圈换型和内部保护，删除恢复原 CP',()=>{
+  const {project,before,id,config,guide}=fixture();
+  const sinkCreases=[{a:[0,50] as Point,b:[50,50] as Point},{a:[50,50] as Point,b:[100,50] as Point}];
+  let saved=reconcileDiagramFoldAnnotations(project,id,[{...guide,sinkCreases}],config);
+  const target=saved.states[1].doc;
+  assert.notEqual(at(target,[25,35])?.assignment,at(target,[25,65])?.assignment);
+  assert.notEqual(at(target,[75,35])?.assignment,at(target,[75,65])?.assignment);
+  assert.equal(at(target,[40,50])?.assignment,'V');
+  assert.equal(at(target,[40,40])?.assignment,'V');
+  for(const seam of sinkCreases){
+    const old=before.segments.find(s=>pointOnSegment(seam.a,s)&&pointOnSegment(seam.b,s));
+    assert.ok(old);
+    const pieces=target.segments.filter(s=>pointOnSegment(s.a,old)&&pointOnSegment(s.b,old));
+    assert.ok(pieces.every(s=>(s.b[0]-s.a[0])*(old.b[0]-old.a[0])>0));
+    sameCP({...before,segments:pieces},{...before,segments:[old]});
+  }
+  saved=importDiagramProject(exportDiagramProject(saved));
+  saved=updateDiagramFoldDrawingFromCP(saved,id);
+  const stored=saved.steps[0].annotations!.find(a=>a.id===guide.id);
+  assert.ok(stored?.kind==='line');
+  assert.deepEqual(stored.sinkCreases,sinkCreases);
+  saved=reconcileDiagramFoldAnnotations(saved,id,saved.steps[0].annotations!,saved.steps[0].foldLink);
+  sameCP(saved.states[1].doc,target);
+  const front=saved.steps[0].pose!.view??defaultModelView();
+  const back=refreshDiagramFoldDrawing(updateDiagramPoseView(saved,id,{...front,side:'back'}),id,front);
+  sameCP(reconcileDiagramFoldAnnotations(back,id,back.steps[0].annotations!,back.steps[0].foldLink).states[1].doc,target);
+  sameCP(reconcileDiagramFoldAnnotations(saved,id,[]).states[1].doc,before);
+});
+
 test('六个所选纸面上的一笔形成沉口；重算、保存、重开和移动或删除不会重复反转',()=>{
   const {project,before,id,config,guide}=fixture();
   const local:Segment={id:'after-only',a:[35,44],b:[40,44],assignment:'V',angle:70};
@@ -76,6 +105,68 @@ test('未闭合的选面范围不提交半个沉折',()=>{
   const {project,config,id,guide}=fixture(),saved=JSON.stringify(project);
   assert.throws(()=>reconcileDiagramFoldAnnotations(project,id,[{...guide,foldFaces:[0]}],config),/闭合/);
   assert.equal(JSON.stringify(project),saved);
+});
+
+test('所选两层上的一笔能沿纸角沉折，重开、移动和删除保留材料边界及其余纸层',()=>{
+  const {project,before,id,guide,config}=fixture();
+  const selectedFaces=[0,1];
+  const stroke:DiagramLineAnnotation={...guide,a:[25,0],b:[25,50],foldFaces:selectedFaces};
+  let edited=reconcileDiagramFoldAnnotations(project,id,[stroke],{...config,selectedFaces});
+  const after=edited.states[1].doc;
+  const border=(doc:Doc)=>doc.segments.filter(s=>s.assignment==='B');
+  const boundaryPoints:Point[]=[[12,0],[0,12],[63,0],[100,63],[63,100],[0,63]];
+  const verifyPaper=(doc:Doc)=>{
+    for(const point of boundaryPoints){
+      assert.deepEqual(doc.segments.filter(s=>pointOnSegment(point,s,1e-6)).map(s=>s.assignment),['B']);
+    }
+    sameCP({...doc,segments:border(doc)},{...before,segments:border(before)});
+  };
+  verifyPaper(after);
+  assert.equal(at(after,[10,10])?.assignment,'V');
+  for(const p of [[40,40],[10,90],[90,10]] as Point[])assert.equal(at(after,p)?.assignment,'M');
+  assert.equal(at(after,[15,50])?.assignment,'V');
+  assert.equal(at(after,[25,15])?.assignment,at(after,[15,25])?.assignment);
+  assert.ok(['M','V'].includes(at(after,[25,15])!.assignment));
+
+  edited=importDiagramProject(exportDiagramProject(edited));
+  edited=updateDiagramFoldDrawingFromCP(edited,id);
+  const stored=edited.steps[0].annotations!.find(a=>a.id===guide.id);
+  assert.ok(stored?.kind==='line'&&stored.sinkFold);
+  assert.deepEqual(stored.foldFaces,selectedFaces);
+  edited=reconcileDiagramFoldAnnotations(edited,id,edited.steps[0].annotations!,edited.steps[0].foldLink);
+  sameCP(edited.states[1].doc,after);
+  const moved:DiagramLineAnnotation={...stored,a:[35,0],b:[35,50]};
+  edited=reconcileDiagramFoldAnnotations(edited,id,[moved]);
+  assert.equal(at(edited.states[1].doc,[30,30])?.assignment,'V');
+  assert.equal(at(edited.states[1].doc,[25,15]),undefined);
+  verifyPaper(edited.states[1].doc);
+  edited=reconcileDiagramFoldAnnotations(edited,id,[]);
+  sameCP(edited.states[1].doc,before);
+  verifyPaper(edited.states[1].doc);
+});
+
+test('同组笔画明确经过纸边时保留指定的沉折侧，即使该侧更大',()=>{
+  const before=blankDoc('沉折的材料侧',100,100);
+  let project=createDiagramProject(before);
+  const id=project.activeStepId;
+  project=adoptDiagramPose(project,id,project.states[0].id,computeFlatFold(before));
+  const after=applyDiagramFoldSegments(before,[
+    {id:'left',a:[3,50],b:[16,50],assignment:'M',angle:-65},
+    {id:'right',a:[30,50],b:[85,50],assignment:'M',angle:-35},
+  ]);
+  project=updateDiagramCP(project,project.states[1].id,after);
+  const rim:Point[]=[[20,0],[100,0],[100,100],[20,100]];
+  const strokes=rim.map((a,i):DiagramLineAnnotation=>({id:'sink-'+i,kind:'line',a,b:rim[(i+1)%rim.length],
+    style:'valley',color:'#293d35',width:.7,foldAction:'fold',sinkFold:true,sinkGroup:'right-side',foldFaces:[0]}));
+  const edited=reconcileDiagramFoldAnnotations(project,id,strokes,{enabled:true,layers:'selected',selectedFaces:[0]});
+  const result=edited.states[1].doc;
+  assert.equal(at(result,[10,50])?.angle,-65);
+  assert.equal(at(result,[50,50])?.angle,35);
+  assert.equal(at(result,[20,30])?.assignment,'V');
+  for(const point of [[50,0],[100,25],[83,100]] as Point[]){
+    assert.deepEqual(result.segments.filter(s=>pointOnSegment(point,s,1e-6)).map(s=>s.assignment),['B']);
+  }
+  sameCP(reconcileDiagramFoldAnnotations(edited,id,[]).states[1].doc,after);
 });
 
 test('直接修改沉口以外的 CP 后仍能单独删除沉折；改写沉口时清除原操作记录',()=>{

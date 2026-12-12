@@ -873,6 +873,9 @@ def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
+    if sys.argv[1:] == ['--photo-illustration']:
+        from photo_illustration_worker import run
+        return run()
     if sys.argv[1:] == ['--worker']:
         return serve()
     try:

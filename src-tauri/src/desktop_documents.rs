@@ -10,9 +10,19 @@ pub(super) struct Document {
     #[serde(rename="hasEditorCP")]pub has_editor_cp:bool,
     pub home:bool,pub id:String,pub title:String,pub window_id:String,pub active:bool,pub dirty:bool,pub busy:bool,pub saving:bool,pub ready:bool,pub workspace:String,pub visible:bool,pub bounds:Option<Bounds>,
     #[serde(skip)]pub library_key:Option<String>,
-    #[serde(skip)]pub return_to:Option<String>,
+    #[serde(skip)]return_to:Option<ReturnOrigin>,
     #[serde(skip)]pub handler_ready:bool,
     #[serde(skip)]pub pending_command:Option<String>,
+}
+#[derive(Clone)]
+pub(super) enum ReturnOrigin { Diagram(String), LocalCP(String) }
+impl ReturnOrigin {
+    fn id(&self)->&str { match self { Self::Diagram(id)|Self::LocalCP(id)=>id } }
+}
+impl Document {
+    fn is_local_cp_from(&self,origin:&str)->bool {
+        !self.home && self.workspace=="edit" && matches!(&self.return_to,Some(ReturnOrigin::LocalCP(id)) if id==origin)
+    }
 }
 #[derive(Clone,Serialize,Deserialize,Debug,PartialEq)]
 pub(super) struct Bounds {pub x:f64,pub y:f64,pub width:f64,pub height:f64}
@@ -180,7 +190,7 @@ pub(super) fn create_host(app:&AppHandle,id:&str,workspace:&str)->Result<(),Stri
     if result.is_err(){host.documents.lock().unwrap().windows.remove(id);if let Some(w)=app.get_window(id){let _=w.destroy();}}
     result
 }
-pub(super) fn create_document(app:&AppHandle,window_id:&str,workspace:&str,home:bool,initial_command:Option<String>,transfer:Option<&str>,library_key:Option<&str>,return_to:Option<&str>)->Result<String,String>{
+pub(super) fn create_document(app:&AppHandle,window_id:&str,workspace:&str,home:bool,initial_command:Option<String>,transfer:Option<&str>,library_key:Option<&str>,return_to:Option<ReturnOrigin>)->Result<String,String>{
     let host=app.state::<Host>();open_host(&host,window_id)?;let window=app.get_window(window_id).ok_or("窗口已关闭。")?;let id=Uuid::new_v4().to_string();
     let previous_active={
         let mut r=host.documents.lock().unwrap();
@@ -192,7 +202,7 @@ pub(super) fn create_document(app:&AppHandle,window_id:&str,workspace:&str,home:
             w.active_id=Some(id.clone());
         }
         let title=if home{"文档区"}else{"未命名作品"};
-        r.documents.insert(id.clone(),Document{has_editor_cp:false,home,id:id.clone(),title:title.into(),window_id:window_id.into(),active:!home,dirty:false,busy:false,saving:false,ready:false,workspace:workspace.into(),visible:false,bounds:None,library_key:library_key.map(str::to_owned),return_to:return_to.map(str::to_owned),handler_ready:false,pending_command:initial_command});
+        r.documents.insert(id.clone(),Document{has_editor_cp:false,home,id:id.clone(),title:title.into(),window_id:window_id.into(),active:!home,dirty:false,busy:false,saving:false,ready:false,workspace:workspace.into(),visible:false,bounds:None,library_key:library_key.map(str::to_owned),return_to,handler_ready:false,pending_command:initial_command});
         r.revision+=1;
         previous
     };
@@ -250,6 +260,123 @@ fn mark_active(registry:&mut Registry,id:&str)->Result<bool,String>{
     for document in registry.documents.values_mut().filter(|d|d.window_id==window_id){document.active=document.id==id;}
     registry.windows.get_mut(&window_id).unwrap().active_id=Some(id.into());registry.revision+=1;Ok(true)
 }
+
+/// Called under the document operation gate, after the existing WebView changed parent.
+fn record_tab_move(registry:&mut Registry,id:&str,from:&str,to:&str) {
+    let source=registry.windows.get_mut(from).unwrap();
+    let at=source.document_ids.iter().position(|tab|tab==id).unwrap();
+    source.document_ids.remove(at);
+    if source.active_id.as_deref()==Some(id) {
+        source.active_id=source.document_ids.get(at).or_else(||source.document_ids.last()).cloned();
+    }
+    let next=source.active_id.clone();
+    let target=registry.windows.get_mut(to).unwrap();
+    target.document_ids.push(id.to_owned());
+    target.active_id=Some(id.to_owned());
+    for other in registry.documents.values_mut() {
+        if other.window_id==from {other.active=next.as_ref()==Some(&other.id);}
+        if other.window_id==to {other.active=false;}
+    }
+    let doc=registry.documents.get_mut(id).unwrap();
+    doc.window_id=to.to_owned();
+    doc.active=true;
+    doc.visible=false;
+    doc.bounds=None;
+    registry.revision+=1;
+}
+
+fn floating_rect(origin:PhysicalPosition<i32>,area:PhysicalSize<u32>,scale:f64,pointer:PhysicalPosition<f64>)->(PhysicalPosition<i32>,PhysicalSize<u32>) {
+    let dimension=|available:u32,desired:f64,minimum:f64| {
+        ((available as f64*0.8).min(desired*scale).max(minimum*scale).round() as u32).min(available)
+    };
+    let size=PhysicalSize::new(dimension(area.width,960.,600.),dimension(area.height,700.,420.));
+    let place=|p:f64,min:i32,space:u32,extent:u32,offset:f64| {
+        (p-offset*scale).round().clamp(min as f64,min as f64+(space-extent) as f64) as i32
+    };
+    let position=PhysicalPosition::new(place(pointer.x,origin.x,area.width,size.width,100.),place(pointer.y,origin.y,area.height,size.height,24.));
+    (position,size)
+}
+
+fn place_floating_window(app:&AppHandle,target:&Window,source:&Window)->Result<(),String> {
+    let pointer=app.cursor_position().map_err(|e|e.to_string())?;
+    let monitor=match app.monitor_from_point(pointer.x,pointer.y).map_err(|e|e.to_string())? {
+        Some(monitor)=>monitor,
+        None=>source.current_monitor().map_err(|e|e.to_string())?.ok_or("找不到作品窗口所在的显示器。")?,
+    };
+    let area=monitor.work_area();
+    let scale=monitor.scale_factor();
+    let (position,size)=floating_rect(area.position,area.size,scale,pointer);
+    target.set_position(position).map_err(|e|e.to_string())?;
+    // Very small high-DPI displays can have less than 600 × 420 logical pixels.
+    let min_size=tauri::LogicalSize::new(600.0_f64.min(area.size.width as f64/scale),420.0_f64.min(area.size.height as f64/scale));
+    target.set_min_size(Some(min_size)).map_err(|e|e.to_string())?;
+    target.set_size(size).map_err(|e|e.to_string())
+}
+
+async fn move_tab(app:&AppHandle,id:&str,caller_window:&str,requested_target:Option<&str>)->Result<Value,String> {
+    let host=app.state::<Host>();
+    let doc=mutable_document(&host,id)?;
+    if doc.home||!host.documents.lock().unwrap().windows[&doc.window_id].document_ids.iter().any(|tab|tab==id) {
+        return Err("文档库不能作为作品标签移动。".into());
+    }
+    if doc.window_id!=caller_window && requested_target!=Some(caller_window) {
+        return Err("只能通过来源或目标窗口移动作品。".into());
+    }
+    let child=app.get_webview(&label(id)).ok_or("作品视图已关闭。")?;
+    let source=app.get_window(&doc.window_id).ok_or("来源窗口已关闭。")?;
+    if host.picker_owner.lock().unwrap().as_deref()==Some(child.label()) {
+        return Err("请先完成此作品的文件对话框。".into());
+    }
+    let new_window=requested_target.is_none();
+    let target_id=if let Some(target)=requested_target {
+        open_host(&host,target)?;
+        if doc.window_id==target {return Ok(json!({"id":id,"windowId":target}));}
+        target.to_owned()
+    } else {
+        let target=format!("window-{}",Uuid::new_v4());
+        create_host(app,&target,&doc.workspace)?;
+        target
+    };
+    let target=app.get_window(&target_id).ok_or("目标窗口已关闭。")?;
+    let moved=async {
+        if new_window {place_floating_window(app,&target,&source)?;}
+        let (tx,rx)=oneshot::channel();
+        let old_window=source.clone();
+        let new_parent=target.clone();
+        let was_visible=doc.visible;
+        // On Windows SetParent synchronously sends window messages. Do not hold
+        // a worker-side dispatcher lock while waiting for the UI thread.
+        app.run_on_main_thread(move || {
+            let result=child.hide().and_then(|()|child.reparent(&new_parent));
+            if result.is_err() {
+                // Tauri updates its parent reference before Wry confirms SetParent.
+                if child.window().label()!=old_window.label() {let _=child.reparent(&old_window);}
+                if was_visible {let _=child.show();}
+            }
+            let _=tx.send(result.map_err(|e|e.to_string()));
+        }).map_err(|e|e.to_string())?;
+        rx.await.map_err(|_|"移动作品窗口时未收到响应。".to_string())?
+    }.await;
+    if let Err(error)=moved {
+        if new_window {host.documents.lock().unwrap().windows.remove(&target_id);let _=target.destroy();}
+        publish(app);
+        return Err(error);
+    }
+    let (empty_source,ready)={
+        let mut r=host.documents.lock().unwrap();
+        record_tab_move(&mut r,id,&doc.window_id,&target_id);
+        let empty=doc.window_id!="main" && !r.documents.values().any(|d|d.window_id==doc.window_id);
+        (empty,r.windows[&target_id].ready&&r.documents[id].handler_ready)
+    };
+    if empty_source && source.destroy().is_ok() {host.documents.lock().unwrap().windows.remove(&doc.window_id);}
+    publish(app);
+    if ready&&!test_hidden() {
+        let _=target.unminimize();
+        let _=target.show();
+        let _=target.set_focus();
+    }
+    Ok(json!({"id":id,"windowId":target_id}))
+}
 fn take_ready_commands(registry:&mut Registry)->Vec<(String,String)>{
     if registry.closing_application{return vec![];}
     let windows=registry.windows.values().filter(|w|w.ready&&!registry.closing_windows.contains(&w.id)).map(|w|w.id.clone()).collect::<HashSet<_>>();
@@ -260,7 +387,7 @@ fn deliver_ready_commands(app:&AppHandle){
     let pending={let host=app.state::<Host>();let mut r=host.documents.lock().unwrap();take_ready_commands(&mut r)};
     for (label,command) in pending{if let Some(view)=app.get_webview(&label){let _=view.eval(format!("window.__zhezhiDocumentCommand?.({});",json!(command)));}}
 }
-fn command_valid(command:&str)->bool{matches!(command,"open"|"new"|"save"|"save-file"|"save-file-as"|"save-artwork"|"save-crease"|"undo"|"redo"|"library"|"artwork-overview"|"export"|"settings"|"print"|"workspace:edit"|"workspace:design"|"workspace:tess"|"workspace:sim"|"workspace:diagram")}
+fn command_valid(command:&str)->bool{matches!(command,"open"|"new"|"save"|"save-file"|"save-file-as"|"save-artwork"|"save-crease"|"undo"|"redo"|"library"|"artwork-overview"|"export"|"settings"|"print"|"workspace:edit"|"workspace:design"|"workspace:tess"|"workspace:sim"|"workspace:diagram"|"workspace:precrease")}
 #[derive(Clone,Copy,Deserialize)]
 struct CssViewport {width:f64,height:f64}
 
@@ -327,7 +454,13 @@ pub(super) async fn desktop_documents(app:AppHandle,view:Webview,host:State<'_,H
         if changed{publish(&app);}deliver_ready_commands(&app);return Ok(Value::Null);
     }
     if action=="popup"{shell_only(&view,&host)?;return popup(&view,input).await;}
-    if action=="close"{let id=input["id"].as_str().ok_or("缺少作品标识。")?;if caller==Role::Document&&document_id(&view)!=Some(id){return Err("不能关闭其它作品。".into());}let target=mutable_document(&host,id)?;if caller==Role::Shell&&target.window_id!=view.window().label(){return Err("只能关闭当前窗口的作品。".into());}if !target.home{close_documents(app.clone(),vec![id.into()],vec![],false).await?;}return Ok(Value::Null);}
+    if action=="close"{let id=input["id"].as_str().ok_or("缺少作品标识。")?;if caller==Role::Document&&document_id(&view)!=Some(id){return Err("不能关闭其它作品。".into());}let target=mutable_document(&host,id)?;if caller==Role::Shell&&target.window_id!=view.window().label(){return Err("只能关闭当前窗口的作品。".into());}if !target.home{close_documents(app.clone(),CloseTarget::Document(id.into())).await?;}return Ok(Value::Null);}
+    if action=="return-local-cp"{
+        let id=document_id(&view).ok_or("需要局部 CP 编辑窗口。")?;
+        let origin=input["origin"].as_str().ok_or("缺少局部 CP 来源。")?;
+        close_documents(app,CloseTarget::LocalReturn{id:id.into(),origin:origin.into()}).await?;
+        return Ok(Value::Null);
+    }
     let _operation=host.document_gate.lock().await;
     if host.closing.load(Ordering::SeqCst){return Err("应用正在关闭。".into());}
     if action=="cp-preview"{
@@ -336,8 +469,10 @@ pub(super) async fn desktop_documents(app:AppHandle,view:Webview,host:State<'_,H
         mutable_document(&host,id)?;
         let phase=match input["phase"].as_str(){Some("before")=>"before",Some("after")=>"after",_=>return Err("CP 类型无效。".into())};
         let token=input["token"].as_str().filter(|s|valid_id(s)).ok_or("预览标识无效。")?;
-        let name=format!("cp-{id}-{phase}");
-        let url:tauri::Url=format!("{}/?cpPreview={token}",host.origin).parse().map_err(|_|"预览地址无效。")?;
+        let guide=input["tutorial"].as_bool()==Some(true);
+        let name=if guide{format!("cp-guide-{token}")}else{format!("cp-{id}-{phase}")};
+        if guide{super::tutorial::reserve(&app,&host,view.label(),&name,token)?;}
+        let url:tauri::Url=format!("{}/?cpPreview={token}{}",host.origin,if guide{"&tutorial=1"}else{""}).parse().map_err(|_|"预览地址无效。")?;
         if let Some(existing)=app.get_webview_window(&name){
             if existing.url().map_err(|e|e.to_string())?==url{
                 existing.unminimize().map_err(|e|e.to_string())?;
@@ -382,12 +517,12 @@ pub(super) async fn desktop_documents(app:AppHandle,view:Webview,host:State<'_,H
     }
     if action=="focus-origin"{
         let doc=mutable_document(&host,document_id(&view).ok_or("需要 CP 编辑窗口。")?)?;
-        let origin=mutable_document(&host,doc.return_to.as_deref().ok_or("未关联折序窗口。")?)?;
+        let origin=mutable_document(&host,doc.return_to.as_ref().ok_or("此编辑器没有关联来源窗口。")?.id())?;
         focus_document(&app,&origin)?;return Ok(Value::Null);
     }
     if action=="open-workspace" {
         if caller==Role::Document {mutable_document(&host,document_id(&view).unwrap())?;}
-        let workspace=input["workspace"].as_str().filter(|v|matches!(*v,"edit"|"design"|"tess"|"sim"|"diagram")).ok_or("工作区无效。")?;
+        let workspace=input["workspace"].as_str().filter(|v|matches!(*v,"edit"|"design"|"tess"|"sim"|"diagram"|"precrease")).ok_or("工作区无效。")?;
         let transfer=input["transfer"].as_str();
         if transfer.is_some_and(|token|!valid_id(token)){return Err("工作区传递标识无效。".into());}
         let key=library_key(&input["libraryKey"])?;
@@ -400,13 +535,21 @@ pub(super) async fn desktop_documents(app:AppHandle,view:Webview,host:State<'_,H
                 return Ok(json!({"id":existing.id,"windowId":existing.window_id,"alreadyOpen":true}));
             }
         }
-        let origin=if input["returnToOrigin"]==true {
-            let id=document_id(&view).ok_or("需要来源折序窗口。")?;
-            if workspace!="edit"||mutable_document(&host,id)?.workspace!="diagram"{return Err("CP 返回目标无效。".into());}
-            Some(id)
+        let required_source=match &input["returnToOrigin"] {
+            Value::Null|Value::Bool(false)=>None,
+            Value::Bool(true)=>Some("diagram"),
+            Value::String(kind) if kind=="local-cp"=>Some("edit"),
+            _=>return Err("CP 返回类型无效。".into()),
+        };
+        let origin=if let Some(required)=required_source {
+            let id=document_id(&view).ok_or("需要来源作品窗口。")?;
+            let source=mutable_document(&host,id)?;
+            if workspace!="edit"||source.workspace!=required||(required=="edit"&&source.home){return Err("CP 返回目标无效。".into());}
+            Some(if required=="edit"{ReturnOrigin::LocalCP(id.into())}else{ReturnOrigin::Diagram(id.into())})
         }else{None};
         let initial=initial_command(json!({"initialCommand":input["initialCommand"]}))?;
-        let target=if origin.is_some(){
+        let new_host=origin.is_some();
+        let target=if new_host{
             let id=format!("window-{}",Uuid::new_v4());
             create_host(&app,&id,workspace)?;
             id
@@ -414,7 +557,7 @@ pub(super) async fn desktop_documents(app:AppHandle,view:Webview,host:State<'_,H
         match create_document(&app,&target,workspace,false,initial,transfer,key,origin) {
             Ok(id)=>return Ok(json!({"id":id,"windowId":target})),
             Err(error)=>{
-                if origin.is_some(){
+                if new_host{
                     host.documents.lock().unwrap().windows.remove(&target);
                     if let Some(window)=app.get_window(&target){let _=window.destroy();}
                 }
@@ -424,6 +567,11 @@ pub(super) async fn desktop_documents(app:AppHandle,view:Webview,host:State<'_,H
     }
     shell_only(&view,&host)?;
     match action.as_str(){
+        "detach"|"attach"=>{
+            let id=input["id"].as_str().ok_or("缺少作品标识。")?;
+            let target=if action=="attach"{Some(input["targetWindowId"].as_str().ok_or("缺少目标窗口标识。")?)}else{None};
+            move_tab(&app,id,&window_id,target).await
+        },
         "bounds"=>{let rects:Vec<RectInput>=serde_json::from_value(input["rects"].clone()).map_err(|_|"作品视口无效。")?;let parent=view.window();let physical=parent.inner_size().map_err(|e|e.to_string())?;if physical.width==0||physical.height==0{return Ok(Value::Null);}let viewport=CssViewport::read(&input)?;let mut seen=HashSet::new();
             for rect in &rects{let d=mutable_document(&host,&rect.id)?;if d.window_id!=window_id||!seen.insert(rect.id.clone()){return Err("作品不属于当前窗口或重复出现。".into());}validate_bounds(&Bounds{x:rect.x,y:rect.y,width:rect.width,height:rect.height},rect.visible,(viewport.width,viewport.height))?;}
             let mut changed=false;
@@ -444,18 +592,40 @@ async fn probe(app:&AppHandle,ids:&[String])->bool{
     for id in ids{let owner=label(id);let request=Uuid::new_v4().to_string();let (tx,rx)=oneshot::channel();host.close_replies.lock().unwrap().insert(request.clone(),CloseReply{owner:owner.clone(),sender:tx});requests.push(request.clone());
         if let Some(view)=app.get_webview(&owner){let _=view.eval(format!("window.__zhezhiBeforeClose?.({});",json!(request)));}
         tasks.spawn(async move{!matches!(tokio::time::timeout(Duration::from_secs(4),rx).await,Ok(Ok(false)))});}
-    let mut dirty=ids.iter().any(|id|{let owner=label(id);host.exports.has_owner(&owner)||host.picker_owner.lock().unwrap().as_deref()==Some(owner.as_str())||host.documents.lock().unwrap().documents.get(id).is_some_and(|d|d.busy||d.saving)});while let Some(result)=tasks.join_next().await{dirty|=result.unwrap_or(true);}for request in requests{host.close_replies.lock().unwrap().remove(&request);}dirty
+    let mut dirty=ids.iter().any(|id|document_has_active_work(&host,id));while let Some(result)=tasks.join_next().await{dirty|=result.unwrap_or(true);}for request in requests{host.close_replies.lock().unwrap().remove(&request);}dirty
 }
-async fn close_documents(app:AppHandle,mut ids:Vec<String>,mut windows:Vec<String>,all:bool)->Result<(),String>{
+fn document_has_active_work(host:&Host,id:&str)->bool{
+    let owner=label(id);
+    host.exports.has_owner(&owner)||host.picker_owner.lock().unwrap().as_deref()==Some(owner.as_str())||
+        host.documents.lock().unwrap().documents.get(id).is_some_and(|d|d.busy||d.saving)
+}
+enum CloseTarget { Document(String), Window(String), Application, LocalReturn{id:String,origin:String} }
+async fn close_documents(app:AppHandle,target:CloseTarget)->Result<(),String>{
     let host=app.state::<Host>();
+    let (mut ids,mut windows,all,return_origin)=match target {
+        CloseTarget::Document(id)=>(vec![id],vec![],false,None),
+        CloseTarget::Window(id)=>(vec![],vec![id],false,None),
+        CloseTarget::Application=>(vec![],vec![],true,None),
+        CloseTarget::LocalReturn{id,origin}=>(vec![id],vec![],false,Some(origin)),
+    };
     {let _gate=host.document_gate.lock().await;let mut r=host.documents.lock().unwrap();
         if r.closing_application{return Err("应用正在等待关闭确认。".into());}
+        if let Some(origin)=&return_origin{
+            if !r.documents.get(&ids[0]).is_some_and(|doc|doc.is_local_cp_from(origin)){
+                return Err("当前作品与局部 CP 来源不匹配。".into());
+            }
+        }
         if all{windows=r.windows.keys().cloned().collect();}
         if !windows.is_empty(){if windows.iter().any(|id|!r.windows.contains_key(id)){return Err("窗口已关闭。".into());}ids=r.documents.values().filter(|d|windows.contains(&d.window_id)).map(|d|d.id.clone()).collect();}
         if ids.iter().any(|id|r.closing_documents.contains(id))||windows.iter().any(|id|r.closing_windows.contains(id)){return Err("窗口正在等待关闭确认。".into());}
         if all{r.closing_application=true;}for id in &ids{r.closing_documents.insert(id.clone());}for id in &windows{r.closing_windows.insert(id.clone());}}
     let _reservation=CloseReservation{app:app.clone(),ids:ids.clone(),windows:windows.clone(),all};
-    let dirty=probe(&app,&ids).await;
+    let dirty=if return_origin.is_some(){
+        // Both return buttons explicitly dispose of this temporary document.
+        // No other tab can be included, and active file work must finish first.
+        if document_has_active_work(&host,&ids[0]){return Err("请在当前操作结束后返回。".into());}
+        false
+    }else{probe(&app,&ids).await};
     let accepted=if dirty{let parent={let r=host.documents.lock().unwrap();ids.iter().find_map(|id|r.documents.get(id).map(|d|d.window_id.clone())).or_else(||windows.first().cloned())}.and_then(|id|app.get_window(&id));
         tauri::async_runtime::spawn_blocking(move||{
             #[cfg(debug_assertions)]match std::env::var("ZHEZHI_TAURI_TEST_CLOSE_CHOICE").as_deref(){Ok("accept")=>return true,Ok("cancel")=>return false,_=>{}}
@@ -479,10 +649,13 @@ async fn close_documents(app:AppHandle,mut ids:Vec<String>,mut windows:Vec<Strin
     {let mut r=host.documents.lock().unwrap();for id in &ids{r.closing_documents.remove(id);}for id in &windows{r.closing_windows.remove(id);}r.revision+=1;
         let active=r.windows.values().filter_map(|w|w.active_id.clone()).collect::<HashSet<_>>();for doc in r.documents.values_mut(){doc.active=active.contains(&doc.id);}}
     drop(_reservation);
-    if host.documents.lock().unwrap().windows.is_empty(){request_exit(app.clone());}else{publish(&app);deliver_ready_commands(&app);}Ok(())
+    if let Some(origin)=return_origin{
+        if let Ok(doc)=mutable_document(&host,&origin){let _=focus_document(&app,&doc);}
+    }
+    if host.documents.lock().unwrap().windows.is_empty(){if app.get_webview_window("tutorial-author").is_none(){request_exit(app.clone());}}else{publish(&app);deliver_ready_commands(&app);}Ok(())
 }
-pub(super) fn request_host_close(app:AppHandle,id:String){tauri::async_runtime::spawn(async move{let _=close_documents(app,vec![],vec![id],false).await;});}
-pub(super) fn request_app_close(app:AppHandle){tauri::async_runtime::spawn(async move{let _=close_documents(app,vec![],vec![],true).await;});}
+pub(super) fn request_host_close(app:AppHandle,id:String){tauri::async_runtime::spawn(async move{let _=close_documents(app,CloseTarget::Window(id)).await;});}
+pub(super) fn request_app_close(app:AppHandle){tauri::async_runtime::spawn(async move{let _=close_documents(app,CloseTarget::Application).await;});}
 
 #[cfg(test)]mod tests{
     use super::*;
@@ -505,7 +678,7 @@ pub(super) fn request_app_close(app:AppHandle){tauri::async_runtime::spawn(async
         }
         assert!(CssViewport::read(&json!({"viewport":{"width":0,"height":720}})).is_err());
     }
-    #[test]fn document_commands_are_a_closed_vocabulary(){assert!(command_valid("workspace:diagram"));assert!(command_valid("save-artwork"));for c in ["eval","destroy","exit","workspace:other",""]{assert!(!command_valid(c));}}
+    #[test]fn document_commands_are_a_closed_vocabulary(){assert!(command_valid("workspace:diagram"));assert!(command_valid("workspace:precrease"));assert!(command_valid("save-artwork"));for c in ["eval","destroy","exit","workspace:other",""]{assert!(!command_valid(c));}}
     #[test]fn menu_rejects_duplicate_or_executable_payloads(){let item=|id:&str|MenuInput{id:id.into(),label:"项目".into(),enabled:None,checked:None,separator:None};assert!(validate_menu(&[item("save"),item("save")]).is_err());assert!(validate_menu(&[item("javascript:alert(1)")]).is_err());assert!(validate_menu(&[item("merge:11111111-1111-4111-8111-111111111111")]).is_ok());let mut shortcut=item("save");shortcut.label="保存\tCtrl+S".into();assert!(validate_menu(&[shortcut]).is_ok());let mut unsafe_label=item("save");unsafe_label.label="保存\n其它".into();assert!(validate_menu(&[unsafe_label]).is_err());}
     #[test]fn stable_document_id_and_label_are_not_native_parent_names(){let id=Uuid::new_v4().to_string();assert!(valid_id(&id));assert_eq!(label(&id),format!("doc-{id}"));assert!(!valid_id("main"));}
     #[tokio::test]async fn close_ack_cannot_consume_another_document_request(){let (tx,mut rx)=oneshot::channel();let replies=Mutex::new(HashMap::from([("request".into(),CloseReply{owner:"doc-owner".into(),sender:tx})]));assert!(!acknowledge_close(&replies,"doc-foreign","request",false));assert!(matches!(rx.try_recv(),Err(oneshot::error::TryRecvError::Empty)));assert!(acknowledge_close(&replies,"doc-owner","request",true));assert!(rx.await.unwrap());}
@@ -521,6 +694,53 @@ pub(super) fn request_app_close(app:AppHandle){tauri::async_runtime::spawn(async
         assert!(!doc.has_editor_cp);
     }
     fn fixture_registry()->Registry{let mut r=Registry::default();r.windows.insert("main".into(),HostWindow{workspace:"edit".into(),id:"main".into(),title:"主窗口".into(),document_ids:vec!["one".into(),"two".into()],active_id:Some("one".into()),layout:"tabs".into(),ready:false,recovery:ShellRecovery::default()});r.documents.insert("one".into(),fixture_document("one",true));r.documents.insert("two".into(),fixture_document("two",false));r}
+    #[test]
+    fn explicit_return_is_limited_to_the_local_cp_child_and_its_recorded_origin(){
+        let mut d=fixture_document("child",true);
+        assert!(!d.is_local_cp_from("parent"));
+        d.return_to=Some(ReturnOrigin::Diagram("parent".into()));
+        assert!(!d.is_local_cp_from("parent"));
+        d.return_to=Some(ReturnOrigin::LocalCP("parent".into()));
+        assert!(!d.is_local_cp_from("other"));
+        assert!(d.is_local_cp_from("parent"));
+        d.home=true;
+        assert!(!d.is_local_cp_from("parent"));
+    }
+    #[test]
+    fn moving_a_tab_back_and_forth_preserves_its_session_and_updates_both_active_tabs() {
+        let mut r=fixture_registry();
+        let mut second=r.windows["main"].clone();
+        second.id="small".into();second.active_id=None;second.document_ids.clear();
+        r.windows.insert("small".into(),second);
+        let d=r.documents.get_mut("one").unwrap();
+        d.dirty=true;d.busy=true;d.handler_ready=true;d.ready=true;d.visible=true;
+        d.library_key=Some("bound-file".into());
+        d.bounds=Some(Bounds{x:0.,y:80.,width:900.,height:600.});
+        record_tab_move(&mut r,"one","main","small");
+        assert_eq!(r.windows["main"].active_id.as_deref(),Some("two"));
+        assert!(r.documents["two"].active);
+        assert_eq!(r.windows["small"].active_id.as_deref(),Some("one"));
+        let moved=&r.documents["one"];
+        assert!(moved.active&&moved.dirty&&moved.busy&&moved.ready&&moved.handler_ready);
+        assert_eq!(moved.library_key.as_deref(),Some("bound-file"));
+        assert!(!moved.visible&&moved.bounds.is_none());
+        record_tab_move(&mut r,"one","small","main");
+        assert!(r.windows["small"].active_id.is_none()&&r.windows["small"].document_ids.is_empty());
+        assert_eq!(r.windows["main"].document_ids,["two","one"]);
+        assert_eq!(r.windows["main"].active_id.as_deref(),Some("one"));
+        assert!(!r.documents["two"].active);
+        assert_eq!(r.documents["one"].window_id,"main");
+        assert_eq!(r.revision,2);
+    }
+    #[test]
+    fn floating_tabs_fit_negative_coordinate_and_mixed_dpi_work_areas() {
+        let origin=PhysicalPosition::new(-1920,-300);
+        let (pos,size)=floating_rect(origin,PhysicalSize::new(1920,1040),1.5,PhysicalPosition::new(-2.,738.));
+        assert_eq!(size,PhysicalSize::new(1440,832));
+        assert_eq!(pos,PhysicalPosition::new(-1440,-92));
+        let (pos,size)=floating_rect(origin,PhysicalSize::new(750,520),2.,PhysicalPosition::new(-1919.,-300.));
+        assert_eq!(pos,origin);assert_eq!(size,PhysicalSize::new(750,520));
+    }
     #[test]
     fn shell_crashes_require_a_healthy_interval_before_another_automatic_reload(){
         let start=std::time::Instant::now();

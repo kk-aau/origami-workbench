@@ -54,3 +54,38 @@ test('奇数条非 T 形折线也无法围成交替的两组角',()=>{
   assert.equal(at(doc,center)?.rayCount,3);
   assert.equal(at(doc,center,true),undefined);
 });
+
+test('盒角的自适应折痕和部分折角只豁免相关顶点的平折夹角检查',()=>{
+  const center:Point=[100,100],ends:Point[]=[[0,200],[100,200],[200,200],[200,0],[0,0]];
+  const box=ends.map((p,i)=>line('box'+i,center,p,i===1?'V':'M',i===0?-180:i===1?180:null));
+  const horizontal=line('水平已有痕',[0,100],[200,100],'F',0);
+  const remote:Point=[230,100],flatEnds:Point[]=[[238,100],[222,108],[222,92]];
+  const flat=flatEnds.map((p,i)=>line('flat'+i,remote,p,'M',-180));
+  for(const angle of [null,-90]){
+    const hinges=box.map((s,i)=>i>=2?{...s,angle}:s);
+    const doc=cp(...hinges,horizontal,...flat);
+    assert.equal(at(doc,center),undefined);
+    assert.equal(at(doc,remote)?.rayCount,3);
+    const graph:Parameters<typeof graphJunctions>[0]={
+      vertices_coords:[center,...ends,remote,...flatEnds],
+      edges_vertices:[[0,1],[0,2],[0,3],[0,4],[0,5],[6,7],[6,8],[6,9]],
+      edges_assignment:[...hinges,...flat].map(s=>s.assignment),edges_foldAngle:[...hinges,...flat].map(s=>s.angle),
+    };
+    const angles=graphJunctions(graph).filter(w=>w.kind==='angle');
+    assert.deepEqual(angles.map(w=>w.point),[remote]);
+  }
+  const fullyFlat=cp(...box.map(s=>({...s,angle:s.assignment==='M'?-180:180})),horizontal);
+  assert.equal(at(fullyFlat,center)?.rayCount,5);
+});
+
+test('增删远处唯一驱动后重新判定自适应顶点，未赋型线仍可做平折检查',()=>{
+  const center:Point=[5,5],tips:Point[]=[[9,5],[3,9],[3,1]];
+  const allUnknown=cp(...tips.map((p,i)=>line('u'+i,center,p)));
+  assert.equal(at(allUnknown,center)?.rayCount,3);
+  const driver=line('driver',[31,32],[37,42],'V',120);
+  const driven=cp(...allUnknown.segments,driver),checker=new EditedJunctionCheck();
+  assert.equal(checkedJunctions(driven,false,allUnknown,checker).find(w=>w.kind==='angle'),undefined);
+  const again=cp(...allUnknown.segments);
+  assert.equal(checkedJunctions(again,false,driven,checker).find(w=>w.kind==='angle')?.rayCount,3);
+  assert.equal(at(cp(...allUnknown.segments.map(s=>({...s,assignment:'U' as const})),driver),center)?.rayCount,3);
+});

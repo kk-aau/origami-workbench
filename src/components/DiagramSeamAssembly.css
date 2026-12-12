@@ -1,0 +1,68 @@
+.ui-dialog.seam-assembly {
+  width:min(1180px,calc(100vw - 32px));
+  height:min(800px,calc(100dvh - 32px));
+  color:var(--ui-dialog-ink);
+}
+.seam-assembly .seam-assembly-body {display:flex;flex:1;min-height:0;padding:0;overflow:hidden;}
+.seam-assembly-main {display:grid;grid-template-columns:minmax(0,1fr) clamp(230px,24vw,310px);flex:1;min-width:0;min-height:0;}
+.seam-assembly-viewport {position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:#e9eee8;}
+.seam-assembly-viewport header {
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 12px;
+  padding:11px 16px;background:var(--ui-dialog-header);border-bottom:1px solid var(--ui-dialog-line);font-size:13px;
+}
+.seam-assembly-viewport header span,.seam-assembly-panel p,.seam-assembly-status {color:var(--ui-dialog-muted);font-size:12px;line-height:1.55;}
+.seam-assembly-cp,.seam-assembly-orbit {display:block;min-width:0;min-height:0;width:100%;height:100%;}
+.seam-assembly-cp {flex:1;padding:12px;}
+.seam-assembly-hit {stroke:transparent;stroke-width:12;vector-effect:non-scaling-stroke;pointer-events:stroke;cursor:pointer;}
+.seam-assembly-hit:hover {stroke:var(--ui-dialog-primary);stroke-opacity:.3;}
+.seam-assembly-stage {position:relative;flex:1;min-height:0;container-type:size;background:var(--diagram-canvas);}
+.seam-assembly-orbit {position:absolute;inset:0;touch-action:none;cursor:grab;}
+.seam-assembly-face-highlight {color:var(--ui-dialog-primary);fill-opacity:.15;pointer-events:none;}
+.seam-assembly-orbit:active {cursor:grabbing;}
+.seam-assembly-camera {position:absolute;bottom:12px;right:12px;display:flex;gap:4px;}
+.seam-assembly button {cursor:pointer;}
+.seam-assembly button:disabled {cursor:default;}
+.seam-assembly-camera button {min-width:32px;background:var(--ui-dialog-surface);}
+.seam-assembly-panel {overflow:auto;min-height:0;min-width:0;padding:16px;line-height:1.5;background:var(--ui-dialog-surface);border-left:1px solid var(--ui-dialog-line);}
+.seam-assembly-panel h3 {font-size:17px;margin:0;}
+.seam-assembly-panel h4 {font-size:13px;margin:15px 0 8px;}
+.seam-assembly-panel p {margin:8px 0 13px;}
+.seam-assembly-panel fieldset {padding:0;margin:0;border:0;min-width:0;}
+.seam-assembly-panel label {display:grid;gap:5px;font-size:12px;font-weight:550;}
+.seam-assembly-panel select,.seam-assembly-panel input[type=number] {width:100%;min-width:0;}
+.seam-assembly-panel-title,.seam-assembly-pair {display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.seam-assembly-panel-title button {font-size:12px;}
+.seam-assembly-tools {display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;background:var(--ui-dialog-tint);border-radius:5px;}
+.seam-assembly-tools button {border:0;background:transparent;}
+.ui-dialog.seam-assembly :is(.seam-assembly-panel,.seam-assembly-camera) button[aria-pressed=true] {background:var(--ui-dialog-primary);color:var(--ui-dialog-on-primary);border-color:var(--ui-dialog-primary);}
+.seam-assembly .seam-assembly-primary:disabled {opacity:.5;}
+.seam-assembly-chips {display:flex;flex-wrap:wrap;gap:5px;}
+.seam-assembly-angle {margin:12px 0;padding:12px;border-radius:4px;background:var(--ui-dialog-header);overflow-wrap:anywhere;}
+.seam-assembly-angle label {display:flex;align-items:center;justify-content:space-between;}
+.seam-assembly-angle .number-input {width:94px;}
+.seam-assembly-kind {display:flex;gap:5px;margin-bottom:10px;}
+.seam-assembly-kind button {flex:1;}
+.seam-assembly-result ul {max-height:140px;overflow:auto;padding-left:18px;margin:4px 0;font-size:12px;font-variant-numeric:tabular-nums;}
+.seam-assembly-angle input[type=range] {display:block;width:100%;margin:14px 0;accent-color:var(--ui-dialog-primary);}
+.seam-assembly-pair {padding:8px 0;flex-wrap:wrap;border-bottom:1px solid var(--ui-dialog-line);margin-bottom:8px;font-size:12px;}
+.seam-assembly-pair strong {flex-basis:100%;}
+.seam-assembly-pair label {display:flex;align-items:center;}
+.seam-assembly-hits {border:1px solid var(--ui-dialog-line);background:var(--ui-dialog-header);padding:6px 9px;margin:10px 0;max-height:170px;overflow:auto;}
+.seam-assembly-hits h4 {margin:2px 0 4px;}
+.seam-assembly-hits button {margin:2px;text-align:left;}
+.seam-assembly-error {padding:10px;margin-top:12px;background:var(--ui-dialog-header);color:var(--ui-dialog-danger);border:1px solid var(--ui-dialog-line);font-size:13px;overflow-wrap:anywhere;}
+.seam-assembly-status {margin-right:auto;}
+.seam-assembly-placeholder {margin:auto;color:#263b31;font-size:13px;padding:20px;}
+.seam-assembly-fallback {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-top:1px solid var(--ui-dialog-line);background:var(--ui-dialog-header);color:var(--ui-dialog-ink);font-size:12px;}
+@container (max-width:450px) or (max-height:250px) {
+  .seam-assembly-stage .diagram-rotation-gizmo {width:109px;left:6px;bottom:6px;padding:3px;}
+  .seam-assembly-stage .diagram-rotation-gizmo>svg {width:96px;height:96px;}
+  .seam-assembly-stage .diagram-rotation-gizmo small {display:none;}
+  .seam-assembly-camera {top:6px;right:6px;bottom:auto;}
+}
+@media(max-width:720px) {
+  .ui-dialog.seam-assembly {width:calc(100vw - 12px);height:calc(100dvh - 12px);}
+  .seam-assembly-main {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(180px,1.25fr) minmax(135px,1fr);}
+  .seam-assembly-panel {border-left:0;border-top:1px solid var(--ui-dialog-line);padding:10px 14px;}
+  .seam-assembly-viewport header {padding:6px 12px;}
+}

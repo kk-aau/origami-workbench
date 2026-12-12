@@ -33,12 +33,10 @@ function boundary(doc:Doc):Doc {return {...doc,segments:doc.segments.filter(s=>s
 
 /** Historical marks remain real CP geometry. The target's active folds own
  * their original coverage; later folds are dormant F/0 marks after returning. */
-function returnCP(project:DiagramProject,current:DiagramStep,pose:DiagramPose):Doc {
-  const source=project.states.findIndex(s=>s.id===pose.sourceStateId),end=project.states.findIndex(s=>s.id===current.afterId);
+export function diagramReturnCP(project:DiagramProject,current:DiagramStep,sourceId:string):Doc {
+  const source=project.states.findIndex(s=>s.id===sourceId),end=project.states.findIndex(s=>s.id===current.afterId);
   if(source<0||source>end)throw Error('返回目标的来源 CP 不在当前步骤之前，不能恢复。');
-  const state=project.states[source];
-  if(state.revision!==pose.sourceRevision||!same(state.doc,pose.sourceDoc))throw Error('返回目标的来源 CP 已变化，请先重新计算该目标步骤的聚合状态。');
-  const history=project.states.slice(source,end+1),original=pose.sourceDoc;
+  const history=project.states.slice(source,end+1),original=project.states[source].doc;
   if(history.some(s=>hasMaterialTopology(s.doc))||hasMaterialTopology(original))throw Error('返回步骤暂不支持独立材料或切口拓扑，未修改当前步骤。');
   if(history.some(s=>!same(s.doc.paper,original.paper)||!sameCP(boundary(s.doc),boundary(original))))throw Error('返回期间的纸张尺寸或边界已改变，无法对应同一聚合纸面。');
   const latest=project.states[end].doc;
@@ -189,7 +187,9 @@ export function advanceDiagramReturnStep(project:DiagramProject,idFactory?:Diagr
   // Isometric drawing anchors add no physical shape. New CP vertices replace
   // their material sampling without carrying target-only illustration objects.
   const {paperDeformation:_anchors,...reference}=aggregation;
-  const doc=returnCP(project,current,reference),index=project.steps.findIndex(s=>s.id===current.id),following=project.steps[index+1],after=project.states[index+1];
+  const sourceCP=project.states.find(s=>s.id===reference.sourceStateId);
+  if(sourceCP?.revision!==reference.sourceRevision||!same(sourceCP.doc,reference.sourceDoc))throw Error('返回目标的来源 CP 已变化，请先重新计算该目标步骤的聚合状态。');
+  const doc=diagramReturnCP(project,current,reference.sourceStateId),index=project.steps.findIndex(s=>s.id===current.id),following=project.steps[index+1],after=project.states[index+1];
   if(following){
     const existing=diagramReturnAggregationPose(following),before=project.states[index+1];
     if(existing&&sameCP(before.doc,doc)){

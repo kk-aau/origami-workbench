@@ -21,7 +21,8 @@ import {diagramPanelNumber,resolveDiagramPanel,planDiagramPDF,type DiagramPanelR
 import {diagramPanelRoute} from './diagramPDFBranchPanels';
 import {startDiagramLayerDisplayPreparation} from './diagramLayerDisplay';
 import {diagramDrawingRotationFrame,rotateDiagramDrawingSVG} from './diagramDrawingRotation';
-import {renderDiagramPDFPage,normalizeDiagramPDFStrokes} from './diagramPDFPage';
+import {renderDiagramPDFPage,normalizeDiagramPDFStrokes,prepareDiagramPDFPrintPage} from './diagramPDFPage';
+import {WEB_APP} from './webRuntime';
 import {convertSVGToPDFPage} from './api';
 import {resolveDiagramSymbolGeometry,type DiagramSymbolStyles} from './diagramSymbolStyles';
 import type {DiagramExportObstacleOptions} from './diagramExportObstacles';
@@ -162,13 +163,37 @@ export function loadPDFRuntime():Promise<PDFRuntime> {
 
 /** Uses the same source/layer projection as the drawing canvas, not an unrelated
  * recalculation. This preserves pulled poses, symbols and hidden face settings. */
-export function normalizeDiagramPDFSVG(svg:string):string {
+export function normalizeDiagramPDFSVG(svg:string,inkScale=1,authorUnits?:number):string {
   const dimensions=/\bviewBox="[^"\s]+\s+[^"\s]+\s+([^"\s]+)\s+([^"\s]+)"/.exec(svg);
   if(!dimensions)return svg;
   const width=Number(dimensions[1]),height=Number(dimensions[2]);if(!(width>0&&height>0)||!Number.isFinite(width)||!Number.isFinite(height))return svg;
-  return svg.replace(/<svg\b([^>]*)>/,(_,attributes:string)=>`<svg${attributes.replace(/\s(?:width|height)="[^"]*"/g,'')} width="${width}" height="${height}">`);
+  if(inkScale<1&&svg.includes('vector-effect="non-scaling-stroke"')){
+    // These primitives explicitly opt out of the viewport transform. Scale
+    // their screen pen once, alongside the paper-space pens defined below.
+    svg=svg.replace(/<(?:path|line|polyline|polygon|rect|circle|ellipse)\b[^>]*>/g,tag=>{
+      if(!tag.includes('vector-effect="non-scaling-stroke"'))return tag;
+      const fill=/\sfill="([^"]+)"/.exec(tag)?.[1];
+      if(tag.startsWith('<polygon ')&&fill&&fill!=='none'&&tag.includes(` stroke="${fill}"`))return tag; // Anti-alias seams between filled regions.
+      return tag.replace(/\s(stroke-width|stroke-dasharray|stroke-dashoffset)="([^"]+)"/g,(attr,key:string,value:string)=>{
+        const lengths=value.trim().split(/[\s,]+/).map(Number);
+        return lengths.every(Number.isFinite)?` ${key}="${lengths.map(n=>n*inkScale).join(' ')}"`:attr;
+      });
+    });
+  }
+  const reference=authorUnits===undefined?'':` data-diagram-ink-units="${authorUnits}"`;
+  return svg.replace(/<svg\b([^>]*)>/,(_,attributes:string)=>`<svg${attributes.replace(/\s(?:width|height)="[^"]*"/g,'')}${reference} width="${width}" height="${height}">`);
 }
-const pdfOutputUnits=(frame:Pick<DiagramPDFRect,'width'|'height'>,size:Pick<DiagramPDFRect,'width'|'height'>)=>Math.max(frame.width/(size.width*96/72),frame.height/(size.height*96/72));
+type ArtworkSize=Pick<DiagramPDFRect,'width'|'height'>;
+function pdfOutputUnits(frame:ArtworkSize,size:ArtworkSize){
+  return Math.max(frame.width/(size.width*96/72),frame.height/(size.height*96/72));
+}
+function pdfDrawingInk(frame:ArtworkSize,size?:ArtworkSize,naturalSize:ArtworkSize=frame){
+  // The drawing renderer's reference view is 512 × 384 CSS pixels. Once a
+  // panel prints smaller, scale its pens, dash floors and offsets with it.
+  const reference=Math.max(naturalSize.width/512,naturalSize.height/384);
+  const output=size?pdfOutputUnits(frame,size):reference;
+  return {units:Math.min(output,reference),outputUnits:output,scale:Math.min(1,reference/output)};
+}
 export function pdfCPArtwork(doc:Doc,zoom:DiagramZoomRegion|null|undefined,rotation:number,size:Pick<DiagramPDFRect,'width'|'height'>|undefined,enabled:boolean,id:string,onFrame?:ArtworkFrameObserver){
   const display=defaultCreaseDisplay(),bounds=zoom?diagramDrawingFrame(null,[],undefined,[],true,[],zoom):getDrawingBounds(doc);
   const unitsFor=(frame:typeof bounds)=>size?pdfOutputUnits(diagramDrawingRotationFrame(frame,rotation),size):undefined;
@@ -188,7 +213,7 @@ export function diagramPDFStepSVG(project:DiagramProject,step:DiagramStep,size?:
 export function diagramPDFStepArtwork(step:DiagramStep,states:readonly DiagramCPState[],size?:Pick<DiagramPDFRect,'width'|'height'>,palette:DiagramLineDefaults=readDiagramLineDefaults(),adaptiveLines=readAdaptiveLineStyle(),zoom?:DiagramZoomRegion|null,patterns?:import('./paperPatterns').PaperPatterns,processFigure=false,symbolStyles?:DiagramSymbolStyles,onFrame?:ArtworkFrameObserver,readingDirection?:DiagramPDFDirection,readCreases?:PDFArtworkReader['creases']):string {
   const before=states.find(state=>state.id===step.beforeId),after=states.find(state=>state.id===step.afterId);
   if(!before||!after)throw new Error('步骤的 CP 状态缺失，无法导出。');
-  const drawingRotation=step.canvas?.drawingRotation??0,finish=(svg:string)=>normalizeDiagramPDFSVG(rotateDiagramDrawingSVG(svg,drawingRotation));
+  const drawingRotation=step.canvas?.drawingRotation??0,finish=(svg:string,inkScale=1,authorUnits?:number)=>normalizeDiagramPDFSVG(rotateDiagramDrawingSVG(svg,drawingRotation),inkScale,authorUnits);
   if(step.paperVisible!==false&&!step.pose&&!step.simulationSurface&&!step.annotations?.length&&!step.images?.length&&!step.callouts?.length)return finish(pdfCPArtwork(before.doc,zoom,drawingRotation,size,adaptiveLines,'pdf-cp',onFrame));
   // Canvas projection is optional feedback. Calculating the after-CP or retaining
   // an older snapshot is valid drawing work; a failed link must not hide it or
@@ -215,10 +240,14 @@ export function diagramPDFStepArtwork(step:DiagramStep,states:readonly DiagramCP
     ?diagramPDFDrawingLayout(step.pose,annotations,extra,layoutSize,step.images,step.callouts,zoom,symbolStyles,direction,fitArtwork):null;
   const sourceFrame=layout?.frame??diagramDrawingSVGFrame(diagramDrawingFrame(step.pose,annotations,undefined,step.images,step.paperVisible,step.callouts,zoom,step.simulationSurface,fitArtwork,symbolStyles),false);
   const outputFrame=diagramDrawingRotationFrame(sourceFrame,drawingRotation);
-  const units=size?pdfOutputUnits(outputFrame,size):Math.max(outputFrame.width/512,outputFrame.height/384);
+  const naturalSize=layout?.naturalSize??sourceFrame;
+  const ink=pdfDrawingInk(outputFrame,size,naturalSize);
+  const hasPaper=step.paperVisible!==false&&!!(step.pose||step.simulationSurface)||!!step.images?.some(image=>image.artwork);
+  const authorUnits=step.canvas?.inkUnits;
+  const units=authorUnits??(hasPaper?ink.units:ink.outputUnits),inkScale=authorUnits===undefined&&hasPaper?ink.scale:1;
   onFrame?.(sourceFrame,{layout,zoom,units,symbolStyles,fitArtwork});
-  const lineDisplay={enabled:adaptiveLines,units,fitArtwork,symbolStyles};
-  if(!layout)return finish(drawingSVG(step.pose,annotations,'','',preview,step.images,step.paperVisible,palette,step.callouts,cpMarkup,lineDisplay,zoom,0,step.simulationSurface,patterns));
+  const lineDisplay={enabled:adaptiveLines,units,outputUnits:authorUnits??ink.outputUnits,fitArtwork,symbolStyles};
+  if(!layout)return finish(drawingSVG(step.pose,annotations,'','',preview,step.images,step.paperVisible,palette,step.callouts,cpMarkup,lineDisplay,zoom,0,step.simulationSurface,patterns),inkScale,authorUnits);
   const drawing=drawingSVG(step.pose,layout.main,'','',preview,step.images,step.paperVisible,palette,step.callouts,cpMarkup,lineDisplay,zoom,0,step.simulationSurface,patterns),body=drawing.slice(drawing.indexOf('>')+1,drawing.lastIndexOf('</svg>'));
   // Shrinking a distant, oversized glyph must not shrink its pen width too.
   const symbols=layout.symbols.map(({annotation,scale,maxPenWidth,x,y,source,direction})=>{
@@ -229,33 +258,37 @@ export function diagramPDFStepArtwork(step:DiagramStep,states:readonly DiagramCP
     return `<g data-pdf-direction-symbol="${annotation.symbol}" transform="translate(${x} ${y}) scale(${scale}) ${direction?diagramPDFDirectionGlyph(annotation.symbol,direction):''} translate(${-source.x-source.width/2} ${-source.y-source.height/2})">${glyph}</g>`;
   }).join('');
   const {frame}=layout;
-  return finish(`<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="${frame.x} ${frame.y} ${frame.width} ${frame.height}"><g data-pdf-main-artwork="">${body}</g>${symbols}</svg>`);
+  return finish(`<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="${frame.x} ${frame.y} ${frame.width} ${frame.height}"><g data-pdf-main-artwork="">${body}</g>${symbols}</svg>`,inkScale,authorUnits);
 }
 
 /** The completion illustration uses only the saved paper pose. Instruction
  * arrows and the next action's projected creases belong to the step panels,
  * never to the finished-model overview. Export never calculates a new pose. */
-export function diagramPDFCoverFrame(step:DiagramStep,zoom?:DiagramZoomRegion|null,project?:DiagramProject){
+function coverSourceFrame(step:DiagramStep,zoom?:DiagramZoomRegion|null,project?:DiagramProject){
   const cp=!step.pose&&!step.simulationSurface&&!step.images?.length&&step.paperVisible!==false&&!zoom
     ?project?.states.find(state=>state.id===step.afterId)?.doc:undefined;
   const frame=cp?completeCPBounds(getDrawingBounds(cp),defaultCreaseDisplay())
     :diagramDrawingFrame(step.pose,[],undefined,step.images,step.paperVisible,[],zoom,step.simulationSurface,fitDiagramArtwork(step)&&'tight');
-  return diagramDrawingRotationFrame(diagramDrawingSVGFrame(frame,false),step.canvas?.drawingRotation??0);
+  return diagramDrawingSVGFrame(frame,false);
+}
+export function diagramPDFCoverFrame(step:DiagramStep,zoom?:DiagramZoomRegion|null,project?:DiagramProject){
+  return diagramDrawingRotationFrame(coverSourceFrame(step,zoom,project),step.canvas?.drawingRotation??0);
 }
 export function diagramPDFCoverSVG(project:DiagramProject,step?:DiagramStep|null,palette:DiagramLineDefaults=project.basicSettings?.lineDefaults??readDiagramLineDefaults(),adaptiveLines=project.basicSettings?.adaptiveLines??readAdaptiveLineStyle(),size?:Pick<DiagramPDFRect,'width'|'height'>,wholeModel=false):string {
   const zoom=step&&!wholeModel?diagramStepZoom(project,step.id)?.region:undefined;
-  const drawingRotation=step?.canvas?.drawingRotation??0,finish=(svg:string)=>normalizeDiagramPDFSVG(rotateDiagramDrawingSVG(svg,drawingRotation));
+  const drawingRotation=step?.canvas?.drawingRotation??0,finish=(svg:string,inkScale=1,authorUnits?:number)=>normalizeDiagramPDFSVG(rotateDiagramDrawingSVG(svg,drawingRotation),inkScale,authorUnits);
   if(step&&(step.pose||step.simulationSurface||step.images?.length||step.paperVisible===false)){
     const fitArtwork=fitDiagramArtwork(step)&&'tight';
-    const units=size?pdfOutputUnits(diagramPDFCoverFrame(step,zoom),size):undefined;
-    return finish(drawingSVG(step.pose,[],'','',undefined,step.images,step.paperVisible,palette,[],undefined,{enabled:adaptiveLines,units,fitArtwork},zoom,0,step.simulationSurface,project.basicSettings?.paperPatterns));
+    const source=coverSourceFrame(step,zoom);
+    const ink=size?pdfDrawingInk(diagramDrawingRotationFrame(source,drawingRotation),size,source):undefined;
+    const authorUnits=step.canvas?.inkUnits;
+    return finish(drawingSVG(step.pose,[],'','',undefined,step.images,step.paperVisible,palette,[],undefined,{enabled:adaptiveLines,units:authorUnits??ink?.units,outputUnits:authorUnits??ink?.outputUnits,fitArtwork},zoom,0,step.simulationSurface,project.basicSettings?.paperPatterns),authorUnits===undefined?ink?.scale:1,authorUnits);
   }
   const state=step?project.states.find(value=>value.id===step.afterId):project.states.at(-1);
   if(!state)throw new Error('完成效果图的 CP 状态缺失，无法导出。');
   return finish(pdfCPArtwork(state.doc,zoom,drawingRotation,size,adaptiveLines,'pdf-cover-cp'));
 }
-/** Pages retain SVG paths, clips, masks and embedded searchable text. Only
- * original raster artwork remains raster; file saving is owned by api.ts. */
+/** Place high-resolution step images with the original desktop page typography. */
 export async function exportDiagramPDF(project:DiagramProject,options:DiagramPDFOptions,onProgress?:(completed:number,total:number)=>void,palette:DiagramLineDefaults=project.basicSettings?.lineDefaults??readDiagramLineDefaults(),preparation:DiagramPDFPreparationOptions={}):Promise<Blob> {
   checkCancelled(preparation.signal);
   const savedOptions=structuredClone(options),linePalette=structuredClone(palette);
@@ -274,10 +307,24 @@ export async function exportPreparedDiagramPDF(snapshot:DiagramProject,options:D
   checkCancelled(preparation.signal);
   const pdf=await runtime.PDFDocument.create();pdf.setTitle((options.title??snapshot.name).trim());pdf.setAuthor(options.author.trim());pdf.setCreator('折纸工坊');pdf.setSubject('折序图解');
   const scales=new Map<string,number|null>();
+  const work=new AbortController();
+  const signal=preparation.signal?AbortSignal.any([preparation.signal,work.signal]):work.signal;
+  const drawPage=async(index:number)=>{
+    const page=await renderDiagramPDFPage(signal,snapshot,options,plan,index,linePalette,adaptiveLines,scales);
+    checkCancelled(signal);
+    return WEB_APP?normalizeDiagramPDFStrokes(page):prepareDiagramPDFPrintPage(page,signal,options.rasterDpi);
+  };
+  let svg=plan.pages.length?await drawPage(0):'';
   for(let i=0;i<plan.pages.length;i++) {
     checkCancelled(preparation.signal);
-    const svg=normalizeDiagramPDFStrokes(await renderDiagramPDFPage(preparation.signal,snapshot,options,plan,i,linePalette,adaptiveLines,scales));
-    const data=await convertSVGToPDFPage(svg,preparation.signal);checkCancelled(preparation.signal);
+    // While the native converter writes this page, measure the next one.
+    // Only one conversion and one page of lookahead can be in flight.
+    const [data,next]=await Promise.all([
+      convertSVGToPDFPage(svg,signal,'diagram',options.rasterDpi),
+      i+1<plan.pages.length?drawPage(i+1):'',
+    ]).catch(error=>{work.abort();throw error;});
+    checkCancelled(preparation.signal);
+    svg=next;
     const source=await runtime.PDFDocument.load(data),[page]=await pdf.copyPages(source,[0]);
     checkCancelled(preparation.signal);pdf.addPage(page);onProgress?.(i+1,plan.pages.length);
     await new Promise<void>(resolve=>setTimeout(resolve,0));

@@ -4,6 +4,7 @@ import {buildDiagramFold} from '../../src/core/geometry';
 import {computeFlatFold} from '../../src/core/flatFold';
 import {createDiagramSpatialPose,reprojectDiagramSpatialPose,validateDiagramSpatialPose,restoreDiagramSpatialLayers,prepareDiagramSpatialHistory,cloneDiagramPoseWithSpatialProof,diagramSpatialContactOrders,completedSpatialCreases,spatialFaceMatrix,projectDiagramSpatialPoint,liftDiagramFoldMatrix} from '../../src/app/diagramSpatialPose';
 import {solveSpatialLayerContacts,spatialContactGeometry} from '../../src/app/diagramSpatialLayerSolver';
+import {calibrateSpatialFlatHinges} from '../../src/app/diagramSpatialFlatCalibration';
 import {applyRigidFoldTransform} from '../../src/core/rigidFoldGeometry';
 import {createDiagramProject,adoptDiagramPose,exportDiagramProject,importDiagramProject,prepareParsedDiagramProject,type DiagramPose} from '../../src/app/diagramProject';
 import {artworkCRC32} from '../../src/app/artworkZipIntegrity';
@@ -78,6 +79,23 @@ function flatPose(doc=document(180,-180)):DiagramPose {
   const result=computeFlatFold(doc,undefined,{flatCreases:'marks'});assert.equal(result.geometry.status,'ready');assert.equal(result.layers.status,'solved',result.layers.message);
   return {sourceStateId:'cp',sourceRevision:0,sourceDoc:structuredClone(doc),result};
 }
+test('adaptive box corner has the same contact and edge-on faces as its right-angle solution',()=>{
+  const doc=blankDoc('盒角',200,200),previous=flatPose(doc);
+  const rays:[Point,Segment['assignment'],number|null][]=[
+    [[0,100],'F',0],[[200,100],'F',0],[[0,0],'M',-180],[[100,0],'V',180],
+    [[0,200],'M',null],[[200,200],'M',null],[[200,0],'M',null],
+  ];
+  for(const [id,[end,assignment,angle]] of rays.entries())doc.segments.push({id:'ray-'+id,a:[100,100],b:end,assignment,angle});
+  const exact={...doc,segments:doc.segments.map(s=>({...s,angle:s.angle??-90}))};
+  for(const root of [3,0])for(const camera of [{yaw:0,elevation:0},{yaw:0,elevation:30},{yaw:180,elevation:30}]){
+    const expected=createDiagramSpatialPose(exact,root,undefined,previous,camera);
+    const {result,spatial}=createDiagramSpatialPose(doc,root,undefined,previous,camera);
+    assert.equal(result.layers.status,'solved');
+    assert.deepEqual(result.geometry.graph!.zhezhi_spatialEdgeOnFaces,expected.result.geometry.graph!.zhezhi_spatialEdgeOnFaces);
+    assert.deepEqual(sortedOrders(result.layers.faceOrders!),sortedOrders(expected.result.layers.faceOrders!));
+    spatial.vertices.forEach((point,i)=>assert.ok(Math.hypot(...point.map((v,k)=>v-expected.spatial.vertices[i][k]))<1e-10));
+  }
+});
 test('saving and reopening a corrected hinge loop uses its original anchored solve mode',()=>{
   const doc=blankDoc('分段铰链',100,100),joint:Point=[50+1e-10,50];
   // The two parts of the same hinge have slightly different directions.
@@ -97,6 +115,38 @@ test('saving and reopening a corrected hinge loop uses its original anchored sol
   assert.equal(loaded.spatial!.referenceFace,base);
   assert.deepEqual(loaded.spatial!.faceTransforms,other.spatial.faceTransforms);
   assert.deepEqual(loaded.spatial!.vertices,other.spatial.vertices);
+});
+test('both saved calibration versions bind the material mesh, measured angles and camera projection to the CP',()=>{
+  const doc=blankDoc('微偏的分段铰链',100,100),joint:Point=[50+1e-11,50];
+  const ends:Point[]=[[50,0],[50,100],[0,50],[100,50]];
+  ends.forEach((end,i)=>doc.segments.push({id:'ray-'+i,a:joint,b:end,assignment:'V',angle:i<2?60:0}));
+  const source=buildDiagramFold(doc).graph,raw=spatialPose(doc,undefined,{yaw:15,elevation:35});
+  for(const version of [1,2] as const){
+    const saved=structuredClone(raw),s=saved.spatial!;
+    const calibrated=calibrateSpatialFlatHinges(source,s,0,version);
+    assert.ok(calibrated&&calibrated.maximumCorrectionMm>1e-12);
+    s.vertices=calibrated.vertices;s.faceTransforms=calibrated.faceTransforms;s.flatHingeCalibration=version;
+    saved.result.geometry.vertices=s.vertices.map(p=>{const [x,y]=projectDiagramSpatialPoint(p,s.camera);return [x,y];});
+    saved.result.geometry.graph!.vertices_coords=saved.result.geometry.vertices;
+    validateDiagramSpatialPose(saved,true);
+    const roundoff=structuredClone(saved),p=roundoff.spatial!.vertices.find(p=>p[0]>1)!;
+    p[0]+=Number.EPSILON*Math.abs(p[0]);
+    restoreDiagramSpatialLayers(roundoff);
+    assert.deepEqual(roundoff.spatial!.vertices,s.vertices);
+    const edits:((p:DiagramPose)=>void)[]=[
+      p=>{p.spatial!.vertices[1][2]+=5e-8;},
+      p=>{p.spatial!.faceTransforms[1].translation[0]+=5e-8;},
+      p=>{p.spatial!.faceTransforms[1].rotation[0]+=5e-10;},
+      p=>{const e=p.spatial!.measuredAngles.findIndex(a=>a!==null&&a>1);p.spatial!.measuredAngles[e]!+=5e-6;},
+      p=>{p.result.geometry.vertices[0][0]+=5e-8;p.result.geometry.graph!.vertices_coords=p.result.geometry.vertices;},
+    ];
+    for(const edit of edits){
+      const stale=structuredClone(saved);edit(stale);
+      assert.throws(()=>validateDiagramSpatialPose(stale,true),/来源 CP 复算结果不一致/);
+      assert.throws(()=>restoreDiagramSpatialLayers(stale),/来源 CP 复算结果不一致/);
+      assert.throws(()=>reprojectDiagramSpatialPose(stale,s.camera),/来源 CP 复算结果不一致/);
+    }
+  }
 });
 const sortedOrders=(rows:NonNullable<DiagramPose['result']['layers']['faceOrders']>)=>[...rows].sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]);
 
@@ -207,6 +257,47 @@ test('a transverse rim contact extends along a straight boundary past its shared
   assert.equal(side(),-1);
   spatial.vertices[6][1]=-.01;
   assert.equal(side(),0);
+});
+
+test('a verified coplanar bank can locate the rim of a transverse face without hiding an interior crossing',()=>{
+  const faces=[[0,1,2,3],[4,5,6,7],[4,5,8,9]],noise=2e-13;
+  const graph:FoldGraph={vertices_coords:[],edges_vertices:[[4,5]],edges_faces:[[1,2]],edges_assignment:['V'],edges_foldAngle:[90],faces_vertices:faces};
+  const spatial=createDiagramSpatialPose(document()).spatial;
+  const horizontal={rotation:[1,0,0,0,1,0,0,0,1],translation:[0,0,0]};
+  spatial.faceTransforms=[horizontal,horizontal,{rotation:[1,0,0,0,0,-1,0,1,0],translation:[0,0,0]}];
+  spatial.measuredAngles=[90];
+  spatial.vertices=[[.25,-1,0],[1.75,-1,0],[1.75,1,0],[.25,1,0],
+    [0,0,-noise],[2,0,noise],[2,1,0],[0,1,0],[2,0,1],[0,0,1]];
+  const side=(verified:boolean)=>{
+    const material=spatialContactGeometry(graph,spatial);
+    const rim=material.contactRimWitness(verified?[[0,1,1]]:[]);
+    return material.halfSpaceSide(0,2,rim);
+  };
+  assert.equal(side(false),0);
+  assert.equal(side(true),1);
+  spatial.vertices[8][2]=-noise; // An unshared material corner really crosses.
+  assert.equal(side(true),0);
+  spatial.vertices[8][2]=1;
+  spatial.vertices[6][2]=1e-6; // The proposed witness does not fit the plane.
+  assert.equal(side(true),0);
+});
+
+test('a fresh spatial solve retains positive corner contacts and leaves zero-area neighbours unordered',()=>{
+  const square=(x:number,y:number):Point[]=>[[x,y],[x+1,y],[x+1,y+1],[x,y+1]];
+  const doc:FoldGraph={vertices_coords:[...square(0,0),...square(2,2)],faces_vertices:[[0,1,2,3],[4,5,6,7]],
+    faces_edges:[[0,1,2,3],[4,5,6,7]],edges_vertices:[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4]],
+    edges_faces:[[0],[0],[0],[0],[1],[1],[1],[1]],edges_assignment:Array(8).fill('B'),edges_foldAngle:Array(8).fill(0)};
+  const contacts=(offset:number)=>{
+    const spatial:NonNullable<DiagramPose['spatial']>={version:1,camera:{yaw:0,elevation:0},measuredAngles:Array(8).fill(0),
+      vertices:[...square(0,0),...square(1-offset,1-offset)].map(([x,y])=>[x,y,0]),
+      faceTransforms:[0,1].map(i=>({rotation:[1,0,0,0,1,0,0,0,1],translation:[-i*(1+offset),-i*(1+offset),0]}))};
+    return solveSpatialLayerContacts(doc,spatial,[],undefined,undefined,true).contacts;
+  };
+  const narrow=contacts(2**-36);
+  assert.equal(narrow.length,1);
+  assert.deepEqual(narrow[0].slice(0,2).sort(),[0,1]);
+  assert.deepEqual(contacts(0),[]);
+  assert.deepEqual(contacts(-(2**-36)),[]);
 });
 
 test('top-down edge-on faces retain material identity without zero-sign layer certificates',()=>{

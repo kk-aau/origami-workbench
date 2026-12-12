@@ -5,6 +5,7 @@ import {solveSpatialContactGroup,type SpatialContactGroupInput,type SpatialConta
 import type {FlatFoldResult,FlatLayerAdjustment,FlatLayerPreference,FoldGraph,Point} from '../core/types';
 import type {DiagramSpatialPose} from './diagramSpatialPose';
 import {spatialOverlapRegions} from './modelOverlapRegions';
+import {sharedFoldPositions} from './diagramSharedFoldPositions';
 import {applyRigidFoldTransform} from '../core/rigidFoldGeometry';
 import {findDiagramSpatialCycle,spatialDiagnosticError} from './diagramSpatialDiagnostic';
 
@@ -22,12 +23,13 @@ const key=(a:number,b:number)=>[Math.min(a,b),Math.max(a,b)].join(':');
 
 const FLAT_HINGE_PLANE_TOLERANCE_MM=1e-10;
 
-function flatHingeGroups(source:FoldGraph,spatial:DiagramSpatialPose){
+export function flatHingeGroups(source:FoldGraph,spatial:DiagramSpatialPose){
   const flatNeighbors=spatial.faceTransforms.map(()=>[] as number[]);
   for(const [e,banks] of (source.edges_faces??[]).entries()){
     if(banks.length!==2||source.edges_assignment[e]==='B')continue;
-    const angle=source.edges_foldAngle?.[e]??spatial.measuredAngles[e];
+    const measured=spatial.measuredAngles[e],angle=source.edges_foldAngle?.[e]??measured;
     if(angle!==0&&angle!==180&&angle!==-180)continue;
+    if(measured==null||Math.abs(Math.abs(measured)-Math.abs(angle))>1e-7)continue;
     const [a,b]=banks;
     flatNeighbors[a].push(b);flatNeighbors[b].push(a);
   }
@@ -55,8 +57,21 @@ export function spatialContactGeometry(source:FoldGraph,spatial:DiagramSpatialPo
     const r=spatial.faceTransforms[f].rotation,x=p[0]-origin[0],y=p[1]-origin[1],z=p[2]-origin[2];
     return [0,1,2].map(i=>r[i]*x+r[i+3]*y+r[i+6]*z);
   };
+  let footprint:DiagramSpatialPose['vertices']|undefined;
+  const footprintPoint=(plane:number,v:number):Point=>{
+    footprint??=spatial.flatHingeCalibration?spatial.vertices:sharedFoldPositions(source,spatial.vertices,spatial.faceTransforms,spatial.measuredAngles,true);
+    return local(plane,footprint[v],anchors[plane]).slice(0,2) as Point;
+  };
   // Separate fold closure error at paper scale from input rounding along the
   // plane normal. A large translation parallel to the plane cannot close a gap.
+  const planeTolerance=(face:number,point:readonly number[],flatConnected:boolean)=>{
+    if(flatConnected)return FLAT_HINGE_PLANE_TOLERANCE_MM;
+    const r=spatial.faceTransforms[face].rotation,origin=anchors[face];
+    const rounding=Math.abs(r[2])*Math.max(Math.abs(point[0]),Math.abs(origin[0]))+
+      Math.abs(r[5])*Math.max(Math.abs(point[1]),Math.abs(origin[1]))+
+      Math.abs(r[8])*Math.max(Math.abs(point[2]),Math.abs(origin[2]));
+    return Number.EPSILON*(2048*span+4*rounding);
+  };
   const coplanar=(root:number,f:number)=>{
     const a=spatial.faceTransforms[root].rotation,b=spatial.faceTransforms[f].rotation,origin=anchors[root];
     if(Math.abs(Math.abs(a[2]*b[2]+a[5]*b[5]+a[8]*b[8])-1)>=1e-10)return false;
@@ -65,15 +80,130 @@ export function spatialContactGeometry(source:FoldGraph,spatial:DiagramSpatialPo
     const matches=(v:number)=>{
       const p=spatial.vertices[v];
       const gap=Math.abs(a[2]*(p[0]-origin[0])+a[5]*(p[1]-origin[1])+a[8]*(p[2]-origin[2]));
-      if(flatConnected)return gap<=FLAT_HINGE_PLANE_TOLERANCE_MM;
-      const rounding=Math.abs(a[2])*Math.max(Math.abs(p[0]),Math.abs(origin[0]))+
-        Math.abs(a[5])*Math.max(Math.abs(p[1]),Math.abs(origin[1]))+
-        Math.abs(a[8])*Math.max(Math.abs(p[2]),Math.abs(origin[2]));
-      return gap<=Number.EPSILON*(2048*span+4*rounding);
+      return gap<=planeTolerance(root,p,flatConnected);
     };
     return source.faces_vertices![f].every(matches)&&(source.faces_holes?.[f]??[]).every(ring=>ring.every(matches));
   };
+  // Bound the height of the actual material over its footprint in the
+  // group's frame. Shared mesh corners need not lie exactly on the rigid
+  // face plane. Their signed residual interval also bounds every triangle.
+  const contactHeights=(root:number,face:number)=>{
+    const frame=spatial.faceTransforms[root].rotation,r=spatial.faceTransforms[face].rotation;
+    const project=(p:readonly number[])=>r[2]*(p[0]-anchors[face][0])+r[5]*(p[1]-anchors[face][1])+r[8]*(p[2]-anchors[face][2]);
+    const coeff=(i:number)=>r[2]*frame[i]+r[5]*frame[i+3]+r[8]*frame[i+6];
+    const z=coeff(2),x=coeff(0),y=coeff(1),base=project(anchors[root]);
+    let lo=Infinity,hi=-Infinity;
+    for(const ring of [source.faces_vertices![face],...(source.faces_holes?.[face]??[])])for(const v of ring){
+      const h=project(spatial.vertices[v])/z;lo=Math.min(lo,h);hi=Math.max(hi,h);
+    }
+    const idealCorner=applyRigidFoldTransform(spatial.faceTransforms[face],source.vertices_coords[source.faces_vertices![face][0]]);
+    return {x:-x/z,y:-y/z,base:(project(idealCorner)-base)/z,lo:lo-base/z,hi:hi-base/z,z};
+  };
+  const withinContactArea=(root:number,a:number,b:number,regions:Point[],ha:ReturnType<typeof contactHeights>,hb:ReturnType<typeof contactHeights>)=>{
+    const ar=spatial.faceTransforms[a].rotation,br=spatial.faceTransforms[b].rotation;
+    if(Math.abs(Math.abs(ar[2]*br[2]+ar[5]*br[5]+ar[8]*br[8])-1)>=1e-10)return false;
+    flatGroups??=flatHingeGroups(source,spatial);
+    const flat=flatGroups[a]===flatGroups[b],frame={...spatial.faceTransforms[root],translation:anchors[root]};
+    return regions.every(p=>{
+      const delta=(ha.x-hb.x)*p[0]+(ha.y-hb.y)*p[1];
+      const gap=Math.max(Math.abs(delta+ha.hi-hb.lo),Math.abs(delta+ha.lo-hb.hi));
+      const point=applyRigidFoldTransform(frame,p);
+      return gap*Math.abs(ha.z)<=planeTolerance(a,point,flat)&&gap*Math.abs(hb.z)<=planeTolerance(b,point,flat);
+    });
+  };
+  const normalOffset=(plane:number,v:number)=>{
+    const r=spatial.faceTransforms[plane].rotation,p=spatial.vertices[v],o=anchors[plane];
+    const x=r[2]*(p[0]-o[0]),y=r[5]*(p[1]-o[1]),z=r[8]*(p[2]-o[2]);
+    const roundoff=8*(Number.EPSILON*(Math.abs(x)+Math.abs(y)+Math.abs(z))+Number.MIN_VALUE);
+    return {offset:x+y+z,roundoff};
+  };
+  const normalRanges=new Map<number,[number,number]>();
+  const normalRange=(plane:number,face:number):[number,number]=>{
+    const cached=plane===face?normalRanges.get(plane):undefined;
+    if(cached)return cached;
+    const range:[number,number]=[Infinity,-Infinity];
+    for(const ring of [source.faces_vertices![face],...(source.faces_holes?.[face]??[])])for(const v of ring){
+      const {offset,roundoff}=normalOffset(plane,v);
+      range[0]=Math.min(range[0],offset-roundoff);range[1]=Math.max(range[1],offset+roundoff);
+    }
+    if(plane===face)normalRanges.set(plane,range);
+    return range;
+  };
+  // When independent residual intervals are inconclusive, remeasure the two
+  // finite sheets along a common normal. A triangle interpolates its corner
+  // heights, so displacements of any two points are bounded by these ranges.
+  // Each finite sheet must independently agree with its rigid transform at
+  // every corner: shared-mesh displacement cannot erase a real tilt.
+  const boundedMaterialContact=(a:number,b:number,ha:ReturnType<typeof contactHeights>,hb:ReturnType<typeof contactHeights>,polygon?:Point[])=>{
+    const ar=spatial.faceTransforms[a].rotation,br=spatial.faceTransforms[b].rotation;
+    if(Math.abs(Math.abs(ar[2]*br[2]+ar[5]*br[5]+ar[8]*br[8])-1)>=1e-10)return false;
+    flatGroups??=flatHingeGroups(source,spatial);
+    const flat=flatGroups[a]===flatGroups[b];
+    const tolerance=Math.min(planeTolerance(a,anchors[a],flat)/Math.abs(ha.z),planeTolerance(b,anchors[b],flat)/Math.abs(hb.z));
+    // A rigid fit can miss a far corner while both target planes agree over
+    // this entire actual overlapping cell. The signed difference is affine.
+    if([ha,hb].some(h=>Math.max(h.hi-h.base,h.base-h.lo)>tolerance)&&
+      (!polygon||polygon.some(([x,y])=>Math.abs((ha.x-hb.x)*x+(ha.y-hb.y)*y+ha.base-hb.base)>tolerance)))return false;
+    for(const witness of [a,b]){
+      const left=normalRange(witness,a),right=normalRange(witness,b);
+      const gap=Math.max(left[1]-right[0],right[1]-left[0]);
+      if(gap<=tolerance*Math.abs(witness===a?ha.z:hb.z))return true;
+    }
+    return false;
+  };
   const diameter=Math.hypot(...boundsMax.map((v,i)=>v-boundsMin[i]));
+  const materialGroups=new Map<number,Set<number>>();
+  // An independently verified contact can supply the other bank of a rim
+  // hinge. Only extrapolate that contact when both entire finite faces also
+  // pass the plane check. A certificate confined to one overlap cell would
+  // not establish where a distant corner of a tilted bank lies.
+  const contactRimWitness=(contacts:Orders)=>{
+    const banks=new Map<number,number[]>(),corners=new Map<number,Set<number>>();
+    for(const [a,b] of contacts){
+      const left=banks.get(a);if(left)left.push(b);else banks.set(a,[b]);
+      const right=banks.get(b);if(right)right.push(a);else banks.set(b,[a]);
+    }
+    return (plane:number,vertex:number)=>{
+      if(!banks.has(plane))return false;
+      let rim=corners.get(plane);
+      if(!rim){
+        rim=new Set<number>();corners.set(plane,rim);
+        for(const bank of banks.get(plane)!){
+          if(!coplanar(plane,bank)||!coplanar(bank,plane))continue;
+          for(const ring of [source.faces_vertices![bank],...(source.faces_holes?.[bank]??[])])for(const v of ring)rim.add(v);
+        }
+      }
+      return rim.has(vertex);
+    };
+  };
+  const halfSpaceSide=(plane:number,face:number,contactVertex?:(plane:number,vertex:number)=>boolean)=>{
+    const r=spatial.faceTransforms[plane].rotation,s=spatial.faceTransforms[face].rotation;
+    if(Math.abs(r[2]*s[2]+r[5]*s[5]+r[8]*s[8])>=1-1e-10)return 0;
+    flatGroups??=flatHingeGroups(source,spatial);
+    const group=flatGroups[plane];
+    let members=materialGroups.get(group);
+    if(!members){
+      members=new Set<number>();
+      for(const [f,ring] of source.faces_vertices!.entries())if(flatGroups[f]===group){
+        for(const v of ring)members.add(v);
+        for(const hole of source.faces_holes?.[f]??[])for(const v of hole)members.add(v);
+      }
+      materialGroups.set(group,members);
+    }
+    const range=normalRange(plane,plane);
+    let side=0;
+    for(const ring of [source.faces_vertices![face],...(source.faces_holes?.[face]??[])])for(const v of ring){
+      const {offset,roundoff}=normalOffset(plane,v);
+      // A common material vertex of a flat-hinge chain lies on both planes.
+      if(Math.abs(offset)<=FLAT_HINGE_PLANE_TOLERANCE_MM&&(members.has(v)||contactVertex?.(plane,v)))continue;
+      // Strictly disjoint projection intervals separate every point of both
+      // finite faces, including triangles whose shared corners are not flat.
+      const sign=offset+roundoff<range[0]?-1:offset-roundoff>range[1]?1:0;
+      if(!sign||side&&side!==sign)return 0;
+      side=sign;
+    }
+    return side;
+  };
   // A transverse face can touch the other face's rim while remaining entirely
   // on one side of its plane. Only forgive wrong-side roundoff at matching
   // material corners; a narrow interior crossing still has to be reported.
@@ -112,7 +242,7 @@ export function spatialContactGeometry(source:FoldGraph,spatial:DiagramSpatialPo
     }
     return side;
   };
-  return {anchors,local,coplanar,diameter,boundarySide};
+  return {anchors,local,footprintPoint,coplanar,diameter,boundarySide,contactHeights,withinContactArea,boundedMaterialContact,halfSpaceSide,contactRimWitness};
 }
 
 /** Solve actual touching planes in their own orthonormal frame. A camera's
@@ -122,7 +252,8 @@ function prepareSpatialContactGroups(source:FoldGraph,spatial:DiagramSpatialPose
   const count=source.faces_vertices!.length;
   const validRows=(rows:Orders)=>{if(!Array.isArray(rows)||rows.some(r=>!Array.isArray(r)||r.length!==3||r[0]===r[1]||r.slice(0,2).some(f=>!Number.isSafeInteger(f)||f<0||f>=count)||Math.abs(r[2])!==1))throw Error('保存的立体纸层关系无效。');};
   const saved=spatial.layerContacts??[],required=spatial.layerConstraints??[];validRows(saved);validRows(required);validRows(current);
-  const {anchors,local,coplanar,diameter}=spatialContactGeometry(source,spatial);
+  const {anchors,local,footprintPoint,coplanar,diameter,contactHeights,withinContactArea,boundedMaterialContact}=spatialContactGeometry(source,spatial);
+  const calibrated=new Set<number>();
   const planes:number[][]=[],planeOwner:number[]=[];
   for(let f=0;f<count;f++){
     let group=planes.findIndex(g=>coplanar(g[0],f));
@@ -137,7 +268,7 @@ function prepareSpatialContactGroups(source:FoldGraph,spatial:DiagramSpatialPose
       return [above,below,normal];
     });
   }
-  for(const [a,b] of [...saved,...constraints])if(planeOwner[a]!==planeOwner[b]||!coplanar(a,b)||!coplanar(b,a))throw spatialDiagnosticError(source,spatial,{kind:'layer-conflict',faceIds:[a,b],message:`纸面 F${a+1} 与 F${b+1} 存在真实空间夹角或间距，不能只交换层序；请调整折角。`});
+  for(const [a,b] of [...saved,...constraints])if(planeOwner[a]!==planeOwner[b])throw spatialDiagnosticError(source,spatial,{kind:'layer-conflict',faceIds:[a,b],message:`纸面 F${a+1} 与 F${b+1} 存在真实空间夹角或间距，不能只交换层序；请调整折角。`});
   const target=request?.layerAdjustment;
   if(target&&(!Number.isSafeInteger(target.face)||target.face<0||target.face>=count))throw Error('请选择有效纸面。');
   // Euclidean diameter bounds the span in any group's orthonormal frame.
@@ -145,7 +276,7 @@ function prepareSpatialContactGroups(source:FoldGraph,spatial:DiagramSpatialPose
   // whose edge boxes were expanded on both sides of an ambiguous contact.
   const padding=2*Math.max(1e-6,diameter*1e-8);
   const groups=planes.flatMap(plane=>contactIslands(plane,source,
-    v=>local(plane[0],spatial.vertices[v],anchors[plane[0]]).slice(0,2) as Point,padding));
+    v=>footprintPoint(plane[0],v),padding));
   const owner:number[]=[];groups.forEach((ids,i)=>{for(const f of ids)owner[f]=i;});
   for(const [a,b] of constraints)if(owner[a]!==owner[b])throw spatialDiagnosticError(source,spatial,{kind:'layer-conflict',faceIds:[a,b],message:`纸面 F${a+1} 与 F${b+1} 没有面积重叠，请选择实际重叠的纸面。`});
   const selected=new Set([...saved,...constraints].map(([a])=>owner[a]));if(target)selected.add(owner[target.face]);
@@ -155,23 +286,30 @@ function prepareSpatialContactGroups(source:FoldGraph,spatial:DiagramSpatialPose
   for(const [a,b] of current)if(owner[a]===owner[b])inspect.add(owner[a]);
   const prepare=(gi:number):GroupTask|undefined=>{
     const ids=groups[gi],faceIndex=new Map(ids.map((f,i)=>[f,i])),root=ids[0];
-    const graph=contactGroupGraph(ids,source,v=>local(root,spatial.vertices[v],anchors[root]).slice(0,2) as Point,spatial.measuredAngles);
+    const graph=contactGroupGraph(ids,source,v=>footprintPoint(root,v),spatial.measuredAngles);
     const points=graph.vertices_coords,faces=graph.faces_vertices!;
     const normal=(f:number)=>Math.sign(polygonArea(faces[faceIndex.get(f)!].map(v=>points[v])));
     const regionInput:FlatFoldResult={geometry:{status:'ready',message:'',vertices:points,faces,graph},layers:{status:'unknown',message:''},warnings:[]};
-    const regions=spatialOverlapRegions(regionInput);
-    if(regions.omittedThinRegions)throw Error('共面接触区域低于坐标精度，未省略纸层。');
+    // A corner overlap may disappear when a display sweep merges nearby
+    // events, even though both complete face outlines survive that sweep.
+    const regions=spatialOverlapRegions(regionInput,'exact');
     // Each pair is admitted only after its two faces share positive area.
     // IDs increase with the local face index. Numeric keys sort new preferences
     // in the original parent-pair order, independent of cell traversal.
     const pairs=new Set<number>();
-    for(const {faces:cover} of regions.cells)for(let i=0;i<cover.length;i++)for(let j=i+1;j<cover.length;j++){
+    const whole=new Set<number>(),heights=new Map<number,ReturnType<typeof contactHeights>>();
+    const planeHeight=(f:number)=>{if(!heights.has(f))heights.set(f,contactHeights(root,f));return heights.get(f)!;};
+    for(const {faces:cover,polygon} of regions.cells)for(let i=0;i<cover.length;i++)for(let j=i+1;j<cover.length;j++){
       const a=ids[cover[i]],b=ids[cover[j]];
       const pair=Math.min(a,b)*count+Math.max(a,b);
-      if(pairs.has(pair))continue;
+      if(whole.has(pair))continue;
       // Closeness to the plane representative is not transitive. Only the
       // two material faces themselves can certify this positive-area pair.
-      if(!coplanar(a,b)||!coplanar(b,a))throw spatialDiagnosticError(source,spatial,{kind:'layer-conflict',faceIds:[a,b],message:`纸面 F${a+1} 与 F${b+1} 的重叠区域接近同一平面，但两面之间的间距超出共面精度，无法确认接触层序。`});
+      if(!pairs.has(pair)&&coplanar(a,b)&&coplanar(b,a))whole.add(pair);
+      else if(!withinContactArea(root,a,b,polygon,planeHeight(a),planeHeight(b))){
+        if(!boundedMaterialContact(a,b,planeHeight(a),planeHeight(b),polygon))throw spatialDiagnosticError(source,spatial,{kind:'contact-precision',faceIds:[a,b],message:`纸面 F${a+1} 与 F${b+1} 在重叠区域内接近同一平面，间距可能超出共面精度，暂时无法确认接触层序。`});
+        calibrated.add(pair);
+      }
       pairs.add(pair);
     }
     const touches=(a:number,b:number)=>pairs.has(Math.min(a,b)*count+Math.max(a,b));
@@ -226,7 +364,7 @@ function prepareSpatialContactGroups(source:FoldGraph,spatial:DiagramSpatialPose
       for(const [a,b,sign] of answer.orders)if(touches(ids[a],ids[b]))contacts.set(key(ids[a],ids[b]),[ids[a],ids[b],sign]);
     }};
   };
-  return {selected:[...inspect],prepare,finish:()=>({contacts:[...contacts.values()],constraints:structuredClone(constraints),message})};
+  return {selected:[...inspect],prepare,finish:()=>({contacts:[...contacts.values()],constraints:structuredClone(constraints),message,calibratedContactPairs:calibrated.size})};
 }
 
 export function solveSpatialLayerContacts(...args:Parameters<typeof prepareSpatialContactGroups>){

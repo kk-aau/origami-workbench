@@ -7,7 +7,7 @@ export interface PreferenceTransport {
   write(key:string,value:string,expectedValue?:string|null):Promise<boolean>;
   writeSync(key:string,value:string,expectedValue?:string|null):boolean;
 }
-export const preferenceRecordKey=(key:string)=>key==='zhezhi.diagram-project.v1'||key==='zhezhi.base-design-library.v1'||/^zhezhi\.diagram-library-doc-[a-p]{32}\.v1$/.test(key);
+export const preferenceRecordKey=(key:string)=>key==='zhezhi.diagram-project.v1'||key==='zhezhi.base-design-library.v1'||key==='zhezhi.precrease-library.v1'||/^zhezhi\.diagram-library-doc-[a-p]{32}\.v1$/.test(key);
 /** Reads used by React and settings controls never perform I/O. Large records
  * are loaded explicitly; cache updates only follow acknowledged persistence. */
 export function createCachedPreferences(transport:PreferenceTransport):Preferences {

@@ -10,3 +10,5 @@
 | 交付 | 修改迁移版源码并验收开发构建。桌面证据位于 `.runtime/angle-1201-qa/`，本次未制作发行包。 |
 
 修改前 SHA256：`src/components/DiagramWorkspace.tsx` 为 `77BB4BA66D50337F9519CCB1883D0444BBBAC0D436771A44458579927D851614`；`src/components/Fields.tsx` 为 `CC23ED6E0C756BB6EA4B7DBC089FF576936A226CAE5C780ED20C2F83F7612F57`。
+
+2026-12-02 的[对边求折角转轴](ISSUE-20261202-06-seam-fold-direction.md)沿用此处的山谷幅值约定，另外处理了同层多根转轴的几何联动。

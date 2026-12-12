@@ -28,4 +28,6 @@
 
 .cp-return-bar{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:3px 10px;border-bottom:1px solid var(--line);background:var(--surface);font-size:11px}
 .cp-return-bar button{min-height:25px;padding:2px 10px}
+.local-cp-frame-bar{flex-shrink:0}
+.local-cp-frame-bar>span{margin-right:auto}
 .app-content[data-library-overlay]>.toast{visibility:visible;z-index:25}

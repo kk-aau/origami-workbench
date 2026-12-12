@@ -8,20 +8,20 @@ import {diagramExportPagePanels,diagramExportPanelArtwork} from './diagramExport
 import {diagramPanelRoute} from './diagramPDFBranchPanels';
 import {captionTextWidth,diagramPDFCoverMetadata,diagramPDFRibbonCaptionRects} from './diagramPDFLayout';
 import {pdfArtworkReader,type PDFArtworkReader} from './diagramPDFArtworkCache';
+import {rasterizeDiagramPDFPanel} from './diagramPDFRasterImage';
 
 const escape=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const INK='#293d35',MUTED='#617367';
 /** Keep each diagram's definition namespace private when many SVG panels share
  * one PDF page (cutaways, grid patterns and zoom clips often reuse local IDs). */
-export function embedDiagramPDFSVG(svg:string,box:DiagramPDFRect,prefix:string):string {
+export function embedDiagramPDFSVG(svg:string,box:DiagramPDFRect,prefix:string,pageArtwork=false):string {
   const ids=new Map<string,string>();
   svg=svg.replace(/\sid="([^"]+)"/g,(_,id:string)=>{const next=prefix+id;ids.set(id,next);return ` id="${next}"`;});
   svg=svg.replace(/url\(#([^)]+)\)/g,(_,id:string)=>`url(#${ids.get(id)??id})`).replace(/\b(href|xlink:href)="#([^"]+)"/g,(_,attr:string,id:string)=>`${attr}="#${ids.get(id)??id}"`);
-  return svg.replace(/<svg\b([^>]*)>/,(_,attributes:string)=>`<svg${attributes.replace(/\s(?:x|y|width|height|preserveAspectRatio)="[^"]*"/g,'')} x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" preserveAspectRatio="xMidYMid meet">`);
+  return svg.replace(/<svg\b([^>]*)>/,(_,attributes:string)=>`<svg${attributes.replace(/\s(?:x|y|width|height|preserveAspectRatio)="[^"]*"/g,'')}${pageArtwork?' data-pdf-artwork="true"':''} x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" preserveAspectRatio="xMidYMid meet">`);
 }
 
-/** Pure vector page composition; both the preview and native converter consume
- * this exact markup. User captions are XML-escaped, never treated as markup. */
+/** Page composition is shared by the preview and print artwork. */
 type PageArgs=[project:DiagramProject,options:DiagramPDFOptions,plan:DiagramPDFPlan,pageIndex:number,palette:DiagramLineDefaults,adaptiveLines:boolean,scales?:Map<string,number|null>];
 function* composeDiagramPDFPage(decorated:boolean,readArtwork:PDFArtworkReader|undefined,...args:PageArgs):Generator<void,string> {
   let [project,options,plan,pageIndex,palette,adaptiveLines,scales=new Map<string,number|null>()]=args;
@@ -53,7 +53,7 @@ function* composeDiagramPDFPage(decorated:boolean,readArtwork:PDFArtworkReader|u
   const openGraphic=(kind:'image'|'cp',box:DiagramPDFRect)=>{
     parts.push(`<g data-diagram-cover-artwork="${kind}" data-cover-x="${box.x}" data-cover-y="${box.y}" data-cover-width="${box.width}" data-cover-height="${box.height}">`);
   };
-  const artwork=(svg:string,box:DiagramPDFRect)=>parts.push(embedDiagramPDFSVG(svg.replace(/<rect\b[^>]*\bfill="white"[^>]*\/>/,''),box,`p${pageIndex}-art${panel++}-`));
+  const artwork=(svg:string,box:DiagramPDFRect)=>parts.push(embedDiagramPDFSVG(svg.replace(/<rect\b[^>]*\bfill="white"[^>]*\/>/,''),box,`p${pageIndex}-art${panel++}-`,decorated));
   function* cover(box:DiagramPDFRect){
     if(plan.coverStepIndex===null)return;
     const views=galleryRows(project,options,'cover');
@@ -229,16 +229,54 @@ async function renderPage(signal:AbortSignal|undefined,decorated:boolean,args:Pa
 export function renderDiagramPDFPage(signal:AbortSignal|undefined,...args:PageArgs):Promise<string> {
   return renderPage(signal,true,args);
 }
-export function renderDiagramPDFPreviewBody(signal:AbortSignal|undefined,...args:PageArgs):Promise<string> {
-  return renderPage(signal,false,args);
+export async function renderDiagramPDFPreviewBody(signal:AbortSignal|undefined,...args:PageArgs):Promise<string> {
+  const svg=await renderPage(signal,false,args);
+  // Resolve the screen pen in page coordinates before CSS fits the preview
+  // to the dialog, so the preview and a PDF reader can zoom the same ink.
+  return diagramPDFPreviewInk(svg);
+}
+
+export function diagramPDFPreviewInk(svg:string):string {
+  return typeof document!=='undefined'&&svg.includes('data-diagram-ink-units=')?normalizeDiagramPDFStrokes(svg):svg;
+}
+
+const measuredStrokes='[vector-effect="non-scaling-stroke"],[pathLength][stroke-dasharray]';
+
+/** A paper print can contain thousands of clipped uses of the same image.
+ * Mount only the paths that need browser metrics and their original viewport
+ * and transform ancestors. Paint, clips and layer order stay in the output
+ * document. Keep a complete measuring tree for artwork whose geometry or CSS
+ * depends on siblings, referenced elements or a bounding-box transform. */
+function paperStrokeMeasurements(source:SVGSVGElement) {
+  const dependent='style,[style],[class],[transform-origin],[transform-box],animate,animateTransform,set,foreignObject';
+  if(source.matches(dependent)||source.querySelector(dependent))return;
+  const geometry=new Set(['line','path','rect','circle','ellipse','polygon','polyline']);
+  const root=document.importNode(source,false);
+  const copies=new Map<Element,Element>([[source,root]]),originals=new Map<Element,Element>();
+  function copy(node:Element):Element|undefined {
+    const previous=copies.get(node);if(previous)return previous;
+    const parent=node.parentElement;
+    if(!parent||(parent.localName!=='g'&&parent.localName!=='svg'))return;
+    const ancestor=copy(parent);if(!ancestor)return;
+    const clone=document.importNode(node,false);
+    ancestor.append(clone);copies.set(node,clone);return clone;
+  }
+  for(const element of source.querySelectorAll(measuredStrokes)){
+    if(!geometry.has(element.localName))return;
+    const measured=copy(element);if(!measured)return;
+    originals.set(measured,element);
+  }
+  return {root,originals};
 }
 
 /** usvg uses SVG 1.1 strokes. Bake non-scaling stroke widths into local units
  * from the browser's actual SVG transform, including rotated nested viewports. */
-export function normalizeDiagramPDFStrokes(svg:string):string {
+function normalizedDiagramPDFRoot(svg:string):SVGSVGElement {
   const parsed=new DOMParser().parseFromString(svg,'image/svg+xml');
   if(parsed.querySelector('parsererror'))throw new Error('PDF 页面格式无效。');
-  const root=document.importNode(parsed.documentElement,true) as unknown as SVGSVGElement;
+  const source=parsed.documentElement as unknown as SVGSVGElement;
+  const measurement=svg.includes('paper-print-')?paperStrokeMeasurements(source):undefined;
+  const root=measurement?.root??document.importNode(source,true);
   root.style.position='fixed';root.style.left='-100000px';root.style.top='0';root.style.visibility='hidden';
   document.body.append(root);
   try{
@@ -253,28 +291,73 @@ export function normalizeDiagramPDFStrokes(svg:string):string {
       calibrated.push({line,dashes:lengths.map(value=>value*ratio).join(' '),offset:Number(line.getAttribute('stroke-dashoffset'))*ratio});
     }
     for(const {line,dashes,offset} of calibrated){
-      line.setAttribute('stroke-dasharray',dashes);
-      line.setAttribute('stroke-dashoffset',String(offset));
-      line.removeAttribute('pathLength');
+      const targets=[line],original=measurement?.originals.get(line) as SVGGeometryElement|undefined;
+      if(original)targets.push(original);
+      for(const target of targets){
+        target.setAttribute('stroke-dasharray',dashes);
+        target.setAttribute('stroke-dashoffset',String(offset));
+        target.removeAttribute('pathLength');
+      }
     }
     const strokes=[];let inverse:DOMMatrix|undefined;
+    const pagePens=new Map<SVGSVGElement,number>();
+    const scaleOf=(transform:DOMMatrix)=>Math.sqrt(Math.abs(transform.a*transform.d-transform.b*transform.c));
     for(const element of root.querySelectorAll<SVGGraphicsElement>('[vector-effect="non-scaling-stroke"]')){
       const matrix=element.getScreenCTM();if(!matrix)throw new Error('PDF 折线变换无法计算。');
       inverse??=rootMatrix.inverse();
-      const transform=inverse.multiply(matrix),scale=Math.sqrt(Math.abs(transform.a*transform.d-transform.b*transform.c));
+      const scale=scaleOf(inverse.multiply(matrix));
       if(!(scale>0))throw new Error('PDF 折线变换已退化。');
+      const reference=element.closest<SVGSVGElement>('svg[data-diagram-ink-units]');
+      let pagePen=1;
+      // The editor's pixels correspond to a saved distance on this drawing.
+      // Measure its actual placement, including any crop, mirror or nested SVG.
+      if(reference){
+        let pen=pagePens.get(reference);
+        if(pen===undefined){
+          const matrix=reference.getScreenCTM();
+          if(!matrix)throw new Error('PDF 折图画笔参照无法计算。');
+          pen=Number(reference.getAttribute('data-diagram-ink-units'))*scaleOf(inverse.multiply(matrix));
+          if(!(pen>0&&Number.isFinite(pen)))throw new Error('PDF 折图画笔比例无效。');
+          pagePens.set(reference,pen);
+        }
+        pagePen=pen;
+      }
       const style=getComputedStyle(element),width=parseFloat(style.strokeWidth);
-      const dashes=style.strokeDasharray==='none'?undefined:style.strokeDasharray.split(/[ ,]+/).map(s=>parseFloat(s)/scale).join(' ');
-      strokes.push({element,width:width/scale,dashes,offset:parseFloat(style.strokeDashoffset)/scale});
+      const localScale=scale/pagePen;
+      const dashes=style.strokeDasharray==='none'?undefined:style.strokeDasharray.split(/[ ,]+/).map(s=>parseFloat(s)/localScale).join(' ');
+      strokes.push({element,width:width/localScale,dashes,offset:parseFloat(style.strokeDashoffset)/localScale});
     }
     // Reading all matrices and computed lengths first avoids relaying out a
     // complex page once for every individual crease.
     root.remove();
     for(const {element,width,dashes,offset} of strokes){
-      element.setAttribute('stroke-width',String(width));
-      if(dashes!==undefined)element.setAttribute('stroke-dasharray',dashes);
-      element.setAttribute('stroke-dashoffset',String(offset));element.removeAttribute('vector-effect');
+      const target=measurement?.originals.get(element)??element;
+      target.setAttribute('stroke-width',String(width));
+      if(dashes!==undefined)target.setAttribute('stroke-dasharray',dashes);
+      target.setAttribute('stroke-dashoffset',String(offset));target.removeAttribute('vector-effect');
     }
-    root.removeAttribute('style');return new XMLSerializer().serializeToString(root);
+    root.removeAttribute('style');return measurement?source:root;
   }finally{root.remove();}
+}
+
+export function normalizeDiagramPDFStrokes(svg:string):string {
+  return new XMLSerializer().serializeToString(normalizedDiagramPDFRoot(svg));
+}
+
+/** Measure pens in the full page first. Replacing each drawing in place keeps
+ * cover overlaps, gallery mirrors, background ribbons and captions in order. */
+export async function prepareDiagramPDFPrintPage(svg:string,signal?:AbortSignal,rasterDpi?:number):Promise<string> {
+  signal?.throwIfAborted();
+  const root=normalizedDiagramPDFRoot(svg),serializer=new XMLSerializer();
+  for(const panel of root.querySelectorAll<SVGSVGElement>('svg[data-pdf-artwork="true"]')){
+    signal?.throwIfAborted();
+    const font=panel.parentElement?.closest('[font-family]')?.getAttribute('font-family');
+    if(font&&!panel.hasAttribute('font-family'))panel.setAttribute('font-family',font);
+    const box={width:Number(panel.getAttribute('width')),height:Number(panel.getAttribute('height'))};
+    const image=await rasterizeDiagramPDFPanel(serializer.serializeToString(panel),box,signal,rasterDpi);
+    const embedded=new DOMParser().parseFromString(image,'image/svg+xml').documentElement;
+    panel.replaceWith(embedded);
+  }
+  signal?.throwIfAborted();
+  return serializer.serializeToString(root);
 }

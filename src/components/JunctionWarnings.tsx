@@ -6,9 +6,9 @@ import './JunctionWarnings.css';
 
 export const emptyJunctionWarnings:JunctionWarning[]=[];
 const empty=emptyJunctionWarnings;
-export function JunctionWarningSwitch(){
+export function JunctionWarningSwitch({disabled=false}:{disabled?:boolean}={}){
   const enabled=useJunctionWarningsEnabled();
-  return <label className="cp-junction-switch"><input type="checkbox" checked={enabled} onChange={e=>setJunctionWarningsEnabled(e.target.checked)}/>CP 错误提醒</label>;
+  return <label className="cp-junction-switch" title={disabled?'错误提醒属于全局设置，练习期间保留当前值':undefined}><input type="checkbox" disabled={disabled} checked={enabled} onChange={e=>setJunctionWarningsEnabled(e.target.checked)}/>CP 错误提醒</label>;
 }
 export function useEditedJunctions(doc:Doc|undefined,scope:string|number,spatial=false,revision?:number,source?:Doc){
   const enabled=useJunctionWarningsEnabled();

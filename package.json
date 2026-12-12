@@ -39,7 +39,9 @@
     "package:tauri:shells": "node scripts/package-tauri-shells.mjs",
     "package:tauri:finalize": "node scripts/finalize-tauri-release.mjs"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@xyflow/react": "12.10.0"
+  },
   "devDependencies": {
     "@types/earcut": "3.0.0",
     "@types/node": "24.10.1",

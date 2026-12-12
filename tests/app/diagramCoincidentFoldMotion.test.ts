@@ -74,6 +74,30 @@ test('unknown angles preserve internal instructions',()=>{
   assert(preview.every(p=>!p.redundantFold));
 });
 
+test('the exposed sink stroke keeps its dash gaps where a buried fold uses the opposite pattern',()=>{
+  const {before,after}=stacked(180,true),pose=poseOf(before);
+  const {preview}=projectDiagramFoldCP(pose,before,after);
+  const visible=preview.find(part=>part.visibility==='visible')!,hidden=preview.find(part=>part.visibility==='hidden')!;
+  assert(visible&&hidden);assert.notEqual(visible.assignment,hidden.assignment);
+  assert(!hidden.redundantFold);
+  assert.deepEqual(diagramFoldPreviewDrawingOrder(preview,{sink:true}),[visible]);
+  for(const options of [{},{sink:true,xray:true},{sink:true,cutaway:true}])assert(diagramFoldPreviewDrawingOrder(preview,options).includes(hidden));
+  const screenshot=drawingSVG(pose,[{id:'sink',kind:'line',a:visible.a,b:visible.b,style:'mountain',width:.7,color:'#293d35',sinkFold:true,foldFaces:[visible.face]}],'','',preview);
+  assert.equal(screenshot.includes('opacity="0.24"'),false);
+  const buriedOnly=[{...hidden,style:'valley' as const},{...hidden,style:'mountain' as const}],old={...visible,existing:true,assignment:'F' as const,style:'crease' as const};
+  assert.deepEqual(diagramFoldPreviewDrawingOrder([...buriedOnly,old],{sink:true}),[old]);
+  assert.deepEqual(diagramFoldPreviewDrawingOrder([...buriedOnly,old],{sink:true,showExistingCreases:false}),[]);
+});
+
+test('a fold remains inset along a paper edge across a sub-micron drift in its projected fragments',()=>{
+  const part={visibility:'visible' as const,assignment:'M' as const,face:3};
+  const lines=[{...part,a:[0,6] as Point,b:[0,2] as Point},{...part,a:[0.0000009,0] as Point,b:[0.0000004,2] as Point}];
+  const boundary={markup:'',visiblePaper:()=>'<path/>',epsilon:.000002,byFace:new Map([[3,[{a:[0,2] as Point,b:[0,6] as Point,inward:[1,0] as Point}]]])};
+  const offsets=diagramBoundaryFoldOffsets(boundary,lines);
+  assert.equal(offsets.size,2);assert.equal(offsets.get(0),offsets.get(1));
+  assert.equal(diagramBoundaryFoldOffsets(boundary,[lines[0],{...lines[1],a:[.001,0],b:[.001,2]}]).size,1);
+});
+
 test('an in-place target edit invalidates the cached motion proof',()=>{
   const {before,after}=stacked(),pose=poseOf(before);
   assert(projectDiagramFoldCP(pose,before,after).preview.some(p=>p.redundantFold));

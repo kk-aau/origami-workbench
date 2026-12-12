@@ -46,7 +46,7 @@ function legacyGroups():ToolLayoutGroup[] {
   return groups;
 }
 function legacyToolLayoutTemplates():ToolLayoutTemplate[] {
-  const groups=legacyGroups().map(group=>({...group,items:group.items.filter(id=>id!=='makecrease')}));
+  const groups=legacyGroups().map(group=>({...group,items:group.items.filter(id=>id!=='makecrease'&&id!=='localcp')}));
   return [
     {id:'default',name:'默认',columns:{left:0,right:4},groups,unassigned:[]},
     {id:'swapped',name:'左右对调',columns:{left:4,right:0},groups:groups.map(group=>({...group,side:group.side==='left'?'right':'left',items:[...group.items]})),unassigned:[]},
@@ -245,6 +245,12 @@ function template(value:unknown,repairItems:boolean):ToolLayoutTemplate {
     if(transform)transform.items.splice(transform.items.indexOf('makevalley')+1,0,'makecrease');
     else unassigned.push('makecrease');
     seen.add('makecrease');
+  }
+  if(!seen.has('localcp')&&(!repairItems||input.unassigned!==undefined)){
+    const selection=groups.find(group=>group.id==='selection'&&group.items.includes('unselect'));
+    if(selection)selection.items.splice(selection.items.indexOf('unselect')+1,0,'localcp');
+    else unassigned.push('localcp');
+    seen.add('localcp');
   }
   if(!repairItems&&seen.size!==TOOL_LAYOUT_ITEM_IDS.length)throw new Error('工具布局缺少工具，请检查布局后重试。');
   if(repairItems&&input.unassigned!==undefined){

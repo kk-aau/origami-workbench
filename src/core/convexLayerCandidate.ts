@@ -65,6 +65,91 @@ export function solveConvexLayerCandidate(graph:FoldGraph,epsilon:number,options
   return solveLayerContactCandidate({count,overlap,constraints,winding,adjacent,polygons},epsilon,options);
 }
 
+function seedNumberedContacts(graph:FoldGraph,epsilon:number,index:PairIndex){
+  const winding=ear.graph.makeFacesWinding(graph);
+  const constraints={...ear.layer.makeTacosAndTortillas(graph,epsilon),transitivity:[]};
+  const adjacent=ear.layer.solveFlatAdjacentEdges(graph,winding);
+  return {...seedContactRules(index,constraints,adjacent),constraints,winding};
+}
+
+function seedContactRules(index:PairIndex,constraints:ConvexLayerConstraints,adjacent:Record<string,number>){
+  const seeds=Object.entries(adjacent).map(([key,value])=>{
+    const [a,b]=key.split(' ').map(Number);
+    return {id:index.term(a,b)-1,value};
+  });
+  const pairCount=index.pairs.length,rules=new CandidateRules(index,constraints);
+  const initial=new Uint8Array(index.pairs.length);
+  for(const {id,value} of seeds)initial[id]=value;
+  return {consistent:rules.seed(initial),rules,pairCount};
+}
+
+/** A conflict under forced adjacent orders alone refutes this contact model.
+ * A successful pass leaves the original model's foldability undecided. */
+export function hasConvexRootContactConflict(graph:FoldGraph,epsilon:number):boolean{
+  if(!graph.faces_vertices||!graph.edges_faces||!graph.faces_edges)return false;
+  return rootContactContradiction(seedNumberedContacts(graph,epsilon,new PairIndex(graph.faces_vertices.length)));
+}
+
+export function hasMaterialRootContactConflict(problem:LayerContactProblem):boolean{
+  return rootContactContradiction(seedContactRules(new PairIndex(problem.count),problem.constraints,problem.adjacent));
+}
+
+function rootContactContradiction({consistent,rules}:{consistent:boolean;rules:CandidateRules}):boolean{
+  return !consistent&&rules.conflicts.some(c=>c.scope==='root'&&['taco_taco','taco_tortilla','tortilla_tortilla'].includes(c.kind));
+}
+
+/** Prove a singleton candidate tree with forced assignments only. Unresolved
+ * choices and non-DAG stacks go to the normal numbered enumeration. */
+export function forcedConvexLayerOrders(graph:FoldGraph,epsilon:number):FaceOrder[]|undefined{
+  if(!graph.faces_edges||!graph.edges_faces||!graph.faces_vertices)return;
+  // Use the numbered solver's own predicates. Only the order and scope of
+  // transitivity construction change; near-contact tolerance stays identical.
+  const count=graph.faces_vertices.length,overlap=ear.graph.getFacesFacesOverlap(graph,epsilon);
+  const index=new PairIndex(count);
+  overlap.forEach((row,a)=>row.forEach(b=>{if(a<b)index.term(a,b);}));
+  const overlapPairs=index.pairs.length;
+  const {consistent,rules,winding,constraints,pairCount}=seedNumberedContacts(graph,epsilon,index);
+  if(!consistent||pairCount!==index.pairs.length)return;
+  // Only try lazy transitivity when the contact rules already determined
+  // most of the stack. Otherwise full enumeration is the cheaper fallback.
+  if(pairCount-rules.trail.length>Math.max(8,pairCount/8))return;
+  if(rules.trail.length<pairCount){
+    const excluded=ear.layer.getTransitivityTriosFromTacos(constraints);
+    const polygons=ear.graph.makeFacesPolygon(graph,epsilon).map((p,f)=>winding[f]?p:p.reverse());
+    const intersections=new Map<number,number[][]|undefined>();
+    const tripleOverlaps=(i:number,j:number,k:number)=>{
+      if(excluded[[i,j,k].join(' ')])return false;
+      const key=i*count+j;
+      // Match the enumeration's ascending face sweep: the last successful
+      // directed clip of the pair supplies its intersection polygon.
+      if(!intersections.has(key))intersections.set(key,ear.math.clipPolygonPolygon(polygons[j],polygons[i],epsilon)??ear.math.clipPolygonPolygon(polygons[i],polygons[j],epsilon));
+      const pair=intersections.get(key);
+      return pair&&ear.math.clipPolygonPolygon(pair,polygons[k],epsilon);
+    };
+    while(rules.trail.length<pairCount){
+      const before=rules.trail.length,triples:number[][]=[];
+      for(let id=0;id<overlapPairs;id++){
+        if(rules.values[id])continue;
+        const [a,b]=index.pairs[id];
+        for(const c of overlap[a]){
+          if(c===b)continue;
+          const ac=index.find(a,c),cb=index.find(c,b);
+          if(!cb||cb>overlapPairs)continue;
+          const x=rules.values[ac-1],y=rules.values[cb-1];
+          if(!x||!y||(a<c?x:3-x)!==(c<b?y:3-y))continue;
+          const triple=[a,b,c].sort((p,q)=>p-q);
+          if(tripleOverlaps(triple[0],triple[1],triple[2])){triples.push(triple);break;}
+        }
+      }
+      if(!triples.length||!rules.addTransitivity(triples)||rules.trail.length===before)return;
+    }
+  }
+  // A global DAG satisfies every remaining transitivity clause, including
+  // those never materialized. Every pair was forced without a branch.
+  if(!rules.valid(rules.values)||!pairOrder(index,rules.values))return;
+  return index.pairs.map(([a,b],i)=>[a,b,(rules.values[i]===1?1:-1)*(winding[b]?1:-1)]);
+}
+
 /** Shared contact search; concave original faces use certified exact regions
  * for transitivity instead of enumerating private triangle combinations. */
 export function solveLayerContactCandidate(problem:LayerContactProblem,epsilon:number,options:ConvexLayerCandidateOptions={}):ConvexLayerCandidate|null{

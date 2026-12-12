@@ -3,7 +3,7 @@ import {relativeLayerConstraintsMatch,validateRelativeLayerConstraints} from '..
 import type {FlatFoldResult,FlatLayerPreference} from '../core/types';
 import {distance,epsilonFor,polygonArea} from '../core/geometry';
 import {flatLayerEdges} from '../core/flatLayerOrder';
-import type {DiagramPose,DiagramProject} from './diagramProject';
+import {updateDiagramPoseResult,type DiagramPose,type DiagramProject} from './diagramProject';
 import {alignDiagramPaperAnchors,validateDiagramPaperDeformation} from './diagramPaperDeformation';
 
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
@@ -95,6 +95,23 @@ export function validDiagramLayerCertificate(result:FlatFoldResult,pose:DiagramP
 export function applyDiagramLayerAnalysis(project:DiagramProject,stepId:string,key:string,result:FlatFoldResult):DiagramProject {
   if(!key||diagramLayerAnalysisKey(project,stepId)!==key)return project;
   return applyDiagramStepLayerAnalysis(project,stepId,key,result);
+}
+
+/** A material-aware worker can correct contact positions while analysing a
+ * restored flat step. Keep the verified orders and vertices together. */
+export function applyCalibratedDiagramLayers(project:DiagramProject,stepId:string,key:string,result:FlatFoldResult):DiagramProject {
+  if(!key||diagramLayerAnalysisKey(project,stepId)!==key)return project;
+  const step=project.steps.find(item=>item.id===stepId)!,pose=step.pose!,previous=pose.result.geometry;
+  const geometry=result.geometry,oldGraph=previous.graph,graph=geometry.graph;
+  if(pose.spatial||step.paperStates?.active==='pulled'||pose.paperDeformation?.nodes.length||previous.modified||
+      !oldGraph||!graph||geometry.vertices.length!==previous.vertices.length||
+      result.layers.status!=='solved'||!Array.isArray(result.layers.faceOrders)||result.layers.selfDiagnosis?.status!=='verified'||result.layers.selfDiagnosis.missingPairs!==0||
+      (result.layers.solutionIndex??0)!==requestedDiagramLayerSolutionIndex(pose)||!validDiagramLayerCertificate(result,pose))return project;
+  const limit=20*epsilonFor(pose.sourceDoc);
+  if(!same(geometry.vertices,graph.vertices_coords)||geometry.vertices.some((p,i)=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||distance(p,previous.vertices[i])>limit))return project;
+  const originalCoordinates={...result,geometry:{...geometry,vertices:previous.vertices,graph:{...graph,vertices_coords:previous.vertices}}};
+  if(geometryIdentity(originalCoordinates)!==geometryIdentity(pose.result))return project;
+  return updateDiagramPoseResult(project,stepId,result);
 }
 
 /** Background/export counterpart. Callers must still cancel old requests;

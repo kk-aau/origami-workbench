@@ -32,6 +32,44 @@ test('captured vector process figure changes ink width without changing paper se
  assert.equal(frameInkSVG(frame),a);
 });
 
+test('captured vector pens follow the printed paper through rotation and wide panels in a step and its cover',()=>{
+ const project=createDiagramProject(blankDoc('旋转过程图',100,100)),step=project.steps[0];
+ const artwork:DiagramFrameArtwork={box:{x:0,y:0,width:30,height:120},pieces:[
+  {kind:'face',color:'#ffffff',points:[0,0,30,0,30,120,0,120]},
+  {kind:'line',lineStyle:'valley',color:'#215234',points:[0,0,20,120]},
+ ]};
+ const pixel='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==';
+ step.paperVisible=false;
+ step.images=[{id:'capture',name:'捕获图',source:'simulation',pixelWidth:1,pixelHeight:1,dataUrl:pixel,position:[0,0],width:30,height:120,rotation:0,artwork}];
+ const palette=changeGlobalDiagramLineStyle(defaultDiagramLineDefaults(),'valley',{color:'#a52121',width:1.1,strokePattern:'dashed'});
+ function pen(svg:string){
+  const line=svg.match(/<line\b[^>]*stroke="#a52121"[^>]*>/)?.[0];
+  assert.ok(line,'the category and authored colour survive export');
+  return [Number(line.match(/stroke-width="([^"]+)"/)![1]),...line.match(/stroke-dasharray="([^"]+)"/)![1].split(/\s+/).map(Number)];
+ }
+ function samePen(actual:number[],expected:number[],factor=1){
+  assert.equal(actual.length,expected.length);
+  actual.forEach((value,i)=>assert.ok(Math.abs(value-expected[i]*factor)<1e-8,`pen component ${i}: ${value} vs ${expected[i]*factor}`));
+ }
+ const author=pen(frameInkSVG(artwork,palette));
+ for(const render of [
+  (width:number,height:number)=>diagramPDFStepSVG(project,step,{width,height},palette,true,true),
+  (width:number,height:number)=>diagramPDFCoverSVG(project,step,palette,true,{width,height}),
+ ]){
+  step.canvas={...step.canvas!,drawingRotation:0};
+  const portrait=pen(render(80,120));
+  assert.ok(portrait[0]<author[0]);
+  samePen(pen(render(40,60)),portrait,.5);
+  for(const drawingRotation of [90,270]){
+   step.canvas={...step.canvas,drawingRotation};
+   samePen(pen(render(120,80)),portrait); // Rotation preserves the printed scale.
+   samePen(pen(render(60,40)),portrait,.5);
+   samePen(pen(render(6500,60)),pen(render(650,60))); // Extra horizontal whitespace.
+   samePen(pen(render(1000,1000)),author); // Sparse layout retains the author's pen.
+  }
+ }
+});
+
 test('process figure export inherits host boundary edits despite its saved palette',()=>{
  const p=fixture(),figure=fixture();figure.basicSettings=readDiagramBasicSettings(figure);
  p.steps[0].processFigures=[figure];const saved=structuredClone(p);

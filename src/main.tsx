@@ -11,7 +11,10 @@ import {connect} from './app/api';
 import {initializeStoragePreferences} from './app/storageSettings';
 import {WEB_APP} from './app/webRuntime';
 
+const Composer=React.lazy(()=>import('./components/tutorialAuthor/Composer'));
+import {isAuthor,native} from './tutorial/author/channel';
 const App = React.lazy(() => import('./App'));
+const RemoteCP = React.lazy(() => import('./components/TutorialRemoteWindow'));
 const CPPreview = React.lazy(() => import('./components/DiagramCPPreviewWindow'));
 const query = new URLSearchParams(location.search);
 const workspace = query.get('workspace');
@@ -30,6 +33,7 @@ function Failure({title, message}: {title: string; message: string}) {
     <h1>{title}</h1>
     <p title={shellView ? message : undefined}>{technical ? recovery : message}</p>
     <button type="button" onClick={() => location.reload()}>{shellView ? '重载工具栏' : '重新打开'}</button>
+    {isAuthor()&&<button type="button" onClick={()=>void native('close')}>关闭编排器</button>}
     {previewToken && window.cpWindowAction &&
       <button type="button" onClick={() => window.cpWindowAction?.('close')}>关闭预览</button>}
     {technical && !shellView && <details className="view-entry-details">
@@ -81,8 +85,10 @@ async function openWorkbench() {
   showWorkspace(<WorkbenchRoot/>);
 }
 
-if (previewToken) {
-  showWorkspace(<CPPreview token={previewToken}/>);
+if(query.has('author')||isAuthor()){
+  void (async()=>{if(!isAuthor())throw Error('此地址未获得桌面作者窗口授权');await native('status');await connect();await native('ready');showWorkspace(<Composer/>);})().catch(error=>root.render(<Failure title="无法打开教学编排器" message={failureMessage(error)}/>));
+} else if (previewToken) {
+  showWorkspace(query.get('tutorial')==='1'?<RemoteCP token={previewToken}/>:<CPPreview token={previewToken}/>);
 } else {
   void openWorkbench().catch(error => root.render(
     <Failure title={shellView ? '窗口工具栏未能载入' : '暂时无法打开本地工作台'} message={failureMessage(error)}/>

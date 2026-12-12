@@ -2,12 +2,35 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {blankDoc} from '../../src/app/state';
 import {createDiagramProject,updateDiagramImages,adoptDiagramPose,updateDiagramPoseView,exportDiagramProject,importDiagramProject,upsertDiagramProcessFigure} from '../../src/app/diagramProject';
-import {createImageProcessFigure,insertDiagramImage} from '../../src/app/diagramImageInsert';
+import {appendImageProcessFigures,createImageProcessFigure,insertDiagramImage} from '../../src/app/diagramImageInsert';
+import {replaceSimulationFigurePoint} from '../../src/components/useDiagramAnimationCaptures';
+import type {DiagramFrameArtwork} from '../../src/app/diagramFrameArtwork';
 import {computeFlatFold} from '../../src/core/flatFold';
 import {defaultModelView} from '../../src/app/modelViewState';
 import {initializeDiagramPaperStates} from '../../src/app/diagramPaperState';
 
 const input={name:'成品图',dataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',pixelWidth:1,pixelHeight:1,source:'file' as const};
+test('simulation sources can mark the same progress and updating one replaces only its frozen view',()=>{
+  const point=(source:'before'|'after',tick:number,color:string)=>{
+    const artwork:DiagramFrameArtwork={box:{x:0,y:0,width:1,height:1},pieces:[{kind:'face',color,points:[0,0,1,0,0,1]}]};
+    return {source,tick,name:source+' '+tick/100+'%',capture:{dataUrl:input.dataUrl,width:1,height:1,artwork}};
+  };
+  const before=point('before',5000,'#112233'),after=point('after',5000,'#445566'),replacement=point('after',5000,'#887766');
+  const early=point('after',1000,'#123456');
+  let points=replaceSimulationFigurePoint([],after);
+  for(const p of [before,early,replacement])points=replaceSimulationFigurePoint(points,p);
+  assert.deepEqual(points,[before,early,replacement]);
+  const initial=createDiagramProject(blankDoc('三维矢量过程图',100,100)),id=initial.activeStepId;
+  const project=appendImageProcessFigures(initial,id,points.map(p=>({...input,name:p.name,source:'simulation',artwork:p.capture.artwork})));
+  const saved=importDiagramProject(exportDiagramProject(project));
+  assert.deepEqual(saved.steps[0].processFigures!.map(f=>f.steps[0].images?.[0]?.artwork),points.map(p=>p.capture.artwork));
+  assert.equal(saved.steps[0].images,undefined);
+  assert.deepEqual(project.states,initial.states);
+  assert.equal(initial.steps[0].processFigures,undefined);
+  const invalid={...input,artwork:{box:{x:0,y:0,width:1,height:1},pieces:[]}};
+  assert.throws(()=>appendImageProcessFigures(project,id,[input,invalid]),/矢量画幅无效/);
+  assert.equal(project.steps[0].processFigures?.length,3);
+});
 test('separate progress captures round-trip as editable process figures on the same step',()=>{
   const initial=createDiagramProject(blankDoc('多点过程图',200,200)),id=initial.activeStepId;
   let project=initial;

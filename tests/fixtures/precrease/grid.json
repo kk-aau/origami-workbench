@@ -1,0 +1,723 @@
+{
+  "request": {
+    "segments": [
+      50,
+      0,
+      50,
+      200,
+      100,
+      0,
+      100,
+      200,
+      150,
+      0,
+      150,
+      200,
+      0,
+      50,
+      200,
+      50,
+      0,
+      100,
+      200,
+      100,
+      0,
+      150,
+      200,
+      150
+    ],
+    "colors": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "paper": [
+      0,
+      0,
+      200,
+      200
+    ],
+    "referenceRank": 3,
+    "approximate": false,
+    "landmarksFirst": false,
+    "grid": true
+  },
+  "result": {
+    "engine": {
+      "name": "oristudio-precrease",
+      "commit": "00b0028dd800deac6e9d142984cab81ce94bfb87",
+      "referenceRank": 3
+    },
+    "sheets": [
+      {
+        "id": 0,
+        "outline": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            200.0,
+            0.0
+          ],
+          [
+            200.0,
+            200.0
+          ],
+          [
+            0.0,
+            200.0
+          ]
+        ],
+        "frame": {
+          "origin": [
+            0.0,
+            200.0
+          ],
+          "x_axis": [
+            1.0,
+            0.0
+          ],
+          "y_axis": [
+            0.0,
+            -1.0
+          ],
+          "width": 200.0,
+          "height": 200.0
+        },
+        "affines": {
+          "model_to_unit": [
+            0.005,
+            0.0,
+            0.0,
+            -0.005,
+            -0.0,
+            1.0
+          ],
+          "unit_to_model": [
+            200.0,
+            0.0,
+            0.0,
+            -200.0,
+            0.0,
+            200.0
+          ],
+          "model_to_rf": [
+            0.005,
+            0.0,
+            0.0,
+            -0.005,
+            -0.0,
+            1.0
+          ],
+          "rf_to_model": [
+            200.0,
+            0.0,
+            0.0,
+            -200.0,
+            0.0,
+            200.0
+          ]
+        },
+        "refused": null,
+        "sequence": {
+          "status": "complete",
+          "certification": "best_found_to_depth_0",
+          "sheet": {
+            "width": 1.0,
+            "height": 1.0
+          },
+          "landmarks_first": false,
+          "grid": {
+            "kind": "box",
+            "n": 4,
+            "families": 2,
+            "steps": 2,
+            "lines": 6,
+            "cp_lines": 6
+          },
+          "steps": [
+            {
+              "id": 1,
+              "kind": "grid",
+              "tag": "grid",
+              "line": {
+                "n": [
+                  1.0,
+                  0.0
+                ],
+                "d": 0.25
+              },
+              "line_id": 4,
+              "segment": [
+                [
+                  0.25,
+                  0.0
+                ],
+                [
+                  0.25,
+                  1.0
+                ]
+              ],
+              "extent": {
+                "kind": "full"
+              },
+              "witnesses": [],
+              "chosen": null,
+              "ease": 0,
+              "hard": false,
+              "err": 0.0,
+              "direction": "unassigned",
+              "direction_share": 0.0,
+              "side": "front",
+              "unlocks": [],
+              "cp_line_ids": [
+                1,
+                2,
+                3
+              ],
+              "cp_spans": [
+                [
+                  [
+                    0.25,
+                    1.0
+                  ],
+                  [
+                    0.25,
+                    0.0
+                  ]
+                ],
+                [
+                  [
+                    0.5,
+                    1.0
+                  ],
+                  [
+                    0.5,
+                    0.0
+                  ]
+                ],
+                [
+                  [
+                    0.75,
+                    1.0
+                  ],
+                  [
+                    0.75,
+                    0.0
+                  ]
+                ]
+              ],
+              "visible": true,
+              "witnesses_complete": true,
+              "marks_exist": true,
+              "missing_marks": [],
+              "impractical": false,
+              "grid": {
+                "kind": "box",
+                "family": 0,
+                "n": 4,
+                "normal": [
+                  1.0,
+                  0.0
+                ],
+                "spacing": 0.25,
+                "cells": 4,
+                "level": 4,
+                "pleat": true,
+                "regions": [],
+                "lines": [
+                  {
+                    "line_id": 4,
+                    "line": {
+                      "n": [
+                        1.0,
+                        0.0
+                      ],
+                      "d": 0.25
+                    },
+                    "segment": [
+                      [
+                        0.25,
+                        0.0
+                      ],
+                      [
+                        0.25,
+                        1.0
+                      ]
+                    ],
+                    "spans": [],
+                    "index": 1,
+                    "direction": "valley",
+                    "pattern_direction": "valley",
+                    "pattern_share": 1.0,
+                    "cp_line_ids": [
+                      1
+                    ],
+                    "cp_spans": [
+                      [
+                        [
+                          0.25,
+                          1.0
+                        ],
+                        [
+                          0.25,
+                          0.0
+                        ]
+                      ]
+                    ]
+                  },
+                  {
+                    "line_id": 5,
+                    "line": {
+                      "n": [
+                        1.0,
+                        0.0
+                      ],
+                      "d": 0.5
+                    },
+                    "segment": [
+                      [
+                        0.5,
+                        0.0
+                      ],
+                      [
+                        0.5,
+                        1.0
+                      ]
+                    ],
+                    "spans": [],
+                    "index": 2,
+                    "direction": "mountain",
+                    "pattern_direction": "valley",
+                    "pattern_share": 1.0,
+                    "cp_line_ids": [
+                      2
+                    ],
+                    "cp_spans": [
+                      [
+                        [
+                          0.5,
+                          1.0
+                        ],
+                        [
+                          0.5,
+                          0.0
+                        ]
+                      ]
+                    ]
+                  },
+                  {
+                    "line_id": 6,
+                    "line": {
+                      "n": [
+                        1.0,
+                        0.0
+                      ],
+                      "d": 0.75
+                    },
+                    "segment": [
+                      [
+                        0.75,
+                        0.0
+                      ],
+                      [
+                        0.75,
+                        1.0
+                      ]
+                    ],
+                    "spans": [],
+                    "index": 3,
+                    "direction": "valley",
+                    "pattern_direction": "valley",
+                    "pattern_share": 1.0,
+                    "cp_line_ids": [
+                      3
+                    ],
+                    "cp_spans": [
+                      [
+                        [
+                          0.75,
+                          1.0
+                        ],
+                        [
+                          0.75,
+                          0.0
+                        ]
+                      ]
+                    ]
+                  }
+                ],
+                "in_pattern": 3,
+                "reversed": 1
+              },
+              "exact": true,
+              "pressed_on": [],
+              "made": [],
+              "hoisted": false,
+              "card": 1
+            },
+            {
+              "id": 2,
+              "kind": "grid",
+              "tag": "grid",
+              "line": {
+                "n": [
+                  0.0,
+                  1.0
+                ],
+                "d": 0.25
+              },
+              "line_id": 7,
+              "segment": [
+                [
+                  1.0,
+                  0.25
+                ],
+                [
+                  0.0,
+                  0.25
+                ]
+              ],
+              "extent": {
+                "kind": "full"
+              },
+              "witnesses": [],
+              "chosen": null,
+              "ease": 0,
+              "hard": false,
+              "err": 0.0,
+              "direction": "unassigned",
+              "direction_share": 0.0,
+              "side": "front",
+              "unlocks": [],
+              "cp_line_ids": [
+                6,
+                5,
+                4
+              ],
+              "cp_spans": [
+                [
+                  [
+                    0.0,
+                    0.25
+                  ],
+                  [
+                    1.0,
+                    0.25
+                  ]
+                ],
+                [
+                  [
+                    0.0,
+                    0.5
+                  ],
+                  [
+                    1.0,
+                    0.5
+                  ]
+                ],
+                [
+                  [
+                    0.0,
+                    0.75
+                  ],
+                  [
+                    1.0,
+                    0.75
+                  ]
+                ]
+              ],
+              "visible": true,
+              "witnesses_complete": true,
+              "marks_exist": true,
+              "missing_marks": [],
+              "impractical": false,
+              "grid": {
+                "kind": "box",
+                "family": 1,
+                "n": 4,
+                "normal": [
+                  6.123233995736766e-17,
+                  1.0
+                ],
+                "spacing": 0.25,
+                "cells": 4,
+                "level": 4,
+                "pleat": true,
+                "regions": [],
+                "lines": [
+                  {
+                    "line_id": 7,
+                    "line": {
+                      "n": [
+                        0.0,
+                        1.0
+                      ],
+                      "d": 0.25
+                    },
+                    "segment": [
+                      [
+                        1.0,
+                        0.25
+                      ],
+                      [
+                        0.0,
+                        0.25
+                      ]
+                    ],
+                    "spans": [],
+                    "index": 1,
+                    "direction": "valley",
+                    "pattern_direction": "valley",
+                    "pattern_share": 1.0,
+                    "cp_line_ids": [
+                      6
+                    ],
+                    "cp_spans": [
+                      [
+                        [
+                          0.0,
+                          0.25
+                        ],
+                        [
+                          1.0,
+                          0.25
+                        ]
+                      ]
+                    ]
+                  },
+                  {
+                    "line_id": 8,
+                    "line": {
+                      "n": [
+                        0.0,
+                        1.0
+                      ],
+                      "d": 0.5
+                    },
+                    "segment": [
+                      [
+                        1.0,
+                        0.5
+                      ],
+                      [
+                        0.0,
+                        0.5
+                      ]
+                    ],
+                    "spans": [],
+                    "index": 2,
+                    "direction": "mountain",
+                    "pattern_direction": "valley",
+                    "pattern_share": 1.0,
+                    "cp_line_ids": [
+                      5
+                    ],
+                    "cp_spans": [
+                      [
+                        [
+                          0.0,
+                          0.5
+                        ],
+                        [
+                          1.0,
+                          0.5
+                        ]
+                      ]
+                    ]
+                  },
+                  {
+                    "line_id": 9,
+                    "line": {
+                      "n": [
+                        0.0,
+                        1.0
+                      ],
+                      "d": 0.75
+                    },
+                    "segment": [
+                      [
+                        1.0,
+                        0.75
+                      ],
+                      [
+                        0.0,
+                        0.75
+                      ]
+                    ],
+                    "spans": [],
+                    "index": 3,
+                    "direction": "valley",
+                    "pattern_direction": "valley",
+                    "pattern_share": 1.0,
+                    "cp_line_ids": [
+                      4
+                    ],
+                    "cp_spans": [
+                      [
+                        [
+                          0.0,
+                          0.75
+                        ],
+                        [
+                          1.0,
+                          0.75
+                        ]
+                      ]
+                    ]
+                  }
+                ],
+                "in_pattern": 3,
+                "reversed": 1
+              },
+              "exact": true,
+              "pressed_on": [],
+              "made": [],
+              "hoisted": false,
+              "card": 2
+            }
+          ],
+          "groups": [
+            {
+              "kind": "grid",
+              "side": "front",
+              "direction_angle": 0.0,
+              "axiom": 0,
+              "pattern": "grid",
+              "step_ids": [
+                1
+              ],
+              "count": 1
+            },
+            {
+              "kind": "grid",
+              "side": "front",
+              "direction_angle": 1.5707963267948966,
+              "axiom": 0,
+              "pattern": "grid",
+              "step_ids": [
+                2
+              ],
+              "count": 1
+            }
+          ],
+          "totals": {
+            "folds": 6,
+            "cp_lines": 6,
+            "aux": 0,
+            "visible_aux": 0,
+            "grid_lines": 6,
+            "grid_cp_lines": 6,
+            "grid_unwanted_length": 0.0,
+            "presses": 0,
+            "reach_length": -0.0,
+            "lower_bound": 6,
+            "approximate": 0,
+            "cards": 2,
+            "free_lines": 0,
+            "unsolved": 0
+          },
+          "findings": [],
+          "points": [],
+          "lines": [
+            {
+              "id": 0,
+              "tag": "edge",
+              "step": null
+            },
+            {
+              "id": 1,
+              "tag": "edge",
+              "step": null
+            },
+            {
+              "id": 2,
+              "tag": "edge",
+              "step": null
+            },
+            {
+              "id": 3,
+              "tag": "edge",
+              "step": null
+            },
+            {
+              "id": 4,
+              "tag": "cp",
+              "step": 1
+            },
+            {
+              "id": 5,
+              "tag": "cp",
+              "step": 1
+            },
+            {
+              "id": 6,
+              "tag": "cp",
+              "step": 1
+            },
+            {
+              "id": 7,
+              "tag": "cp",
+              "step": 2
+            },
+            {
+              "id": 8,
+              "tag": "cp",
+              "step": 2
+            },
+            {
+              "id": 9,
+              "tag": "cp",
+              "step": 2
+            }
+          ],
+          "exactness": {
+            "class": "exact",
+            "family": null,
+            "max_displacement_unit": 0.0,
+            "max_displacement_model": 0.0,
+            "off_lattice_lines": 0,
+            "off_lattice_vertices": 0
+          },
+          "diagnostics": {
+            "closure": {
+              "rounds": 0,
+              "tier1_sweeps": 0,
+              "tier2_sweeps": 0,
+              "target_evaluations": 0
+            },
+            "stuck_events": 0,
+            "candidates_evaluated": 0,
+            "closures_run": 0,
+            "points": 25,
+            "lines": 10,
+            "elapsed_ms": 11.527200000000004,
+            "budget_hit": false,
+            "point_cap_hit": false,
+            "max_depth_searched": 0,
+            "search_exhausted": true,
+            "witnesses_incomplete_steps": 0,
+            "rf_lines_folded": 0
+          }
+        },
+        "stopReason": "complete"
+      }
+    ],
+    "warnings": [
+      {
+        "kind": "no_border_fallback",
+        "paper": [
+          0.0,
+          0.0,
+          200.0,
+          200.0
+        ]
+      }
+    ],
+    "unassignedSegments": []
+  }
+}

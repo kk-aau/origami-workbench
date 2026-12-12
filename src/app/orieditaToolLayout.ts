@@ -17,7 +17,7 @@ export const DOCK_LABELS:Partial<Record<Tool,string>>={line:'线段',bisect:'角
 const rightNames=['角度系统','多边形','辅助圆','圆与切线','反演 / 半径差','标记与文字','测量寄存器'];
 export const RIGHT_DOCK_GROUPS:DockGroup[]=rightNames.map(name=>LEGACY_GROUPS.find(g=>g.name===name)!);
 const core:Tool[]=['line','bisect','rabbitear','localflat','extend','perpendicular','reflection','parallel','continuous','fishbone','transverse','offsetparallel','voronoi','midperp','ratio','addvertex'];
-const selection:Tool[]=['select','unselect','selectpolygon','selectlasso','moveselection','movefour','copyselection','copyfour','rotatecopyselection','mirrorselection','mirrorline'];
+const selection:Tool[]=['select','unselect','localcp','selectpolygon','selectlasso','moveselection','movefour','copyselection','copyfour','rotatecopyselection','mirrorselection','mirrorline'];
 const editing:Tool[]=['erase','replacetype','deletetype','regionalswap','divide','mergevertex','mergecrossvertex','trim'];
 const placed=new Set<Tool>([...core,...selection,...editing,...RIGHT_DOCK_GROUPS.flatMap(g=>g.tools)]);
 export const LEFT_MAIN_GROUPS:DockGroup[]=[{name:'绘图与构造',tools:core},{name:'选择与变换',tools:selection},{name:'修改与整理',tools:editing}];
@@ -29,7 +29,7 @@ export const BACKGROUND_TOOLS:readonly Tool[]=['backgroundposition','advancetype
  * the exact migration reference for saved, unmodified built-in layouts. */
 export const TOOL_CATEGORY_GROUPS:(DockGroup&{id:string})[]=[
  {id:'types',name:'类型',tools:[]},
- {id:'selection',name:'选择',tools:['select','unselect','selectpolygon','unselectpolygon','selectlasso','unselectlasso','selectcross','unselectcross']},
+ {id:'selection',name:'选择',tools:['select','unselect','localcp','selectpolygon','unselectpolygon','selectlasso','unselectlasso','selectcross','unselectcross']},
  {id:'drawing',name:'绘制',tools:['line','restrictedline','parallel','offsetparallel','perpendicular','bisect','bisectlines','midperp','angledrag','angledirection','angleconverge','angleproject','divide','ratio','addvertex']},
  {id:'advanced',name:'高级',tools:['polygon','circle','circleradius','circle3','circleedit','circleseparate','circleconcentric','circleequal','circlepair','restrictedcircle','tangentpoint','tangentcircles','circleinvert','lineinvert','circledifference']},
  {id:'deletion',name:'删除',tools:['erase','eraseedge','eraseaux','deletetype','eraseoverlap','erasecross']},

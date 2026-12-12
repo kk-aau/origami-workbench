@@ -6,7 +6,7 @@ import {renderDiagramPDFPreviewBody} from '../app/diagramPDFPage';
 
 type PageArguments=readonly [DiagramProject,DiagramPDFOptions,DiagramPDFPlan,number,DiagramLineDefaults,boolean];
 interface PreviewBody {args:PageArguments;svg?:string;pending?:Promise<string>;controller?:AbortController}
-type PageSettings=Omit<DiagramPDFOptions,'ribbon'|'ribbonSeamHeights'|'pageBackground'|'pageTextColor'>;
+type PageSettings=Omit<DiagramPDFOptions,'ribbon'|'ribbonSeamHeights'|'pageBackground'|'pageTextColor'|'rasterDpi'>;
 
 interface PageCache {
   geometry:DiagramPDFPlan;settings:PageSettings;ribbonEnabled:boolean;palette:DiagramLineDefaults;adaptive:boolean;
@@ -71,7 +71,7 @@ export function loadPreviewPageBody(page:PreviewBody):Promise<string>{
 }
 
 export function previewPageBody(project:DiagramProject,options:DiagramPDFOptions,plan:DiagramPDFPlan,pageIndex:number,palette:DiagramLineDefaults,adaptive:boolean,visiblePages?:readonly number[]):PreviewBody {
-  const {ribbon,ribbonSeamHeights,pageBackground,pageTextColor,...settings}=options;
+  const {ribbon,ribbonSeamHeights,pageBackground,pageTextColor,rasterDpi,...settings}=options;
   const geometry=diagramPDFPreviewGeometry(plan),ribbonEnabled=!!ribbon?.enabled;
   let cache=projects.get(project);
   if(!cache||cache.geometry!==geometry||cache.ribbonEnabled!==ribbonEnabled||cache.palette!==palette||cache.adaptive!==adaptive||

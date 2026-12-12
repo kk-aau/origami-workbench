@@ -9,7 +9,7 @@ import {diagramPDFRibbonObstacleRects} from './diagramPDFRibbonObstacles';
 const paintOnly=new Set<keyof DiagramPDFOptions>([
   'pageTextColor','pageBackground','titleAlignment','coverForeground','coverImageOffset','coverCPOffset',
   'coverGapMm','coverOverlapPercent','coverArrangement','scaleIndicators','scaleChangePercent','scaleMarkerOverrides',
-  'coverCPDoc','coverCPLabel',
+  'coverCPDoc','coverCPLabel','rasterDpi',
 ]);
 const marginSettings=new Set<keyof DiagramPDFOptions>([
   'pageFurniture','runningTitle','runningAuthor','runningDesigner','runningText','pageNumbers',

@@ -40,7 +40,7 @@ function makeFaceMap(face:number[],cp:Point[],folded:Point[],eps:number):FaceMap
   }
   return null;
 }
-function clipConvex(subject:Point[],clip:Point[],eps:number):Point[]{
+export function clipConvex(subject:Point[],clip:Point[],eps:number):Point[]{
   let output=subject;
   const orientation=Math.sign(polygonArea(clip));
   if(!orientation)return [];

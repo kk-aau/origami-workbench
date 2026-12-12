@@ -1,4 +1,4 @@
-import {buildDiagramFold} from '../core/geometry';
+import {buildDiagramFold,epsilonFor} from '../core/geometry';
 import type {Doc,Point,Segment} from '../core/types';
 import {AdaptiveFoldBoundsError,solveAdaptiveFoldAngles} from '../core/adaptiveFoldAngles';
 import {solveRigidFoldGeometry} from '../core/rigidFoldGeometry';
@@ -6,6 +6,7 @@ import {validateSimulationPose,type SimulationPose} from '../engine/simPose';
 import {prepareSimulationDocument} from '../engine/simmodel';
 import {applyDiagramFoldSegments} from './diagramFoldLink';
 import {diagramSimulationGraph,retainDiagramSimulationTarget} from './diagramSimulationGraph';
+import {diagramMaterialEdgePoints} from './diagramFoldGeometry';
 export {diagramSimulationGraph} from './diagramSimulationGraph';
 export interface DiagramSimulationAngleOptions {strictClosure?:boolean}
 
@@ -43,7 +44,7 @@ function applySimulationAngles(doc:Doc,input:SimulationPose,options:DiagramSimul
   const kind=prepared.edgesAssignment[c.edge];if(Math.abs(Math.abs(angle)-180)<1e-4)angle=kind==='M'?-180:180;
   return {edge:c.edge,angle,continuousAngle:pose.solver.creaseAngles[index]*180/Math.PI};
  });
- const graph=buildDiagramFold(doc).graph,extent=Math.max(1,...graph.vertices_coords.map(p=>Math.hypot(...p))),eps=extent*1e-7;
+ const fold=buildDiagramFold(doc),graph=fold.graph,extent=Math.max(1,...graph.vertices_coords.map(p=>Math.hypot(...p))),eps=extent*1e-7;
  const cpPoint=(v:number):Point=>{const p=prepared.fold.vertices_coords[v];return [p[0],-p[2]];};
  const capped=new Set<number>();let maxOverfold=0;
  const measured=graph.edges_vertices.map(([a,b],e)=>{
@@ -95,7 +96,10 @@ function applySimulationAngles(doc:Doc,input:SimulationPose,options:DiagramSimul
  if(finalGeometry.status!=='ready')throw Error(`${capped.size?`${capped.size} 条过折折痕已按 180° 处理，但`:''}当前折角未通过纸面闭合验证，未应用：${finalGeometry.message}`);}
  const maximumCorrection=Math.max(...angles.map((a,e)=>Math.abs(a-measured[e])));
  if(!fitEditable&&maximumCorrection>.25)throw Error('当前模拟纸面尚未闭合，修正折角超过 0.25°；请等待稳定或调整进度后再应用。');
- const changes:Segment[]=graph.edges_vertices.flatMap(([a,b],e)=>['M','V'].includes(graph.edges_assignment[e])?[{id:'simulation-angle:'+e,a:graph.vertices_coords[a],b:graph.vertices_coords[b],assignment:graph.edges_assignment[e] as 'M'|'V',angle:angles[e]}]:[]);
+ const sources=new Map(doc.segments.map(s=>[s.id,s])),materialEps=epsilonFor(doc);
+ const changes:Segment[]=graph.edges_assignment.flatMap((kind,e)=>kind==='M'||kind==='V'?[{
+   id:'simulation-angle:'+e,...diagramMaterialEdgePoints(fold,e,materialEps,id=>sources.get(id)),assignment:kind,angle:angles[e],
+ }]:[]);
  const applied=retainDiagramSimulationTarget(applyDiagramFoldSegments(doc,changes),source,pose.progress);
  return {doc:{...applied,metadata:{...applied.metadata,diagramSimulationClosure:{verified:strictClosure,progress:pose.progress,...(fitEditable?{method:'editable-fit',maximumCorrection}:{})}}},maximumCorrection,progress:pose.progress,cappedCreases:capped.size,maxOverfold,closureVerified:strictClosure,measuredAngles:measured};
 }

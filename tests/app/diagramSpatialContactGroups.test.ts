@@ -45,6 +45,52 @@ test('a shared radial crease can couple two stacks without making their edge nei
   assert.deepEqual(result.contacts.map(([a,b])=>[Math.min(a,b),Math.max(a,b)].join(':')).sort(),expected.sort());
 });
 
+test('only the shared material footprint can establish contact between two nearly parallel planes',()=>{
+  const squares=(left:number):Point[][]=>[0,0,left].map(x=>[[x,0],[10,0],[10,10],[x,10]]);
+  const solve=(left:number)=>{
+    const polygons=squares(left),faces=polygons.map((ring,i)=>ring.map((_,v)=>4*i+v));
+    const source:FoldGraph={vertices_coords:polygons.flat(),faces_vertices:faces,faces_edges:faces,
+      edges_vertices:faces.flatMap(r=>r.map((v,i)=>[v,r[(i+1)%4]] as [number,number])),
+      edges_faces:faces.flatMap((r,i)=>r.map(()=>[i])),edges_assignment:Array(12).fill('B'),edges_foldAngle:Array(12).fill(0)};
+    const slope=7e-13;
+    const spatial:DiagramSpatialPose={version:1,camera:{yaw:0,elevation:0},
+      vertices:polygons.flatMap((ring,i)=>ring.map(([x,y])=>[x,y,i===1?(x-5)*slope:i===2?5*slope:0] as [number,number,number])),
+      faceTransforms:[0,1,2].map(i=>({rotation:i===1?[1,0,-slope,0,1,0,slope,0,1]:[1,0,0,0,1,0,0,0,1],translation:[0,0,[0,-5*slope,5*slope][i]]})),measuredAngles:Array(12).fill(0)};
+    assert.equal(spatialContactGeometry(source,spatial).coplanar(2,1),false);
+    return solveSpatialLayerContacts(source,spatial,[],undefined,undefined,true).contacts;
+  };
+  assert.equal(solve(8).length,3);
+  assert.throws(()=>solve(0),/F2 与 F3.*共面精度/);
+});
+
+test('a common material normal certifies contact despite independent corner residuals',async()=>{
+  const rectangle=(left:number):Point[]=>[[left,0],[10,0],[10,10],[left,10]];
+  const polygons=[rectangle(0),rectangle(0),rectangle(8)];
+  const faces=polygons.map((ring,i)=>ring.map((_,v)=>4*i+v));
+  const source:FoldGraph={vertices_coords:polygons.flat(),faces_vertices:faces,faces_edges:faces,
+    edges_vertices:faces.flatMap(r=>r.map((v,i)=>[v,r[(i+1)%4]] as [number,number])),
+    edges_faces:faces.flatMap((r,i)=>r.map(()=>[i])),edges_assignment:Array(12).fill('B'),edges_foldAngle:Array(12).fill(0)};
+  const spatial:DiagramSpatialPose={version:1,camera:{yaw:0,elevation:0},
+    vertices:polygons.flatMap((ring,i)=>ring.map(([x,y])=>[x,y,i===2?(x===8?3.5e-12:2e-12):0] as [number,number,number])),
+    faceTransforms:polygons.map(()=>({rotation:[1,0,0,0,1,0,0,0,1],translation:[0,0,0]})),measuredAngles:Array(12).fill(0)};
+  function setSlope(slope:number){
+    spatial.faceTransforms[2].rotation=[1,0,-slope,0,1,0,slope,0,1];
+    spatial.faceTransforms[2].translation=[0,0,3.5e-12-8*slope];
+  }
+  setSlope(1.2e-12);
+  const material=spatialContactGeometry(source,spatial);
+  assert.equal(material.coplanar(2,1),false);
+  assert.equal(material.withinContactArea(0,1,2,polygons[2],material.contactHeights(0,1),material.contactHeights(0,2)),false);
+  const expected=solveSpatialLayerContacts(source,spatial,[],undefined,undefined,true);
+  assert.equal(expected.contacts.length,3);
+  assert.equal(expected.calibratedContactPairs,2);
+  assert.deepEqual(await solveSpatialLayerContactsAsync(source,spatial,[],undefined,undefined,true),expected);
+  // A near-flat mesh with the same vertices can conceal a badly fitted rigid
+  // face. A slab of shared corners alone must not authorize that pose.
+  setSlope(2e-12);
+  assert.throws(()=>solveSpatialLayerContacts(source,spatial,[],undefined,undefined,true),/超出共面精度/);
+});
+
 test('positive overlap with the representative plane cannot mask a gap between two other faces',()=>{
   const corners:Point[]=[[0,0],[10,0],[10,10],[0,10]],levels=[0,3.5e-12,-3.5e-12];
   const faces=levels.map((_,i)=>corners.map((_,v)=>4*i+v));
@@ -87,6 +133,24 @@ test('the flat-hinge allowance only applies along fully flat hinge paths',()=>{
   const hinge=source.edges_faces!.findIndex(row=>row.includes(1)&&row.includes(2));
   source.edges_foldAngle[hinge]=179.999999;
   assert.throws(()=>solveSpatialLayerContacts(source,spatial,[],undefined,undefined,true),/超出共面精度/);
+});
+
+test('the shared material vertices of an achieved flat chain certify the side of a transverse face',()=>{
+  const {source,spatial}=strip([0,90]);
+  const banks=(angle:number)=>source.edges_faces![source.edges_foldAngle.findIndex((a,i)=>a===angle&&source.edges_faces![i].length===2)];
+  const [first,second]=banks(0),crossing=banks(90);
+  const plane=crossing.includes(first)?second:first,face=crossing.find(f=>f!==first&&f!==second)!;
+  const normal=spatial.faceTransforms[plane].rotation;
+  const direction=spatialContactGeometry(source,spatial).halfSpaceSide(plane,face);
+  assert.equal(Math.abs(direction),1);
+  const crease=source.edges_foldAngle.findIndex((a,i)=>a===90&&source.edges_faces![i].length===2);
+  for(const v of source.edges_vertices[crease])for(let k=0;k<3;k++)spatial.vertices[v][k]-=direction*normal[2+3*k]*3e-12;
+  assert.equal(spatialContactGeometry(source,spatial).halfSpaceSide(plane,face),direction);
+  const flat=source.edges_foldAngle.findIndex((a,i)=>a===0&&source.edges_faces![i].length===2);
+  spatial.measuredAngles[flat]=.01;
+  assert.equal(spatialContactGeometry(source,spatial).halfSpaceSide(plane,face),0);
+  spatial.measuredAngles[flat]=0;source.edges_foldAngle[flat]=1e-9;
+  assert.equal(spatialContactGeometry(source,spatial).halfSpaceSide(plane,face),0);
 });
 
 test('distant coplanar stacks merge identically on worker success or transport fallback',async t=>{

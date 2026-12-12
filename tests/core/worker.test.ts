@@ -21,6 +21,42 @@ class MockWorker {
 const doc: Doc = { name: 'test', paper: { width: 100, height: 100 }, segments: [] };
 const geometry: FlatFoldResult = { geometry: { status: 'ready', message: 'ready', vertices: [[0, 0]], faces: [] }, layers: { status: 'unknown', message: 'pending' }, warnings: [] };
 
+test('restored contact analysis sends the saved witness only with its material source and never publishes it on cancellation',async()=>{
+ const prior=globalThis.Worker;globalThis.Worker=MockWorker as unknown as typeof Worker;
+ try{
+  const saved=structuredClone(geometry);
+  saved.layers={status:'no-solution',message:'折后接触矛盾',conflicts:[{kind:'taco_tortilla',scope:'root',faces:[0,1,2],message:'贴合位置待复核'}]};
+  for(const source of [doc,undefined]){
+    const task=startFlatLayerReanalysis(saved,{solutionIndex:0},source),request=MockWorker.latest.request;
+    assert.ok(request&&'kind' in request);
+    assert.equal(request.result.layers.status,source?'no-solution':'unknown');
+    assert.deepEqual(request.result.layers.conflicts,source?saved.layers.conflicts:undefined);
+    task.cancel();const result=await task.promise;
+    assert.equal(result.layers.status,'cancelled');assert.equal(result.layers.conflicts,undefined);
+  }
+ }finally{globalThis.Worker=prior;}
+});
+
+test('only an unedited timed-out diagram without a stored selection can request fresh contact evidence',async()=>{
+ const prior=globalThis.Worker;globalThis.Worker=MockWorker as unknown as typeof Worker;
+ try{
+  const paper=blankDoc('旧超时',100,100);
+  const folded=computeFlatFold(paper,undefined,{flatCreases:'marks',solutionIndex:0});
+  const timeout:FlatFoldResult={...folded,layers:{status:'timeout',message:'先前超时',solutionIndex:0}};
+  const variants:[FlatFoldResult,boolean][]=[
+    [timeout,true],[{...timeout,geometry:{...timeout.geometry,modified:true}},false],
+    [{...timeout,layers:{...timeout.layers,solutionIndex:1}},false],
+    [{...timeout,layers:{...timeout.layers,faceOrder:[0]}},false],
+    [{...timeout,layers:{...timeout.layers,solutionCountExact:'2'}},false],[folded,false],
+  ];
+  for(const [input,eligible] of variants){
+    const task=startFlatLayerReanalysis(input,{solutionIndex:0},paper),request=MockWorker.latest.request;
+    assert.ok(request&&'kind' in request);assert.equal(request.result.layers.status,eligible?'timeout':'unknown');
+    task.cancel();assert.equal((await task.promise).layers.status,'cancelled');
+  }
+ }finally{globalThis.Worker=prior;}
+});
+
 test('terminal worker results retain measured time across model copies and reanalysis clears the previous duration',async t=>{
  const prior=globalThis.Worker;globalThis.Worker=MockWorker as unknown as typeof Worker;
  let now=100;t.mock.method(performance,'now',()=>now);

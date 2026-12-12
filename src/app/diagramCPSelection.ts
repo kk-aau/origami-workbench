@@ -74,16 +74,35 @@ function prepare(pose:DiagramPose,source?:DiagramCPState){
   return {baseGraph,graph,triangles,shown,eps:epsilonFor(pose.sourceDoc)};
 }
 
-/** Piecewise source-face projection also works on illustration-only vertex
- * edits. Fixing a face separately requires the existing rigid-map validator. */
-export function mapDiagramCPSelection(pose:DiagramPose,state:DiagramCPState,item:DiagramCPItem,source?:DiagramCPState):DiagramCPMappedSelection {
+function prepareSelection(pose:DiagramPose,state:DiagramCPState,source?:DiagramCPState){
   const prepared=prepare(pose,source),graph=buildDiagramFold(state.doc).graph,eps=Math.max(prepared.eps,epsilonFor(state.doc));
-  const result:DiagramCPMappedSelection={polygons:[],polygonFaces:[],points:[],faces:[],pieces:[],segments:[]},faces=new Set<number>();let comparisons=0;
-  const tick=()=>{if(++comparisons>500_000)throw Error('CP 对应关系过多，请缩小选择范围。');};
   const identity=(g:FoldGraph)=>JSON.stringify([g.vertices_coords,g.edges_vertices,g.faces_vertices,g.faces_holes??[]]);
   const exact=identity(graph)===identity(prepared.baseGraph);
   const material=hasMaterialTopology(state.doc)||hasMaterialTopology(pose.sourceDoc);
   if(!exact&&material)throw Error('独立材料或切口的 CP 拓扑已变化，请重新计算折图后选择，避免混淆重合纸面。');
+  return {prepared,graph,eps,exact,material};
+}
+/** Piecewise source-face projection also works on illustration-only vertex
+ * edits. Fixing a face separately requires the existing rigid-map validator. */
+export function mapDiagramCPSelection(pose:DiagramPose,state:DiagramCPState,item:DiagramCPItem,source?:DiagramCPState):DiagramCPMappedSelection {
+  return mapPreparedSelection(prepareSelection(pose,state,source),item);
+}
+
+/** A sweep crosses displayed CP cells. Their source faces may coincide or
+ * span several cells when this step changes the material partition. */
+export function mapDiagramCPFaceScope(pose:DiagramPose,state:DiagramCPState,indices:readonly number[],source:DiagramCPState):number[]{
+  const mapping=prepareSelection(pose,state,source),faces=new Set<number>();
+  for(const index of indices){
+    if(!Number.isInteger(index)||!mapping.graph.faces_vertices?.[index])throw Error('所选纸面不存在。');
+    if(mapping.exact&&mapping.prepared.triangles[index]?.length)faces.add(index);
+    else for(const face of mapPreparedSelection(mapping,{kind:'face',index}).faces)faces.add(face);
+  }
+  return [...faces];
+}
+
+function mapPreparedSelection({prepared,graph,eps,exact,material}:ReturnType<typeof prepareSelection>,item:DiagramCPItem):DiagramCPMappedSelection{
+  const result:DiagramCPMappedSelection={polygons:[],polygonFaces:[],points:[],faces:[],pieces:[],segments:[]},faces=new Set<number>();let comparisons=0;
+  const tick=()=>{if(++comparisons>500_000)throw Error('CP 对应关系过多，请缩小选择范围。');};
   if(item.kind==='vertex'){
     const point=graph.vertices_coords[item.index];if(!point)throw Error('所选顶点不存在。');
     const incident=exact?graph.edges_vertices.flatMap((edge,index)=>edge.includes(item.index)?[index]:[]):[];

@@ -5,5 +5,5 @@
   "webviews": ["cp-*"],
   "remote": {"urls": ["http://127.0.0.1:*/"]},
   "local": false,
-  "permissions": ["allow-desktop-cp-window"]
+  "permissions": ["allow-desktop-cp-window","allow-desktop-tutorial"]
 }

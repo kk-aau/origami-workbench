@@ -3,6 +3,7 @@ import {defaultAngle,type Assignment,type Point,type Segment} from '../core/type
 import {updateDiagramAnnotations,updateDiagramCP,updateDiagramFoldLink,type DiagramProject,type DiagramCPState} from './diagramProject';
 import {applyDiagramFoldSegments,subtractDiagramFoldSegments,intersectDiagramFoldSegments,retainDiagramPrecreaseIntents} from './diagramFoldLink';
 import {adoptDiagramFoldCP,defaultDiagramFoldLink} from './diagramFoldTransactions';
+import {diagramMaterialEdgePoints} from './diagramFoldGeometry';
 import {isDiagramCPLine,type DiagramLineAnnotation} from './diagramAnnotations';
 
 export type DiagramCPEdgeAssignment='M'|'V'|'F';
@@ -13,10 +14,11 @@ export interface DiagramCPEdgeProperties {assignment:Assignment;foldAction:Diagr
 /** CP selection refers to the atomic edge between intersections, rather than
  * every original segment that contributed to that edge. */
 export function diagramCPEdgeSegment(state:DiagramCPState,index:number):Segment {
-  const graph=buildDiagramFold(state.doc).graph,edge=graph.edges_vertices[index];
-  if(!Number.isInteger(index)||index<0||!edge)throw new Error('所选 CP 线段已变化，请重新选择。');
+  const fold=buildDiagramFold(state.doc),graph=fold.graph;
+  if(!Number.isInteger(index)||index<0||!graph.edges_vertices[index])throw new Error('所选 CP 线段已变化，请重新选择。');
   const assignment=graph.edges_assignment[index] as Assignment;
-  return {id:`cp-edge:${state.id}:${index}`,a:[...graph.vertices_coords[edge[0]]],b:[...graph.vertices_coords[edge[1]]],assignment,angle:graph.edges_foldAngle[index]===undefined?defaultAngle(assignment):graph.edges_foldAngle[index]};
+  const points=diagramMaterialEdgePoints(fold,index,epsilonFor(state.doc),id=>state.doc.segments.find(s=>s.id===id));
+  return {id:`cp-edge:${state.id}:${index}`,...points,assignment,angle:graph.edges_foldAngle[index]===undefined?defaultAngle(assignment):graph.edges_foldAngle[index]};
 }
 
 export function findDiagramCPEdge(state:DiagramCPState,geometry:DiagramCPEdgeGeometry):number {

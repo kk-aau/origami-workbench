@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {blankDoc} from '../../src/app/state';
 import type {Doc,Segment} from '../../src/core/types';
 import {computeFlatFold} from '../../src/core/flatFold';
-import {addDiagramBranch,adoptDiagramPose,advanceDiagramStep,createDiagramProject,exportDiagramProject,importDiagramProject,selectDiagramBranchStep,updateDiagramCP,updateDiagramPoseResult,updateDiagramStep,validateDiagramProject} from '../../src/app/diagramProject';
+import {addDiagramBranch,adoptDiagramPose,advanceDiagramStep,createDiagramProject,exportDiagramProject,importDiagramProject,selectDiagramBranchStep,updateDiagramAnnotations,updateDiagramCP,updateDiagramPoseResult,updateDiagramStep,validateDiagramProject} from '../../src/app/diagramProject';
 import {moveFoldedVertices} from '../../src/app/foldedVertexEdit';
 import {recordDiagramPaperPull} from '../../src/app/diagramPaperState';
 import {buildDiagramPoseFold} from '../../src/app/diagramFoldGeometry';
@@ -88,11 +88,51 @@ test('rebases B current paper snapshot onto its before CP without copying B draw
   assert.ok(covered(saved.pose!.sourceDoc,mark));
 });
 
-test('failure preserves the draft, nested sessions and nonmatching physical endpoints cannot commit',()=>{
+test('a spatial CP can rejoin and retain a new opened mark without calculating a pose',()=>{
+  const {original,ids,b}=chain(),start=original.states[1];
+  const hinge:Segment={id:'spatial-hinge',assignment:'V',angle:65,a:[25,0],b:[25,100]};
+  const source=updateDiagramCP(original,start.id,withMark(start.doc,hinge));
+  let draft=beginDiagramInsertion(source,b,ids);
+  const end=draft.states[1];
+  draft=updateDiagramCP(draft,end.id,withMark(end.doc,mark));
+  assert.ok(draft.steps.every(step=>!step.pose));
+  const committed=finishDiagramInsertion(draft),target=committed.steps.find(s=>s.id===b)!;
+  const joined=committed.states.find(s=>s.id===target.beforeId)!;
+  assert.equal(committed.steps.length,source.steps.length+1);
+  assert.equal(committed.activeStepId,b);
+  assert.ok(committed.steps.every(step=>!step.pose));
+  assert.ok(!covered(source.states[1].doc,mark));
+  assert.ok(covered(joined.doc,mark)&&covered(joined.doc,hinge));
+  validateDiagramProject(committed);
+});
+
+test('a terminal return symbol applies its target CP and accumulated marks without posing an extra page',()=>{
+  const {original,ids,b}=chain();
+  let draft=beginDiagramInsertion(original,b,ids);
+  const first=draft.steps[0];
+  draft=updateDiagramCP(draft,first.afterId,withMark(draft.states[1].doc,{...mark,assignment:'M',angle:-90}));
+  draft=advanceDiagramStep(draft,ids);
+  const last=draft.steps[1];
+  draft=updateDiagramAnnotations(draft,last.id,[{kind:'symbol',id:'return',symbol:'return',returnStepId:first.id,
+    position:[10,10],size:20,rotation:0,color:'#111111',width:1}]);
+  assert.ok(draft.steps.every(s=>!s.pose));
+  assert.ok(draft.states[2].doc.segments.some(s=>s.assignment==='M'));
+  const committed=finishDiagramInsertion(draft);
+  const index=committed.steps.findIndex(s=>s.id===b),previous=committed.steps[index-1];
+  assert.equal(committed.steps.length,original.steps.length+2);
+  assert.equal(previous.id,last.id);
+  assert.equal(previous.afterId,committed.steps[index].beforeId);
+  assert.ok(covered(committed.states[index].doc,mark));
+  assert.ok(committed.states[index].doc.segments.every(s=>s.assignment!=='M'));
+  assert.ok(committed.steps.every(s=>!s.pose));
+  validateDiagramProject(committed);
+});
+
+test('failure preserves the draft, nested sessions and nonmatching CP endpoints cannot commit',()=>{
   const {original,ids,b}=chain(),draft=beginDiagramInsertion(original,b,ids);
   assert.throws(()=>beginDiagramInsertion(draft,draft.activeStepId),/完成或取消/);
   const active=updateDiagramCP(draft,draft.states[1].id,withMark(draft.states[1].doc,{...mark,assignment:'M',angle:-180}));
-  assert.throws(()=>finishDiagramInsertion(active),/方向或折角/);
+  assert.throws(()=>finishDiagramInsertion(active),/折痕类型或位置/);
   assert.equal(cancelDiagramInsertion(active),original);
   assert.throws(()=>validateDiagramProject({...draft,insertion:{...draft.insertion!,original:draft}}),/嵌套/);
 });

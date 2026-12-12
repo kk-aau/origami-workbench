@@ -185,6 +185,10 @@ export function normalizeDiagramProjectCP(project:DiagramProject):DiagramProject
 
 /** The importer has validated this owned project, including snapshot geometry. */
 export function normalizeImportedDiagramCP(project:DiagramProject):DiagramProjectCPNormalization {
+  const stats={snappedEndpoints:0,splitSegments:0,removedSegments:0,mergedVertices:0,conflicts:0,materialStates:0};
+  // A suspended edit compares its locked CP to the original route by exact
+  // document identity. Preserve both boundaries and the user's pending edits.
+  if(project.insertion)return {project,changed:false,changedStateIds:[],stats,warnings:[]};
   // Adjacent drawing states often contain the exact same CP. Reuse only this
   // invocation's complete, already validated normalization; this is a bounded
   // CPU cache, never a computation/geometry limit or a persisted certificate.
@@ -205,7 +209,6 @@ export function normalizeImportedDiagramCP(project:DiagramProject):DiagramProjec
     return {state,result};
   });
   const changedStateIds=prepared.filter(({result})=>result.changed).map(({state})=>state.id);
-  const stats={snappedEndpoints:0,splitSegments:0,removedSegments:0,mergedVertices:0,conflicts:0,materialStates:0};
   const warnings:string[]=[];
   for(const {state,result} of prepared) {
     if(result.changed&&state.revision===Number.MAX_SAFE_INTEGER)throw new Error('CP 修订号已超过可保存范围。');

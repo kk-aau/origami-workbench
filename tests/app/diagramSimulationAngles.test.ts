@@ -9,12 +9,18 @@ import {DEFAULT_SIMULATION_SOLVER_SETTINGS} from '../../src/engine/simSettings';
 import {diagramSimulationProgress} from '../../src/app/diagramSimulationGraph';
 import type {SimulationPose} from '../../src/engine/simPose';
 
-function fixture(){
- const doc=blankDoc('模拟进度折角',100,100);doc.segments.push({id:'hinge',a:[50,0],b:[50,100],assignment:'V',angle:180});
+function fixture(startX=50,endX=50){
+ const doc=blankDoc('模拟进度折角',100,100);doc.segments.push({id:'hinge',a:[startX,0],b:[endX,100],assignment:'V',angle:180});
  const source=diagramSimulationGraph(doc),prepared=prepareSimulationDocument(source).prepared;
  const solver=new ReferenceSolver(new OrigamiModel(prepared),{...DEFAULT_SIMULATION_SOLVER_SETTINGS,foldPercent:50});solver.step(1600);
  const pose:SimulationPose={version:1,source,solver:solver.capturePose(),progress:.5,settings:{...DEFAULT_SIMULATION_SOLVER_SETTINGS},view:{yaw:0,pitch:0,zoom:1}};solver.dispose();return {doc,pose,prepared};
 }
+test('applying simulated angles keeps the original endpoints of an oblique material hinge',()=>{
+ const {doc,pose}=fixture(91.23456789012345,.135791357913579),original=doc.segments.find(s=>s.id==='hinge')!;
+ const answer=applyDiagramSimulationAngles(doc,pose),hinge=answer.doc.segments.find(s=>s.assignment==='V')!;
+ assert.ok(hinge.angle!>0&&hinge.angle!<180);
+ assert.deepEqual([hinge.a,hinge.b],[original.a,original.b]);
+});
 test('simulation applies actual dihedrals and leaves the source immutable',()=>{
  const {doc,pose,prepared}=fixture(),original=structuredClone(doc),answer=applyDiagramSimulationAngles(doc,pose);
  const index=prepared.creaseParams.findIndex(c=>prepared.edgesAssignment[c.edge]==='V'),actual=pose.solver.creaseAngles[index]*180/Math.PI;

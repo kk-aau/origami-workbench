@@ -36,12 +36,24 @@ export function isDiagramPaperPoseIsometric(pose:DiagramPose):boolean {
   }
   for(let face=0;face<geometry.faces.length;face++){
     const ids=[geometry.faces[face],...(graph.faces_holes?.[face]??[])].flat().concat(pose.paperDeformation?.nodes.flatMap((node,i)=>node.face===face?[baseCount+i]:[])??[]),first=ids[0],a=source[first],shownA=shown[first];if(!a||!shownA)return false;
-    const second=ids.find(id=>distance(a,source[id])>eps);if(second===undefined)return false;
-    const b=source[second],shownB=shown[second],length=distance(a,b),newLength=distance(shownA,shownB);
+    // A split along the first edge can leave a short segment. Its angular
+    // roundoff would grow across the whole face if used as a direction.
+    let second=first,length=0;
+    for(const id of ids){
+      const span=distance(a,source[id]);
+      if(span>length){second=id;length=span;}
+    }
+    if(length<=eps)return false;
+    const b=source[second],shownB=shown[second],newLength=distance(shownA,shownB);
     if(!Number.isFinite(newLength)||Math.abs(length-newLength)>eps)return false;
     const ux=(b[0]-a[0])/length,uy=(b[1]-a[1])/length,vx=(shownB[0]-shownA[0])/newLength,vy=(shownB[1]-shownA[1])/newLength;
-    const third=ids.find(id=>Math.abs((source[id][0]-a[0])*(-uy)+(source[id][1]-a[1])*ux)>eps);if(third===undefined)return false;
-    const sourceThird=source[third],shownThird=shown[third],sourceSign=Math.sign((sourceThird[0]-a[0])*(-uy)+(sourceThird[1]-a[1])*ux),shownSign=Math.sign((shownThird[0]-shownA[0])*(-vy)+(shownThird[1]-shownA[1])*vx),sign=sourceSign*shownSign;
+    let third=first,height=0;
+    for(const id of ids){
+      const offset=(source[id][1]-a[1])*ux-(source[id][0]-a[0])*uy;
+      if(Math.abs(offset)>Math.abs(height)){third=id;height=offset;}
+    }
+    if(Math.abs(height)<=eps)return false;
+    const shownThird=shown[third],shownSign=Math.sign((shownThird[0]-shownA[0])*(-vy)+(shownThird[1]-shownA[1])*vx),sign=Math.sign(height)*shownSign;
     if(!sign)return false;
     for(const id of ids){
       const point=source[id],actual=shown[id],dx=point[0]-a[0],dy=point[1]-a[1],x=dx*ux+dy*uy,y=(-dx*uy+dy*ux)*sign;
@@ -51,10 +63,21 @@ export function isDiagramPaperPoseIsometric(pose:DiagramPose):boolean {
   return true;
 }
 
+/** A recorded corner drag always has a pre-drag base. Older computations
+ * could instead put an untouched, rigid flat result in the pulled slot alone. */
+export function recoverGeneratedFlatPaperState(step:DiagramStep):DiagramStep['paperStates'] {
+  const paper=step.paperStates;
+  if(paper?.active!=='pulled'||paper.flat||paper.spatial||!paper.pulled)return;
+  if(paper.pulled.spatial||paper.pulled.paperDeformation?.nodes.length||paper.pulled.result.geometry.modified)return;
+  if(isDiagramPaperPoseIsometric(paper.pulled))return {active:'flat',flat:paper.pulled};
+}
+
 /** Recover old mislabeled caches without changing CP, artwork or the visible shape.
  * A lost physical snapshot must be recomputed, never certified by its label. */
 export function repairDiagramPaperStatesInPlace(step:DiagramStep):void {
   const paper=step.paperStates;if(!paper||!step.pose)return;
+  const recovered=recoverGeneratedFlatPaperState(step);
+  if(recovered){step.paperStates=recovered;return;}
   if(paper.flat?.spatial&&!paper.spatial){
     paper.spatial=paper.flat;delete paper.flat;
     if(paper.flatAnnotations){paper.spatialAnnotations=paper.flatAnnotations;delete paper.flatAnnotations;}

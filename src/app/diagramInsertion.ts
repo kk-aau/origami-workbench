@@ -7,9 +7,9 @@ import {projectDiagramBranch,repairDiagramBranchLabels} from './diagramBranches'
 import {applyDiagramFoldSegments,diffDiagramFoldCP,intersectDiagramFoldSegments,subtractDiagramFoldSegments} from './diagramFoldLink';
 import {prepareDiagramFoldDrawing} from './diagramFoldTransactions';
 import {assertDiagramInsertionJoin} from './diagramInsertionJoin';
-import {newDiagramInsertionPage,getDiagramStepInitialView,replaceStepStateId,validateDiagramProject,type DiagramCPState,type DiagramIdFactory,type DiagramPose,type DiagramProject,type DiagramStep} from './diagramProject';
-import {diagramReturnAggregationPose} from './diagramReturnStep';
-import {syncDiagramReturnLabels} from './diagramReturnReference';
+import {newDiagramInsertionPage,getDiagramStepInitialView,inheritDiagramInsertionSurface,replaceStepStateId,updateDiagramCP,validateDiagramProjectStructure,type DiagramCPState,type DiagramIdFactory,type DiagramPose,type DiagramProject,type DiagramStep} from './diagramProject';
+import {diagramReturnAggregationPose,diagramReturnCP} from './diagramReturnStep';
+import {getDiagramReturnTarget,syncDiagramReturnLabels} from './diagramReturnReference';
 import {updateInsertionDrawingSources} from './diagramInsertionDrawing';
 
 const same=(a:unknown,b:unknown)=>a===b||JSON.stringify(a)===JSON.stringify(b);
@@ -34,19 +34,21 @@ export function beginDiagramInsertion(project:DiagramProject,targetStepId:string
   const index=route.steps.findIndex(step=>step.id===targetStepId),target=route.steps[index];
   if(!target)throw Error('没有找到要接回的原步骤。');
   const start=route.states[index];
-  if(target.simulationSurface||hasMaterialTopology(start.doc))throw Error('这个接入点使用模拟曲面或独立切口材料，目前无法验证插入后的纸面对应关系。');
+  if(hasMaterialTopology(start.doc))throw Error('这个接入点使用独立材料切口，无法合并插入步骤的历史折痕。');
   const previous=route.steps[index-1];
-  if(previous?.simulationSurface&&same(previous.simulationSurface.sourceDoc,start.doc))throw Error('这个接入点继承了模拟曲面，目前无法验证插入后的纸面对应关系。');
   const {step,after}=newDiagramInsertionPage(route,start,previous??target,idFactory);
-  const physical=inputPose(route,index);
-  const view=getDiagramStepInitialView({...route,steps:route.steps.map(s=>s===target?{...step,viewMode:'auto'}:s)},step.id);
-  if(physical)step.pose={...physical,view};
-  else if(index)step.pendingView={side:view.side,rotation:view.rotation};
+  const boundPose=target.pose?.sourceStateId===start.id&&target.pose.sourceRevision===start.revision;
+  if(boundPose||!inheritDiagramInsertionSurface(step,target,previous,start,start)){
+    const physical=inputPose(route,index);
+    const view=getDiagramStepInitialView({...route,steps:route.steps.map(s=>s===target?{...step,viewMode:'auto'}:s)},step.id);
+    if(physical)step.pose={...physical,view};
+    else if(index)step.pendingView={side:view.side,rotation:view.rotation};
+  }
   const draft:DiagramProject={format:route.format,version:route.version,name:route.name,
     states:[start,after],steps:[step],activeStepId:step.id,
     insertion:{original:project,targetStepId,continuationId:step.id,...(route!==project?{leafId:route.steps.at(-1)!.id}:{})},...(route.basicSettings?{basicSettings:route.basicSettings}:{}),
     ...(route.exportSettings?{exportSettings:route.exportSettings}:{})};
-  validateDiagramProject(draft);
+  validateDiagramProjectStructure(draft);
   return draft;
 }
 
@@ -74,9 +76,15 @@ export function trackDiagramInsertionEdit(current:DiagramProject,next:DiagramPro
   return {...next,insertion};
 }
 
-function onlyInheritedDrawing(step:DiagramStep,before:DiagramCPState,after:DiagramCPState):boolean {
+function onlyInheritedDrawing(step:DiagramStep,before:DiagramCPState,after:DiagramCPState,originalTarget?:DiagramStep,previous?:DiagramStep):boolean {
+  // A captured curve can also be the automatic starting picture. Compare its
+  // full capture and view so a separately authored or rotated curve survives.
+  if(step.simulationSurface){
+    const initial={...step};
+    if(!inheritDiagramInsertionSurface(initial,originalTarget,previous,before,before)||!same(initial.simulationSurface,step.simulationSurface))return false;
+  }
   return !step.title.trim()&&!step.description.trim()&&!step.annotations?.some(a=>!isDiagramCPExistingLine(a))&&
-    !step.images?.length&&!step.callouts?.length&&!step.processFigures?.length&&!step.simulationSurface&&
+    !step.images?.length&&!step.callouts?.length&&!step.processFigures?.length&&
     !step.foldLink?.precreases?.length&&!step.foldLink?.generated?.length&&!step.foldLink?.fixed&&
     !step.pose?.paperDeformation&&!step.pose?.hiddenFaces?.length&&!step.insideReverseSpine&&step.paperVisible!==false&&
     same(before.doc,after.doc);
@@ -126,8 +134,8 @@ function propagate(state:DiagramCPState,marks:Segment[]):DiagramCPState {
 
 /** All checks and propagation use new records. Failed joins keep both the
  * editable draft and the original route available for correction or cancel. */
-export function finishDiagramInsertion(draft:DiagramProject,terminalPose?:DiagramPose|null):DiagramProject {
-  validateDiagramProject(draft);
+export function finishDiagramInsertion(draft:DiagramProject):DiagramProject {
+  validateDiagramProjectStructure(draft);
   const restored=withProjectSettings(draft),{targetStepId:targetId,leafId}=draft.insertion!;
   const original=leafId?projectDiagramBranch(restored,leafId,false):restored;
   const index=original.steps.findIndex(step=>step.id===targetId),target=original.steps[index],start=original.states[index];
@@ -135,21 +143,19 @@ export function finishDiagramInsertion(draft:DiagramProject,terminalPose?:Diagra
   const tail=draft.steps[count-1],beforeTail=draft.states[count-1],afterTail=draft.states[count];
   if(draft.activeStepId!==tail.id)throw Error('请先进入最后一个插入步骤，再完成插入。');
   if(!same(start.doc,draft.states[0].doc))throw Error('插入起点的操作前 CP 已改变，请恢复原起始纸张后再接回。');
-  if(tail.simulationSurface||target.simulationSurface)throw Error('模拟曲面的终态目前无法验证，请先恢复可验证的折叠状态。');
-  if(draft.insertion?.continuationId===tail.id&&onlyInheritedDrawing(tail,beforeTail,afterTail))count--;
+  if(draft.insertion?.continuationId===tail.id&&onlyInheritedDrawing(tail,beforeTail,afterTail,
+    count===1?target:undefined,count===1?original.steps[index-1]:draft.steps[count-2]))count--;
   if(!count)throw Error('还没有要插入的步骤，请先编辑本步。');
-  const endpoint=draft.states[count];
-  // A newly appended empty page displays the last operation's actual output.
-  const actual=count<draft.steps.length?tail.pose:terminalPose;
-  const expected=inputPose(original,index);
-  const preceding=index>0?diagramReturnAggregationPose(original.steps[index-1]):null;
-  if(expected&&preceding?.sourceStateId===start.id&&preceding.sourceRevision===start.revision&&preceding.result!==expected.result)
-    assertDiagramInsertionJoin(start,start,preceding,expected);
-  const firstPose=draft.steps[0].pose;
-  if(firstPose?.sourceStateId===start.id&&(!expected||firstPose.result!==expected.result)){
-    assertDiagramInsertionJoin(start,draft.states[0],expected,diagramReturnAggregationPose(draft.steps[0]));
+  const last=draft.steps[count-1],returnTarget=getDiagramReturnTarget(draft,last.id);
+  if(returnTarget){
+    // A bound return symbol performs its CP edit even when finishing directly,
+    // without constructing the temporary next page used by regular playback.
+    const sourceId=returnTarget.pose?.sourceStateId??returnTarget.simulationSurface?.sourceStateId??returnTarget.beforeId;
+    const doc=diagramReturnCP(draft,last,sourceId);
+    if(doc!==draft.states[count].doc)draft=updateDiagramCP(draft,last.afterId,doc);
   }
-  assertDiagramInsertionJoin(start,endpoint,expected,actual);
+  const endpoint=draft.states[count];
+  assertDiagramInsertionJoin(start,endpoint);
   const marks=insertedMarks(draft.states.slice(1,count+1),start.doc);
   const steps=draft.steps.slice(0,count),boundaryId=endpoint.id;
   // Downstream takes its own boundary. A sibling of B still reads A.after.
@@ -207,15 +213,23 @@ export function finishDiagramInsertion(draft:DiagramProject,terminalPose?:Diagra
   if(marks.length){
     const byId=new Map(next.states.map(state=>[state.id,state]));
     for(const entry of next.branchSteps??[])byId.set(entry.after.id,entry.after);
+    const changedCP=new Set([...sources.values()].filter(({from,to})=>from.doc!==to.doc).map(({to})=>to.id));
     const addVisibleMarks=(step:DiagramStep)=>{
+      if(!changedCP.has(step.beforeId)&&!changedCP.has(step.afterId))return step;
       const before=byId.get(step.beforeId)!,after=byId.get(step.afterId)!;
-      if(!descendants.has(step.id)||!step.foldLink?.enabled||!step.pose||step.pose.sourceStateId!==before.id||step.pose.sourceRevision!==before.revision)return step;
+      if(!descendants.has(step.id)||!step.foldLink?.enabled||!step.pose||step.pose.spatial||step.pose.sourceStateId!==before.id||step.pose.sourceRevision!==before.revision)return step;
       // Project only inherited marks, leaving authored operation handles,
       // captions, symbols and their stable IDs untouched even for legacy files.
       const drawing={...step,foldLink:{...step.foldLink,drawingVersion:1 as const}};
       const pair={...next,steps:[drawing],states:[before,after]};
-      const annotations=prepareDiagramFoldDrawing(pair,step.id,undefined,true);
-      return same(annotations,step.annotations)?step:{...step,annotations};
+      try{
+        const annotations=prepareDiagramFoldDrawing(pair,step.id,undefined,true);
+        return same(annotations,step.annotations)?step:{...step,annotations};
+      }catch{
+        // The CP already contains the marks. Keep the authored illustration
+        // when its folded view cannot safely project the updated overlay.
+        return step;
+      }
     };
     next.steps=next.steps.map(addVisibleMarks);
     if(next.branchSteps)next.branchSteps=next.branchSteps.map(entry=>{
@@ -225,5 +239,5 @@ export function finishDiagramInsertion(draft:DiagramProject,terminalPose?:Diagra
   if(original.branchOrder)next.branchOrder=original.branchOrder.flatMap(id=>id===targetId?[...steps.map(s=>s.id),id]:[id]);
   repairDiagramBranchLabels(next,{from:targetId,to:steps[0].id});
   next=syncDiagramReturnLabels(next);
-  validateDiagramProject(next);return next;
+  validateDiagramProjectStructure(next);return next;
 }

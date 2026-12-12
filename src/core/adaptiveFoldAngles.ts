@@ -53,29 +53,37 @@ export function solveAdaptiveFoldAngles(graph:FoldGraph,options:{initial?:readon
  let x=initial.map(bound),r=residual(x),cost=squared(r),damping=1e-8;
  const unresolved=()=>limits?new AdaptiveFoldBoundsError('在限定折角范围内未能找到闭合姿态，请调整驱动折角或范围。'):Error('这些驱动折角互相冲突或缺少约束，未能推算出闭合姿态。');
  for(;;){
-  // The independent material geometry validator defines sufficient accuracy;
-  // demanding a smaller arbitrary residual can keep a valid pose iterating.
   const candidateAngles=angles(x),check=solveRigidFoldGeometry(graph,{edgesFoldAngle:candidateAngles});
-  if(check.status==='ready'){
-   if(!options.allowUnderdetermined&&rank(jacobian(x,r))<free.length)throw Error('已知折角不足以确定所有自适应折痕，请再指定驱动折角或从三维模拟选择姿态。');
-   return candidateAngles;
-  }
-  const j=jacobian(x,r),gradient=j.map(c=>c.reduce((sum,v,t)=>sum+v*r[t],0));
+  const ready=check.status==='ready';
+  const j=jacobian(x,r);
+  if(ready&&!options.allowUnderdetermined&&rank(j)<free.length)throw Error('已知折角不足以确定所有自适应折痕，请再指定驱动折角或从三维模拟选择姿态。');
+  // Shared edges can pass rigid closure while an avoidable angular residual
+  // tilts two contacting sheets. Try one more correction on this same branch.
+  // An already valid result need not reach a stricter residual to be returned.
+  if(ready&&r.every(v=>Math.abs(v)<=Number.EPSILON*4))return candidateAngles;
+  const gradient=j.map(c=>c.reduce((sum,v,t)=>sum+v*r[t],0));
   // A clipped full-space Newton step can crawl along an active bound forever.
   // Hold coordinates whose descent points out of the permitted correction box.
   const working=x.flatMap((v,i)=>limits&&(v<=ranges[i][0]+1e-10&&gradient[i]>=0||v>=ranges[i][1]-1e-10&&gradient[i]<=0)?[]:[i]);
-  if(!working.length)throw unresolved();
+  if(!working.length){if(ready)return candidateAngles;throw unresolved();}
   const columns=working.map(i=>j[i]),n=working.length,a=columns.map((c,i)=>columns.map((d,k)=>c.reduce((sum,v,t)=>sum+v*d[t],0)+(i===k?damping:0))),b=working.map(i=>-gradient[i]);
   // Pivoted elimination of the damped normal system.
   for(let i=0;i<n;i++){
    let p=i;for(let k=i+1;k<n;k++)if(Math.abs(a[k][i])>Math.abs(a[p][i]))p=k;
    [a[p],a[i]]=[a[i],a[p]];[b[p],b[i]]=[b[i],b[p]];
-   const pivot=a[i][i];if(!Number.isFinite(pivot)||Math.abs(pivot)<1e-30)throw Error('自适应折角数值退化，请调整驱动折角。');
+   const pivot=a[i][i];if(!Number.isFinite(pivot)||Math.abs(pivot)<1e-30){if(ready)return candidateAngles;throw Error('自适应折角数值退化，请调整驱动折角。');}
    for(let k=i+1;k<n;k++){const t=a[k][i]/pivot;for(let c=i;c<n;c++)a[k][c]-=t*a[i][c];b[k]-=t*b[i];}
   }
   const delta=Array(n).fill(0);for(let i=n-1;i>=0;i--)delta[i]=(b[i]-a[i].slice(i+1).reduce((s,v,k)=>s+v*delta[i+1+k],0))/a[i][i];
   const candidate=[...x];working.forEach((index,i)=>candidate[index]=bound(x[index]+delta[i],index));
   const next=residual(candidate),value=squared(next);
+  if(ready){
+   if(value>=cost||!Number.isFinite(value))return candidateAngles;
+   const refined=angles(candidate);
+   if(solveRigidFoldGeometry(graph,{edgesFoldAngle:refined}).status!=='ready')return candidateAngles;
+   if(!options.allowUnderdetermined&&rank(jacobian(candidate,next))<free.length)return candidateAngles;
+   return refined;
+  }
   if(value<cost){
    const progress=cost-value;x=candidate;r=next;cost=value;damping=Math.max(1e-14,damping/4);
    if(progress<=Number.EPSILON*Math.max(cost,1e-14)&&solveRigidFoldGeometry(graph,{edgesFoldAngle:angles(x)}).status!=='ready')throw unresolved();

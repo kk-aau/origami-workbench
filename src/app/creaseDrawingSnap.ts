@@ -19,7 +19,7 @@ export interface CreaseDrawingSnapGrid {
 export interface CreaseDrawingSnapOptions {
   enabled:boolean;
   radius:number;
-  points:readonly SnapPoint[];
+  points:readonly SnapPoint[]|((projected:Point,radius:number)=>readonly SnapPoint[]);
   anchor?:Point;
   shift?:boolean;
   grid?:CreaseDrawingSnapGrid;
@@ -92,7 +92,7 @@ export function creaseRayHasPhysicalPoint(origin:Point,point:Point,points:readon
  * Existing points, exact grid/edge crossings and grid nodes win over continuous line-body
  * projections. Shift still rejects every target outside its constrained ray. */
 export function snapCreaseDrawingPoint(pointer:Point,options:CreaseDrawingSnapOptions):CreaseDrawingSnapResult {
-  const {anchor,radius,points,segments=[],relationLines=[]}=options;
+  const {anchor,radius,segments=[],relationLines=[]}=options;
   let point:Point=[...pointer],direction:Point|undefined;
   if(options.shift&&anchor&&finite(anchor)&&finite(pointer)){
     const delta=subtract(pointer,anchor),angle=Math.round(Math.atan2(delta[1],delta[0])/(Math.PI/4))*Math.PI/4;
@@ -102,6 +102,8 @@ export function snapCreaseDrawingPoint(pointer:Point,options:CreaseDrawingSnapOp
   }
   const result=(resolved:Point,kind:CreaseDrawingSnapResult['kind'],target:SnapPoint|null=null,relation:DiagramLineSnapResult|null=null):CreaseDrawingSnapResult=>({point:resolved,kind,target,relation});
   if(!options.enabled||!finite(pointer)||!Number.isFinite(radius)||radius<=0)return result(point,'none');
+  const releaseRadius=radius*1.35;
+  const points=typeof options.points==='function'?options.points(point,releaseRadius):options.points;
   const lattice=options.grid?.visible&&options.grid.scope!=='off'?options.grid.lattice:undefined;
   const relationAt=(candidate:Point)=>anchor&&!direction&&options.relationLines
     ?snapDiagramLinePoint(candidate,{anchor,lines:relationLines,radius,
@@ -118,7 +120,7 @@ export function snapCreaseDrawingPoint(pointer:Point,options:CreaseDrawingSnapOp
     return Math.abs(cross(delta,ray))<=tolerance&&delta[0]*ray[0]+delta[1]*ray[1]>=-tolerance;
   };
   const compatiblePoints=direction?points.filter(candidate=>compatible(candidate.point)):points;
-  const previous=options.previous,releaseRadius=radius*1.35;
+  const previous=options.previous;
   // A small release band prevents cursor noise from dropping a point directly
   // back onto the continuously sliding edge; no coordinates are interpolated.
   const retained=previous?.kind==='point'&&previous.target

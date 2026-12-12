@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {diagramImageImportSize,prepareDiagramImage,DIAGRAM_IMAGE_SOURCE_MAX_BYTES} from '../../src/app/diagramImageImport';
+import {diagramImageImportSize,prepareDiagramImage,prepareSimulationDiagramImage,DIAGRAM_IMAGE_SOURCE_MAX_BYTES} from '../../src/app/diagramImageImport';
 
 const pixel='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==';
 const capture=(dataUrl:string)=>({dataUrl,name:'模拟截图',source:'simulation' as const});
@@ -23,4 +23,11 @@ test('unsafe captures, MIME spoofing and excessive source bytes reject before al
 test('pre-aborted preparation exits as AbortError before reading or decoding a valid image',async()=>{
   const controller=new AbortController();controller.abort();
   await assert.rejects(prepareDiagramImage(capture(`data:image/png;base64,${pixel}`),controller.signal),{name:'AbortError'});
+});
+
+test('模拟矢量插图缺少纸面线稿时不会将缩略图当成最终图',async()=>{
+  const preview={dataUrl:`data:image/png;base64,${pixel}`,width:1,height:1,croppedToContent:true as const};
+  await assert.rejects(prepareSimulationDiagramImage(preview,'折叠中'),/缺少矢量纸面/);
+  await assert.rejects(prepareSimulationDiagramImage({...preview,artwork:{box:{x:0,y:0,width:1,height:1},pieces:[]}},'折叠中'),/矢量画幅无效/);
+  await assert.rejects(prepareSimulationDiagramImage(preview,'折叠中',AbortSignal.abort()),{name:'AbortError'});
 });

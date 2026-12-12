@@ -1,7 +1,9 @@
 import {diagramImageDataInfo,diagramRasterDataInfo,DIAGRAM_IMAGE_MAX_BYTES,DIAGRAM_IMAGE_MAX_PIXELS,DIAGRAM_IMAGE_MAX_SIDE,type DiagramImage,type DiagramImageMime} from './diagramImages';
 import {visiblePixelBounds,type PixelRect} from '../core/rasterBounds';
+import type {SimulationImageCapture} from '../engine/simulator';
+import {validateFrameArtwork} from './diagramFrameArtwork';
 
-export type PreparedDiagramImage=Pick<DiagramImage,'name'|'dataUrl'|'pixelWidth'|'pixelHeight'|'source'|'croppedToContent'|'artwork'>;
+export type PreparedDiagramImage=Pick<DiagramImage,'name'|'dataUrl'|'pixelWidth'|'pixelHeight'|'source'|'croppedToContent'|'artwork'|'photoIllustration'>;
 type ImageCapture=Pick<PreparedDiagramImage,'dataUrl'|'name'|'source'|'croppedToContent'>;
 export const DIAGRAM_IMAGE_SOURCE_MAX_BYTES=32*1024*1024;
 const TARGET_SIDE=1600,TARGET_BYTES=500*1024;
@@ -90,6 +92,16 @@ export async function preparePaperPattern(file:File,signal?:AbortSignal):Promise
 export async function prepareDiagramImage(input:File|ImageCapture,signal?:AbortSignal,trimBackground=false):Promise<PreparedDiagramImage> {
   const result=await prepareDiagramImageRegion(input,trimBackground?'background':undefined,signal);
   return result.image;
+}
+
+/** Keep the captured paper and ink as vectors alongside the thumbnail. */
+export async function prepareSimulationDiagramImage(capture:SimulationImageCapture,name:string,signal?:AbortSignal):Promise<PreparedDiagramImage> {
+  checkAbort(signal);
+  if(!capture.artwork)throw Error('当前模拟画面缺少矢量纸面，请重新截取。');
+  validateFrameArtwork(capture.artwork);
+  const image=await prepareDiagramImage({...capture,name,source:'simulation'},signal);
+  checkAbort(signal);
+  return {...image,artwork:capture.artwork};
 }
 
 function transparentBounds(image:HTMLImageElement,trimSolidMargins=false):PixelRect|null {

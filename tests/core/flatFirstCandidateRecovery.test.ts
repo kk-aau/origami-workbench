@@ -7,13 +7,19 @@ import {flatExactProof} from '../../src/app/flatExactProof';
 import {alignDiagramFoldResult} from '../../src/app/diagramFoldLink';
 import {exportModelSnapshot,importModelSnapshot} from '../../src/core/modelSnapshot';
 import {relativeLayerConstraintsMatch} from '../../src/core/relativeLayerConstraints';
-import type {Doc} from '../../src/core/types';
+import type {Doc,Point} from '../../src/core/types';
 import type {DiagramFoldAnchor} from '../../src/app/diagramFoldLinkTypes';
 
 const doc=fixture.doc as Doc,options={flatCreases:'marks' as const,startingFace:fixture.startingFace,solutionIndex:0};
 
-test('an unpublishable first mark-mode candidate recovers a fully certified solution on unchanged geometry',()=>{
- const saved=structuredClone(doc),expected=computeFlatGeometry(buildDiagramFold(doc).graph,epsilonFor(doc),options),result=computeFlatFold(doc,undefined,options);
+test('a new fold retains its geometry through full certification; an unpublishable saved first candidate recovers without a rank',()=>{
+ const saved=structuredClone(doc),expected=computeFlatGeometry(buildDiagramFold(doc).graph,epsilonFor(doc),options),fresh=computeFlatFold(doc,undefined,options);
+ assert.equal(fresh.layers.status,'solved',fresh.layers.message);assert.ok(flatExactProof(fresh));
+ assert.deepEqual(fresh.geometry.vertices,expected.geometry.vertices);assert.deepEqual(fresh.geometry.faces,expected.geometry.faces);
+ // This historical folded pose predates automatic material alignment. Keep
+ // its coordinates as saved so the failed first candidate remains exercised.
+ expected.geometry.vertices=fixture.legacyFoldedVertices as Point[];expected.geometry.graph!.vertices_coords=expected.geometry.vertices;
+ const result=recomputeFlatLayers(expected,{solutionIndex:0});
  assert.equal(result.layers.status,'solved',result.layers.message);
  assert.ok(flatExactProof(result));assert.deepEqual(result.geometry.vertices,expected.geometry.vertices);assert.deepEqual(result.geometry.faces,expected.geometry.faces);
  assert.equal(result.layers.solutionCount,undefined);assert.equal(result.layers.solutionCountExact,undefined);assert.equal(result.layers.solutionIndex,undefined);

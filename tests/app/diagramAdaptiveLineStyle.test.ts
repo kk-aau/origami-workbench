@@ -10,7 +10,7 @@ import {diagramLineDasharray,defaultDiagramLineDefaults} from '../../src/app/dia
 import {diagramPDFStepSVG,diagramPDFCoverSVG} from '../../src/app/diagramPDF';
 import {creasePatternSVG} from '../../src/app/creasePatternSVG';
 import {defaultCreaseDisplay} from '../../src/app/creaseDisplay';
-import {createDiagramProject,adoptDiagramPose,updateDiagramAnnotations,exportDiagramProject,importDiagramProject,validateDiagramProject,type DiagramPose} from '../../src/app/diagramProject';
+import {createDiagramProject,adoptDiagramPose,updateDiagramAnnotations,defaultDiagramCanvas,exportDiagramProject,importDiagramProject,validateDiagramProject,type DiagramPose} from '../../src/app/diagramProject';
 import {validateDiagramAnnotations,type DiagramLineAnnotation} from '../../src/app/diagramAnnotations';
 import type {DiagramCallout} from '../../src/app/diagramCallouts';
 import type {DiagramFoldPreviewSegment} from '../../src/app/diagramFoldLinkTypes';
@@ -192,6 +192,20 @@ test('PDF resamples at the final point size: a tiny panel reports its limit and 
   validateDiagramProject(project);const exported=exportDiagramProject(project);assert.doesNotMatch(exported,/strokeSpan|adaptiveLineStyle|dashOffset/);
   assert.deepEqual(importDiagramProject(exported).states,project.states);assert.deepEqual(importDiagramProject(exported).steps[0].annotations,step.annotations);
   assert.deepEqual(project,saved,'output sizing never changes states, annotations, pose coordinates or source CP');
+});
+
+test('a recorded drawing pen gives a dense PDF panel the same finite dash and phase as the editing canvas',()=>{
+  const source=annotation('mountain',4),project=projectFixture([source]),step=project.steps[0];
+  const units=.1;
+  step.canvas={...defaultDiagramCanvas(),inkUnits:units};
+  const editor=lines(diagramAnnotationMarkup(source,{enabled:true,units}))[0];
+  assert.ok(editor['@_stroke-dasharray']);
+  for(const size of [{width:28,height:40},{width:480,height:640}]){
+    const svg=diagramPDFStepSVG(project,step,size,palette(),true);
+    assert.equal(Number(parsed(svg).svg['@_data-diagram-ink-units']),units);
+    const printed=lines(svg).find(node=>node['@_stroke']===source.color);
+    assert.deepEqual(printed,editor);
+  }
 });
 
 test('free drawings without a pose use the final padded PDF viewBox for readable gaps near the scale threshold',()=>{

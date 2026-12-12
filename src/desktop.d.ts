@@ -1,4 +1,4 @@
-export type DesktopDocumentWorkspace='edit'|'design'|'tess'|'sim'|'diagram';
+export type DesktopDocumentWorkspace='edit'|'design'|'tess'|'sim'|'diagram'|'precrease';
 export type DesktopDocumentLayout='tabs'|'horizontal'|'vertical'|'grid';
 export type DesktopDocumentCommand='open'|'new'|'save'|'save-file'|'save-file-as'|'save-artwork'|'save-crease'|'undo'|'redo'|'library'|'artwork-overview'|'export'|'settings'|'print'|`workspace:${DesktopDocumentWorkspace}`;
 export interface DesktopDocumentBounds {id:string;x:number;y:number;width:number;height:number;visible:boolean}
@@ -13,11 +13,14 @@ export interface DesktopDocuments {
   getContext:()=>Promise<{role:'shell'|'document';documentId:string|null;windowId:string}>;
   list:()=>Promise<DesktopDocumentSnapshot>;
   activate:(id:string)=>Promise<void>;
+  detach:(id:string)=>Promise<{id:string;windowId:string}>;
+  attach:(id:string,targetWindowId:string)=>Promise<{id:string;windowId:string}>;
   setBounds:(rects:DesktopDocumentBounds[],viewport:{width:number;height:number})=>Promise<void>;
-  openWorkspace:(workspace:DesktopDocumentWorkspace,initialCommand?:'open'|'new',transfer?:string,libraryKey?:string,returnToOrigin?:boolean)=>Promise<{windowId:string;id:string;alreadyOpen?:boolean}>;
-  openCPPreview:(phase:'before'|'after',token:string)=>Promise<void>;
+  openWorkspace:(workspace:DesktopDocumentWorkspace,initialCommand?:'open'|'new',transfer?:string,libraryKey?:string,returnToOrigin?:boolean|'local-cp')=>Promise<{windowId:string;id:string;alreadyOpen?:boolean}>;
+  openCPPreview:(phase:'before'|'after',token:string,tutorial?:boolean)=>Promise<void>;
   setLibraryIdentity:(key:string|null)=>Promise<void>;
   focusOrigin:()=>Promise<void>;
+  returnLocalCP:(origin:string)=>Promise<void>;
   close:(id:string)=>Promise<void>;
   sendCommand:(id:string,command:DesktopDocumentCommand)=>Promise<void>;
   report:(metadata:DesktopDocumentMetadata)=>Promise<void>;

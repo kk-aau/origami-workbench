@@ -2,7 +2,9 @@ import type {DiagramAnnotation} from './diagramAnnotations';
 import {diagramIllustrationMesh} from './diagramIllustrationMesh';
 import {diagramBindingMaterial} from './diagramPaperBinding';
 import {mapDiagramAggregationLayers,rebaseDiagramAggregation} from './diagramReturnStep';
+import {diffDiagramFoldCP} from './diagramFoldLink';
 import {distance,epsilonFor} from '../core/geometry';
+import type {Doc} from '../core/types';
 import {sampleDiagramPaperPoint} from './diagramPaperDeformation';
 import {isDiagramPaperPoseIsometric} from './diagramPaperPose';
 import type {DiagramCPState,DiagramPose,DiagramStep} from './diagramProject';
@@ -67,11 +69,15 @@ export function updateInsertionDrawingSources(step:DiagramStep,changes:ReadonlyM
   if(after&&step.foldLink?.generatedRevision===after.from.revision)
     next={...next,foldLink:{...step.foldLink,generatedRevision:after.to.revision}};
   if(!source||!step.pose||step.pose.sourceRevision!==source.from.revision)return next;
+  const unchanged=same(step.pose.sourceDoc,source.to.doc);
+  // All paper modes of one illustration must share the same source revision.
+  // Keep the whole saved drawing if any mode would need a new spatial solve.
+  if(!unchanged&&[step.pose,step.paperStates?.flat,step.paperStates?.spatial,step.paperStates?.pulled].some(pose=>pose?.spatial))return step;
   const change=(pose:DiagramPose):Binding=>{
-    if(same(pose.sourceDoc,source.to.doc)){
+    if(unchanged){
       return {pose:{...pose,sourceStateId:source.to.id,sourceRevision:source.to.revision},faceMap:pose.result.geometry.faces.map((_,i)=>i)};
     }
-    const physical=step.paperStates?.spatial??step.paperStates?.flat;
+    const physical=step.paperStates?.flat;
     const rebased=physical&&physical!==pose&&!isDiagramPaperPoseIsometric(pose)?
       rebasePulledDrawing(pose,rebaseDiagramAggregation(physical,source.to)):rebaseDiagramAggregation(pose,source.to);
     if(pose.paperDeformation){
@@ -85,6 +91,13 @@ export function updateInsertionDrawingSources(step:DiagramStep,changes:ReadonlyM
     return rebased;
   };
   try{
+    if(!unchanged){
+      // CP rejoin permits different target angles. A flat drawing calculated
+      // for the old angles must not acquire a fresh revision for the new ones.
+      const folds=(doc:Doc)=>({...doc,segments:doc.segments.filter(s=>s.assignment!=='F'&&s.assignment!=='A')});
+      const before=folds(source.from.doc),after=folds(source.to.doc);
+      if(diffDiagramFoldCP(before,after).length||diffDiagramFoldCP(after,before).length)return step;
+    }
     const active=change(step.pose);
     next={...next,pose:active.pose};
     if(step.annotations)next.annotations=remapArtwork(step.annotations,step.pose,active);
@@ -102,7 +115,9 @@ export function updateInsertionDrawingSources(step:DiagramStep,changes:ReadonlyM
       next.paperStates=updated;
     }
     return next;
-  }catch(error){
-    throw Error(`无法将新增折痕对应到原步骤“${step.title||step.id}”的纸面。${error instanceof Error?error.message:String(error)}`);
+  }catch{
+    // Projection and remapping are optional. Keep the original pose,
+    // annotations and their revision together for normal later recalculation.
+    return step;
   }
 }

@@ -6,7 +6,7 @@ import type {FoldGraph,Point} from './types';
  * corners only when each endpoint pair identifies one source edge. Parallel
  * slit banks and hole boundaries still require their explicit occurrence IDs;
  * coordinates never participate, and supplied incidence is never overwritten. */
-function flatCreaseIncidence(graph:FoldGraph):FoldGraph {
+export function flatCreaseIncidence(graph:FoldGraph):FoldGraph {
   if(graph.faces_edges&&graph.edges_faces)return graph;
   const faces=graph.faces_vertices;
   if(!faces?.length)throw Error('有限展开折痕缺少有效的纸面边界关联。');

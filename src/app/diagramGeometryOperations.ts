@@ -14,7 +14,7 @@ export const diagramGeometryOperations={
   finishInsertion:finishDiagramInsertion,
   previewLineFaces:previewDiagramLineFaces,diagnose:(doc:Doc)=>diagnose(doc),
   normalize:normalizeDiagramCP,activeFold:hasDiagramActiveFoldChanges,
-  prepare:(before:Doc,after:Doc)=>({cleaned:normalizeDiagramCP(after),activeFold:hasDiagramActiveFoldChanges(before,after)}),
+  prepare:(before:Doc|undefined,after:Doc)=>({cleaned:normalizeDiagramCP(after),activeFold:before&&hasDiagramActiveFoldChanges(before,after)}),
   anchor:chooseDiagramPrecreaseAnchor,preferences:diagramStepLayerPreferences,
   fixed:inheritDiagramFixedAnchor,align:alignDiagramFoldResult,project:projectDiagramStepCP,
   refresh:(step:DiagramStep,before:DiagramCPState,after:DiagramCPState,preserve:boolean,drawingPose?:DiagramPose)=>prepareDiagramFoldDrawing(singleStep(step,before,after),step.id,undefined,preserve,drawingPose),

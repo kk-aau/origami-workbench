@@ -1,6 +1,6 @@
 import type {DesktopDocumentWorkspace} from '../desktop';
 
-export type ProjectFileKind='crease'|'diagram'|'design'|'artwork'|'curve'|'model'|'models';
+export type ProjectFileKind='precrease'|'crease'|'diagram'|'design'|'artwork'|'curve'|'model'|'models';
 export const PROJECT_FILE_ACCEPT='.zds,.zcp,.oriw,.json,.fold,.cp,.opx,.ori,.orh,.tmd,.tmd4,.tmd5,.bps';
 export const isProjectFileName=(name:string)=>/\.(zds|zcp|oriw|json|fold|cp|opx|ori|orh|tmd[45]?|bps)$/i.test(name);
 
@@ -10,6 +10,7 @@ export function projectFileKind(name:string,raw?:unknown):ProjectFileKind{
   if(raw&&typeof raw==='object'&&!Array.isArray(raw)){
     const value=raw as Record<string,any>;
     switch(value.format){
+      case 'zhezhi-precrease':return 'precrease';
       case 'zhezhi-diagram':return 'diagram';
       case 'zhezhi-base-design':return 'design';
       case 'zhezhi-artwork':return 'artwork';
@@ -22,6 +23,7 @@ export function projectFileKind(name:string,raw?:unknown):ProjectFileKind{
     if(Array.isArray(value.vertices_coords)&&Array.isArray(value.edges_vertices))return 'crease';
     throw Error('无法识别这个 JSON 工程。请选择折纸工程、折序、基础形设计、模型或完整作品文件。');
   }
+  if(/\.precrease\.json$/i.test(name))return 'precrease';
   if(/\.zds$|\.diagram\.json$/i.test(name))return 'diagram';
   if(/\.(tmd[45]?|bps)$|\.design\.json$/i.test(name))return 'design';
   if(/\.oriw$/i.test(name))return 'artwork';
@@ -29,5 +31,5 @@ export function projectFileKind(name:string,raw?:unknown):ProjectFileKind{
   throw Error('不支持这个文件类型。请选择折纸软件支持的工程文件。');
 }
 
-export const projectFileWorkspace=(kind:ProjectFileKind):DesktopDocumentWorkspace=>kind==='diagram'?'diagram':kind==='design'?'design':kind==='curve'?'tess':'edit';
+export const projectFileWorkspace=(kind:ProjectFileKind):DesktopDocumentWorkspace=>kind==='precrease'?'precrease':kind==='diagram'?'diagram':kind==='design'?'design':kind==='curve'?'tess':'edit';
 

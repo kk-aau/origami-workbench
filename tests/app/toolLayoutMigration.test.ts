@@ -14,7 +14,7 @@ function previousLayout():ToolLayoutPreferences {
   {id:'circles',name:'圆、多边形与切线',side:'right',items:RIGHT_DOCK_GROUPS.slice(1,5).flatMap(group=>group.tools)},
   {id:'marks',name:'标记与测量',side:'right',items:RIGHT_DOCK_GROUPS.slice(5).flatMap(group=>group.tools)},
  ];
- for(const group of groups)group.items=group.items.filter(id=>id!=='makecrease');
+ for(const group of groups)group.items=group.items.filter(id=>id!=='makecrease'&&id!=='localcp');
  return {version:1,activeId:'default',templates:[
   {id:'default',name:'默认',columns:{left:0,right:4},groups,unassigned:[]},
   {id:'swapped',name:'左右对调',columns:{left:4,right:0},groups:groups.map(group=>({...group,side:group.side==='left'?'right':'left',items:[...group.items]})),unassigned:[]},
@@ -27,15 +27,18 @@ function assertBackgroundSeparated(actual:ToolLayoutTemplate,before:ToolLayoutTe
  assert.deepEqual({id:actual.id,name:actual.name,columns:actual.columns},{id:before.id,name:before.name,columns:before.columns});
  const transform=before.groups.find(group=>group.id==='transform'&&group.items.includes('makevalley'));
  const missing=![...before.unassigned,...before.groups.flatMap(group=>group.items)].includes('makecrease');
+ const addLocal=![...before.unassigned,...before.groups.flatMap(group=>group.items)].includes('localcp');
+ const selection=before.groups.find(group=>group.id==='selection'&&group.items.includes('unselect'));
  assert.equal(actual.groups.length,before.groups.length);
  for(let index=0;index<before.groups.length;index++){
   const current=actual.groups[index],original=before.groups[index];
   assert.deepEqual({id:current.id,name:current.name,side:current.side},{id:original.id,name:original.name,side:original.side});
   const expected=original.items.filter(item=>!BACKGROUND_TOOLS.includes(item as never));
   if(missing&&original===transform)expected.splice(expected.indexOf('makevalley')+1,0,'makecrease');
+  if(addLocal&&original===selection)expected.splice(expected.indexOf('unselect')+1,0,'localcp');
   assert.deepEqual(current.items,expected);
  }
- assert.deepEqual(actual.unassigned.filter(item=>!BACKGROUND_TOOLS.includes(item as never)),[...before.unassigned.filter(item=>!BACKGROUND_TOOLS.includes(item as never)),...(missing&&!transform?['makecrease']:[])]);
+ assert.deepEqual(actual.unassigned.filter(item=>!BACKGROUND_TOOLS.includes(item as never)),[...before.unassigned.filter(item=>!BACKGROUND_TOOLS.includes(item as never)),...(missing&&!transform?['makecrease']:[]),...(addLocal&&!selection?['localcp']:[])]);
  assert.deepEqual(new Set(actual.unassigned.filter(item=>BACKGROUND_TOOLS.includes(item as never))),new Set(BACKGROUND_TOOLS));
  assert.equal(new Set(actual.unassigned).size,actual.unassigned.length);
 }
@@ -349,6 +352,8 @@ test('the migration marker preserves future explicit background placement even w
  let restored=migrated;for(const [index,item] of BACKGROUND_TOOLS.entries())restored=moveToolLayoutItem(restored,item,'transform',index);
  const expected=structuredClone(previous.templates[0]),items=expected.groups.find(group=>group.id==='transform')!.items;
  items.splice(items.indexOf('makevalley')+1,0,'makecrease');
+ const selection=expected.groups.find(group=>group.id==='selection')!.items;
+ selection.splice(selection.indexOf('unselect')+1,0,'localcp');
  assert.deepEqual(restored.templates[0],expected,'the user deliberately reconstructs the old arrangement with the new crease tool');
  assert.deepEqual(reopen(restored),restored);
  let saved='';saveToolLayoutPreferences(restored,{setItem:(_key,value)=>{saved=value;}});assert.equal(JSON.parse(saved).backgroundPanelVersion,1);assert.deepEqual(readToolLayoutPreferences({getItem:()=>saved}),restored);complete(restored);

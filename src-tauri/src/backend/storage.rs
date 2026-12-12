@@ -12,6 +12,7 @@ const LIBRARY_KEY: &str = "zhezhi.diagram-library.v1";
 const DIAGRAM_KEY: &str = "zhezhi.diagram-project.v1";
 const CREASE_LIBRARY_KEY: &str = "zhezhi.crease-library.v1";
 const DESIGN_LIBRARY_KEY: &str = "zhezhi.base-design-library.v1";
+const PRECREASE_LIBRARY_KEY: &str = "zhezhi.precrease-library.v1";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -138,7 +139,7 @@ fn valid_key(key: &str) -> bool {key=="zhezhi-panel-layout-v1"||regex(r"^zhezhi\
 fn library_document_key(key:&str)->bool {regex(r"^zhezhi\.diagram-library-doc-[a-p]{1,64}\.v1$").is_match(key)}
 fn document_diagram_key(key:&str)->bool {regex(r"^zhezhi\.document-[a-p]{32}-diagram-project\.v1$").is_match(key)}
 fn diagram_key(key:&str)->bool {key==DIAGRAM_KEY||key==LIBRARY_KEY||library_document_key(key)||document_diagram_key(key)}
-fn record_key(key:&str)->bool {key==DIAGRAM_KEY||key==DESIGN_LIBRARY_KEY||library_document_key(key)||document_diagram_key(key)}
+fn record_key(key:&str)->bool {key==DIAGRAM_KEY||key==DESIGN_LIBRARY_KEY||key==PRECREASE_LIBRARY_KEY||library_document_key(key)||document_diagram_key(key)}
 fn diagram_record_name(name:&str)->bool {name.strip_suffix(".json").is_some_and(|key|record_key(key)&&diagram_key(key))}
 fn validate_entries(value: Value)->Result<Map<String,Value>,ApiError> {
     let entries=value.as_object().ok_or_else(||ApiError::new(400,"桌面偏好设置格式无效或超过容量。"))?.clone();
@@ -183,11 +184,18 @@ fn accessible(path:&Path)->Result<(),ApiError>{
     #[cfg(not(windows))] if fs::metadata(&real)?.permissions().readonly(){return Err(ApiError::new(503,"保存目录不可写入。"))}
     Ok(())
 }
+fn tutorial_key(key:&str)->bool {
+    matches!(key,"index"|"backup") || regex(r"^(blob|attempt)-[0-9a-f]{64}$").is_match(key)
+}
+fn tutorial_filename(key:&str)->Result<String,ApiError>{
+    if !tutorial_key(key){return Err(ApiError::new(400,"教学记录标识无效。"))}
+    Ok(format!("tutorial-v2-{key}.record"))
+}
 fn managed_name(kind:&str,name:&str)->bool {
     match kind {
         "projectsDir"=>regex(r"^[a-f0-9-]{36}(?:\.draft)?\.json(?:\.bak)?$").is_match(name)||super::projects::is_workspace_draft_file(name),
         "diagramsDir"=>name=="preferences.json"||diagram_record_name(name),
-        "dataDir"=>["preferences.json","recovery.json","recovery.json.bak","project-tombstones.json","project-tombstones.json.bak","desktop.log","app.log","activity.ndjson","activity.1.ndjson","activity.2.ndjson"].contains(&name)||name==format!("{DESIGN_LIBRARY_KEY}.json")||super::artwork::is_record_file(name),
+        "dataDir"=>["preferences.json","recovery.json","recovery.json.bak","project-tombstones.json","project-tombstones.json.bak","desktop.log","app.log","activity.ndjson","activity.1.ndjson","activity.2.ndjson"].contains(&name)||[DESIGN_LIBRARY_KEY,PRECREASE_LIBRARY_KEY].iter().any(|key|name==format!("{key}.json"))||super::artwork::is_record_file(name)||name.strip_prefix("tutorial-v2-").and_then(|s|s.strip_suffix(".record")).is_some_and(tutorial_key),
         _=>false
     }
 }
@@ -205,6 +213,33 @@ impl Storage {
             Some(value)=>{let config:Config=serde_json::from_value(value).map_err(|_|ApiError::new(400,"保存目录配置格式损坏，原文件已保留。"))?;
                 if config.version!=1||KINDS.iter().any(|k|!config.paths.get(k).unwrap().is_absolute()){return Err(ApiError::new(400,"保存目录配置格式损坏，原文件已保留。"))}Ok(config)}
         }
+    }
+    pub fn tutorial_read(&self,key:&str)->Result<Value,ApiError>{
+        let name=tutorial_filename(key)?;
+        self.with_read("dataDir",|paths|{
+            let epoch=digest(canonical(&paths.data_dir).as_bytes());
+            let bytes=regular_bytes(&paths.data_dir.join(name),"教学记录")?;
+            let text=bytes.map(String::from_utf8).transpose().map_err(|_|ApiError::new(422,"教学记录编码损坏，原文件已保留。"))?;
+            Ok(json!({"epoch":epoch,"text":text}))
+        })
+    }
+    pub fn tutorial_commit(&self,key:&str,epoch:&str,expected:Option<&str>,text:&str)->Result<Value,ApiError>{
+        let name=tutorial_filename(key)?;
+        let size=if key.starts_with("blob-"){48*1024*1024}else{4*1024*1024};
+        if text.len()>size{return Err(ApiError::new(413,"教学记录超过容量限制。"))}
+        if let Some(hash)=key.strip_prefix("blob-"){
+            if expected.is_some() || digest(text.as_bytes())!=hash{return Err(ApiError::new(400,"不可变教学记录摘要不匹配。"))}
+        }
+        self.with_write(|paths|{
+            if digest(canonical(&paths.data_dir).as_bytes())!=epoch{return Err(ApiError::new(412,"教学数据目录已切换，请重新打开教学中心。"))}
+            let file=paths.data_dir.join(name);
+            let _guard=intent_lock(&paths.data_dir,&format!(".tutorial-{key}.lock."),"另一个窗口正在提交，请重试。")?;
+            let old=regular_bytes(&file,"教学记录")?;
+            if old.as_ref().map(|b|digest(b)).as_deref()!=expected{return Ok(json!({"committed":false}))}
+            atomic_bytes(&file,text.as_bytes())?;
+            if regular_bytes(&file,"教学记录")?.as_deref()!=Some(text.as_bytes()){return Err(io_error("教学记录回读校验失败。"))}
+            Ok(json!({"committed":true}))
+        })
     }
     pub fn paths(&self)->StoragePaths{self.read_config().map(|x|x.paths).unwrap_or_else(|_|self.0.defaults.clone())}
     fn unavailable(&self,paths:&StoragePaths)->Vec<Value>{KINDS.iter().filter_map(|kind|accessible(paths.get(kind).unwrap()).err().map(|e|json!({"kind":kind,"path":paths.get(kind).unwrap(),"message":e.message}))).collect()}
@@ -370,6 +405,15 @@ mod tests {
     }
     #[test] fn large_diagram_is_split_and_cas_is_atomic(){let root=tempfile::tempdir().unwrap();let s=Storage::new(root.path().join("data"),false).unwrap();let value="纸".repeat(3_000_001);s.set_item(DIAGRAM_KEY,&value).unwrap();assert_eq!(s.get_item(DIAGRAM_KEY).unwrap(),Some(value));assert!(!s.compare_and_set(DIAGRAM_KEY,None,"stale").unwrap());assert!(s.compare_and_set(DIAGRAM_KEY,s.get_item(DIAGRAM_KEY).unwrap().as_deref(),"").unwrap());assert_eq!(s.get_item(DIAGRAM_KEY).unwrap(),Some("".into()));assert!(!s.paths().diagrams_dir.join(format!("{DIAGRAM_KEY}.json")).exists());}
     #[test] fn large_base_design_is_a_managed_independent_record(){let root=tempfile::tempdir().unwrap();let s=Storage::new(root.path().join("data"),false).unwrap();let value="设计".repeat(150_000);assert!(s.compare_and_set(DESIGN_LIBRARY_KEY,None,&value).unwrap());assert_eq!(s.get_item(DESIGN_LIBRARY_KEY).unwrap().as_deref(),Some(value.as_str()));assert!(!s.compare_and_set(DESIGN_LIBRARY_KEY,None,"stale").unwrap());assert!(managed_name("dataDir",&format!("{DESIGN_LIBRARY_KEY}.json")));assert!(!read_entries(&s.paths().data_dir.join("preferences.json")).unwrap().contains_key(DESIGN_LIBRARY_KEY));}
+    #[test] fn precrease_library_is_a_managed_disk_record_and_survives_reopening(){
+        let root=tempfile::tempdir().unwrap();let dir=root.path().join("data");let s=Storage::new(dir.clone(),false).unwrap();let value="预折".repeat(150_000);
+        assert!(s.compare_and_set(PRECREASE_LIBRARY_KEY,None,&value).unwrap());
+        assert!(managed_name("dataDir",&format!("{PRECREASE_LIBRARY_KEY}.json")));
+        assert!(!read_entries(&s.paths().data_dir.join("preferences.json")).unwrap().contains_key(PRECREASE_LIBRARY_KEY));
+        assert!(s.preferences_snapshot().unwrap()["values"].get(PRECREASE_LIBRARY_KEY).is_none());drop(s);
+        let reopened=Storage::new(dir,false).unwrap();assert_eq!(reopened.get_item(PRECREASE_LIBRARY_KEY).unwrap().as_deref(),Some(value.as_str()));
+        assert!(!reopened.compare_and_set(PRECREASE_LIBRARY_KEY,None,"stale").unwrap());
+    }
     #[test] fn document_diagram_working_slots_are_private_large_records(){
         let root=tempfile::tempdir().unwrap();let s=Storage::new(root.path().join("data"),false).unwrap();
         let a="zhezhi.document-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-diagram-project.v1";let b="zhezhi.document-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-diagram-project.v1";

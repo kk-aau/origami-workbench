@@ -5,7 +5,7 @@ import {createDiagramProject,exportDiagramProject,importDiagramProject,type Diag
 import {diagramFileCaptionEdits,sameDiagramProjectContent} from '../../src/app/diagramProjectContent';
 import {encodePreparedDiagramFile,encodePreparedCaptionEdits,inspectPreparedDiagram} from '../../src/app/diagramPreparedFile';
 import {makeDiagramRecoveryPatch,restoreDiagramRecoveryPatch} from '../../src/app/diagramRecoveryPatch';
-import {defaultDiagramPDFOptions,planDiagramPDF} from '../../src/app/diagramPDFLayout';
+import {defaultDiagramPDFOptions,planDiagramPDF,resolveDiagramPDFRasterDpi} from '../../src/app/diagramPDFLayout';
 import {diagramPDFPageSVG} from '../../src/app/diagramPDFPage';
 import {defaultDiagramLineDefaults} from '../../src/app/diagramLineStyles';
 import {applyDiagramDrawingEdit} from '../../src/app/diagramProjectPreparation';
@@ -15,7 +15,7 @@ test('export metadata, layout and source CP survive full and incremental saves a
   const doc=blankDoc('独立封面图',60,120);
   const next:DiagramProject={...base,exportSettings:{
     format:'images',coverCPSource:'file',pdf:{title:'方块人\nBlock Figure',author:'制图作者',designer:'设计者',headerNote:'封面附注',runningTitle:false,runningAuthor:true,runningDesigner:true,runningText:'课堂用图',
-      paperInfo:'双色纸',paper:'A3',coverCPDoc:doc,coverCPLabel:'封面.cp',readingOrder:'snake',pageLayouts:{'0':{columns:2,rows:3,count:5}}},
+      paperInfo:'双色纸',paper:'A3',rasterDpi:317.5,coverCPDoc:doc,coverCPLabel:'封面.cp',readingOrder:'snake',pageLayouts:{'0':{columns:2,rows:3,count:5}}},
     cp:{source:'editor',format:'svg',print:{paper:'A3',orientation:'landscape'},snapshot:{doc,name:'编辑区折痕图'}}}};
   const prepared=await encodePreparedDiagramFile(base),edits=diagramFileCaptionEdits(base,next)!;
   assert.equal(sameDiagramProjectContent(base,next),false);
@@ -28,6 +28,7 @@ test('export metadata, layout and source CP survive full and incremental saves a
   for(const project of [restored,inspected.project,importDiagramProject(exportDiagramProject(next))]){
     assert.deepEqual(project.exportSettings,next.exportSettings);
     const options={...defaultDiagramPDFOptions(project),...project.exportSettings!.pdf};
+    assert.equal(resolveDiagramPDFRasterDpi(options.rasterDpi),317.5);
     const svg=diagramPDFPageSVG(project,options,planDiagramPDF(project,options),0,defaultDiagramLineDefaults(),true);
     for(const label of ['方块人','Block Figure','制图作者','设计者','双色纸','封面附注'])assert.ok(svg.includes(label),label);
     const inner={...options,cover:'none' as const};
@@ -38,6 +39,10 @@ test('export metadata, layout and source CP survive full and incremental saves a
   const cleared=await encodePreparedCaptionEdits(updated,diagramFileCaptionEdits(next,base)!);
   assert.deepEqual(JSON.parse(cleared!),JSON.parse(prepared.text));
   assert.equal(importDiagramProject(exportDiagramProject(base)).exportSettings,undefined);
+  assert.equal(resolveDiagramPDFRasterDpi(defaultDiagramPDFOptions(base).rasterDpi),300);
+  for(const rasterDpi of [0,-1,0.5,NaN,Infinity,'300' as unknown as number,null as unknown as number]){
+    assert.throws(()=>planDiagramPDF(base,{...defaultDiagramPDFOptions(base),rasterDpi}),/DPI/);
+  }
 });
 
 test('a drawing completing after cover edits preserves the latest credits through save, save as and reopen',async()=>{

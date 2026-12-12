@@ -1,0 +1,36 @@
+.composer{position:fixed;inset:0;z-index:500;background:#18212a;color:#e8eff3;display:flex;flex-direction:column;font:14px/1.45 "Microsoft YaHei UI",system-ui,sans-serif;color-scheme:dark}.composer *{box-sizing:border-box}.composer header,.composer footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 14px;background:#27333f}.composer header strong{font-size:17px}.composer input,.composer select,.composer textarea,.composer button{font:inherit;color:inherit;background:#34434e;border:1px solid #5b6c78;border-radius:4px;padding:4px 8px}.composer button{cursor:pointer}.composer button[aria-pressed=true],.composer button:hover:enabled{border-color:#85cfc1;background:#334f52}.composer button:disabled{opacity:.45;cursor:default}.composer-work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(145px,17%) minmax(240px,1fr) minmax(190px,25%)}.composer-work>nav,.composer-work>aside,.composer-work>section{min-width:0;overflow:auto;padding:12px;border-right:1px solid #394954}.composer nav button,.composer dialog button{margin:3px}.composer footer{font-size:12px}.composer output{white-space:pre-wrap;color:#f2c67d}.composer h2{font-size:15px}.composer label{display:block;margin:6px 0}.composer fieldset,.composer details{margin:6px 0;border:1px solid #475560;padding:6px}.composer select,.composer input{max-width:100%}.composer dialog{z-index:10;position:absolute;top:25%;background:#283844;color:inherit;padding:20px;min-width:300px;max-height:60%;overflow:auto;box-shadow:0 12px 80px #0009}.composer button:focus-visible,.composer input:focus-visible{outline:2px solid #85cfc1}
+.composer-work>.graph-host{padding:0;overflow:hidden}.composer-graph{height:100%;display:flex;flex-direction:column;outline:none;min-height:0;background:#18232d}.graph-tools,.composer-path{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:5px 9px;background:#263642;border-bottom:1px solid #415461}.graph-tools{font-size:12px;background:#1d2c37}.composer .react-flow{flex:1;min-height:0}.composer-node{width:202px;background:#263542;border:1px solid #5d6e7c;border-top:3px solid #c5d4df;border-radius:7px;box-shadow:0 3px 10px #0c161e88;color:#f0f5f8;padding:7px 0}.composer-node small,.composer-node b,.composer-node>span{display:block;padding:0 10px;overflow:hidden;text-overflow:ellipsis}.composer-node small,.composer-node>span,.composer-work nav small{font-size:11px;color:#bbcad5}.composer-node b{font-size:15px;margin:3px 0}.composer-node.module{border-top-color:#83b5f1}.composer-node.condition{border-top-color:#f0b374}.composer-node.target{border-top-color:#7acba7}.composer-node.disabled{border-style:dashed}.selected>.composer-node{outline:2px solid #8ee3d3}.composer-ports{margin-top:5px}.composer-ports .port{position:relative;font-size:10px;padding:0 12px;color:#c2d0d9;line-height:16px}.composer-ports .out{text-align:right}.composer .react-flow__handle{width:10px;height:10px;border:2px solid #293743;background:#9edccb}.composer .react-flow__minimap{background:#24323d}.composer .react-flow__controls-button{fill:#eee}.composer nav details button{display:block;width:100%;text-align:left}.composer-work nav small{display:block}.composer footer output{max-height:54px;overflow:auto}.composer [hidden]{display:none!important}.composer dialog{position:fixed;inset:20% auto auto 50%;transform:translateX(-50%)}.composer header input[aria-label=教程名称]{width:160px}.composer [data-palette]{cursor:grab}.composer nav h2,.composer aside h2{font-weight:550;color:#bdd2df}.composer nav input{width:100%}.composer .react-flow__node:focus-visible{outline:2px solid #75c9b7}
+.composer-playbar{display:flex;gap:6px;flex-wrap:wrap;padding:6px;background:#263642}.composer-playbar details{position:relative;margin:0}.composer-playbar pre{position:absolute;bottom:100%;right:0;max-width:65vw;max-height:45vh;overflow:auto;background:#1b2833;padding:12px;z-index:3}
+
+.record-author{max-width:min(760px,94vw);max-height:82vh;overflow:auto}
+
+.composer-node[data-run-state]{box-shadow:inset 0 0 0 2px #83dbc4}
+.composer-node .composer-run-badge{color:#aff3df;font-size:11px;display:block;line-height:1.35}
+.author-run-inspector{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;min-width:0;max-width:100%}
+.author-run-inspector details[open]{flex-basis:100%;max-height:min(32vh,23rem);overflow:auto}
+.author-run-inspector ol{margin:.4rem 1rem;padding-left:1rem}
+.author-run-inspector li{overflow-wrap:anywhere;margin:.3rem 0}
+.author-run-inspector small{color:#c3d1d9}
+
+.composer header [role=group]{display:inline-flex;align-items:center;gap:3px;padding-inline:4px;border-inline-start:1px solid #50606d}
+.composer-file-menu,.graph-find{position:relative}
+.composer-file-menu summary,.graph-find summary{cursor:pointer;padding:5px 8px}
+.composer-file-menu[open]>div,.graph-find[open]{z-index:8;background:#263540;border:1px solid #647582;border-radius:5px}
+.composer-file-menu[open]>div{position:absolute;right:0;top:100%;padding:6px;display:grid;min-width:9rem;box-shadow:0 6px 18px #10182080}
+.graph-find[open]{padding:4px;display:flex;flex-wrap:wrap}.graph-find input{width:12em}
+.record-author{width:min(80rem,94vw);max-height:88vh;overflow:auto;resize:both}
+.record-author section[aria-label="录制候选审阅"]>ol{max-height:52vh;overflow:auto;scrollbar-gutter:stable;padding-inline-start:2.2em}
+.record-author li{padding:5px;border-bottom:1px solid #455460}
+.record-author li:has(details[open]){background:#23333e}
+.record-selected{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:5px}
+.record-author details pre{max-height:6em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.record-confirm{position:sticky;bottom:0;z-index:1}
+.composer-work nav button small{display:block;color:#a8e3d1}
+@media(max-width:849px){.composer-work{position:relative;grid-template-columns:minmax(0,1fr)!important}.composer-work>section{grid-column:1}.composer-work>nav,.composer-work>aside{position:absolute;inset-block:0;z-index:4;max-width:80vw;width:17rem;background:#1b2934}.composer-work>nav{left:0}.composer-work>aside{right:0}.composer header,.composer footer{padding:4px;gap:3px}.composer header input{max-width:13em}.composer-path,.composer-playbar{max-height:28vh;overflow:auto}}
+@media(prefers-reduced-motion:reduce){.composer *, .composer *::after{scroll-behavior:auto!important;animation-duration:0s!important;transition-duration:0s!important}}
+.composer .author-guide-path{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:8px 0}
+.composer .author-guide-path small{color:#bdd2df}
+.composer .author-guide-path button{color:#a8e3d1;border-color:#659b93}
+.composer .author-guide-stop{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:7px 0;border-top:1px solid #405461;overflow-wrap:anywhere}
+.composer .author-guide-stop b{color:#a8e3d1;font-weight:500}
+.composer .author-guide-stop button{font-size:12px;padding:4px 6px}

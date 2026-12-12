@@ -11,6 +11,7 @@
 .diagram-cp-workspace .diagram-cp-edit-toolbar select{max-width:110px;color:var(--diagram-ink)}
 .diagram-cp-workspace .diagram-cp-edit-toolbar label{color:var(--diagram-muted)}
 .diagram-cp-workspace .diagram-cp-edit-canvas{flex:1;min-height:0}
+.diagram-cp-detached [data-crease-topology-status]{position:absolute;inset:0 0 auto;z-index:2}
 .diagram-cp-angle-toolbar{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid var(--diagram-line);flex-shrink:0}
 .diagram-cp-angle-toolbar>small{font-size:10px;color:var(--diagram-muted)}
 .diagram-cp-name-options{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;padding-left:8px;border-left:1px solid var(--diagram-line)}

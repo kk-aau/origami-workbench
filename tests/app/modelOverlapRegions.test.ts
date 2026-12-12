@@ -8,6 +8,20 @@ const rect=(x:number,y:number,w:number,h:number):Point[]=>[[x,y],[x+w,y],[x+w,y+
 function model(polygons:Point[][]):FlatFoldResult{const vertices:Point[]=[],faces:number[][]=[];for(const poly of polygons){const offset=vertices.length;vertices.push(...poly);faces.push(poly.map((_,i)=>offset+i));}return {geometry:{status:'ready',message:'',vertices,faces},layers:{status:'unknown',message:'不计算层序'},warnings:[]};}
 function areas(result:ReturnType<typeof modelOverlapRegions>){const sums:Record<string,number>={};for(const c of result.cells){const key=c.faces.join(',');sums[key]=(sums[key]??0)+c.area;}return sums;}
 
+test('certified material coverage retains a corner overlap when both display outlines survive intact',()=>{
+ const offset=2**-36;
+ const polygons=(delta:number)=>model([rect(0,0,1,1),rect(1-delta,1-delta,1,1),rect(10,10,1,1)]);
+ const input=polygons(offset),display=spatialOverlapRegions(input);
+ assert.equal(display.omittedThinRegions,0);
+ assert.equal(areas(display)['0,1'],undefined);
+ assert.equal(areas(spatialOverlapRegions(input,'exact'))['0,1'],offset*offset);
+ for(const delta of [0,-offset]){
+  const exact=spatialOverlapRegions(polygons(delta),'exact');
+  assert.equal(exact.maxDepth,1);
+  assert.equal(areas(exact)['0,1'],undefined);
+ }
+});
+
 test('an auxiliary sweep cannot change a camera-verified edge-on face or discard its thin neighbour',()=>{
  const source=model([rect(1000,0,2.75e-11,10),rect(0,0,1e-13,10)]);
  source.geometry.graph={vertices_coords:source.geometry.vertices,faces_vertices:source.geometry.faces,edges_vertices:[],edges_assignment:[],edges_foldAngle:[],zhezhi_spatialEdgeOnFaces:[0]};

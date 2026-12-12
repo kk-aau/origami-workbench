@@ -55,7 +55,7 @@ test('PDF panels preserve the shared artwork geometry over the chosen page backg
     assert.ok(backdrop,'standalone artwork has a white backdrop');
     const transparent=artwork.replace(backdrop[0],'<g data-pdf-main-artwork="">');
     assert.ok(page.includes('fill="#f2dac1"'));
-    assert.ok(page.includes(embedDiagramPDFSVG(transparent,box,'p0-art0-')),'the entire drawing matches at the planned panel size, including its clips, art and symbols');
+    assert.ok(page.includes(embedDiagramPDFSVG(transparent,box,'p0-art0-',true)),'the drawing marked for print has the planned size, clips, art and symbols');
     assert.doesNotMatch(artwork,/这是需要换行的步骤标题|说明占用/,'captions belong outside the panel image');
   }
 });

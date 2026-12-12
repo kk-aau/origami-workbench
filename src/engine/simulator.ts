@@ -108,7 +108,7 @@ export type SimulatorCommand =
   | { type: 'zhezhi-sim-capture-image'; requestId:string; revision:string|number; scale:1|2|4; transparent:boolean; trimTransparent?:boolean; vectorFrame?:boolean }
   | { type: 'zhezhi-sim-reset' | 'zhezhi-sim-pause' | 'zhezhi-sim-resume' | 'zhezhi-sim-ping' };
 
-type PendingImageCapture={revision:string|number;resolve:(image:SimulationImageCapture)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>;removeAbort?:()=>void};
+type PendingImageCapture={revision:string|number;vectorFrame:boolean;resolve:(image:SimulationImageCapture)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>;removeAbort?:()=>void};
 let bridgeSession=0;
 
 /** Queues messages until the iframe has installed its listeners. Dispose on unmount. */
@@ -156,8 +156,8 @@ export class SimulatorBridge {
         if(!image||!Number.isSafeInteger(image.width)||!Number.isSafeInteger(image.height)||image.width<1||image.height<1||image.width>8192||image.height>8192||image.width*image.height>16_000_000||typeof image.dataUrl!=='string'||!/^data:image\/png;base64,[a-z0-9+/]+={0,2}$/i.test(image.dataUrl)){
           this.finishImageCapture(reply.requestId,new Error('模拟视图返回的 PNG 图像无效，请重新截取。'));
         }else {
-          if(image.artwork!==undefined){
-            try{validateFrameArtwork(image.artwork);}catch{this.finishImageCapture(reply.requestId,new Error('步骤动画返回的矢量画面无效。'));return;}
+          if(capture.vectorFrame||image.artwork!==undefined){
+            try{validateFrameArtwork(image.artwork);}catch{this.finishImageCapture(reply.requestId,new Error('三维视图返回的矢量画面无效。'));return;}
           }
           this.finishImageCapture(reply.requestId,undefined,{...(image.artwork?{artwork:image.artwork}:{}),dataUrl:image.dataUrl,width:image.width,height:image.height,...(image.croppedToContent===true?{croppedToContent:true}:{})});
         }
@@ -224,7 +224,7 @@ export class SimulatorBridge {
     const requestId=`sim-image-${this.imageSession}-${++this.imageSequence}`,revision=this.currentRevision;
     return new Promise<SimulationImageCapture>((resolve,reject)=>{
       const timer=setTimeout(()=>this.finishImageCapture(requestId,new Error('截取模拟图片超时，请确认模拟视图可用后重试。')),timeoutMs);
-      const capture:PendingImageCapture={revision,resolve,reject,timer};
+      const capture:PendingImageCapture={revision,vectorFrame:options.vectorFrame===true,resolve,reject,timer};
       this.imageCaptures.set(requestId,capture);
       if(options.signal){
         const abort=()=>this.finishImageCapture(requestId,new Error('本次截图已取消。'));

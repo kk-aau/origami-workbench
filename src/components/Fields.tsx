@@ -1,11 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import {draftingGlyph} from './draftingGlyph';
 import './draftingGlyph.css';
-export function NumberField({label,value,onChange,onDraftChange,min=-1e6,max=1e6,step=1,suffix='',disabled=false,preservePrecision=false}:{label:string;value:number;onChange:(n:number)=>void;onDraftChange?:()=>void;min?:number;max?:number|null;step?:number|'any';suffix?:string;disabled?:boolean;preservePrecision?:boolean}) {
+export function NumberField({label,value,onChange,onDraftChange,min=-1e6,max=1e6,step=1,suffix='',disabled=false,preservePrecision=false,restoreOnInvalid=false}:{label:string;value:number;onChange:(n:number)=>void;onDraftChange?:()=>void;min?:number;max?:number|null;step?:number|'any';suffix?:string;disabled?:boolean;preservePrecision?:boolean;restoreOnInvalid?:boolean}) {
   const [text,setText]=useState(String(value)),[error,setError]=useState('');
   const skipCommit=useRef(false),edited=useRef(false);
   useEffect(()=>{setText(preservePrecision?String(value):String(Number(value.toFixed(5))));setError('');},[value,preservePrecision]);
-  function commit(){if(skipCommit.current){skipCommit.current=false;edited.current=false;return;}if(!edited.current)return;const n=Number(text);if(!text.trim()||!Number.isFinite(n)||n<min||(max!==null&&n>max)){setError(max===null?`须为不小于 ${min} 的有限数`:`范围 ${min}–${max}`);return;}setError('');edited.current=false;onChange(n);}
+  function commit(){
+    if(skipCommit.current){skipCommit.current=false;edited.current=false;return;}
+    if(!edited.current)return;
+    const n=Number(text);
+    if(!text.trim()||!Number.isFinite(n)||n<min||(max!==null&&n>max)){
+      const range=max===null?`须为不小于 ${min} 的有限数`:`范围 ${min}–${max}`;
+      if(restoreOnInvalid){setText(String(value));edited.current=false;}
+      setError(range+(restoreOnInvalid?`，已恢复为 ${value}${suffix}`:''));return;
+    }
+    if(restoreOnInvalid)setText(String(n));
+    setError('');edited.current=false;onChange(n);
+  }
   return <label className={'number-field'+(error?' invalid':'')}><span>{label}</span><span className="number-input"><input aria-label={label} type="number" value={text} min={min} max={max??undefined} step={step} disabled={disabled} onChange={e=>{edited.current=true;setText(e.target.value);onDraftChange?.();}} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();edited.current=true;e.currentTarget.blur();}if(e.key==='Escape'){e.preventDefault();skipCommit.current=true;setText(String(value));setError('');e.currentTarget.blur();}}} aria-invalid={!!error}/>{suffix&&<small>{suffix}</small>}</span>{error&&<small className="field-error" role="alert">{error}</small>}</label>;
 }
 export function Icon({name}:{name:string}) {
@@ -37,6 +48,7 @@ export function Icon({name}:{name:string}) {
  paths.backgroundposition='M3 3h18v18H3ZM5 15l5-6 4 4 4-6M5 5h3M5 5v3M19 19h-3M19 19v-3';
  paths.advancetype='M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7ZM12 8v8M8 12h8';
  paths.operationframe='M2 8V2h6M16 2h6v6M22 16v6h-6M8 22H2v-6M7 7h10v10H7Z';
+ paths.localcp='M2 8V2h6M16 2h6v6M22 16v6h-6M8 22H2v-6M6 6h12v12H6ZM6 18l6-8 6 8';
  paths.measurel1=paths.measure;paths.measurel2=paths.measure;paths.measurea1='M3 3v18h18M3 13a8 8 0 0 1 8 8';paths.measurea2=paths.measurea1;paths.measurea3=paths.measurea1;
  paths.alternatecross='M3 20 21 2M3 7h14M9 4v15M15 13h8M18 16v7';
  paths.eraseoverlap='M2 8h20M5 5v6M19 5v6M9 16l6 6m0-6-6 6';paths.erasecross='M2 20 20 2M3 8h17M9 3v17M16 16l6 6m0-6-6 6';

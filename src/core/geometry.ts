@@ -9,12 +9,19 @@ export const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b
 export const cross = (a: Point, b: Point) => a[0] * b[1] - a[1] * b[0];
 export const sub = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
 export const interpolate = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+/** When writing segments into a CP, preserve the input endpoints exactly.
+ * Stored simulation source graphs keep their original interpolation path. */
+export function interpolateMaterialPoint(a: Point, b: Point, t: number): Point {
+  if (t === 0) return [...a];
+  if (t === 1) return [...b];
+  return interpolate(a,b,t);
+}
 export const epsilonFor = (doc: Doc) => Math.max(1e-6, Math.max(doc.paper.width, doc.paper.height) * 1e-8);
-export function parameter(p: Point, s: Segment): number {
+export function parameter<T extends Pick<Segment,'a'|'b'>>(p: Point, s: T): number {
   const v = sub(s.b, s.a), d = v[0] ** 2 + v[1] ** 2;
   return d === 0 ? 0 : ((p[0] - s.a[0]) * v[0] + (p[1] - s.a[1]) * v[1]) / d;
 }
-export function pointOnSegment(p: Point, s: Segment, eps = 1e-6): boolean {
+export function pointOnSegment<T extends Pick<Segment,'a'|'b'>>(p: Point, s: T, eps = 1e-6): boolean {
   const length = distance(s.a, s.b);
   if (length <= eps) return distance(p, s.a) <= eps;
   return Math.abs(cross(sub(p, s.a), sub(s.b, s.a))) <= eps * length && parameter(p, s) >= -eps / length && parameter(p, s) <= 1 + eps / length;
@@ -53,7 +60,7 @@ export function polygonArea(points: Point[]): number {
 
 export interface PlanarResult { segments: Segment[]; warnings: string[]; sourceIds: string[][] }
 /** Splits geometry without editing source data; handles proper crossings, T joins and collinear overlap. */
-export function splitIntersections(doc: Doc, includeAux = false): PlanarResult {
+export function splitIntersections(doc: Doc, includeAux = false, pointAt = interpolate): PlanarResult {
   validateDoc(doc);
   const eps = epsilonFor(doc), warnings: string[] = [];
   const source = doc.segments.filter(s => includeAux || s.assignment !== 'A');
@@ -80,7 +87,7 @@ export function splitIntersections(doc: Doc, includeAux = false): PlanarResult {
     if (distance(s.a, s.b) <= eps) { warnings.push(`已在计算副本中忽略零长线段 ${s.id}；原工程未修改。`); return; }
     const ts = params[i].sort((a, b) => a - b).filter((t, n, arr) => n === 0 || (t - arr[n - 1]) * distance(s.a, s.b) > eps);
     for (let j = 1; j < ts.length; j++) {
-      const av = vertex(interpolate(s.a, s.b, ts[j - 1])), bv = vertex(interpolate(s.a, s.b, ts[j]));
+      const av = vertex(pointAt(s.a, s.b, ts[j - 1])), bv = vertex(pointAt(s.a, s.b, ts[j]));
       if (av === bv) continue;
       const k = av < bv ? `${av},${bv}` : `${bv},${av}`, prior = edges.get(k);
       if (prior !== undefined) {

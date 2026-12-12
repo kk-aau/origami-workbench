@@ -16,6 +16,7 @@ import {setDiagramStartingFace} from '../../src/app/diagramFoldSettings';
 import {resolveStartingFace} from '../../src/app/flatFoldSettings';
 import {reconcileDiagramFoldAnnotations,reapplyDiagramFoldLayerScope,changeDiagramFoldLayerScope,adoptDiagramFoldCP,refreshDiagramFoldDrawing,updateDiagramFoldDrawingFromCP} from '../../src/app/diagramFoldTransactions';
 import {diagramFoldBackgroundLines,drawingSVG} from '../../src/app/diagramDrawing';
+import {diagramPDFStepSVG} from '../../src/app/diagramPDF';
 import {changeGlobalDiagramLineStyle,defaultDiagramLineDefaults} from '../../src/app/diagramLineStyles';
 import {isolateDiagramLineEdits} from '../../src/app/diagramLineEditScope';
 import {diagramGeometryOperations} from '../../src/app/diagramGeometryOperations';
@@ -144,6 +145,29 @@ test('opening a mountain to flat keeps a valley guide on the front-facing bank t
   const palette=changeGlobalDiagramLineStyle(defaultDiagramLineDefaults(),'valley',{color:'#0011ff'});
   const svg=drawingSVG(step.pose!,step.annotations!,'','',preview,[],true,palette);
   assert.match(svg,/data-diagram-boundary-fold-hint="true"[^]*?stroke="#0011ff"[^>]*stroke-dasharray/);
+  const printGuide=(width:number,height:number)=>{
+    const artwork=diagramPDFStepSVG(refreshed,step,{width,height},palette);
+    const frame=/viewBox="([^"]+)"/.exec(artwork)![1].split(/\s+/).map(Number);
+    const scale=Math.min(width/frame[2],height/frame[3]);
+    const inset=/data-diagram-boundary-fold-hint="true"[^>]*clip-path="url\(#[^)]+\)"[^>]*><g transform="translate\(([^)]+)\)">[^]*?<line\b([^>]+)>/.exec(artwork);
+    assert.ok(inset,'the active fold is clipped and shifted inside the visible material');
+    const attr=(key:string)=>new RegExp(' '+key+'="([^"]+)"').exec(inset[2])?.[1];
+    assert.equal(attr('stroke'),'#0011ff');
+    const length=Math.hypot(Number(attr('x2'))-Number(attr('x1')),Number(attr('y2'))-Number(attr('y1')));
+    const calibration=length/Number(attr('pathLength')??length);
+    const dash=attr('stroke-dasharray');assert.ok(dash);
+    return {
+      gap:Math.hypot(...inset[1].split(/\s+/).map(Number))*scale,
+      width:Number(attr('stroke-width'))*scale,
+      pitch:dash.split(/[ ,]+/).map(Number).reduce((a,b)=>a+b,0)*calibration*scale,
+      phase:Number(attr('stroke-dashoffset'))*calibration*scale,
+    };
+  };
+  const regular=printGuide(160,120),dense=printGuide(80,60);
+  assert.ok(dense.gap>dense.width/2 && dense.pitch>dense.width && dense.phase>0);
+  for(const key of ['gap','width','pitch','phase'] as const){
+    assert.ok(Math.abs(regular[key]/2-dense[key])<1e-6,`printed ${key} scales with the same folded sheet`);
+  }
   assert.deepEqual(importDiagramProject(exportDiagramProject(refreshed)).steps[0].annotations,step.annotations);
 });
 
@@ -526,6 +550,39 @@ test('authoritative CP edits rebuild current drawing handles instead of retainin
   const refreshed=refreshDiagramFoldDrawing(linked,stepId);
   assert.ok(!foldLines(refreshed).some(a=>a.id===stroke.id||a.id===second.id),'ordinary geometry refresh keeps the authoritative rebuild path');
   assert.deepEqual(refreshed.states,linked.states);
+});
+
+test('activating a projected existing crease keeps the material line despite the new instruction ID',()=>{
+  const doc=blankDoc('已有折痕',100,100),source=segment([51.13,0],[51.13,100],'F','old-crease');
+  doc.segments.push(source);
+  let project=createDiagramProject(doc);const step=project.steps[0];
+  project=adoptDiagramPose(project,step.id,step.beforeId,computeFlatFold(doc,undefined,{flatCreases:'marks'}),{...defaultModelView(),rotation:37});
+  project=refreshDiagramFoldDrawing(updateDiagramFoldLink(project,step.id,config),step.id);
+  const old=project.steps[0].annotations!.find((a):a is DiagramLineAnnotation=>a.kind==='line'&&a.style==='crease')!;
+  const active={...old,id:'along-old-crease',style:'valley' as const,foldAction:'fold' as const};
+  const updated=reconcileDiagramFoldAnnotations(project,step.id,[active],undefined,new Map([[active.id,old.id]]));
+  const folds=after(updated).doc.segments.filter(s=>s.assignment==='V');
+  assert.deepEqual(folds.map(s=>[s.a,s.b]),[[source.a,source.b]]);
+});
+
+test('changing only a bound projected stroke keeps the exact CP ends for folds, angles and presses',()=>{
+  const doc=blankDoc('材料折痕',100,100),base=createDiagramProject(doc),step=base.steps[0];
+  const posed=adoptDiagramPose(base,step.id,step.beforeId,computeFlatFold(doc),{...defaultModelView(),rotation:37});
+  const project=updateDiagramFoldLink(posed,step.id,config);
+  const source=segment([8.35,20.72],[81.64,89.06],'V');
+  const adopted=adoptDiagramFoldCP(project,step.id,{...doc,segments:[...doc.segments,source]});
+  const [handle]=foldLines(adopted);
+  for(const [patch,assignment,angle] of [[{style:'mountain'},'M',-180],[{foldAngle:90},'V',90],[{foldAction:'precrease'},'F',0]] as const){
+    const edited=reconcileDiagramFoldAnnotations(adopted,step.id,[{...handle,...patch}]);
+    const pieces=after(edited).doc.segments.filter(s=>s.assignment!=='B');
+    assert.deepEqual(pieces.map(({a,b,assignment,angle})=>[a,b,assignment,angle]),[[source.a,source.b,assignment,angle]]);
+    for(const press of edited.steps[0].foldLink?.precreases??[])assert.deepEqual([press.a,press.b],[source.a,source.b]);
+  }
+  // Moving both endpoints less than the CP tolerance is still a drawing edit.
+  const shifted=(point:Point):Point=>[point[0]+0.0000003,point[1]];
+  const moved=reconcileDiagramFoldAnnotations(adopted,step.id,[{...handle,a:shifted(handle.a),b:shifted(handle.b)}]);
+  const [drawn]=after(moved).doc.segments.filter(s=>s.assignment==='V');
+  assert.ok(distance(drawn.a,source.a)>0.0000002&&distance(drawn.b,source.b)>0.0000002);
 });
 
 test('drawing binding version is strictly validated on project import and absent legacy bindings still rebuild',()=>{

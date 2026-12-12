@@ -1,3 +1,8 @@
+import {Semantic} from './tutorialAuthor/SemanticWorkspace';
+import {isTutorialAuthorInput} from '../tutorial/targets/authorInput';
+import {playbackAt} from '../tutorial/localPlayback';
+import TutorialCPPicker,{TutorialTargetLibrary} from './TutorialCPPicker';
+import {editGeometryRevision} from '../tutorial/targets/edit';
 import {JunctionMarks,useEditedJunctions} from './JunctionWarnings';
 import type {JunctionWarning} from '../core/editedJunctions';
 import CanvasGuidanceOverlay from './CanvasGuidanceOverlay';
@@ -19,9 +24,9 @@ import {pointBounds} from '../core/pointBounds';
 import { COLORS, NAMES, distance, distanceToSegment, line } from '../app/state';
 import {applyDrawingFoldAngle} from '../app/foldAngles';
 import type {CreaseSegmentPresentation} from '../app/diagramCPPresentation';
-import { getDrawingBounds, getPaperBounds, getGridReferenceBounds, paperPath, paperFillRule } from '../app/paper';
+import { getDrawingBounds, getPaperBounds, getGridReferenceBounds, paperPath, paperFillRule, type Bounds } from '../app/paper';
 import { constructionEnd, directionCandidates, perpendicularFoot, referenceDirection } from '../app/construction';
-import { editorJunctionPoints, nearestSnapPoint, type SnapPoint } from '../app/snapPoints';
+import { editorJunctionPoints, localCreaseSnapPoints, nearestSnapPoint, type SnapPoint } from '../app/snapPoints';
 import {useCreaseTopology} from '../app/useCreaseTopology';
 import {creaseJunctionPresentation,creaseJunctionPage} from '../app/creaseJunctionPresentation';
 import {creaseGridRayIntersections,creaseRayHasPhysicalPoint,snapCreaseDrawingPoint,visibleCreaseSnapPoints,type CreaseDrawingSnapGrid,type CreaseDrawingSnapResult} from '../app/creaseDrawingSnap';
@@ -37,7 +42,7 @@ import { checkRegionFold, type RegionFoldCheck } from '../app/regionFoldCheck';
 import { applyCustomColor } from '../app/customColor';
 import {creaseLineStroke,creaseShortLineTitle} from '../app/creaseLineStyle';
 import {useAdaptiveLineStyle} from '../app/useAdaptiveLineStyle';
-import {creaseVertexShape} from '../app/creaseVertices';
+import {creaseVertices,creaseVertexShape} from '../app/creaseVertices';
 import {DISPLAY_PIXEL_MM,defaultCreaseDisplay,type CreaseDisplay} from '../app/creaseDisplay';
 import {defaultGridAppearance,type GridAppearance} from '../app/gridAppearance';
 import type {DisplayLayers} from '../app/displayLayers';
@@ -111,6 +116,9 @@ const REFERENCE_COLOR = '#8052ad';
 import { TOOL_NAMES, type Tool } from '../app/tools';
 export { TOOL_NAMES, type Tool } from '../app/tools';
 interface Props {
+  diagramTutorialScope?:import('../tutorial/targets/cp').CPScope;
+  tutorialViewport?:{documentRef:string;windowId:string};
+  onDrawLine?:(stroke:Segment)=>boolean;
   /** SVG remains available for deterministic export/compatibility comparisons. */
   renderBackend?:'auto'|'svg';
   commandToken?:number;
@@ -137,6 +145,7 @@ interface Props {
   onToolGuideChange?:(enabled:boolean)=>void;
   cropBusy?:boolean;onBackgroundCrop?:()=>void;onCancelBackgroundCrop?:()=>void;
   operationFrame?:OperationFrame|null;onOperationFrameChange?:(frame:OperationFrame|null)=>void;onFrameExport?:()=>void;
+  onOpenLocalCP?:(bounds:Bounds)=>Promise<void>;onExitLocalCP?:()=>void;localCPBusy?:boolean;
   onBackgroundViewChange?:(view:BackgroundView)=>void;
   measurements:Measurements; lengthDetails:Partial<Record<LengthRegister,ReturnType<typeof measureLength>>>;
   onMeasurement:(register:MeasurementRegister,value:number,detail?:ReturnType<typeof measureLength>)=>void;
@@ -158,14 +167,20 @@ interface Props {
 export default function CreaseCanvas(input:Props) {
   const ownWarnings=useEditedJunctions(input.junctions===undefined?input.doc:undefined,'canvas');
   const display=input.display??defaultCreaseDisplay();
-  const topology=useCreaseTopology(input.doc,!!input.readOnly,display.pointSize>0);
-  const topologyBlocked=!input.readOnly&&!topology.ready;
+  const topology=useCreaseTopology(input.doc,!!input.readOnly,display.pointSize>0,!!input.onDrawLine&&input.tool==='line');
+  const topologyBlocked=!input.readOnly&&!topology.ready&&!topology.localDrawing;
   // A temporary edit lock must never become the worker's readOnly input.
   // Navigation remains live, while no tool can commit against partial points.
-  const p:Props=topologyBlocked?{...input,readOnly:true,onChange:()=>{input.onMessage('交点尚未准备完成，请等待或重试后再编辑。');return false;}}:input;
+  const p:Props=!input.readOnly&&!topology.ready?{...input,readOnly:topologyBlocked,onChange:()=>{input.onMessage('交点尚未准备完成，请等待或重试后再编辑。');return false;}}:input;
   const drawingSwap=!!p.drawingSwap&&canSwapGeneratedLines(p.tool);
   const drawingAssignment=generatedAssignment(p.preset,drawingSwap);
   const drawingLine=(a:Point,b:Point,assignment:Assignment,angle?:number|null)=>swapGeneratedLines(applyDrawingFoldAngle([line(a,b,assignment,angle)],p.drawingAngle),drawingSwap)[0];
+  function commitLine(a:Point,b:Point){
+    if(p.readOnly)return false;
+    const stroke=drawingLine(a,b,p.preset);
+    if(p.tool==='line'&&p.onDrawLine)return p.onDrawLine(stroke);
+    return p.onChange(overlayDrawnSegments(p.doc,[stroke],p.lockBoundary))!==false;
+  }
   const material=useMemo(()=>hasMaterialTopology(p.doc)?inspectMaterialTopology(p.doc):null,[p.doc]);
   const materialSelected=(ids:readonly string[])=>material?.ok&&ids.some(id=>material.edgeSegmentIds.includes(id));
   const materialPreview=(request:Parameters<typeof previewMaterialConstructionCopy>[1])=>{
@@ -182,7 +197,8 @@ export default function CreaseCanvas(input:Props) {
   const gridAppearance=p.gridAppearance??defaultGridAppearance();
   const layerState=p.displayLayers;
   function setLayer(layer:keyof DisplayLayers,value:boolean){p.onDisplayLayersChange({...layerState,[layer]:value});}
-  const displayVertices=topology.value.vertices;
+  const displayVertices=useMemo(()=>topology.localDrawing&&display.pointSize>0?creaseVertices(input.doc.segments):topology.value.vertices,
+    [topology.localDrawing,topology.value.vertices,input.doc.segments,display.pointSize]);
   // Display filtering must not rebuild or mutate the document's snap topology.
   const interactionDoc=useMemo(()=>canvasInteractionDocument(p.doc,layerState),[p.doc,layerState.main,layerState.auxiliary]);
   const visibleSegmentIds=useMemo(()=>new Set(interactionDoc.segments.map(s=>s.id)),[interactionDoc.segments]);
@@ -213,9 +229,13 @@ export default function CreaseCanvas(input:Props) {
   const restrictedDrawTool=p.tool==='restrictedcircle';
   const backgroundTool=p.tool==='backgroundposition';
   const [hiddenTraceId,setHiddenTraceId]=useState<string|null>(null);
-  const [framePreview,setFramePreview]=useState<OperationFrame|null>(null);
-  const shownFrame=p.tool==='operationframe'?(framePreview??p.operationFrame):null;
-  useEffect(()=>{if(p.tool==='operationframe')p.onSelect(new Set());},[p.tool]);
+  const [framePreview,setFramePreview]=useState<Bounds|null>(null);
+  const [localCPBounds,setLocalCPBounds]=useState<Bounds|null>(null);
+  const localCPTool=p.tool==='localcp',frameTool=localCPTool||p.tool==='operationframe';
+  const activeFrame=localCPTool?localCPBounds:p.operationFrame;
+  const shownFrame=frameTool?(framePreview??activeFrame):null;
+  useEffect(()=>{setLocalCPBounds(null);},[p.tool,p.doc]);
+  useEffect(()=>{if(frameTool)p.onSelect(new Set());},[p.tool]);
   const crossMergeTool=p.tool==='mergecrossvertex';
   const [crossMergeAngle,setCrossMergeAngle]=useState('');
   const [drawCount,setDrawCount]=useState(2),[drawRatio,setDrawRatio]=useState(defaultDrawRatio);
@@ -382,7 +402,7 @@ export default function CreaseCanvas(input:Props) {
   const reference=referenceId?p.doc.segments.find(s=>s.id===referenceId):undefined;
   const direction=reference?referenceDirection(reference,p.tool==='perpendicular'):undefined;
   const candidates=direction&&pending.length?directionCandidates(p.doc,pending[0],direction):[];
-  const stepCount=regionPolygon?(pending.length<1?0:pending.length<3?1:2):regionLasso?(pending.length?1:0):foldableActive?(foldableState?(foldableState.end?2:1):0):localFlatTool?(pending.length?(localFlatChoice===null?1:2):0):p.tool==='angledirection'?pending.length+(angleChoice===null?0:1):offsetTool?(offsetReady?3:offsetSource?1+pending.length:0):lineBisectorTool?bisectorRefs.length+(bisectorCut?1:0):axiomTool?(axiomReady?(axiomChoice===null?3:4):pending.length+axiomRefs.length):twoLineReflection?reflectionIds.length:mirrorTool?(p.tool==='mirrorline'?(mirrorReady?2:mirrorSourceIds.length?1:0):pending.length):extraCircleTool?pending.length+circleReferences.length+(inverseSource?1:0):advancedCircleTool?pending.length+circleReferences.length:directionalTool&&reference?2:pending.length;
+  const stepCount=localCPTool?(localCPBounds?1:0):regionPolygon?(pending.length<1?0:pending.length<3?1:2):regionLasso?(pending.length?1:0):foldableActive?(foldableState?(foldableState.end?2:1):0):localFlatTool?(pending.length?(localFlatChoice===null?1:2):0):p.tool==='angledirection'?pending.length+(angleChoice===null?0:1):offsetTool?(offsetReady?3:offsetSource?1+pending.length:0):lineBisectorTool?bisectorRefs.length+(bisectorCut?1:0):axiomTool?(axiomReady?(axiomChoice===null?3:4):pending.length+axiomRefs.length):twoLineReflection?reflectionIds.length:mirrorTool?(p.tool==='mirrorline'?(mirrorReady?2:mirrorSourceIds.length?1:0):pending.length):extraCircleTool?pending.length+circleReferences.length+(inverseSource?1:0):advancedCircleTool?pending.length+circleReferences.length:directionalTool&&reference?2:pending.length;
   const segmentTool=['extend','lengthen','trim','divide','ratio','addvertex'].includes(p.tool);
   const source=sourceChoice?p.doc.segments.find(s=>s.id===sourceChoice.id):undefined;
   const [hoverPosition,setHoverPosition]=useState<Point|null>(null),[toolError,setToolError]=useState('');
@@ -421,6 +441,11 @@ export default function CreaseCanvas(input:Props) {
   const visibleSnapPoints=useMemo(()=>visibleSegmentIds.size===p.doc.segments.length?snapPoints:visibleCreaseSnapPoints(snapPoints,visibleSegmentIds),[snapPoints,visibleSegmentIds,p.doc.segments.length]);
   const circleIntersections=useMemo(()=>p.readOnly||!layerState.auxiliary?[]:circleIntersectionPoints(interactionDoc),[p.readOnly,layerState.auxiliary,interactionDoc.segments,interactionDoc.objects]);
   const allSnapPoints=useMemo(()=>[...visibleSnapPoints,...circleSnapPoints(layerState.auxiliary?p.doc.objects??[]:[]),...circleIntersections],[visibleSnapPoints,layerState.auxiliary,p.doc.objects,circleIntersections]);
+  const localDrawingPoints=useMemo(()=>{
+    if(!topology.localDrawing||!p.snap)return undefined;
+    const query=localCreaseSnapPoints(p.doc);
+    return (point:Point,radius:number)=>[...visibleCreaseSnapPoints(query(point,radius),visibleSegmentIds),...allSnapPoints];
+  },[topology.localDrawing,p.snap,p.doc.segments,p.doc.paper.width,p.doc.paper.height,visibleSegmentIds,allSnapPoints]);
   const intersections=useMemo(()=>editorJunctionPoints(snapPoints),[snapPoints]);
   // Shared junctions remain visible while any incident segment is displayed.
   const visibleIntersections=useMemo(()=>intersections.filter(v=>v.segmentIds.some(id=>visibleSegmentIds.has(id))),[intersections,visibleSegmentIds]);
@@ -480,7 +505,7 @@ export default function CreaseCanvas(input:Props) {
     setView({x:(bounds.minX+bounds.maxX-rect.width*scale)/2,y:(bounds.minY+bounds.maxY-rect.height*scale)/2,w:rect.width*scale,h:rect.height*scale});
   },[p.focusRegion]);
   const keyboardState=useRef({active:false,readOnly:false,topologyBlocked:false});
-  keyboardState.current={active:!!(textDraft||p.cropBusy||foldableState||foldableDrawModeState||pending.length||offsetSourceId||bisectorIds.length||reflectionIds.length||mirrorSourceIds.length||circleReferenceIds.length||inverseSourceId||axiomIds.length||referenceId||sourceChoice),readOnly:!!p.readOnly,topologyBlocked};
+  keyboardState.current={active:!!(textDraft||p.cropBusy||foldableState||foldableDrawModeState||pending.length||offsetSourceId||bisectorIds.length||reflectionIds.length||mirrorSourceIds.length||circleReferenceIds.length||inverseSourceId||axiomIds.length||referenceId||sourceChoice),readOnly:!!p.readOnly,topologyBlocked:topologyBlocked||topology.localDrawing};
   function hasActiveOperation(){return keyboardState.current.active||!!gesture.current;}
   function cancelGesture(){restoreNavigationMarkers();drawingSnap.current=null;setDrawingSnapFeedback(null);setRegionCheck(null);setTextDraft(null);if(interactionRef.current.cropBusy)interactionRef.current.onCancelBackgroundCrop?.();setFramePreview(null);setHiddenTraceId(null);setCrossMergeAngle('');keyboardState.current.active=false;const active=gesture.current;gesture.current=null;if(active&&svg.current?.hasPointerCapture(active.pointerId))svg.current.releasePointerCapture(active.pointerId);setPending([]);setContinuousEndpoint(undefined);setContinuousPickingEnd(false);setContinuousChoices([]);setFoldableState(null);setFoldableDrawMode(null);setLocalFlatChoice(null);setAngleChoice(null);setOffsetSourceId(null);setOffsetReady(false);setBisectorIds([]);setBisectorCutId(null);setAxiomIds([]);setAxiomChoice(null);setReflectionIds([]);setMirrorSourceIds([]);setMirrorAxisId(null);setInverseSourceId(null);setCircleReferenceIds([]);setSourceChoice(null);setReferenceId(null);setBox(null);setDragOffset([0,0]);setPanning(false);setHoverTarget(null);setHoverPosition(null);setToolError('');}
   function cancelOperation(){cancelGesture();if(interactionRef.current.tool==='mirrorselection')interactionRef.current.onSelect(new Set());}
@@ -496,7 +521,7 @@ export default function CreaseCanvas(input:Props) {
     const down=(e:KeyboardEvent)=>{
       // Workspaces stay mounted while hidden. Their unfinished constructions
       // must not consume Escape or Space meant for the visible workspace.
-      if(!svg.current?.getClientRects().length)return;
+      if(!svg.current?.getClientRects().length||isTutorialAuthorInput(e))return;
       if(e.defaultPrevented||document.querySelector('dialog[open],[role="dialog"][aria-modal="true"]'))return;
       const target=e.target instanceof Element?e.target:null;
       if(target?.closest('input,select,textarea,[contenteditable],[data-fold-result]'))return;
@@ -528,6 +553,13 @@ export default function CreaseCanvas(input:Props) {
   const picking=p.pickingSettings??defaultCanvasPicking();
   const pickRadius=pickingWorldRadius(picking,units);
   const backgroundView={x:view.x,y:view.y,units};
+  // Local CP gestures and bounds use paper mm through capture, preview and return.
+  // The export / background operation frame keeps its canvas-pixel coordinates.
+  const frameSpace=localCPTool?{x:0,y:0,units:1}:backgroundView;
+  const frameUnitsPerPixel=localCPTool?units:1;
+  function framePoint(point:Point):Point {
+    return localCPTool?point:[(point[0]-view.x)/units,(point[1]-view.y)/units];
+  }
   const previousBackgroundView=useRef<BackgroundView|null>(null);
   useEffect(()=>{
     const previous=previousBackgroundView.current;previousBackgroundView.current={x:view.x,y:view.y,units};
@@ -648,7 +680,7 @@ export default function CreaseCanvas(input:Props) {
     drawingSnap.current=null;
     if(p.tool==='regioncheck')return pending.length>=3&&distance(pending[0],q)<=pickRadius?pending[0]:q;
     if(p.tool==='voronoi'){const near=[...pending].reverse().find(s=>distance(s,q)<=pickRadius);return near??snapped(q);}
-    if(p.tool==='operationframe')return nearestSnapPoint(snapPoints,q,pickRadius)?.point??q;
+    if(frameTool)return localCPTool&&!p.snap?q:nearestSnapPoint(snapPoints,q,pickRadius)?.point??q;
     if(backgroundTool)return pending.length<2?q:nearestSnapPoint(snapPoints,q,pickRadius)?.point??q;
     if(finiteRayTool)return pending.length<2?constructionPoint(q,pending[0],e.shiftKey):q;
     if(restrictedDrawTool)return restrictedDrawPoint(q)??q;
@@ -660,7 +692,7 @@ export default function CreaseCanvas(input:Props) {
     }
     if(p.tool==='line'||p.tool==='mark'||dividedDrawTool){
       const start=anchor??(pending.length===1?pending[0]:undefined);
-      const result=snapCreaseDrawingPoint(q,{enabled:p.snap,radius:pickRadius,points:allSnapPoints,grid:drawingSnapGrid(),anchor:start,shift:e.shiftKey,
+      const result=snapCreaseDrawingPoint(q,{enabled:p.snap,radius:pickRadius,points:localDrawingPoints??allSnapPoints,grid:drawingSnapGrid(),anchor:start,shift:e.shiftKey,
         previous:previousDrawingSnap&&(!start&&!previousDrawingSnap.anchor||start&&previousDrawingSnap.anchor&&distance(start,previousDrawingSnap.anchor)<=1e-8)?previousDrawingSnap.result:undefined,
         segments:interactionDoc.segments,projectToSegments:p.tool==='line',
         relationLines:interactionDoc.segments});
@@ -678,8 +710,19 @@ export default function CreaseCanvas(input:Props) {
   function zoom(factor:number,anchorRatio:Point=[.5,.5],continuous=false){if(!continuous)restoreNavigationMarkers();setView(v=>{const w=Math.max(.1,Math.min(1e6,v.w*factor)),h=w*size.h/size.w;return{x:v.x+(v.w-w)*anchorRatio[0],y:v.y+(v.h-h)*anchorRatio[1],w,h};});}
   useEffect(()=>{const el=svg.current;if(!el)return;const handler=(e:WheelEvent)=>{e.preventDefault();const factor=wheelZoomFactor(e.deltaY,e.deltaMode,p.zoomSettings??defaultCanvasZoom());if(factor!==1){markWheelNavigation();const rect=el.getBoundingClientRect();zoom(factor,[(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height],true);}};el.addEventListener('wheel',handler,{passive:false});return()=>el.removeEventListener('wheel',handler);},[view,size,p.zoomSettings,p.doc.segments.length]);
   function constrained(q:Point,e:{shiftKey:boolean},anchor:Point|undefined=pending.length===1?pending[0]:undefined):Point{if(!e.shiftKey||!anchor)return q;const a=anchor,r=distance(a,q),t=Math.round(Math.atan2(q[1]-a[1],q[0]-a[0])/(Math.PI/4))*Math.PI/4;return[a[0]+r*Math.cos(t),a[1]+r*Math.sin(t)];}
-  function updateHover(point:Point,hitPosition:Point=point){setHover(point);setHoverPosition(hitPosition);p.onPoint(point);setDrawingSnapFeedback(drawingSnap.current&&distance(drawingSnap.current.result.point,point)<=1e-8?drawingSnap.current:null);setHoverTarget(p.tool==='regioncheck'?null:rayTool&&pending.length===3?null:p.tool==='select'?nearestSnapPoint(selectableIntersections,hitPosition,pickRadius):p.snap?nearestSnapPoint(allSnapPoints,point,1e-6):null);}
-  function pickVertex(vertex:SnapPoint,extend=false){if(p.readOnly)return;const ids=new Set(extend?p.selected:[]);for(const id of canvasSelectableIncidentIds(interactionDoc,vertex.segmentIds,p.lockBoundary))ids.add(id);p.onSelect(ids);if(!extend)p.onSelectCircles?.(new Set());setSelectedVertex(vertex.id);p.onPoint(vertex.point);}
+  function updateHover(point:Point,hitPosition:Point=point){setHover(point);setHoverPosition(hitPosition);p.onPoint(point);setDrawingSnapFeedback(drawingSnap.current&&distance(drawingSnap.current.result.point,point)<=1e-8?drawingSnap.current:null);setHoverTarget(p.tool==='regioncheck'?null:rayTool&&pending.length===3?null:p.tool==='select'?nearestSnapPoint(selectableIntersections,hitPosition,pickRadius):p.snap?drawingSnap.current?.result.target??nearestSnapPoint(allSnapPoints,point,1e-6):null);}
+  function pickVertex(vertex:SnapPoint,extend=false,event?:Event){
+    if(p.readOnly)return;
+    const ids=new Set(extend?p.selected:[]),incident=canvasSelectableIncidentIds(interactionDoc,vertex.segmentIds,p.lockBoundary);
+    for(const id of incident)ids.add(id);
+    p.onSelect(ids);if(!extend)p.onSelectCircles?.(new Set());setSelectedVertex(vertex.id);p.onPoint(vertex.point);
+    const port=event&&playbackAt(svg.current),matrix=port&&svg.current?.getScreenCTM();
+    if(port&&event&&matrix){
+      const at=new DOMPoint(...vertex.point).matrixTransform(matrix);
+      port.selectedLines(event,ids,p.selected,extend?selectedCircles:new Set(),selectedCircles,true,
+        vertex.segmentIds.some(id=>ids.has(id))?{point:[at.x,at.y],changed:activeVertex?.id!==vertex.id}:undefined);
+    }
+  }
   function commitConstruction(a:Point,b:Point){
     try{
       const copies=uncoveredCopies(p.doc,[drawingLine(a,b,p.preset)],p.tool,TOOL_NAMES[p.tool]);
@@ -1278,11 +1321,12 @@ export default function CreaseCanvas(input:Props) {
     }
     if(!pending.length){setPending([q]);return;}const a=pending[0];if(distance(a,q)<1e-6){p.onMessage('起点和终点不能重合。');return;}
     if(p.tool==='measure'){const angle=Math.atan2(q[1]-a[1],q[0]-a[0])*180/Math.PI;p.onMessage(`长度 ${distance(a,q).toFixed(3)} mm · 方向角 ${angle.toFixed(2)}°`);}
-    else {try{if(p.onChange(overlayDrawnSegments(p.doc,[drawingLine(a,q,p.preset)],p.lockBoundary))===false)return;}catch(error){constructionError((error as Error).message);return;}}setPending([]);
+    else {try{if(!commitLine(a,q))return;}catch(error){constructionError((error as Error).message);return;}}setPending([]);
   }
   const liveInput=useRef(input);liveInput.current=input;
   const rightClicks=useRightClickPair(input.onQuickSelect,input.doc);
   function down(e:React.PointerEvent<SVGSVGElement>){
+    if(p.tool==='localcp'&&e.button===2){e.preventDefault();cancelGesture();return;}
     if(!p.readOnly&&rightClicks.begin(e)){e.preventDefault();cancelOperation();return;}
     if(e.button===2){
       e.preventDefault();
@@ -1292,6 +1336,7 @@ export default function CreaseCanvas(input:Props) {
       // Cancellation takes priority so abandoning a construction never silently
       // deletes the reference line under the pointer. Idle right-click erases.
       if(hasActiveOperation()||(p.tool==='mirrorselection'&&p.selected.size)){cancelOperation();rightClicks.end(e.clientX,e.clientY);p.onMessage('已取消当前操作。再次右击可删线，右键拖动可框删。');return;}
+      if(topology.localDrawing)return;
       const q=raw(e);updateHover(q,q);setHoverTarget(null);setSelectedVertex(null);setToolError('');
       gesture.current={kind:'erase',pointerId:e.pointerId,button:e.button,start:q,press:q,client:[e.clientX,e.clientY],view,ids:new Set()};
       e.currentTarget.setPointerCapture(e.pointerId);return;
@@ -1329,10 +1374,11 @@ export default function CreaseCanvas(input:Props) {
       gesture.current={...common,kind:'text',ids:new Set(hit?[hit.id]:[]),start:q};
       e.currentTarget.setPointerCapture(e.pointerId);return;
     }
-    if(p.tool==='operationframe'){
-      try{const local=(r:Point):Point=>[(r[0]-view.x)/units,(r[1]-view.y)/units];
-        const frameDrag=beginFrameDrag(p.operationFrame??null,local(q),8,local(point));
-        gesture.current={...common,kind:'operationframe',frameDrag};setFramePreview(updateFrameDrag(frameDrag,local(point)));setToolError('');
+    if(frameTool){
+      try{
+        const end=framePoint(point);
+        const frameDrag=beginFrameDrag(activeFrame??null,framePoint(q),8,end,frameUnitsPerPixel);
+        gesture.current={...common,kind:'operationframe',frameDrag};setFramePreview(updateFrameDrag(frameDrag,end));setToolError('');
         e.currentTarget.setPointerCapture(e.pointerId);
       }catch(error){constructionError((error as Error).message);}return;
     }
@@ -1407,16 +1453,17 @@ export default function CreaseCanvas(input:Props) {
     if((dividedDrawTool||regionCross||transformTool&&!fourPointTool&&!rotationTool||p.tool==='angledrag'||batchReflectionTool||offsetTool&&offsetSource&&!offsetReady)&&pending.length<2){const hadStart=pending.length>0,start=hadStart?pending[0]:point;gesture.current={...common,kind:'construction',start,hadStart};if(!hadStart){setToolError('');setPending([start]);}e.currentTarget.setPointerCapture(e.pointerId);return;}
     if(p.tool!=='select'){draw(point,q);return;}
     const hit=pickCanvasObject(p.doc,q,pickRadius,p.lockBoundary,layerState);
-    const vertex=nearestSnapPoint(selectableIntersections,q,pickRadius);if(vertex&&hit?.kind!=='circle'){pickVertex(vertex,e.shiftKey);return;}
+    const vertex=nearestSnapPoint(selectableIntersections,q,pickRadius);if(vertex&&hit?.kind!=='circle'){pickVertex(vertex,e.shiftKey,e.nativeEvent);return;}
     if(hit){
       let ids=new Set(p.selected),circleIds=new Set(selectedCircles);
       const target=hit.kind==='circle'?circleIds:ids;
       if(e.shiftKey){target.has(hit.id)?target.delete(hit.id):target.add(hit.id);}
       else if(!target.has(hit.id)){ids=new Set(hit.kind==='segment'?[hit.id]:[]);circleIds=new Set(hit.kind==='circle'?[hit.id]:[]);}
       p.onSelect(ids);p.onSelectCircles?.(circleIds);
+      playbackAt(svg.current)?.selectedLines(e.nativeEvent,ids,p.selected,circleIds,selectedCircles,true);
       if((hit.kind==='circle'?circleIds:ids).has(hit.id))gesture.current={...common,kind:'move',start:snapped(q),ids,circleIds:new Set(layerState.auxiliary?circleIds:[])};
     }
-    else {const ids=e.shiftKey?new Set(p.selected):new Set<string>(),circleIds=e.shiftKey?new Set(selectedCircles):new Set<string>();p.onSelect(ids);p.onSelectCircles?.(circleIds);gesture.current={...common,kind:'box',ids,circleIds};setBox({a:q,b:q});}
+    else {const ids=e.shiftKey?new Set(p.selected):new Set<string>(),circleIds=e.shiftKey?new Set(selectedCircles):new Set<string>();p.onSelect(ids);p.onSelectCircles?.(circleIds);playbackAt(svg.current)?.selectedLines(e.nativeEvent,ids,p.selected,circleIds,selectedCircles,false);gesture.current={...common,kind:'box',ids,circleIds};setBox({a:q,b:q});}
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function mouseDown(e:React.MouseEvent<SVGSVGElement>){
@@ -1437,7 +1484,7 @@ export default function CreaseCanvas(input:Props) {
     const point=cursorPoint(q,e,g?.kind==='line'?g.start:undefined);updateHover(point,q);if(!g)return;
     if(g.kind==='operationframe'&&g.frameDrag){
       const end=p.snap?point:q;
-      try{setFramePreview(updateFrameDrag(g.frameDrag,[(end[0]-view.x)/units,(end[1]-view.y)/units]));}catch(error){constructionError((error as Error).message);}return;
+      try{setFramePreview(updateFrameDrag(g.frameDrag,framePoint(end)));}catch(error){constructionError((error as Error).message);}return;
     }
     if(g.kind==='text'&&g.ids.size&&Math.hypot(e.clientX-g.client[0],e.clientY-g.client[1])>=4){setDragOffset([q[0]-g.start[0],q[1]-g.start[1]]);return;}
     if(g.kind==='advance'&&(e.clientX!==g.client[0]||e.clientY!==g.client[1])){g.cancelled=true;setHiddenTraceId(null);}
@@ -1476,7 +1523,11 @@ export default function CreaseCanvas(input:Props) {
     }
     if(g.kind==='mergeclick')draw(point,q);
     if(g.kind==='operationframe'&&g.frameDrag){
-      try{p.onOperationFrameChange?.(finishFrameDrag(g.frameDrag,[(point[0]-view.x)/units,(point[1]-view.y)/units]));setFramePreview(null);setToolError('');p.onMessage('操作框已更新；可拖动调整或导出框内图，不修改折线。');}
+      try{
+        const bounds=finishFrameDrag(g.frameDrag,framePoint(point),frameUnitsPerPixel);
+        if(localCPTool)setLocalCPBounds(bounds);else p.onOperationFrameChange?.(bounds);
+        setFramePreview(null);setToolError('');p.onMessage(localCPTool?'可调整选区，点击“确定”打开局部 CP。':'操作框已更新；可拖动调整或导出框内图，不修改折线。');
+      }
       catch(error){setFramePreview(null);constructionError((error as Error).message);}
     }
     if(g.kind==='advance'){
@@ -1549,7 +1600,14 @@ export default function CreaseCanvas(input:Props) {
       // A first click arms the starting point; a drag or subsequent click
       // commits exactly once, using the final release position (not last move).
       const end=g.hadStart||dragged?point:g.press;
-      if(g.hadStart||dragged){if(distance(g.start,end)>1e-6){try{const next=p.tool==='mark'?appendMark(p.doc,g.start,end,MARK_COLORS[markColor].value):overlayDrawnSegments(p.doc,[drawingLine(g.start,end,p.preset)],p.lockBoundary);if(p.onChange(next)!==false){setPending([]);if(p.tool==='mark')p.onMessage('已创建独立标记线，不参与折叠；可撤销。');}}catch(error){constructionError((error as Error).message);}}else{setPending([g.start]);p.onMessage('起点和终点重合，请另选终点，或按 Esc 取消。');}}
+      if(g.hadStart||dragged){
+        if(distance(g.start,end)>1e-6){
+          try{
+            const accepted=p.tool==='mark'?p.onChange(appendMark(p.doc,g.start,end,MARK_COLORS[markColor].value))!==false:commitLine(g.start,end);
+            if(accepted){setPending([]);if(p.tool==='mark')p.onMessage('已创建独立标记线，不参与折叠；可撤销。');}
+          }catch(error){constructionError((error as Error).message);}
+        }else{setPending([g.start]);p.onMessage('起点和终点重合，请另选终点，或按 Esc 取消。');}
+      }
       updateHover(end);
     }
     if(g.kind==='construction'){
@@ -1560,7 +1618,7 @@ export default function CreaseCanvas(input:Props) {
       updateHover(end);
     }
     if(g.kind==='move'&&dragged){const offset:Point=[point[0]-g.start[0],point[1]-g.start[1]];if(distance(offset,[0,0])>1e-7)p.onChange({...p.doc,segments:p.doc.segments.map(s=>g.ids.has(s.id)?{...s,a:[s.a[0]+offset[0],s.a[1]+offset[1]],b:[s.b[0]+offset[0],s.b[1]+offset[1]]}:s),...(g.circleIds?.size?{objects:p.doc.objects?.map(o=>o.kind==='circle'&&g.circleIds!.has(o.id)?{...o,center:[o.center[0]+offset[0],o.center[1]+offset[1]] as Point}:o)}:{})},g.ids);}
-    if(g.kind==='box'){const mode=eraseBoxMode(g.start,q),ids=new Set(g.ids),circleIds=new Set(g.circleIds);for(const id of segmentsInBox(interactionDoc,g.start,q,p.lockBoundary,mode))ids.add(id);for(const id of circleIdsInBox(p.doc.objects??[],g.start,q,mode,layerState.auxiliary))circleIds.add(id);p.onSelect(ids);p.onSelectCircles?.(circleIds);}
+    if(g.kind==='box'){const mode=eraseBoxMode(g.start,q),ids=new Set(g.ids),circleIds=new Set(g.circleIds);for(const id of segmentsInBox(interactionDoc,g.start,q,p.lockBoundary,mode))ids.add(id);for(const id of circleIdsInBox(p.doc.objects??[],g.start,q,mode,layerState.auxiliary))circleIds.add(id);p.onSelect(ids);p.onSelectCircles?.(circleIds);playbackAt(svg.current)?.selectedLines(e.nativeEvent,ids,p.selected,circleIds,selectedCircles,false);}
     const erase=()=>{
       if(liveInput.current.doc!==input.doc||liveInput.current.readOnly||liveInput.current.tool!==input.tool)return;
       if(g.kind==='erase'&&p.tool==='text'){
@@ -1619,7 +1677,7 @@ export default function CreaseCanvas(input:Props) {
     const stroke=creaseLineStroke(candidate,display.lineStyle,candidate.assignment==='A'?display.auxLineWidth:display.lineWidth,units,adaptiveLineStyle,display.roundedEnds,display.auxLineStyle,p.solidCreases);
     return {stroke:stroke.color,strokeWidth:stroke.width,strokeDasharray:stroke.dash,strokeDashoffset:stroke.dashOffset,pathLength:stroke.pathLength,strokeLinecap:display.roundedEnds?'round' as const:'butt' as const};
   }
-  const preview=p.tool==='regioncheck'||p.tool==='voronoi'||p.tool==='operationframe'||backgroundTool||restrictedDrawTool||finiteRayTool||alternateTool||dividedDrawTool||lineEraseTool||regionTool||transformTool||foldableActive||localFlatTool||angleTool||offsetTool||lineBisectorTool||axiomTool||rabbitReady||batchReflectionTool||mirrorTool||segmentTool||directionalTool||circleTool||advancedCircleTool||extraCircleTool||p.tool==='polygon'||(p.tool==='mergevertex'||crossMergeTool)?[]:((rayTool&&pending.length===3)||(p.tool==='midperp'&&pending.length===2))?pending:pending.length&&hover?[...pending,hover]:[];
+  const preview=p.tool==='regioncheck'||p.tool==='voronoi'||frameTool||backgroundTool||restrictedDrawTool||finiteRayTool||alternateTool||dividedDrawTool||lineEraseTool||regionTool||transformTool||foldableActive||localFlatTool||angleTool||offsetTool||lineBisectorTool||axiomTool||rabbitReady||batchReflectionTool||mirrorTool||segmentTool||directionalTool||circleTool||advancedCircleTool||extraCircleTool||p.tool==='polygon'||(p.tool==='mergevertex'||crossMergeTool)?[]:((rayTool&&pending.length===3)||(p.tool==='midperp'&&pending.length===2))?pending:pending.length&&hover?[...pending,hover]:[];
   const alternateEnd=alternateTool&&pending.length&&hover?(restrictedReference?restrictedReferencePoint(hover):hover):null;
   const alternatePreview=(()=>{if(!alternateEnd||!pending.length)return [];try{return alternateAssignmentHits(p.doc,pending[0],alternateEnd,alternateMode,p.preset,p.lockBoundary);}catch{return [];}})();
   const eraseEnd=lineEraseTool&&pending.length&&hover?(p.tool==='eraseoverlap'?restrictedReferencePoint(hover):hover):null;
@@ -1823,7 +1881,7 @@ export default function CreaseCanvas(input:Props) {
   const pickVertexRef=useRef(pickVertex);pickVertexRef.current=pickVertex;
   // Transparent targets retain picking and keyboard access without painting a
   // second shell over the display marker. Focus is a transient interaction cue.
-  const junctionLayer=useMemo(()=>!p.readOnly&&distance(dragOffset,[0,0])<1e-7&&shownIntersections.map(v=><circle key={v.id} data-intersection="true" data-junction-kind={v.kind==='intersection'?'intersection':'split'} data-vertex={v.id} data-x={v.point[0]} data-y={v.point[1]} data-selected={activeVertex?.id===v.id?'true':'false'} cx={v.point[0]} cy={v.point[1]} r={2.4*markerUnits} fill="transparent" stroke={junctionFocus===v.id?'#5a7365':'none'} strokeWidth={1.15*markerUnits} role={p.tool==='select'&&selectableVertices.has(v.id)?'button':undefined} tabIndex={p.tool==='select'&&selectableVertices.has(v.id)?0:undefined} aria-label={`选择${v.kind==='intersection'?'交点':'分段点'} ${Number(v.point[0].toFixed(3))}, ${Number(v.point[1].toFixed(3))}`} onFocus={()=>setJunctionFocus(v.id)} onBlur={()=>setJunctionFocus(null)} onKeyDown={e=>{if(p.tool==='select'&&selectableVertices.has(v.id)&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();pickVertexRef.current(v,e.shiftKey);}}}>{display.showCursorHint!==false&&<title>{`${v.kind==='intersection'?'交点':'分段点'} · ${v.point.map(n=>Number(n.toFixed(3))).join(', ')} mm`}</title>}</circle>),[p.readOnly,shownIntersections,markerUnits,dragOffset[0],dragOffset[1],activeVertex?.id,p.tool,selectableVertices,junctionFocus,display.showCursorHint]);
+  const junctionLayer=useMemo(()=>!p.readOnly&&distance(dragOffset,[0,0])<1e-7&&shownIntersections.map(v=><circle key={v.id} data-intersection="true" data-junction-kind={v.kind==='intersection'?'intersection':'split'} data-vertex={v.id} data-x={v.point[0]} data-y={v.point[1]} data-selected={activeVertex?.id===v.id?'true':'false'} cx={v.point[0]} cy={v.point[1]} r={2.4*markerUnits} fill="transparent" stroke={junctionFocus===v.id?'#5a7365':'none'} strokeWidth={1.15*markerUnits} role={p.tool==='select'&&selectableVertices.has(v.id)?'button':undefined} tabIndex={p.tool==='select'&&selectableVertices.has(v.id)?0:undefined} aria-label={`选择${v.kind==='intersection'?'交点':'分段点'} ${Number(v.point[0].toFixed(3))}, ${Number(v.point[1].toFixed(3))}`} onFocus={()=>setJunctionFocus(v.id)} onBlur={()=>setJunctionFocus(null)} onKeyDown={e=>{if(p.tool==='select'&&selectableVertices.has(v.id)&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();pickVertexRef.current(v,e.shiftKey,e.nativeEvent);}}}>{display.showCursorHint!==false&&<title>{`${v.kind==='intersection'?'交点':'分段点'} · ${v.point.map(n=>Number(n.toFixed(3))).join(', ')} mm`}</title>}</circle>),[p.readOnly,shownIntersections,markerUnits,dragOffset[0],dragOffset[1],activeVertex?.id,p.tool,selectableVertices,junctionFocus,display.showCursorHint]);
   const selectionCommands=!p.readOnly&&!panning&&(p.tool==='select'||p.tool==='unselect'||regionTool||transformTool||p.tool==='mirrorselection');
   function selectVisibleObjects(){cancelGesture();const next=editableCanvasSelection(p.doc,layerState,p.lockBoundary);p.onSelect(next.segments);p.onSelectCircles?.(next.circles);}
   function clearSelectedObjects(){cancelGesture();p.onSelect(new Set());p.onSelectCircles?.(new Set());}
@@ -1884,7 +1942,18 @@ export default function CreaseCanvas(input:Props) {
 
   </div>;
   const layerControl=<details className="canvas-layers" aria-label="对象显示"><summary>图层</summary><div className="canvas-layer-options"><label><input type="checkbox" checked={layerState.main} onChange={e=>setLayer('main',e.target.checked)}/>主折痕</label><label><input type="checkbox" checked={layerState.auxiliary} onChange={e=>setLayer('auxiliary',e.target.checked)}/>辅助线</label><label><input type="checkbox" checked={layerState.marks} onChange={e=>setLayer('marks',e.target.checked)}/>独立标记</label><label><input type="checkbox" checked={layerState.comments} onChange={e=>setLayer('comments',e.target.checked)}/>文字注释</label><small>隐藏对象不参与画布选择和删除；显示后可继续编辑。</small></div></details>;
-  return <div className="canvas-pane" data-crease-topology={topology.ready?'ready':topology.busy?'preparing':'unavailable'}>
+  return <div className="canvas-pane" data-crease-topology={topology.ready?'ready':topology.localDrawing?'local':topology.busy?'preparing':'unavailable'}>
+  {p.diagramTutorialScope&&topology.ready&&<div className="tutorial-main-target-tools"><TutorialCPPicker doc={interactionDoc} scope={p.diagramTutorialScope} svg={svg} project={point=>point} scale={1}/></div>}
+  {p.tutorialViewport&&!p.readOnly&&topology.ready&&<TutorialTargetLibrary><TutorialCPPicker key={p.tutorialViewport.documentRef} windowId={p.tutorialViewport.windowId} selection={p.tool==='select'} scope={{workspaceId:'edit',documentRef:p.tutorialViewport.documentRef,viewportId:'edit-canvas',phase:'main',revision:editGeometryRevision(interactionDoc)}} editPoints={snapPoints} doc={interactionDoc} svg={svg} project={point=>point} scale={1}/></TutorialTargetLibrary>}
+  {p.tool==='localcp'&&p.onOpenLocalCP&&<div className="cp-return-bar local-cp-frame-bar" role="group" aria-label="局部 CP 框选">
+    <span>{localCPBounds?`局部 CP · ${Number(localCPBounds.width.toFixed(2))} × ${Number(localCPBounds.height.toFixed(2))} mm`:'局部 CP · 在画布上拖动框选范围'}</span>
+    <button type="button" disabled={p.localCPBusy} onClick={p.onExitLocalCP}>取消</button>
+    <button type="button" className="primary" disabled={!localCPBounds||!!framePreview||p.localCPBusy||p.readOnly} onClick={async()=>{
+      if(!localCPBounds)return;
+      try{await p.onOpenLocalCP!(localCPBounds);p.onExitLocalCP?.();}
+      catch(error){constructionError(error instanceof Error?error.message:String(error));}
+    }}>{p.localCPBusy?'正在打开…':'确定'}</button>
+  </div>}
   <div className="canvas-wrap">
   {(p.workspaceLabel||!p.readOnly&&(display.showToolGuide!==false||guideError))&&<CanvasGuidanceOverlay size={size} paper={{x:(helpBounds.x-view.x)*size.w/view.w,y:(helpBounds.y-view.y)*size.h/view.h,width:helpBounds.width*size.w/view.w,height:helpBounds.height*size.h/view.h}} label={p.workspaceLabel} tool={TOOL_NAMES[p.tool]} instruction={guideError||(circleEraseStep??toolStep).instruction} enabled={!p.readOnly&&display.showToolGuide!==false} error={!p.readOnly?guideError:undefined}><ToolGuide tool={p.tool} pendingCount={stepCount} error={guideError} stepOverride={circleEraseStep??(p.tool==='regioncheck'||p.tool==='customcolor'||p.tool==='text'||p.tool==='voronoi'||continuousTool?toolStep:inverseStep)}/></CanvasGuidanceOverlay>}
   <div className="canvas-controls-overlay">
@@ -1897,7 +1966,7 @@ export default function CreaseCanvas(input:Props) {
     {continuousJunction&&!continuousPickingEnd&&continuousJunction.candidates.map((candidate,index)=><button type="button" className="outline" key={index} aria-label={'折射续接方向 '+(index+1)} onClick={()=>chooseContinuousDirection(index)}>方向 {index+1} · {Number(candidate.degrees.toFixed(1))}°</button>)}
     {!!continuousChoices.length&&<button type="button" className="outline" onClick={()=>{setContinuousChoices([]);setContinuousEndpoint(undefined);setContinuousPickingEnd(false);setToolError('');}}>重选续接方向</button>}
   </div>}
-  {!topology.ready&&<div className="construction-parameters" data-crease-topology-status="true"><span role="status">{topology.message} · 可缩放和平移</span>{topology.busy?<button onClick={topology.cancel}>取消交点准备</button>:<button onClick={topology.retry}>重试交点准备</button>}</div>}
+  {!topology.ready&&!topology.localDrawing&&<div className="construction-parameters" data-crease-topology-status="true"><span role="status">{topology.message} · 可缩放和平移</span>{topology.busy?<button onClick={topology.cancel}>取消交点准备</button>:<button onClick={topology.retry}>重试交点准备</button>}</div>}
   </div>
   {!p.readOnly&&(p.layerControlHost===undefined?layerControl:p.layerControlHost&&createPortal(layerControl,p.layerControlHost))}
   <svg ref={svg} data-drawing-swap={drawingSwap||undefined} data-crease-renderer={gpuEnabled?'webgl':'svg'} data-crease-renderer-fallback={gpuFailed??undefined} className={'crease-canvas tool-'+p.tool} shapeRendering={display.antiAlias?'geometricPrecision':'crispEdges'} style={{cursor:panning?'grabbing':undefined,touchAction:'none'}} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} preserveAspectRatio="none" tabIndex={0} role="application" aria-label="折痕画布，点击两点或拖放画线，按住滚轮拖动画布，滚动滚轮缩放" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={()=>{setCursor(null);setHoverPosition(null);setDrawingSnapFeedback(null);}} onPointerCancel={cancelGesture} onLostPointerCapture={()=>{if(gesture.current)cancelGesture();}} onMouseDown={mouseDown} onAuxClick={e=>{if(e.button===1)e.preventDefault();}} onContextMenu={e=>e.preventDefault()}>
@@ -1977,7 +2046,10 @@ export default function CreaseCanvas(input:Props) {
     {p.hoverHighlight!==false&&drawingSnapFeedback?.result.relation&&drawingSnapFeedback.anchor&&!p.readOnly&&!panning&&<DiagramLineSnapOverlay snap={drawingSnapFeedback.result.relation} anchor={drawingSnapFeedback.anchor} units={units} showLabel={display.showCursorHint!==false}/>}
     {p.hoverHighlight!==false&&drawingSnapFeedback&&!hoverTarget&&!p.readOnly&&!panning&&['grid','grid-intersection','segment'].includes(drawingSnapFeedback.result.kind)&&<rect data-crease-snap-target={drawingSnapFeedback.result.kind} x={drawingSnapFeedback.result.point[0]-4*units} y={drawingSnapFeedback.result.point[1]-4*units} width={8*units} height={8*units} fill="none" stroke="#1f6551" strokeWidth={1.3*units} pointerEvents="none">{display.showCursorHint!==false&&<title>{drawingSnapFeedback.result.kind==='grid-intersection'?'纸边 / 折痕与网格交点':drawingSnapFeedback.result.kind==='grid'?'网格点':'在线段上'}</title>}</rect>}
     {p.hoverHighlight!==false&&hoverTarget&&!p.readOnly&&!panning&&<circle data-snap-target={hoverTarget.kind} cx={hoverTarget.point[0]} cy={hoverTarget.point[1]} r={6*units} fill="none" stroke="#1f6551" strokeWidth={1.3*units} pointerEvents="none"/>}
-    {shownFrame&&<g data-operation-frame="true" data-preview={!!framePreview} pointerEvents="none"><rect x={view.x+shownFrame.x*units} y={view.y+shownFrame.y*units} width={shownFrame.width*units} height={shownFrame.height*units} fill={REFERENCE_COLOR} fillOpacity=".04" stroke={REFERENCE_COLOR} strokeWidth={1.5*units} strokeDasharray={`${6*units} ${4*units}`}/>{frameCorners(shownFrame).map((q,i)=><rect key={i} x={view.x+(q[0]-3)*units} y={view.y+(q[1]-3)*units} width={6*units} height={6*units} fill="white" stroke={REFERENCE_COLOR} strokeWidth={units}/>)}</g>}
+    {shownFrame&&<g data-operation-frame="true" data-preview={!!framePreview} pointerEvents="none">
+      <rect x={frameSpace.x+shownFrame.x*frameSpace.units} y={frameSpace.y+shownFrame.y*frameSpace.units} width={shownFrame.width*frameSpace.units} height={shownFrame.height*frameSpace.units} fill={REFERENCE_COLOR} fillOpacity=".04" stroke={REFERENCE_COLOR} strokeWidth={1.5*units} strokeDasharray={`${6*units} ${4*units}`}/>
+      {frameCorners(shownFrame).map((q,i)=><rect key={i} x={frameSpace.x+q[0]*frameSpace.units-3*units} y={frameSpace.y+q[1]*frameSpace.units-3*units} width={6*units} height={6*units} fill="white" stroke={REFERENCE_COLOR} strokeWidth={units}/>)}
+    </g>}
     {box&&<rect data-gesture-box={gesture.current?.kind==='customcolor'?'customcolor':gesture.current?.kind==='typefilter'?'typefilter':gesture.current?.kind==='unselect'?'unselect':gesture.current?.kind==='erase'?'erase':'select'} data-erase-mode={eraseMode??undefined} data-selection-mode={selectMode??undefined} x={Math.min(box.a[0],box.b[0])} y={Math.min(box.a[1],box.b[1])} width={Math.abs(box.a[0]-box.b[0])} height={Math.abs(box.a[1]-box.b[1])} fill={(gesture.current?.kind==='customcolor'||gesture.current?.kind==='unselect'||gesture.current?.kind==='typefilter')?'#8052ad15':eraseMode?(eraseMode==='touching'?'#a53e3930':'#a53e3920'):'#1f655120'} stroke={(gesture.current?.kind==='customcolor'||gesture.current?.kind==='unselect'||gesture.current?.kind==='typefilter')?REFERENCE_COLOR:eraseMode?'#a53e39':'#1f6551'} strokeWidth={units} strokeDasharray={(eraseMode??selectMode)==='contained'?undefined:`${4*units} ${3*units}`}/>}
     {!p.readOnly&&cursor&&!panning&&(picking.displayPointSpotlight||picking.displayPointOffset)&&<g data-picking-indicator="true" pointerEvents="none" aria-hidden="true" transform={`translate(${view.x+cursor[0]*units} ${view.y+cursor[1]*units})`}>{picking.displayPointSpotlight&&<circle data-picking-radius="true" r={pickRadius} fill="none" stroke="#a17d00" strokeWidth={1.5*units}/>} {picking.displayPointOffset&&<line data-picking-offset="true" x1={0} y1={0} x2={pickRadius} y2={pickRadius} stroke="#424740" strokeWidth={units}/>}</g>}
     {p.diagnosticHighlights&&<g data-diagnostic-highlights="true" pointerEvents="none" stroke={DIAGNOSTIC_HIGHLIGHT_COLOR}>
@@ -2002,6 +2074,6 @@ export default function CreaseCanvas(input:Props) {
       </>}
       {toolParameters}
     </CanvasToolOptions>:panning?'按住滚轮 / 平移画布':p.readOnly?'实时预览':TOOL_NAMES[p.tool]}
-    <span className="canvas-selection-status">{!p.readOnly&&p.tool==='line'?' · '+NAMES[drawingAssignment]:''}{twoLineReflection&&reflectionIds.length?` · 已选 ${reflectionIds.length} 条参考线`:pending.length?` · 已选 ${pending.length} 点`:''}{activeVertex?` · 已选交点 (${activeVertex.point.map(n=>Number(n.toFixed(3))).join(', ')})`:''}{hoverTarget&&!panning?` · ${p.tool==='select'?'可选':'吸附'}${hoverTarget.kind==='intersection'?'交点':hoverTarget.kind==='circle'?'圆参考点':hoverTarget.kind==='circle-intersection'?'圆交点':'端点'}`:''}{!outline?' · 边界未闭合或无效，未填充纸面':''}</span></div>}<div className="zoom-controls canvas-view-controls">{!input.readOnly&&p.onToolGuideChange&&<label className="canvas-cursor-hint-toggle"><input type="checkbox" checked={display.showToolGuide!==false} onChange={event=>p.onToolGuideChange?.(event.currentTarget.checked)}/><span>帮助提示</span></label>}{!input.readOnly&&p.onCursorHintChange&&<CanvasCursorHintToggle checked={display.showCursorHint!==false} onChange={p.onCursorHintChange}/>}{p.navigationTargetLabel&&<span className="canvas-navigation-target" role="status" title="中键点击折痕图或平折结果，标记后滚轮和缩放按钮作用于该对象；按住中键拖动可平移。">缩放目标：{p.navigationTargetLabel} · 中键标记</span>}<button onClick={()=>p.overlayNavigation?p.overlayNavigation.onZoom(1.25):zoom(1.25)} aria-label={p.overlayNavigation?"缩小平折结果":"缩小画布"}>−</button><button onClick={()=>p.overlayNavigation?p.overlayNavigation.onFit():fit()}>{p.overlayNavigation?"复位平折视图":"适合画布"}</button><button onClick={()=>p.overlayNavigation?p.overlayNavigation.onZoom(.8):zoom(.8)} aria-label={p.overlayNavigation?"放大平折结果":"放大画布"}>＋</button></div></div></div>;
+    <span className="canvas-selection-status">{!p.readOnly&&p.tool==='line'?' · '+NAMES[drawingAssignment]:''}{twoLineReflection&&reflectionIds.length?` · 已选 ${reflectionIds.length} 条参考线`:pending.length?` · 已选 ${pending.length} 点`:''}{activeVertex?` · 已选交点 (${activeVertex.point.map(n=>Number(n.toFixed(3))).join(', ')})`:''}{hoverTarget&&!panning?` · ${p.tool==='select'?'可选':'吸附'}${hoverTarget.kind==='intersection'?'交点':hoverTarget.kind==='circle'?'圆参考点':hoverTarget.kind==='circle-intersection'?'圆交点':'端点'}`:''}{!outline?' · 边界未闭合或无效，未填充纸面':''}</span></div>}<div className="zoom-controls canvas-view-controls">{!input.readOnly&&p.onToolGuideChange&&<label className="canvas-cursor-hint-toggle"><input type="checkbox" checked={display.showToolGuide!==false} onChange={event=>p.onToolGuideChange?.(event.currentTarget.checked)}/><span>帮助提示</span></label>}{!input.readOnly&&p.onCursorHintChange&&<CanvasCursorHintToggle checked={display.showCursorHint!==false} onChange={p.onCursorHintChange}/>}{p.navigationTargetLabel&&<span className="canvas-navigation-target" role="status" title="中键点击折痕图或平折结果，标记后滚轮和缩放按钮作用于该对象；按住中键拖动可平移。">缩放目标：{p.navigationTargetLabel} · 中键标记</span>}<button onClick={()=>p.overlayNavigation?p.overlayNavigation.onZoom(1.25):zoom(1.25)} aria-label={p.overlayNavigation?"缩小平折结果":"缩小画布"}>−</button><Semantic anchor={p.overlayNavigation?'edit.view.fitFold':'edit.view.fit'} role="control" label={p.overlayNavigation?'复位平折视图':'适合画布'}><button onClick={()=>p.overlayNavigation?p.overlayNavigation.onFit():fit()}>{p.overlayNavigation?"复位平折视图":"适合画布"}</button></Semantic><button onClick={()=>p.overlayNavigation?p.overlayNavigation.onZoom(.8):zoom(.8)} aria-label={p.overlayNavigation?"放大平折结果":"放大画布"}>＋</button></div></div></div>;
 }
 

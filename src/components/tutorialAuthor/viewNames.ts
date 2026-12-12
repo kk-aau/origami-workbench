@@ -1,0 +1,3 @@
+export const areaNames:Record<string,string>={edit:'折痕编辑',diagram:'折序绘图',design:'基础形设计',tess:'镶嵌设计',sim:'三维模拟'};
+export const viewportNames:Record<string,string>={'edit-window':'整个折痕编辑窗口','diagram-window':'整个折序绘图窗口','compare-before':'对照 · 操作前 CP','compare-after':'对照 · 操作后 CP','card-before':'卡片 · 操作前 CP','card-after':'卡片 · 操作后 CP','diagram-line-tool':'绘图 · 线段','diagram-main':'主图画布','main-before':'主画布 · 操作前 CP','main-after':'主画布 · 操作后 CP','diagram-toolbar':'折序工具栏','edit-canvas':'折痕画布','edit-line-tool':'绘制 · 线段','edit-toolbar':'编辑工具栏'};
+export const viewName=(area:string,view:string)=>(areaNames[area]??area)+' · '+(viewportNames[view]??view);

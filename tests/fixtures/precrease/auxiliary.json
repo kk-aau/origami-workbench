@@ -1,0 +1,1178 @@
+{
+  "request": {
+    "segments": [
+      50,
+      0,
+      50,
+      200
+    ],
+    "colors": [
+      1
+    ],
+    "paper": [
+      0,
+      0,
+      200,
+      200
+    ],
+    "referenceRank": 3,
+    "approximate": false,
+    "landmarksFirst": false,
+    "grid": false
+  },
+  "result": {
+    "engine": {
+      "name": "oristudio-precrease",
+      "commit": "00b0028dd800deac6e9d142984cab81ce94bfb87",
+      "referenceRank": 3
+    },
+    "sheets": [
+      {
+        "id": 0,
+        "outline": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            200.0,
+            0.0
+          ],
+          [
+            200.0,
+            200.0
+          ],
+          [
+            0.0,
+            200.0
+          ]
+        ],
+        "frame": {
+          "origin": [
+            0.0,
+            200.0
+          ],
+          "x_axis": [
+            1.0,
+            0.0
+          ],
+          "y_axis": [
+            0.0,
+            -1.0
+          ],
+          "width": 200.0,
+          "height": 200.0
+        },
+        "affines": {
+          "model_to_unit": [
+            0.005,
+            0.0,
+            0.0,
+            -0.005,
+            -0.0,
+            1.0
+          ],
+          "unit_to_model": [
+            200.0,
+            0.0,
+            0.0,
+            -200.0,
+            0.0,
+            200.0
+          ],
+          "model_to_rf": [
+            0.005,
+            0.0,
+            0.0,
+            -0.005,
+            -0.0,
+            1.0
+          ],
+          "rf_to_model": [
+            200.0,
+            0.0,
+            0.0,
+            -200.0,
+            0.0,
+            200.0
+          ]
+        },
+        "refused": null,
+        "sequence": {
+          "status": "complete",
+          "certification": "best_found_to_depth_1",
+          "sheet": {
+            "width": 1.0,
+            "height": 1.0
+          },
+          "landmarks_first": false,
+          "steps": [
+            {
+              "id": 1,
+              "kind": "aux",
+              "tag": "aux",
+              "line": {
+                "n": [
+                  1.0,
+                  0.0
+                ],
+                "d": 0.5
+              },
+              "line_id": 4,
+              "segment": [
+                [
+                  0.5,
+                  0.0
+                ],
+                [
+                  0.5,
+                  1.0
+                ]
+              ],
+              "extent": {
+                "kind": "pinches",
+                "spans": [
+                  [
+                    [
+                      0.5,
+                      0.0
+                    ],
+                    [
+                      0.5,
+                      0.03
+                    ]
+                  ]
+                ]
+              },
+              "witnesses": [
+                {
+                  "axiom": 2,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 0,
+                      "corner": "sw"
+                    },
+                    {
+                      "kind": "corner",
+                      "id": 1,
+                      "corner": "se"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 0,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 2,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 2,
+                      "corner": "nw"
+                    },
+                    {
+                      "kind": "corner",
+                      "id": 3,
+                      "corner": "ne"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 0,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 3,
+                  "inputs": [
+                    {
+                      "kind": "edge",
+                      "id": 0,
+                      "side": "left"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 1,
+                      "side": "right"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 1,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 7,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 1,
+                      "corner": "se"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 0,
+                      "side": "left"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 2,
+                      "side": "bottom"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 4,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 7,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 3,
+                      "corner": "ne"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 0,
+                      "side": "left"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 2,
+                      "side": "bottom"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 4,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 7,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 0,
+                      "corner": "sw"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 1,
+                      "side": "right"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 2,
+                      "side": "bottom"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 4,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 7,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 2,
+                      "corner": "nw"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 1,
+                      "side": "right"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 2,
+                      "side": "bottom"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 4,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 7,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 1,
+                      "corner": "se"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 0,
+                      "side": "left"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 3,
+                      "side": "top"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 4,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 7,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 3,
+                      "corner": "ne"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 0,
+                      "side": "left"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 3,
+                      "side": "top"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 4,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 7,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 0,
+                      "corner": "sw"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 1,
+                      "side": "right"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 3,
+                      "side": "top"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 4,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 7,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 2,
+                      "corner": "nw"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 1,
+                      "side": "right"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 3,
+                      "side": "top"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 4,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 6,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 1,
+                      "corner": "se"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 0,
+                      "side": "left"
+                    },
+                    {
+                      "kind": "corner",
+                      "id": 0,
+                      "corner": "sw"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 1,
+                      "side": "right"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0,
+                    3
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 5,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 6,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 1,
+                      "corner": "se"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 0,
+                      "side": "left"
+                    },
+                    {
+                      "kind": "corner",
+                      "id": 2,
+                      "corner": "nw"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 1,
+                      "side": "right"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0,
+                    3
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 5,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 6,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 3,
+                      "corner": "ne"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 0,
+                      "side": "left"
+                    },
+                    {
+                      "kind": "corner",
+                      "id": 0,
+                      "corner": "sw"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 1,
+                      "side": "right"
+                    }
+                  ],
+                  "root": 1,
+                  "who_moves": [
+                    0,
+                    3
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 5,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 6,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 3,
+                      "corner": "ne"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 0,
+                      "side": "left"
+                    },
+                    {
+                      "kind": "corner",
+                      "id": 2,
+                      "corner": "nw"
+                    },
+                    {
+                      "kind": "edge",
+                      "id": 1,
+                      "side": "right"
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0,
+                    3
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 5,
+                  "err": 0.0
+                }
+              ],
+              "chosen": 0,
+              "ease": 0,
+              "hard": false,
+              "err": 0.0,
+              "direction": "valley",
+              "direction_share": 0.0,
+              "side": "front",
+              "unlocks": [
+                2
+              ],
+              "cp_line_ids": [],
+              "cp_spans": [],
+              "visible": false,
+              "witnesses_complete": true,
+              "marks_exist": true,
+              "missing_marks": [],
+              "also": {
+                "axiom": 2,
+                "inputs": [
+                  {
+                    "kind": "corner",
+                    "id": 2,
+                    "corner": "nw"
+                  },
+                  {
+                    "kind": "corner",
+                    "id": 3,
+                    "corner": "ne"
+                  }
+                ],
+                "root": 0,
+                "who_moves": [
+                  0
+                ],
+                "hard": false,
+                "visible": true,
+                "skinny": false,
+                "ease": 0,
+                "err": 0.0
+              },
+              "impractical": false,
+              "exact": true,
+              "pressed_on": [],
+              "made": [],
+              "hoisted": false,
+              "card": 1,
+              "ways": [
+                {
+                  "witness": {
+                    "axiom": 2,
+                    "inputs": [
+                      {
+                        "kind": "corner",
+                        "id": 0,
+                        "corner": "sw"
+                      },
+                      {
+                        "kind": "corner",
+                        "id": 1,
+                        "corner": "se"
+                      }
+                    ],
+                    "root": 0,
+                    "who_moves": [
+                      0
+                    ],
+                    "hard": false,
+                    "visible": true,
+                    "skinny": false,
+                    "ease": 0,
+                    "err": 0.0
+                  },
+                  "also": {
+                    "axiom": 2,
+                    "inputs": [
+                      {
+                        "kind": "corner",
+                        "id": 2,
+                        "corner": "nw"
+                      },
+                      {
+                        "kind": "corner",
+                        "id": 3,
+                        "corner": "ne"
+                      }
+                    ],
+                    "root": 0,
+                    "who_moves": [
+                      0
+                    ],
+                    "hard": false,
+                    "visible": true,
+                    "skinny": false,
+                    "ease": 0,
+                    "err": 0.0
+                  },
+                  "kind": "O2:cc"
+                },
+                {
+                  "witness": {
+                    "axiom": 3,
+                    "inputs": [
+                      {
+                        "kind": "edge",
+                        "id": 0,
+                        "side": "left"
+                      },
+                      {
+                        "kind": "edge",
+                        "id": 1,
+                        "side": "right"
+                      }
+                    ],
+                    "root": 0,
+                    "who_moves": [
+                      0
+                    ],
+                    "hard": false,
+                    "visible": true,
+                    "skinny": false,
+                    "ease": 1,
+                    "err": 0.0
+                  },
+                  "alignment": 1.0,
+                  "kind": "O3:ee",
+                  "decided_by": "ease"
+                },
+                {
+                  "witness": {
+                    "axiom": 7,
+                    "inputs": [
+                      {
+                        "kind": "corner",
+                        "id": 1,
+                        "corner": "se"
+                      },
+                      {
+                        "kind": "edge",
+                        "id": 0,
+                        "side": "left"
+                      },
+                      {
+                        "kind": "edge",
+                        "id": 2,
+                        "side": "bottom"
+                      }
+                    ],
+                    "root": 0,
+                    "who_moves": [
+                      0
+                    ],
+                    "hard": false,
+                    "visible": true,
+                    "skinny": false,
+                    "ease": 4,
+                    "err": 0.0
+                  },
+                  "alignment": 1.0,
+                  "kind": "O7:cee",
+                  "decided_by": "one_motion"
+                },
+                {
+                  "witness": {
+                    "axiom": 6,
+                    "inputs": [
+                      {
+                        "kind": "corner",
+                        "id": 1,
+                        "corner": "se"
+                      },
+                      {
+                        "kind": "edge",
+                        "id": 0,
+                        "side": "left"
+                      },
+                      {
+                        "kind": "corner",
+                        "id": 0,
+                        "corner": "sw"
+                      },
+                      {
+                        "kind": "edge",
+                        "id": 1,
+                        "side": "right"
+                      }
+                    ],
+                    "root": 0,
+                    "who_moves": [
+                      0,
+                      3
+                    ],
+                    "hard": false,
+                    "visible": true,
+                    "skinny": false,
+                    "ease": 5,
+                    "err": 0.0
+                  },
+                  "kind": "O6:cece",
+                  "decided_by": "one_motion"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "kind": "cp",
+              "tag": "cp",
+              "line": {
+                "n": [
+                  1.0,
+                  0.0
+                ],
+                "d": 0.25
+              },
+              "line_id": 5,
+              "segment": [
+                [
+                  0.25,
+                  0.0
+                ],
+                [
+                  0.25,
+                  1.0
+                ]
+              ],
+              "extent": {
+                "kind": "full"
+              },
+              "witnesses": [
+                {
+                  "axiom": 2,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 0,
+                      "corner": "sw"
+                    },
+                    {
+                      "kind": "point",
+                      "id": 4
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 0,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 2,
+                  "inputs": [
+                    {
+                      "kind": "corner",
+                      "id": 2,
+                      "corner": "nw"
+                    },
+                    {
+                      "kind": "point",
+                      "id": 5
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 0,
+                  "err": 0.0
+                },
+                {
+                  "axiom": 3,
+                  "inputs": [
+                    {
+                      "kind": "edge",
+                      "id": 0,
+                      "side": "left"
+                    },
+                    {
+                      "kind": "line",
+                      "id": 4
+                    }
+                  ],
+                  "root": 0,
+                  "who_moves": [
+                    0
+                  ],
+                  "hard": false,
+                  "visible": true,
+                  "skinny": false,
+                  "ease": 1,
+                  "err": 0.0
+                }
+              ],
+              "chosen": 0,
+              "ease": 0,
+              "hard": false,
+              "err": 0.0,
+              "direction": "mountain",
+              "direction_share": 1.0,
+              "side": "back",
+              "unlocks": [],
+              "cp_line_ids": [
+                1
+              ],
+              "cp_spans": [
+                [
+                  [
+                    0.25,
+                    1.0
+                  ],
+                  [
+                    0.25,
+                    0.0
+                  ]
+                ]
+              ],
+              "visible": false,
+              "witnesses_complete": true,
+              "marks_exist": true,
+              "missing_marks": [],
+              "impractical": false,
+              "exact": true,
+              "pressed_on": [],
+              "made": [
+                [
+                  [
+                    0.25,
+                    0.0
+                  ],
+                  [
+                    0.25,
+                    1.0
+                  ]
+                ]
+              ],
+              "hoisted": false,
+              "card": 2,
+              "ways": [
+                {
+                  "witness": {
+                    "axiom": 2,
+                    "inputs": [
+                      {
+                        "kind": "corner",
+                        "id": 0,
+                        "corner": "sw"
+                      },
+                      {
+                        "kind": "point",
+                        "id": 4
+                      }
+                    ],
+                    "root": 0,
+                    "who_moves": [
+                      0
+                    ],
+                    "hard": false,
+                    "visible": true,
+                    "skinny": false,
+                    "ease": 0,
+                    "err": 0.0
+                  },
+                  "kind": "O2:cp"
+                },
+                {
+                  "witness": {
+                    "axiom": 7,
+                    "inputs": [
+                      {
+                        "kind": "point",
+                        "id": 4
+                      },
+                      {
+                        "kind": "edge",
+                        "id": 0,
+                        "side": "left"
+                      },
+                      {
+                        "kind": "edge",
+                        "id": 2,
+                        "side": "bottom"
+                      }
+                    ],
+                    "root": 0,
+                    "who_moves": [
+                      0
+                    ],
+                    "hard": false,
+                    "visible": true,
+                    "skinny": false,
+                    "ease": 4,
+                    "err": 0.0
+                  },
+                  "alignment": 0.5,
+                  "kind": "O7:pee",
+                  "decided_by": "one_motion"
+                }
+              ]
+            }
+          ],
+          "groups": [
+            {
+              "kind": "aux",
+              "side": "front",
+              "direction_angle": 0.0,
+              "axiom": 2,
+              "pattern": "O2:cc",
+              "step_ids": [
+                1
+              ],
+              "count": 1
+            },
+            {
+              "kind": "cp",
+              "side": "back",
+              "direction_angle": 0.0,
+              "axiom": 2,
+              "pattern": "O2:cp",
+              "step_ids": [
+                2
+              ],
+              "count": 1
+            }
+          ],
+          "totals": {
+            "folds": 2,
+            "cp_lines": 1,
+            "aux": 1,
+            "visible_aux": 0,
+            "grid_lines": 0,
+            "grid_cp_lines": 0,
+            "grid_unwanted_length": -0.0,
+            "presses": 0,
+            "reach_length": 0.0,
+            "lower_bound": 1,
+            "approximate": 0,
+            "cards": 2,
+            "free_lines": 0,
+            "unsolved": 0
+          },
+          "findings": [],
+          "points": [
+            {
+              "id": 0,
+              "p": [
+                -0.0,
+                -0.0
+              ],
+              "lines": [
+                0,
+                2
+              ],
+              "on_boundary": true
+            },
+            {
+              "id": 1,
+              "p": [
+                1.0,
+                -0.0
+              ],
+              "lines": [
+                1,
+                2
+              ],
+              "on_boundary": true
+            },
+            {
+              "id": 2,
+              "p": [
+                -0.0,
+                1.0
+              ],
+              "lines": [
+                0,
+                3
+              ],
+              "on_boundary": true
+            },
+            {
+              "id": 3,
+              "p": [
+                1.0,
+                1.0
+              ],
+              "lines": [
+                1,
+                3
+              ],
+              "on_boundary": true
+            },
+            {
+              "id": 4,
+              "p": [
+                0.5,
+                0.0
+              ],
+              "lines": [
+                2,
+                4
+              ],
+              "on_boundary": true
+            }
+          ],
+          "lines": [
+            {
+              "id": 0,
+              "tag": "edge",
+              "step": null
+            },
+            {
+              "id": 1,
+              "tag": "edge",
+              "step": null
+            },
+            {
+              "id": 2,
+              "tag": "edge",
+              "step": null
+            },
+            {
+              "id": 3,
+              "tag": "edge",
+              "step": null
+            },
+            {
+              "id": 4,
+              "tag": "aux",
+              "step": 1
+            },
+            {
+              "id": 5,
+              "tag": "cp",
+              "step": 2
+            }
+          ],
+          "exactness": {
+            "class": "exact",
+            "family": null,
+            "max_displacement_unit": 0.0,
+            "max_displacement_model": 0.0,
+            "off_lattice_lines": 0,
+            "off_lattice_vertices": 0
+          },
+          "diagnostics": {
+            "closure": {
+              "rounds": 1,
+              "tier1_sweeps": 2,
+              "tier2_sweeps": 1,
+              "target_evaluations": 3
+            },
+            "stuck_events": 1,
+            "candidates_evaluated": 4,
+            "closures_run": 4,
+            "points": 8,
+            "lines": 6,
+            "elapsed_ms": 0.45949999999999847,
+            "budget_hit": false,
+            "point_cap_hit": false,
+            "max_depth_searched": 1,
+            "search_exhausted": true,
+            "witnesses_incomplete_steps": 0,
+            "rf_lines_folded": 0
+          }
+        },
+        "stopReason": "complete"
+      }
+    ],
+    "warnings": [
+      {
+        "kind": "no_border_fallback",
+        "paper": [
+          0.0,
+          0.0,
+          200.0,
+          200.0
+        ]
+      }
+    ],
+    "unassignedSegments": []
+  }
+}

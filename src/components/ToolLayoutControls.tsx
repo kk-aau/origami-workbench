@@ -1,4 +1,5 @@
-import {useEffect,useId,useRef,useState} from 'react';
+import {PracticeContext} from './tutorialAuthor/PracticeContext';
+import {useContext,useEffect,useId,useRef,useState} from 'react';
 import {MAX_TOOL_LAYOUT_TEMPLATES,type ToolLayoutSide} from '../app/toolLayoutPreferences';
 import type {ToolLayoutController} from './useToolLayout';
 import './toolLayout.css';
@@ -10,17 +11,18 @@ export function ToolLayoutName({name,label,onCommit}:{name:string;label:string;o
  return <input className="tool-layout-name" type="text" aria-label={label} value={text} maxLength={60} onChange={event=>setText(event.target.value)} onBlur={()=>{if(skipCommit.current){skipCommit.current=false;setText(name);return;}const next=text.trim();if(next&&next!==name)onCommit(next);else setText(name);}} onKeyDown={event=>{event.stopPropagation();if(event.nativeEvent.isComposing||event.keyCode===229)return;if(event.key==='Enter')event.currentTarget.blur();if(event.key==='Escape'){event.preventDefault();skipCommit.current=true;setText(name);event.currentTarget.blur();}}}/>;
 }
 export default function ToolLayoutControls({layout,side,search,onSearch,onLibrary}:{layout:ToolLayoutController;side:ToolLayoutSide;search?:string;onSearch?:(value:string)=>void;onLibrary?:()=>void}){
+ const practice=useContext(PracticeContext);
  const {template,editing}=layout,label=side==='left'?'左侧':'右侧';
  const [more,setMore]=useState(false),actionsId=useId();
  const hasSearch=search!==undefined&&onSearch!==undefined;
  const fileAction=(action:()=>Promise<void>)=>{setMore(false);void action();};
  return <div className="tool-layout-controls" data-layout-controls={side}>
   <div className={`tool-layout-picker${hasSearch?' has-search':''}`}>
-   <select aria-label={`${label}工具排版模板`} title={`排版：${template.name}`} disabled={layout.fileBusy} value={template.id} onChange={event=>layout.selectTemplate(event.target.value)}>{layout.preferences.templates.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
+   <select aria-label={`${label}工具排版模板`} title={practice?'练习中保留当前排版':`排版：${template.name}`} disabled={practice||layout.fileBusy} value={template.id} onChange={event=>layout.selectTemplate(event.target.value)}>{layout.preferences.templates.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
    {hasSearch&&<input className="tool-layout-search" aria-label="查找工具" title="查找工具" disabled={editing||layout.fileBusy} type="search" value={search} onChange={event=>onSearch(event.target.value)} placeholder="查找"/>}
-   <button className="tool-layout-new" type="button" aria-label={`${label}新建工具排版`} title="新建排版：保留默认分类，工具全部待放置" disabled={layout.fileBusy||layout.preferences.templates.length>=MAX_TOOL_LAYOUT_TEMPLATES} onClick={()=>{setMore(false);layout.createTemplate();}}>新建</button>
-   <button type="button" aria-label={`${label}编辑工具排版`} title="编辑当前排版" aria-pressed={editing} disabled={editing||layout.fileBusy} onClick={()=>{setMore(false);layout.begin();}}>编辑</button>
-   <button className="tool-layout-more" type="button" aria-label={`${label}排版更多操作`} title="导入、导出排版与工具目录" aria-expanded={more} aria-controls={actionsId} onClick={()=>setMore(value=>!value)}>⋯</button>
+   <button className="tool-layout-new" type="button" aria-label={`${label}新建工具排版`} title="新建排版：保留默认分类，工具全部待放置" disabled={practice||layout.fileBusy||layout.preferences.templates.length>=MAX_TOOL_LAYOUT_TEMPLATES} onClick={()=>{setMore(false);layout.createTemplate();}}>新建</button>
+   <button type="button" aria-label={`${label}编辑工具排版`} title="编辑当前排版" aria-pressed={editing} disabled={practice||editing||layout.fileBusy} onClick={()=>{setMore(false);layout.begin();}}>编辑</button>
+   <button className="tool-layout-more" disabled={practice} type="button" aria-label={`${label}排版更多操作`} title="导入、导出排版与工具目录" aria-expanded={more} aria-controls={actionsId} onClick={()=>setMore(value=>!value)}>⋯</button>
   </div>
   {more&&<div className="tool-layout-file-actions" id={actionsId}>
    <button type="button" disabled={layout.fileBusy} onClick={()=>fileAction(layout.importTemplates)}>导入排版</button>

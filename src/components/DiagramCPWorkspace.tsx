@@ -7,7 +7,7 @@ import {pointBounds} from '../core/pointBounds';
 import {buildDiagramFold} from '../core/geometry';
 import {materialFaceInside,materialFacePath} from '../core/materialRings';
 import {distanceToSegment} from '../app/state';
-import type {Assignment,Doc,Point} from '../core/types';
+import type {Assignment,Doc,Point,Segment} from '../core/types';
 import type {DiagramCPHit} from './DiagramCPInteractive';
 import {prepareEditorCommit,type EditorMaterialIntent} from '../app/editorCommit';
 import {selectionAfterCommit} from '../app/selectionPersistence';
@@ -34,8 +34,9 @@ function CPLinkedHover({hit,doc,onHover}:{hit:DiagramCPHit|null;doc:Doc;onHover?
 }
 
 interface Props {
+  tutorialScope?:import('../tutorial/targets/cp').CPScope;
   changes?:readonly DiagramCPChange[];
-  detached?:{assignment:Assignment; mode:'select'|'line'|'assign';revisionKey:string;layerSlot:HTMLElement|null;labels:{faces:boolean;edges:boolean};highlight:{edges:boolean;faces:boolean};onHover?:(hit:DiagramCPHit|null)=>void};
+  detached?:{onDrawLine:(stroke:Segment)=>boolean;assignment:Assignment; mode:'select'|'line'|'assign';revisionKey:string;layerSlot:HTMLElement|null;labels:{faces:boolean;edges:boolean};highlight:{edges:boolean;faces:boolean};onHover?:(hit:DiagramCPHit|null)=>void};
   junctions?:JunctionWarning[];
   adaptiveLineStyle?:boolean;
   doc:Doc;
@@ -66,7 +67,7 @@ function CPNames({geometry,viewport,show,selected}:{geometry:DiagramCPLabelGeome
 
 /** The CP is edited in the project transaction history, so exchanging views
  * never leaves an unapplied draft behind. Read-only CPs retain pan and zoom. */
-export default function DiagramCPWorkspace({changes,junctions,detached,adaptiveLineStyle,doc,presentation,gridSettings,onGridSettings,cpLabel,editable,reason,disabled,onCommit,onReturn,onMessage,recovery,showCursorHint=true,onCursorHintChange,showToolGuide=true,onToolGuideChange}:Props){
+export default function DiagramCPWorkspace({tutorialScope,changes,junctions,detached,adaptiveLineStyle,doc,presentation,gridSettings,onGridSettings,cpLabel,editable,reason,disabled,onCommit,onReturn,onMessage,recovery,showCursorHint=true,onCursorHintChange,showToolGuide=true,onToolGuideChange}:Props){
   const surface=useRef<HTMLElement>(null);
   const [selected,setSelected]=useState<Set<string>>(new Set()),[tool,setTool]=useState<Tool>(detached?'line':'select'),[localPreset,setPreset]=useState<Assignment>('V');
   const preset=detached?.assignment??localPreset;
@@ -234,6 +235,6 @@ export default function DiagramCPWorkspace({changes,junctions,detached,adaptiveL
     {names.error&&<p className="diagram-cp-name-warning" role="status">{names.error}</p>}
     <DiagramCPLegend detail={selectedDetails}/></>}
     {detached&&<div className="diagram-cp-edit-toolbar" role="group" aria-label="CP 剪贴板">{clipboardButtons}</div>}
-    <div className="diagram-cp-edit-canvas"><CreaseCanvas junctions={junctions} onQuickSelect={detached?onReturn:()=>setTool('select')} gridPattern={detached?'square':undefined} layerControlHost={detached?.layerSlot} adaptiveLineStyle={adaptiveLineStyle} display={{...creaseDisplay,showCursorHint,showToolGuide}} onToolGuideChange={onToolGuideChange} onCursorHintChange={onCursorHintChange} solidCreases segmentPresentation={presented.segments} svgOverlay={renderNames} doc={doc} selected={selected} onSelect={setSelected} selectedCircles={selectedCircles} onSelectCircles={setSelectedCircles} onChange={change} tool={canvasTool} directAssignmentOverride={detached?.mode==='assign'?preset as 'M'|'V'|'B'|'F'|'A':undefined} preset={preset} drawingAngle={drawingAngle} drawingSwap={drawingSwap} onDrawingSwapChange={setDrawingSwap} grid={gridSettings.grid} diagonalGrid={gridSettings.diagonalGrid} divisions={gridSettings.divisions} gridAppearance={gridAppearance} snap={gridSettings.snap} lockBoundary={false} displayLayers={displayLayers} onDisplayLayersChange={setDisplayLayers} measurements={measurements} lengthDetails={{}} onMeasurement={(register,value)=>setMeasurements(old=>({...old,[register]:value}))} onPoint={()=>{}} onMessage={onMessage} fitToken={fit} readOnly={readOnly&&canvasTool!=='select'} workspaceLabel={detached?undefined:`折序 · ${cpLabel}${editable?'':' · 只读'}`}/>{!detached&&<FoldAnglePanel unknownLabel="自适应" value={angleSelection.value} selectionKey={selected} selectedCount={angleSelection.editableCount} ignoredCount={angleSelection.ignoredCount} disabled={readOnly} disabledReason={readOnly?'当前 CP 不可编辑。':undefined} onApply={applySelectedAngle}/>}</div>
+    <div className="diagram-cp-edit-canvas"><CreaseCanvas diagramTutorialScope={tutorialScope} onDrawLine={detached?.onDrawLine} junctions={junctions} onQuickSelect={detached?onReturn:()=>setTool('select')} gridPattern={detached?'square':undefined} layerControlHost={detached?.layerSlot} adaptiveLineStyle={adaptiveLineStyle} display={{...creaseDisplay,showCursorHint,showToolGuide}} onToolGuideChange={onToolGuideChange} onCursorHintChange={onCursorHintChange} solidCreases segmentPresentation={presented.segments} svgOverlay={renderNames} doc={doc} selected={selected} onSelect={setSelected} selectedCircles={selectedCircles} onSelectCircles={setSelectedCircles} onChange={change} tool={canvasTool} directAssignmentOverride={detached?.mode==='assign'?preset as 'M'|'V'|'B'|'F'|'A':undefined} preset={preset} drawingAngle={drawingAngle} drawingSwap={drawingSwap} onDrawingSwapChange={setDrawingSwap} grid={gridSettings.grid} diagonalGrid={gridSettings.diagonalGrid} divisions={gridSettings.divisions} gridAppearance={gridAppearance} snap={gridSettings.snap} lockBoundary={false} displayLayers={displayLayers} onDisplayLayersChange={setDisplayLayers} measurements={measurements} lengthDetails={{}} onMeasurement={(register,value)=>setMeasurements(old=>({...old,[register]:value}))} onPoint={()=>{}} onMessage={onMessage} fitToken={fit} readOnly={readOnly&&canvasTool!=='select'} workspaceLabel={detached?undefined:`折序 · ${cpLabel}${editable?'':' · 只读'}`}/>{!detached&&<FoldAnglePanel unknownLabel="自适应" value={angleSelection.value} selectionKey={selected} selectedCount={angleSelection.editableCount} ignoredCount={angleSelection.ignoredCount} disabled={readOnly} disabledReason={readOnly?'当前 CP 不可编辑。':undefined} onApply={applySelectedAngle}/>}</div>
   </section>;
 }

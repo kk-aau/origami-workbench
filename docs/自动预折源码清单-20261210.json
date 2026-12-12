@@ -1,0 +1,1108 @@
+{
+  "date": "2026-12-10",
+  "scope": "workbench-tauri / 自动预折",
+  "upstreamCommit": "00b0028dd800deac6e9d142984cab81ce94bfb87",
+  "release": "未打包或发布",
+  "files": [
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "status": "modified",
+      "beforeSha256": null,
+      "beforeNote": "初始源文件快照未包含此文件，未记录修改前哈希",
+      "afterSha256": "edefb12afaa82c9f4d4cc55a8b0acaaf1fd1a73502fde10c4921942055be6d7c"
+    },
+    {
+      "path": "docs/problems/INDEX.md",
+      "status": "modified",
+      "beforeSha256": null,
+      "beforeNote": "初始源文件快照未包含此文件，未记录修改前哈希",
+      "afterSha256": "c8865af66c9bf0e167cb6275e7a2655eb50cd1d46cfbcab76475a896a97fc540"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261121-03-precrease-report.md",
+      "status": "modified",
+      "beforeSha256": null,
+      "beforeNote": "初始源文件快照未包含此文件，未记录修改前哈希",
+      "afterSha256": "831ddf8241ca29a54372073d41f3bcccee7811c80e3619fee55d1a37f8142092"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261122-08-zoom-selection-progress.md",
+      "status": "modified",
+      "beforeSha256": null,
+      "beforeNote": "初始源文件快照未包含此文件，未记录修改前哈希",
+      "afterSha256": "5bcbcc0d222af71ff584489e0cda7c6260359834e21810049bb96770f66a808b"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261123-09-incremental-edited-save.md",
+      "status": "modified",
+      "beforeSha256": null,
+      "beforeNote": "初始源文件快照未包含此文件，未记录修改前哈希",
+      "afterSha256": "1c84a8d4e06dc8e4fef80a92febf80959bf7dcae721dd32c3d519ed2bc3bf2df"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261210-01-precrease-workspace.md",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "dfd7c6a593b66527375f6562ed80377c9cbe89da4dc902afd94823de4bb10726"
+    },
+    {
+      "path": "docs/自动预折工作区-20261210.md",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "5cc356f4482604eacb0446a0a1b61cd318394edcecd2c455b4439c23704425c9"
+    },
+    {
+      "path": "scripts/package-tauri-source.mjs",
+      "status": "modified",
+      "beforeSha256": "578ad2e6b04eebb87287124fac2e148cc797e82a762621f8454c2deac1576c36",
+      "afterSha256": "d5b419aa145a6d738d639d6ded228b39576608ba50535d3c7377a641b1d0eceb"
+    },
+    {
+      "path": "scripts/start-tauri.ps1",
+      "status": "modified",
+      "beforeSha256": "8652016e94725dea03b08cb0cdb40121b40a97dc32d0ea818ec3382ebb14a5e3",
+      "afterSha256": "b8fcafd9ece2afee6bdf096666eab337e7375a33e26bcfc998cff0244e5679b6"
+    },
+    {
+      "path": "src-tauri/Cargo.lock",
+      "status": "modified",
+      "beforeSha256": null,
+      "beforeNote": "初始源文件快照未包含此文件，未记录修改前哈希",
+      "afterSha256": "196f2ec3373c469413d8ebfa2c95bd419ce63998fde52d148a110798006492ca"
+    },
+    {
+      "path": "src-tauri/Cargo.toml",
+      "status": "modified",
+      "beforeSha256": null,
+      "beforeNote": "初始源文件快照未包含此文件，未记录修改前哈希",
+      "afterSha256": "3329856e49d3da011f8dd5beff8e1a2676c3f120b1e6d80a30c9bf33a8826159"
+    },
+    {
+      "path": "src-tauri/build.rs",
+      "status": "modified",
+      "beforeSha256": null,
+      "beforeNote": "初始源文件快照未包含此文件，未记录修改前哈希",
+      "afterSha256": "6c74be4b97dd90fce45a61f2a1eaa1c6d57cf2e39ba9923aa0d81dd8c78dca9e"
+    },
+    {
+      "path": "src-tauri/reference-finder/main.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "a0cea92c8052d77945a3fb929c207013bfc3f805c3e6d7cce3b0b5988d16d696"
+    },
+    {
+      "path": "src-tauri/reference-finder/native_types.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "78b4ae127ffa7995aa40b2185eece6af3cdf7c937f2e634a4c63c74c2212603b"
+    },
+    {
+      "path": "src-tauri/reference_finder_build.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "e6e9c59f3209f5fdffbe00807cda18333d86f625a4ad2909cb71bb5de36153a3"
+    },
+    {
+      "path": "src-tauri/src/backend/design.rs",
+      "status": "modified",
+      "beforeSha256": "48d6c8b20d9a4454bfd3da9c7bbbd3d910af504ad80eb157d166fbc67406127a",
+      "afterSha256": "a1eb92c73b3788e148b6d72bf20f8a1668faf6365c87ce9e0a0ddeea154e557b"
+    },
+    {
+      "path": "src-tauri/src/backend/document_workers.rs",
+      "status": "modified",
+      "beforeSha256": "56fd1f158d1d4097b35a3c6e2bb2f5ed7332a195e4c71a3a49c6ff0cef97575b",
+      "afterSha256": "395788f9297c1cd66010f1bade03370135fe1bc98485db8b29d421af17a92f92"
+    },
+    {
+      "path": "src-tauri/src/backend/mod.rs",
+      "status": "modified",
+      "beforeSha256": "a5f7477da70f480d3d8cbfbf19425c865e2615683bf9e053e4bd7678735af105",
+      "afterSha256": "5abef2e7dd090693c6080baccd61334ed5e63d9ea84152cd8118c828b724c552"
+    },
+    {
+      "path": "src-tauri/src/backend/precrease.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "fbf3e5eff71cfab13887901d50adc36054df69ba369c32b5091fcedd3e02fc5e"
+    },
+    {
+      "path": "src-tauri/src/backend/server.rs",
+      "status": "modified",
+      "beforeSha256": "37030d70a5cb480bd633f596f1af88c93fef242130f3c7df6aece0da9d901d7a",
+      "afterSha256": "1a7e1bdb5728f66cf7f798941954185f9bc51f596b418d453d5377ff839566c1"
+    },
+    {
+      "path": "src-tauri/src/backend/storage.rs",
+      "status": "modified",
+      "beforeSha256": "1b0bdd852538f76ca5e744a60320aa23c0c3ae8afc027f4badca25243c71f19d",
+      "afterSha256": "a2871aef5626acb35ee6d8dbc9d261aadb1ca1b44011fae5534de40cf9d5fe09"
+    },
+    {
+      "path": "src-tauri/src/bridge.js",
+      "status": "modified",
+      "beforeSha256": "ab4db6c16d702919e079e42e223ea2f6ecd8a418ef9e4a1018664b3c35142e21",
+      "afterSha256": "223d7fc9923214223400a958957c1ed7df16eb43da9159416db9bec357e998ff"
+    },
+    {
+      "path": "src-tauri/src/desktop_documents.rs",
+      "status": "modified",
+      "beforeSha256": "3d55746e871e6a637827d0e5e2e47ef71f43a4226ba0373d87bce82f2a9eafc8",
+      "afterSha256": "85fc307e06b818cd73b58f78eba00cced24722ae6f1dd63170b54247229a7d1b"
+    },
+    {
+      "path": "src/App.tsx",
+      "status": "modified",
+      "beforeSha256": "9f9bc71299c071923d1e4f3de4c3cfad010286a994e11fbef3214000a294e94c",
+      "afterSha256": "c801922e393ab7b5d90e4da6b394ee3c701ce1b39761b00c423be16847bb365d"
+    },
+    {
+      "path": "src/app/cachedPreferences.ts",
+      "status": "modified",
+      "beforeSha256": "5b6b5a34d70b2c967dd146c2e32796e1c50206b4dc9cfe7d0d8fa04c0d99f0b1",
+      "afterSha256": "f2a0fa97d185efe0852e35d4ceb0d70512eab683b3bd2c5b6eaf2bb1f73c339a"
+    },
+    {
+      "path": "src/app/documentRuntime.ts",
+      "status": "modified",
+      "beforeSha256": "bd061137b742f506f32f201e6f415190eb257db7482d5f7b6025f9a9f6fa7375",
+      "afterSha256": "8ccab0e9a3e28f88ab91bd72021496508a778aef493db4cd91199b1c1c06d3c0"
+    },
+    {
+      "path": "src/app/precrease.ts",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "bc2e88a67091ddeb474291a227f1173dba9d236f4142216db0a6cbcfcd7e1095"
+    },
+    {
+      "path": "src/app/precreaseDiagram.ts",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "fafd78760924ed82b2c198659603a4db6a3798747fbb2ac0f61270bc6f7b81f5"
+    },
+    {
+      "path": "src/app/precreaseLibrary.ts",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "0cd56229bb5b037f77dd5e252407c97d0c17c253e8701fae13fe24dc23580566"
+    },
+    {
+      "path": "src/app/projectFileRouting.ts",
+      "status": "modified",
+      "beforeSha256": "26b3a0634943f24ee1d791983ca941b99d23d8f519d7bdd5c641fe5cb37cf043",
+      "afterSha256": "fbd0124bb838e3251d6a2a5ffbb16c52feadbc765bec6dde9cc2e912ba0c1169"
+    },
+    {
+      "path": "src/app/projectFileRoutingTask.ts",
+      "status": "modified",
+      "beforeSha256": "a2179787d96eb466a59b252f6af32444ee0edae867b34546d931ac590a1c170d",
+      "afterSha256": "549292457e5772a781a6d44a69c50914f768a9e613021133fba6a8fa7cf02395"
+    },
+    {
+      "path": "src/app/workspaceFileWindow.ts",
+      "status": "modified",
+      "beforeSha256": "60503ecb426f1f2d3d498110aa416e55a8b2e65a50b77bf9f9019445fafdebe8",
+      "afterSha256": "7ab508318511d6e6e19a695194472f09747ff15aa4ba9247ca5884654f093bf0"
+    },
+    {
+      "path": "src/app/workspaceStyle.ts",
+      "status": "modified",
+      "beforeSha256": "217c9e4b6b80b9a56720f9cd3442e246c8faed32b498a9ed282364c3bb084f86",
+      "afterSha256": "cc3e7e4f427b4eb7ecb8dd18ab9b19521217dc010426744ca6099a84196090bc"
+    },
+    {
+      "path": "src/components/DocumentWindowShell.tsx",
+      "status": "modified",
+      "beforeSha256": "2f29ea1a50c3b6511f13d2de7e6f7996e15a74708e9a6d65ef16b5b8b1d4031a",
+      "afterSha256": "74ea80c7d6c3a4928880c68f187e8575cbe099d29cec8d7bd0bdef469c9c7e79"
+    },
+    {
+      "path": "src/components/HeaderMenu.tsx",
+      "status": "modified",
+      "beforeSha256": "aab5de28befb3cf361b1ed474b1c64b91271b16f3341c3aad6270665ba8d3ee5",
+      "afterSha256": "dc5fa20a2206871bbaff6f7ab36fe4d62a6fd002b9157be73eb34414875af6c9"
+    },
+    {
+      "path": "src/components/PrecreaseWorkspace.css",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "68cb41dfae2414b3a84cb805e65ceccb6bbf5eafba3c04e7409dbb355c647ade"
+    },
+    {
+      "path": "src/components/PrecreaseWorkspace.tsx",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "df9ee5750665c5da78225d68264a735d538d81bde43588799d4cc46f54fe0ba9"
+    },
+    {
+      "path": "src/desktop.d.ts",
+      "status": "modified",
+      "beforeSha256": "d03dd905ff2107424119016ebe1c169e62f26728ac0fbb82e130fac43019085e",
+      "afterSha256": "93185482a6126bbc9697b9fe3a9432c1d05c96afc99bf8f23838b0339f9684e9"
+    },
+    {
+      "path": "tests/app/precrease.test.ts",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "e58c87a338d0e694a4f1adf5b7ba477284c43409086e81a3a556159850e89668"
+    },
+    {
+      "path": "tests/app/precreaseLibrary.test.ts",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "87c1eb6e5bfc7569faa3fab8b63155714cfc0fb4f38c677e396b39ca87948c93"
+    },
+    {
+      "path": "tests/fixtures/precrease/auxiliary.json",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "2fa7cea2491200ae78b80c349a2f5a0c093aefd199a31c7f51e229bf5eeea06a"
+    },
+    {
+      "path": "tests/fixtures/precrease/grid.json",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "754b4afd8c163b9b38236a9d0b154b70116e28907b5e1ef8ddeb8324c3ea1204"
+    },
+    {
+      "path": "tests/fixtures/precrease/quarters.json",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "6206d653167b794b25f98b673e14bc8f43788d912bff79d1ae0a500ed51de2df"
+    },
+    {
+      "path": "tests/fixtures/precrease/rotated.json",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "ab6bdfdaea62433f27b6a4cbbef08cb4d74925bf9d8a44bfb6731f6153b86b9f"
+    },
+    {
+      "path": "tests/fixtures/precrease/two-sheets.json",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "08f99fe59bde1c01458de02befa5b3fb1df3769541798dae26ff4d8e327db1a1"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/Cargo.toml",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "d007cf845d4d632260ffc4cd23646018b22b78eec4d5f80ab0ccb749eccf1604"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/Cargo.upstream.toml",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "259310b3bd8dcf0a9406628471ee9fc4b28e8f057e05bdd55920e1c7ee9365e4"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/LICENSING.md",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "461ffdd68b4e39d0f3d0b3cb92ba8f86d71eaedf8dc43c6db43169ddd3042e64"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/NOTICE",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "fed7abddcb417ebd2caad5fefb47d39b52a1157984d256fb33f4af8eb154709a"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/UPSTREAM.md",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "1d859175f52253de7b9048252289fa165445b6c7e73798d0179a499dc0308c60"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/apps/web/src/cp-workspace/references/precreaseSequence.ts",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "06751fabbe99adadc2578df75f03053d1c96a8d1d73c19e5149e087d66a80d57"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/Cargo.toml",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "3c7dbf709b0c01fe4ab2ad44c9e8af432f9d4bcb034843eb148275442cf72144"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/LICENSE-APACHE",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "38d2878299c3fd06a21d49ad7642750de1472f58eec9167a810619913b5a32a5"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/LICENSE-MIT",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "118cdd660cad063adb246cee6fa11874a801433b89c535af333bf832ba4f4911"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/README.md",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "0457b9ffe63a7287c2a3721a8a3cb71df925c7d71b80007bb35753ca6e0ced9b"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/src/construct.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "454320a65bfbb49e5cbbfed595ee5ee2b196c503a2b247f16c94616b36fb8696"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/src/convex.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "f7c047c34403741d9a077ebe28d51af3f214ee6295ddb5b5e9fdb0145a031e95"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/src/error.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "620ae80772398127907bf078bcd4d9bc4fddfd8301061ae7cd6c155691b5c4bc"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/src/frame.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "23580f96314667be61e7ffd8e91c990e280153914fa77bbe039bf9383b89099e"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/src/lib.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "034f485d2933ab48f2e55ac2f83c35650803275707d80c010d505ff0124e5f07"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/src/line.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "37c2acb1d68cab74b9c37e9160fc2a2772d72fb9980e7b60ad3818595ce9da33"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/src/outline.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "0cdaf27e601ba354bef3745fb1fb043d50431dd470807110fb0114baff0d6ae0"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/src/paper.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "6299084ed102f4005c7ebd7849836f6707bdaaa3afcb18a2256586f6c696d230"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/src/pointgrid.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "28f13a58c5abc46923048901725d9f4d164588b23a915b37b10d8045628f8c96"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/src/sheet.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "d89e8ccb57e6c9d4b1eff2ad9c45420fa358accbad14385fad8eeb75a5390b0c"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-geometry/src/tol.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "102cee550888b2a86a31be198c374c0a251eab9ff704028ee99ca7d0a2e6a4a9"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/Cargo.toml",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "154f4ffe01282c159870dd276999f25f7394e86a7f720917731ef2a6b7f15889"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/LICENSE-APACHE",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "38d2878299c3fd06a21d49ad7642750de1472f58eec9167a810619913b5a32a5"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/LICENSE-MIT",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "81e1c4e88137bd84ad91e911b6e2e64055ddaba58576a278ce65b970bbc17a6b"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/README.md",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "c942870a5c92c96950de9af22b9183b82b99f81741a798ae80cc14708ceef8c0"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/examples/bench_planner.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "9fb1c590cafd4df6f32cf7e7ae658305a8c10a525bb54bac288124d5784d6948"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/examples/compare_constructions.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "be2e2e7752ceb1a96694ece94b3a66be85cffd261f1f7eb3720b7bbaa7da5fbc"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/examples/compare_schedules.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "75552100a6eda8233d72f527dedbae6250367e2b985aad3ac7c81de9498b6484"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/examples/dump_closure.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "07648674ce4ebee4da1a5196524adaefbc0cf0ed4655259da3ff8eeb96f0d03f"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/examples/dump_steps.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "9f1831ec584454409f9c627ebce2f08cb359742b5db880e7b664c84606c09e62"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/examples/explain_steps.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "cbfb16a6cb0c9a8e48b39c052bbb2cfcffc8811ec7adb8a1e9691a161eef7980"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/examples/grid_scan.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "a410cea7a3541e1bab697a5f65d03a8caa55d6d54217dbc850ce9b0a13ac8372"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/examples/measure_ends.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "422cc914a695c4035919fda5025b96306b3d8319a726dc11b6c2bf33b8e8ea50"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/examples/measure_grid.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "5bf0e85fd4b34b1a3e52ff3f9f05f5d45f69cc92c36c925fe92a500d6361c707"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/examples/measure_ways.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "2e5f4a7e5dfb771bc05c63393bbdd803c8e21e0837bc5007e0483e7d3f4020c1"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/candidates.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "30b3fa5fa98b06ff0961a4d846f5951e97c87f5b7676babf71b4322f65d68b68"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/clock.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "b848ce48d7b37216cbe5abb0e96f2557d2f10836e37e012449f41f12acd710e8"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/closure.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "6aee41dfc9ce2945274f6db2b654eb553943a1f2e8d47f5c8cd0227e497b33a3"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/components.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "6fcfcd01fa594e4452a95126abdac3892c3fb7199218937b9612455c33591ce9"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/constants.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "88f2022327231b5f697e1f7a5af0c93ecd179fef011f2ba3872a95664a050723"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/direction.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "614ff8485c0e43dca8ce675864c04bbbe72f90e689820aa1f74c12741ed1afe2"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/drive.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "53a6830d5c8604e0e886ca253fadfb352bf0cc4c73b43643c35eb4675e6136a4"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/error.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "36e3e3e598a5f348bf90d7fafb4fa0939363233ea0dfa49c4a407daad4ed459f"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/exactness.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "f3962e0f46aeeb9e4ae2034928abfa1cb728f0c0f937755f1acd214f5577e001"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/fixture_io.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "7d244d9a845cdc1198ae41097a36a1c15855b0751ecce0b84a5e85969d834c04"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/grid.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "63f93bbdd1f1988e45576d38f74221243916c83c8b218c5ecc9ce3e7d65b7c85"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/judge.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "cde82f94fb82fef485cf04fdc8e7c25c30a679dd795b4f3abcfccf0647178fa1"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/lattice.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "12b813dacfc507796c0f05a7f992e3bf76c679fa6e0b53d994fb2e467f43d8ba"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/lib.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "b4053577808481684a93b8f4359dfd557b16c5b396ec06e77acb9c93506ce012"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/marks.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "d82329889d342567936562b0dcffb3f1a9e94c557674ff423727e6203b469527"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/merge.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "18a4e5b7c6ddc271d5fa384651442998a9b264da452f47912fa576a43da33f8d"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/order.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "6836334240ecc4e02da809212c84060162bf9d0df05db3e99c636568ac9a668c"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/order/construction.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "4df12eaba3258bec4616bf86d9a539545f3587d9d5b4a6d083e95e93eeac06f7"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/order/rollout.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "f67a044a496c7137f2baafba52e695660b544d7a8a547012b2a2a1fefbf8328c"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/order/search.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "ad462aea803ee3554adcbdc3bfe27a63458b6a6cc83ba5fb76116862fe08dbbd"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/order/ways.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "4930f0a318c347db125241d3397f60ef42d70a41794fcf540ef399775ba8297e"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/pinch.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "d12dc86fd884fc7a698222626b38f7d234949dcf52f0f7cac1b6cbf2b1c5c5b9"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/planner.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "917d0395536d9e5de3e11dabb911bb3c09787bf703902961f8d84884435c6cdb"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/predicates.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "1d13cf1b7b8dd40fac5cb7cbb9785ae8c507c65272f62067cc141bba7da4b2fc"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/quality.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "90757426127444065208053db2c21e4fa3bb2d57dd0ed7ea552cd1c2533c6594"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/sequence.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "bd90ebf292f3416278cd0bdd72216ddf6656cd64f73b2800ac93db16411af88f"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/state.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "a3a03c402bc497bbf09ae9e4ca65c66331cbcf0a4a34cb25db32328bf04d932c"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/src/stuck.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "4d55d874dfac2d68e0f5e84d6b509deb1e3933557824185137e6bfb30aaeb248"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/common/mod.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "7651718750ea9efbbb35d3f02a1c49640b9637293ccb17d1652b4b4e0d82c544"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/fixtures.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "41b436969d9c8cd8a81975545c2dda0532951e1da8d7ed2ab30d02fbc17ea93d"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/hand_built.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "2f8fdb898d952dc82054463cb2ecb19463be4767f0e4dbab5e55e7232898b574"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/one_sheet.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "07903f44f1249d8afba8f1e1c297f7d9142285bc811ba38666c983d5a3515fbe"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/planner_approximations.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "db9bec3de146de36a152fa483442a4beeccd2587c7758767fa21240b3e554333"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/planner_direction.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "936df8cd1900b7d56ce6e043497797b047fc993fa4f4447af5ab19cde4acb65b"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/planner_fixtures.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "3980bc3fe4c24ceadae43e33fbb0d9b0ad91347798d616b944691ae2c8aeb194"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/planner_grid.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "534db9d540a9a445fc31e7d8bbcad537c8f8f10711c50afc6142c3288903e3ed"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/planner_markhor.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "dbc8080acaf0da6843478390e0b96d591c682af70dba4c7b7f481fee301c138b"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/planner_perf.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "3528f3645e6b3417c8695dcf2d15e133e32001b8d2f6d9eb994709656b45a1d6"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/planner_properties.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "02aa289b74fa2fdf79d2547afc7536a884b83e088b772c4a79e6696af2c3b65d"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/planner_regressions.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "c084d271314e3089dbf3dd69ffbc3d68cd5d07eeb94f46a9d3edeffbd6995ef2"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/planner_ways.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "1487eb26e297ef16432ced1d3c5bf341299368b47a3908b90bcf2781e7388c85"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/crates/oristudio-precrease/tests/schedule_properties.rs",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "f95aa98f9cc4a325bcce637727c3a66940b3f91fd0f46dc3019acb4fa1736abf"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/docs/references-workspace.md",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "a2561da8ad32ae9d10aa2bd42e6b81beb974e411e9b066c16af7d821f46581a1"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/LICENSE",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "59c1f0c9931a8db003eed0be741fd5812f6ca5f210eead7321b88f587078adef"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/README.md",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "204eb0e15dc30e18c59cd02e1763dba0480a6d4a9b816252f21a57d2a1c4e74d"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/README.treemaker.md",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "cf8f94deeb23855b5932dc2978c6c1855dcbc34247c2fe03d77525cc567d3565"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/package.json",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "efe33a58d0322225c2c4a5699f9c8d850a52fc31b07499eeaac32245c87f46e0"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/RFVersion.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "c54ff24e19dee32bb3ee8b9b72899a9497adbd54b0ac99c2b4376dec6c6a9073"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/ReferenceFinder.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "f0bf3a2fc389754bf06d1d818a56890c488e40c0097bfa12bf631edf16bd1284"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/ReferenceFinder.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "1caf68615a2415b05d8a286b0d7007ddd16596759b45eb626551511d8e47ddf8"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/jsonStreamDgmr.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "6e17f03fa7f95a27f1622652d97dff9dcfba99f57c3fed4afa13c8b0d80bf541"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/jsonStreamDgmr.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "036d4f67a0bb51ef77d1be36ce58701d80e8b0897bda327fcbc54fa62443ae96"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refBase.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "82e06c1850b1f21fd61e97e0f8898a47fbb97c0fa594d5849a171436f9892770"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refBase.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "48ee93fe942108dec04c73b7b9d56e73fcfce8f728db0417edfd64b169cdb4a6"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refContainer.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "3f1ff1eb4121fe5f715af4eadf0b567f480828d40112d5e76213340bbad25c9e"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refDgmr.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "8d4b4fcafd8198af38fe9448ead60cad5594c16cd43c2799486dbd6a0a9ef5fa"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refDgmr.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "df21adc39b2a26eed5066ba8ba95f7c00ea5e1f388af3060a027b613073dfe4b"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLine.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "68afcbb9f25b50cea12bbe6f88126b4d725893635d40573ba78dcae61adb2e0c"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLine.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "458e7d24a58d3f56a58ada4656d15a94d9af0b203d179ede69acdc56d328618f"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineC2PC2P.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "d99ba78d14f8dd75d79f97de9b8b1e1cfcac6337e5b640cebfc4fcf966b3a018"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineC2PC2P.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "fbb8e73775bd45dada94d2bcbe1f13e505439b61606e50ed3a4840bdded92180"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineL2L.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "b7378fe6f1a554c04c10c6220bedd0778c8083c3ef14333b5fe8389cf5101bb2"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineL2L.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "d83b621af91bf7d140b49daae48de1382b52fbe2def85176c27554237c621dd4"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineL2LC2P.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "4cc6415bb74aed5ed3c7fdd7b8cdb198a15b2c6b8a0a379f076bcb3839f63c5c"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineL2LC2P.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "8b8b90c7e6467f9f11946e1578df9f0fdd1531d23e9b91f211d6cfefd44d3abf"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineL2LP2L.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "9f92b15fd262c300fbfe69696a7633e45ce84118fc00c5424d24b67eb0f57277"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineL2LP2L.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "404b2f75e53960c8a3cac70808622394d1926c7bc5bccd65ea88e89573fadca1"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineOriginal.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "0ca3479b163ee69d82ee670ade661534fefd6df3a1f3b48f9b387174450f68a0"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineOriginal.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "44d4602c2737a3309c7d9dbe9e00ccca14b34181230d2bf4f35279120b453f79"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineP2LC2P.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "9c47487eb560593e562cbdcf7e6e71a6ce148829c211f11769183d7ffae7e2ee"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineP2LC2P.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "70df8e1c0a652ba63a9047eebc0adab5f41857bde2ddcbe086ef2a07fc18f374"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineP2LP2L.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "723f7418438d61d24bf99c2c9ec8447766f690ff249e4ccc529c47136daf8378"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineP2LP2L.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "f1525b6f1ba31f2a30e242b81413a960391a21ef7f5074f41ff3e870858ccbe7"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineP2P.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "e08d2bed2c35021726ee3dea725c6fa8ee6087344707e1098eae6a289b9af48e"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refLine/refLineP2P.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "3c556759c8eebe85c3aa32f1c40c4877ca4edcd00650ae3479cbba2d2fecc9df"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refMark/refMark.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "4b6795af4edd872e7d9d2feb548e9bb037b9a14ac22bb75b7c3af390a17f6dd3"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refMark/refMark.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "61d90da496d0db8135a173cc837272d09447dd57b110373a2d569651e913c9e7"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refMark/refMarkIntersection.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "46fa6e5f3404096221f03280ae1f4215a37595c525c1233d4b77b3037ba821f4"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refMark/refMarkIntersection.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "f2cfbb1aaea98c77959e845f33240525b19f0135fdb2c4583bf1ed106456d580"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refMark/refMarkOriginal.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "b93573050d1848b87fddffb503d96228904a7ffee641d86b02498eb0037a3bb6"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/class/refMark/refMarkOriginal.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "7cf07d51b304fa66b2bbe50429581d6ba16add34de7314552b6c8fa3147ce7e1"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/database/binaryInputStream.hpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "129b63aad7629eeb524b798e75272573b01bda37fa737754f7ccf1aec0e50089"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/database/binaryOutputStream.hpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "b1a0dd833a1250f366d633c7ac2da19d2c1e314f9be61ee7553fdcf4df6cf8ee"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/database/chebyshev.hpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "6b3780bcf415d74e12051404e6fc6ccb756160cb99aea3c005687b25ddc2f068"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/database/optimizer.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "1939675e0e6a49bd4cb921da7a73dd0da65afe500ee679c069d35c98631fff91"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/database/optimizer.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "0e4c8cfd1b6d0795d1dc3e4847e75287d17a702e34d4009ae225ee090880f7ee"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/global/global.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "c7b5e3f997506b36cdaf81c3279307e4db70315cfc771f64aafe64125ec86dd5"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/global/global.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "cff9aeb4596344c479c56c744877ceb73430d5a21405e7e143b3104ef21689a2"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/json/jsonArray.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "912c4717329617fd3d1d97d817463084c862dbdf9d1ef39657716d3d762ff9bc"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/json/jsonArray.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "660b29dc0a36cad4b223d7adc8679ce152b4376ab71703d1f51fc3d57598a395"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/json/jsonObject.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "bca04bca5d81b35ca572e2edac371fd328904b5b46054d26ab4becb32865038a"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/json/jsonObject.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "ffec4fe48d92b4a181a4236e7b5fae54cbc62b501c02d297c96bc6618432285b"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/main.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "4a189b2d8120de4971ce10eca7200494b13303b1f8a1ec3102f88dd1b24ea3f9"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/math/paper.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "5ef686f5aad867a2a58e92a7e65b6db2572843116bc3d8ba2919c780e32e13ac"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/math/paper.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "3fe9694ca163d3e5a40dff6527f48c04874b73d2abcc019bb85a8d41b1d1f190"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/math/xyline.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "222f696736584469fae0b2e4fdbdbe1787a5a2e014dbe01f6c81bb1f45646e07"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/math/xyline.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "1686142d2d73a4764daf56f80533b296d6398dfd8eacca88af4339aa2cfd7dab"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/math/xypt.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "718bef5fcb2a972545919810a8f51a3c9c64cbc8ae4f0e40aa69705f033ffc00"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/math/xypt.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "a9e74f6e0c76318f89f47740128a339a3941c4f7ba083d56265d2d16ac6e62af"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/math/xyrect.cpp",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "9f7a6e2102560184723af9a17820ce9c14fdb0659df9a055db4c7943b1543376"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/math/xyrect.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "ed978683425889a43bf1396ed611d6cbfa620cc674ba047989b5dfa28ae5bd99"
+    },
+    {
+      "path": "vendor/precrease/ori-studio/third_party/reference-finder/src/core/utils.h",
+      "status": "added",
+      "beforeSha256": null,
+      "afterSha256": "2f947f84aa4c49de9f5dee2c0650104f4fb52a3e1d6276d81295de3d47d96feb"
+    }
+  ]
+}

@@ -1,28 +1,29 @@
 import {useRef,useState} from 'react';
-import {activeToolLayoutTemplate,copyToolLayoutTemplate,createToolLayoutTemplate,deleteToolLayoutTemplate,moveToolLayoutGroup,moveToolLayoutItem,readToolLayoutPreferences,returnToolLayoutGroupToPool,returnToolLayoutItemToPool,saveToolLayoutPreferences,selectToolLayoutTemplate,updateToolLayoutTemplate,type ToolLayoutPreferences,type ToolLayoutSide,type ToolLayoutTemplatePatch} from '../app/toolLayoutPreferences';
+import {defaultToolLayoutPreferences,activeToolLayoutTemplate,copyToolLayoutTemplate,createToolLayoutTemplate,deleteToolLayoutTemplate,moveToolLayoutGroup,moveToolLayoutItem,readToolLayoutPreferences,returnToolLayoutGroupToPool,returnToolLayoutItemToPool,saveToolLayoutPreferences,selectToolLayoutTemplate,updateToolLayoutTemplate,type ToolLayoutPreferences,type ToolLayoutSide,type ToolLayoutTemplatePatch} from '../app/toolLayoutPreferences';
 import {mergeToolLayoutPreferences,parseToolLayoutFile,serializeToolLayoutFile} from '../app/toolLayoutFile';
 import {selectToolLayoutFile} from '../app/selectToolLayoutFile';
 import {saveDownload} from '../app/api';
 
 export type ToolLayoutDrag={kind:'tool';id:string;groupId:string}|{kind:'group';id:string};
 export interface ToolLayoutDrop {groupId?:string;side:ToolLayoutSide|'pool';index:number;itemId?:string;after?:boolean;surface?:'rail'|'canvas'}
-export function useToolLayout(){
+export function useToolLayout(practice=false){
  const [preferences,setPreferences]=useState(readToolLayoutPreferences),[editing,setEditing]=useState(false),[error,setError]=useState(''),[selectedItem,setSelectedItem]=useState<string|null>(null),[drag,setDrag]=useState<ToolLayoutDrag|null>(null),[drop,setDrop]=useState<ToolLayoutDrop|null>(null);
  const current=useRef(preferences),snapshot=useRef(preferences);
  const [fileBusy,setFileBusy]=useState(false),[fileMessage,setFileMessage]=useState('');
  const filePending=useRef(false),editingRef=useRef(false);
  const template=activeToolLayoutTemplate(preferences);
  function apply(change:(previous:ToolLayoutPreferences)=>ToolLayoutPreferences){
-  try{const next=change(current.current);if(!editingRef.current)saveToolLayoutPreferences(next);current.current=next;setPreferences(next);setError('');setFileMessage('');return true;}catch(cause){setError(cause instanceof Error?cause.message:String(cause));return false;}
+  try{const next=change(current.current);if(!practice&&!editingRef.current)saveToolLayoutPreferences(next);current.current=next;setPreferences(next);setError('');setFileMessage('');return true;}catch(cause){setError(cause instanceof Error?cause.message:String(cause));return false;}
  }
  function patch(change:ToolLayoutTemplatePatch){return apply(previous=>updateToolLayoutTemplate(previous,previous.activeId,change));}
  function stopDrag(){setDrag(null);setDrop(null);}
- function begin(){if(!editingRef.current)snapshot.current=structuredClone(current.current);editingRef.current=true;setEditing(true);setError('');setFileMessage('');setSelectedItem(null);}
+ function begin(){if(practice)return;if(!editingRef.current)snapshot.current=structuredClone(current.current);editingRef.current=true;setEditing(true);setError('');setFileMessage('');setSelectedItem(null);}
  function cancel(){current.current=snapshot.current;setPreferences(snapshot.current);editingRef.current=false;setEditing(false);setSelectedItem(null);setError('');setFileMessage('');stopDrag();}
- function save(){try{saveToolLayoutPreferences(current.current);editingRef.current=false;setEditing(false);setSelectedItem(null);setError('');setFileMessage('');stopDrag();}catch(cause){setError(cause instanceof Error?cause.message:String(cause));}}
+ function save(){if(practice)return;try{saveToolLayoutPreferences(current.current);editingRef.current=false;setEditing(false);setSelectedItem(null);setError('');setFileMessage('');stopDrag();}catch(cause){setError(cause instanceof Error?cause.message:String(cause));}}
  function editDraft(next:ToolLayoutPreferences){begin();current.current=next;setPreferences(next);stopDrag();}
  function createTemplate(){try{editDraft(createToolLayoutTemplate(current.current));}catch(cause){setError(cause instanceof Error?cause.message:String(cause));}}
  async function importTemplates(){
+  if(practice)return;
   if(filePending.current)return;
   filePending.current=true;setFileBusy(true);setError('');setFileMessage('');
   try{
@@ -34,6 +35,7 @@ export function useToolLayout(){
   finally{filePending.current=false;setFileBusy(false);}
  }
  async function exportTemplates(){
+  if(practice)return;
   if(filePending.current)return;
   filePending.current=true;setFileBusy(true);setError('');setFileMessage('');
   try{
@@ -72,6 +74,7 @@ export function useToolLayout(){
   stopDrag();
  }
  return {preferences,template,editing,error,fileBusy,fileMessage,importTemplates,exportTemplates,selectedItem,setSelectedItem,drag,setDrag,drop,setDrop,stopDrag,begin,cancel,save,patch,addGroup,renameGroup,removeGroup,moveItem,moveGroup,returnItem,moveItemToSide,finishDrop,
+  restorePracticeLayout:()=>{if(practice)apply(defaultToolLayoutPreferences);},
   selectTemplate:(id:string)=>{stopDrag();setSelectedItem(null);apply(previous=>selectToolLayoutTemplate(previous,id));},
   copyTemplate:()=>{apply(previous=>copyToolLayoutTemplate(previous,previous.activeId));setSelectedItem(null);},
   createTemplate,

@@ -297,11 +297,12 @@ function refinePlaneEvents(input:FlatFoldResult):ModelOverlapRegions{
 
 /** Change only the planar sweep basis. The camera, face indices, and depth
  * functions stay in the caller's frame. Incomplete passes cannot supply cells. */
-export function spatialOverlapRegions(input:FlatFoldResult):ModelOverlapRegions{
+export function spatialOverlapRegions(input:FlatFoldResult,precision:'adaptive'|'exact'='adaptive'):ModelOverlapRegions{
  const geometry=input.geometry;
  // Collinearity is certified in the original display frame, before trying
  // auxiliary sweep axes. Rotating rounded vertices changes their roundoff.
- return memoDiagramOpen('overlap',()=>[geometry.status,geometry.vertices,geometry.faces,geometry.graph],()=>withVisibleFaces(input,computeSpatialOverlapRegions));
+ return memoDiagramOpen('overlap',()=>[precision,geometry.status,geometry.vertices,geometry.faces,geometry.graph],()=>withVisibleFaces(input,
+  precision==='exact'?visible=>exactSpatialIslands(visible,true):computeSpatialOverlapRegions));
 }
 function computeSpatialOverlapRegions(input:FlatFoldResult):ModelOverlapRegions{
  const original=coverageInSweepFrames(input,completePlaneRegions);
@@ -311,7 +312,7 @@ function computeSpatialOverlapRegions(input:FlatFoldResult):ModelOverlapRegions{
  return exactSpatialIslands(input);
 }
 
-function exactSpatialIslands(input:FlatFoldResult):ModelOverlapRegions{
+function exactSpatialIslands(input:FlatFoldResult,certifyAll=false):ModelOverlapRegions{
  const {faces,vertices,graph}=input.geometry;
  const ids=faces.map((_,i)=>i);
  const boundaries={vertices_coords:vertices,faces_vertices:faces,faces_holes:graph?.faces_holes,edges_vertices:[],edges_assignment:[],edges_foldAngle:[]};
@@ -330,7 +331,7 @@ function exactSpatialIslands(input:FlatFoldResult):ModelOverlapRegions{
   const holes=group.map(f=>(graph?.faces_holes?.[f]??[]).map(localRing));
   const localGraph={...boundaries,vertices_coords:points,faces_vertices:rings,faces_holes:holes};
   const local:FlatFoldResult={...input,geometry:{...input.geometry,vertices:points,faces:rings,graph:localGraph}};
-  if(groups.length>1){
+  if(!certifyAll&&groups.length>1){
    const fast=completePlaneRegions(local);
    if(!fast.omittedThinRegions){
     for(const cell of fast.cells)cells.push({...cell,faces:cell.faces.map(f=>group[f])});

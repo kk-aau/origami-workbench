@@ -16,9 +16,12 @@ export async function cropDiagramImage(image:DiagramImage,crop:PixelRect|'transp
   const result=await prepareDiagramImageRegion(image,crop,signal,image);
   if(result.image===image)return markDiagramImageCropped(image);
   const next={...image,...result.image,...croppedImagePlacement(image,result.region)};
-  if(image.artwork){
-    const {box}=image.artwork,r=result.region,sx=box.width/image.pixelWidth,sy=box.height/image.pixelHeight;
-    next.artwork={...image.artwork,box:{x:box.x+r.x*sx,y:box.y+r.y*sy,width:r.width*sx,height:r.height*sy}};
+  const vector=image.artwork??image.photoIllustration;
+  if(vector){
+    const {box}=vector,r=result.region,sx=box.width/image.pixelWidth,sy=box.height/image.pixelHeight;
+    const cropped={x:box.x+r.x*sx,y:box.y+r.y*sy,width:r.width*sx,height:r.height*sy};
+    if(image.artwork)next.artwork={...image.artwork,box:cropped};
+    else if(image.photoIllustration)next.photoIllustration={...image.photoIllustration,box:cropped};
   }
   return next;
 }

@@ -1,4 +1,6 @@
 import type {Doc,Point,Segment} from '../core/types';
+import {epsilonFor} from '../core/geometry';
+import {materialLineVertices} from './diagramMaterialLineCoordinates';
 import {setDiagramStartingFace as setStartingFace} from './diagramFoldSettings';
 import {normalizeDiagramCP} from './diagramCP';
 import {updateDiagramAnnotations,updateDiagramCP,updateDiagramFoldLink,type DiagramProject,type DiagramPose,type DiagramCPState,type DiagramStep} from './diagramProject';
@@ -9,6 +11,7 @@ import {modelProjection} from './modelProjection';
 import type {ModelViewState} from './modelViewState';
 import {defaultDiagramStrokePattern,defaultDiagramLineDefaults} from './diagramLineStyles';
 import {buildDiagramSinkSegments} from './diagramSinkFold';
+import {diagramIllustrationMesh} from './diagramIllustrationMesh';
 import {applyDiagramFoldSegments,diffDiagramFoldCP,subtractDiagramFoldSegments,intersectDiagramFoldSegments,retainDiagramPrecreaseIntents,mapDiagramFoldLines,projectDiagramFoldCP,diagramFoldStartingFace} from './diagramFoldLink';
 
 export const defaultDiagramFoldLink=():DiagramFoldLinkSettings=>({enabled:false,layers:'top',selectedFaces:[]});
@@ -22,6 +25,17 @@ function context(project:DiagramProject,stepId:string){
 }
 function cleanFixed(doc:Doc,settings:DiagramFoldLinkSettings):Doc {
   return settings.fixed?setStartingFace(doc,diagramFoldStartingFace(doc,settings.fixed)):doc;
+}
+
+type SinkRim = {segments:Segment[]; faces:Set<number>; creases?:DiagramLineAnnotation['sinkCreases']};
+function sinkSegments(doc:Doc,pose:DiagramPose,rim:SinkRim){
+  return buildDiagramSinkSegments(doc,rim.segments,()=>{
+    const {baseGraph}=diagramIllustrationMesh(pose);
+    return baseGraph.edges_vertices.flatMap(([a,b],e)=>{
+      if(baseGraph.edges_assignment[e]!=='B'||!baseGraph.edges_faces?.[e]?.some(f=>rim.faces.has(f)))return [];
+      return [{id:`sink-paper:${e}`,a:baseGraph.vertices_coords[a],b:baseGraph.vertices_coords[b],assignment:'B' as const,angle:0}];
+    });
+  },rim.creases);
 }
 
 /** Rebuild editable operation handles without changing physical CP rendering.
@@ -66,7 +80,7 @@ function operationPreview(pose:DiagramPose,before:DiagramCPState,after:Doc,precr
 
 /** One history transaction: remove only the previously owned geometry, restore
  * source creases covered by reassignment, and map the current drawing again. */
-export function reconcileDiagramFoldAnnotations(project:DiagramProject,stepId:string,annotations:DiagramAnnotation[],settings?:DiagramFoldLinkSettings):DiagramProject {
+export function reconcileDiagramFoldAnnotations(project:DiagramProject,stepId:string,annotations:DiagramAnnotation[],settings?:DiagramFoldLinkSettings,sourceIds?:ReadonlyMap<string,string>):DiagramProject {
   const original=project.steps.find(s=>s.id===stepId)!;
   const config=settings??original.foldLink??defaultDiagramFoldLink();
   if(!config.enabled)return updateDiagramAnnotations(project,stepId,annotations);
@@ -84,9 +98,9 @@ export function reconcileDiagramFoldAnnotations(project:DiagramProject,stepId:st
     const originals=config.generatedOriginals??diffDiagramFoldCP(subtractDiagramFoldSegments(before.doc,owned,false),before.doc);
     baseline=applyDiagramFoldSegments(baseline,originals);
   }
-  const sinkRims=new Map<string,Segment[]>();
+  const sinkRims=new Map<string,SinkRim>();
   const previousSinks=new Map((original.annotations??[]).filter((a):a is DiagramLineAnnotation=>a.kind==='line'&&!!a.sinkFold).map(a=>[a.id,a]));
-  const oldLines=new Map((original.annotations??[]).filter(isLinkedFoldLine).map(line=>[line.id,line]));
+  const oldLines=new Map((original.annotations??[]).filter((a):a is DiagramLineAnnotation=>isLinkedFoldLine(a)||isDiagramCPExistingLine(a)).map(line=>[line.id,line]));
   const mappedSegments:Segment[]=[],openings:Segment[]=[],intent:Segment[]=[],nextAnnotations=annotations.filter(a=>!isDiagramCPExistingLine(a)).map(annotation=>{
     if(!isLinkedFoldLine(annotation))return annotation;
     const previous=annotation.sinkFold?previousSinks.get(annotation.id):undefined;
@@ -98,27 +112,37 @@ export function reconcileDiagramFoldAnnotations(project:DiagramProject,stepId:st
     // handle, but remove previously generated CP geometry until a range is
     // explicitly reapplied. Ordinary movement must not activate other layers.
     if(annotation.foldFaces&&!annotation.foldFaces.length)return annotation;
-    const old=oldLines.get(annotation.id);
-    const sameStroke=old&&old.style===annotation.style&&old.foldAngle===annotation.foldAngle&&old.foldAction===annotation.foldAction&&
-      same(old.a,annotation.a)&&same(old.b,annotation.b)&&same(old.foldFaces,annotation.foldFaces)&&old.sinkFold===annotation.sinkFold;
+    const old=oldLines.get(sourceIds?.get(annotation.id)??annotation.id);
+    const sameRoute=old&&same(old.a,annotation.a)&&same(old.b,annotation.b)&&old.sinkFold===annotation.sinkFold;
+    const sameStroke=sameRoute&&same(old.foldFaces,annotation.foldFaces)&&old.style===annotation.style&&old.foldAngle===annotation.foldAngle&&old.foldAction===annotation.foldAction;
     const prior=sameStroke?(old.opensFlatHinge?previousOpenings:[]):undefined;
     const mapped=mapDiagramFoldLines(pose,[annotation],effective,before,original.paperStates?.active==='pulled'?[]:prior);
+    // Repainting an existing handle retains its saved material geometry.
+    // New strokes, moves and newly targeted faces keep their new mapping.
+    if(sameRoute&&annotation.foldFaces?.length&&annotation.foldFaces.every(face=>old.foldFaces?.includes(face))&&!annotation.sinkFold){
+      const anchors=materialLineVertices(after.doc,mapped.segments,epsilonFor(after.doc));
+      for(const piece of [...mapped.segments,...mapped.precreases,...mapped.openings]){
+        piece.a=anchors.get(piece.a.join(','))??piece.a;
+        piece.b=anchors.get(piece.b.join(','))??piece.b;
+      }
+    }
     openings.push(...mapped.openings);
     if(mapped.openings.length)annotation={...annotation,opensFlatHinge:true};
     else if(annotation.opensFlatHinge){annotation={...annotation};delete annotation.opensFlatHinge;}
     if(annotation.sinkFold){
       const group=annotation.sinkGroup??annotation.id;
-      const rim=sinkRims.get(group)??[];
-      rim.push(...mapped.segments);
+      const rim=sinkRims.get(group)??{segments:[],faces:new Set<number>(),creases:annotation.sinkCreases};
+      rim.segments.push(...mapped.sinkRim.map(part=>part.segment));
+      for(const face of annotation.foldFaces??mapped.sinkRim.map(part=>part.face))rim.faces.add(face);
       sinkRims.set(group,rim);
     }else mappedSegments.push(...mapped.segments);
     intent.push(...mapped.precreases);
     // Existing linked creases retain their material identities even when moved
     // temporarily outside the paper. Newly drawn creases capture only faces
     // actually included by the chosen layer range, after clipping/filtering.
-    const faces=[...new Set(mapped.preview.map(part=>part.face))].sort((a,b)=>a-b);
+    const faces=[...new Set((annotation.sinkFold?mapped.sinkRim:mapped.preview).map(part=>part.face))].sort((a,b)=>a-b);
     if(!annotation.foldFaces&&faces.length)annotation={...annotation,foldFaces:faces};
-    const assignment=mapped.segments[0]?.assignment;
+    const assignment=annotation.sinkFold?mapped.sinkRim[0]?.segment.assignment:mapped.segments[0]?.assignment;
     if(annotation.sinkFold&&!annotation.sinkAssignment&&(assignment==='M'||assignment==='V'))annotation={...annotation,sinkAssignment:assignment};
     return annotation;
   });
@@ -127,7 +151,7 @@ export function reconcileDiagramFoldAnnotations(project:DiagramProject,stepId:st
   const active=mappedSegments.filter(s=>s.assignment!=='F'),flat=mappedSegments.filter(s=>s.assignment==='F');
   const retained=subtractDiagramFoldSegments({...baseline,segments:flat},[...baseline.segments.filter(s=>['M','V','U'].includes(s.assignment)),...active],false).segments;
   let result=applyDiagramFoldSegments(baseline,[...retained,...openings,...active]);
-  for(const rim of sinkRims.values())result=applyDiagramFoldSegments(result,buildDiagramSinkSegments(result,rim));
+  for(const rim of sinkRims.values())result=applyDiagramFoldSegments(result,sinkSegments(result,pose,rim));
   const normalized=normalizeDiagramCP(result);
   if(normalized.conflicts)throw new Error('映射折线与现有 CP 赋型冲突，请检查作用纸层。');
   const doc=cleanFixed(normalized.doc,config),generated=diffDiagramFoldCP(baseline,doc).filter(s=>['M','V','U','F'].includes(s.assignment));
@@ -140,6 +164,21 @@ export function reconcileDiagramFoldAnnotations(project:DiagramProject,stepId:st
   const generatedOriginals=sinkRims.size||ownedOpenings.length?intersectDiagramFoldSegments(baseline,baseline.segments.filter(s=>['M','V','U','F'].includes(s.assignment)),generated):undefined;
   const generatedRevision=next.states.find(state=>state.id===after.id)!.revision;
   return updateDiagramFoldLink(next,stepId,{...nextConfig,drawingVersion:1,generated,...(generatedOriginals?{generatedOriginals,generatedRevision}:{}),...(intent.length||config.precreases?{precreases}:{})});
+}
+
+export type DiagramFaceSweep={faces:number[];mode:'add'|'remove'};
+
+/** A sweep applies one direction to all material faces, even if several
+ * displayed CP cells resolve to the same face. A single click still toggles. */
+export function updateDiagramScopeFaces(previous:number[],hits:readonly number[],mode:DiagramFaceSweep['mode']|'toggle'|'clear'):number[]{
+  if(mode==='clear')return previous.length?[]:previous;
+  const selected=new Set(previous);
+  const remove=mode==='remove'||mode==='toggle'&&hits.every(id=>selected.has(id));
+  for(const id of hits){
+    if(remove)selected.delete(id);
+    else selected.add(id);
+  }
+  return selected.size===previous.length?previous:[...selected].sort((a,b)=>a-b);
 }
 
 /** The layer picker edits either the selection or the defaults for future
@@ -220,15 +259,22 @@ function withoutOwnedOpenings(pose:DiagramPose,before:DiagramCPState,doc:Doc,ope
  * physical hinge, not a second independently editable instruction. */
 function operationOpeningHandles(sourcePose:DiagramPose,annotations:DiagramAnnotation[],settings:DiagramFoldLinkSettings,openings:Segment[]){
   if(!openings.length||sourcePose.spatial||sourcePose.paperDeformation?.nodes.length)return;
-  const byFace=new Map<number,Segment[]>();
+  const owned:Segment[]=[],byFace=new Map<number,(Segment&{openingActionId:string})[]>();
   for(const line of annotations){
     if(line.kind!=='line'||!line.opensFlatHinge||!line.foldFaces?.length)continue;
+    const parts:{face:number;piece:Segment}[]=[];
     mapDiagramFoldLines(sourcePose,[line],{...settings,layers:'selected',selectedFaces:line.foldFaces},undefined,openings,(face,piece)=>{
-      const bank=byFace.get(face);
-      if(bank)bank.push(piece);else byFace.set(face,[piece]);
+      parts.push({face,piece});
     });
+    // A saved flag alone cannot give an unrelated CP edit this operation's ink.
+    if(!parts.some(({piece})=>piece.assignment==='F'))continue;
+    for(const {face,piece} of parts){
+      if(piece.assignment==='F')owned.push(piece);
+      const bank=byFace.get(face),marked={...piece,openingActionId:line.id};
+      if(bank)bank.push(marked);else byFace.set(face,[marked]);
+    }
   }
-  return {owned:[...byFace.values()].flat(),byFace};
+  return {owned,byFace};
 }
 export function diagramOpeningDrawing(step:Pick<DiagramStep,'foldLink'|'annotations'>){
   const settings=step.foldLink;
@@ -378,11 +424,12 @@ function retainedSinks(pose:DiagramPose,before:DiagramCPState,after:Doc,target:D
   const masks:Segment[]=[];
   for(const group of groups.values()){
     try{
-      const rim=group.flatMap(line=>mapDiagramFoldLines(pose,[line],{...settings,layers:'selected',selectedFaces:line.foldFaces!},before).segments);
-      const previous=buildDiagramSinkSegments(after,rim);
+      const rim:SinkRim={segments:group.flatMap(line=>mapDiagramFoldLines(pose,[line],{...settings,layers:'selected',selectedFaces:line.foldFaces!},before).sinkRim.map(part=>part.segment)),
+        faces:new Set(group.flatMap(line=>line.foldFaces!)),creases:group[0].sinkCreases};
+      const previous=sinkSegments(after,pose,rim);
       // A new or removed interior line, as well as an edited rim, makes the
       // explicitly edited CP authoritative for this particular sink.
-      if(changed.length&&intersectDiagramFoldSegments(target,changed,[...previous,...buildDiagramSinkSegments(target,rim)]).length)continue;
+      if(changed.length&&intersectDiagramFoldSegments(target,changed,[...previous,...sinkSegments(target,pose,rim)]).length)continue;
       kept.push(...group);masks.push(...previous);
     }catch{
       // A replacement CP may even remove a material face or make the former

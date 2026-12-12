@@ -15,7 +15,8 @@
         "main-local",
         "startup-local",
         "shell-local",
-        "cp-preview-local"
+        "cp-preview-local",
+        "tutorial-author-local"
       ]
     }
   },

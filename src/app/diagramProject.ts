@@ -38,6 +38,8 @@ export type {DiagramCallout,DiagramCalloutSource,DiagramCalloutCircle,DiagramCal
 /** Paper-grid preferences belong to each step; physical spacing fields remain for legacy files. */
 export interface DiagramCanvasSettings {
   grid:boolean;snap:boolean;gridSpacing:number;gridSubdivisions:number;diagonalGrid:boolean;
+  /** World units per CSS pixel when the drawing's ink was last edited. */
+  inkUnits?:number;
   /** Each axis of the source paper is divided independently, as in the crease editor. */
   gridDivisions?:number;
   /** Construction references are drawn only on hover and never become CP edges. */
@@ -132,7 +134,7 @@ export interface DiagramProject {
 }
 export type DiagramIdFactory=()=>string;
 const newId:DiagramIdFactory=()=>crypto.randomUUID();
-const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+const same=(a:unknown,b:unknown)=>a===b||JSON.stringify(a)===JSON.stringify(b);
 const natural=(value:unknown):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0;
 
 function record(value:unknown,required:string[],optional:string[],label:string):Record<string,unknown>{
@@ -211,7 +213,8 @@ function clearCutawayFaces(annotations:DiagramAnnotation[]|undefined):void {
 }
 
 export function validateDiagramCanvas(value:unknown):asserts value is DiagramCanvasSettings {
-  const canvas=record(value,['grid','snap','gridSpacing','gridSubdivisions','diagonalGrid'],['gridDivisions','constructionPoints','anglePreset','drawingRotation','imageLayoutBounds'],'折序画布');
+  const canvas=record(value,['grid','snap','gridSpacing','gridSubdivisions','diagonalGrid'],['gridDivisions','constructionPoints','anglePreset','drawingRotation','imageLayoutBounds','inkUnits'],'折序画布');
+  if(Object.hasOwn(canvas,'inkUnits')&&(typeof canvas.inkUnits!=='number'||!Number.isFinite(canvas.inkUnits)||canvas.inkUnits<=0))throw new Error('步骤绘图的画笔比例须为有限正数。');
   if(Object.hasOwn(canvas,'imageLayoutBounds'))validateDiagramZoomBounds(canvas.imageLayoutBounds);
   if(typeof canvas.grid!=='boolean'||typeof canvas.snap!=='boolean'||typeof canvas.diagonalGrid!=='boolean')throw new Error('折序画布网格与吸附设置必须为布尔值。');
   if(typeof canvas.gridSpacing!=='number'||!Number.isFinite(canvas.gridSpacing)||canvas.gridSpacing<0.1||canvas.gridSpacing>10_000)throw new Error('折序画布网格间距必须为 0.1 到 10,000 之间的有限毫米值。');
@@ -423,10 +426,13 @@ function syncStepViewsInPlace(next:DiagramProject,reference:DiagramProject=next)
  * It does not accumulate effects, modify CPs, or overwrite manual orientation.
  * The workspace separately reprojects any view-dependent drawing overlays. */
 export function resyncDiagramStepViews(project:DiagramProject,reference:DiagramProject=project):DiagramProject {
-  validateProject(project,false);const next={...project,steps:[...project.steps]};syncStepViewsInPlace(next,reference);return syncDiagramReturnLabels(next);
+  validateProject(project,false);return syncRouteViews(project,reference);
+}
+function syncRouteViews(project:DiagramProject,reference:DiagramProject):DiagramProject {
+  const next={...project,steps:[...project.steps]};syncStepViewsInPlace(next,reference);return syncDiagramReturnLabels(next);
 }
 
-function validateProject(value:unknown,checkGeometry:boolean,figure=false,known?:DiagramSnapshotValidation):asserts value is DiagramProject {
+function validateProject(value:unknown,checkGeometry:boolean,figure=false,known?:DiagramSnapshotValidation,checkSnapshots=checkGeometry):asserts value is DiagramProject {
   const project=record(value,['format','version','name','states','steps','activeStepId'],['basicSettings','exportSettings','spatialContactSolutions','branchSteps','branchOrder','branchLabels','thumbnails','insertion'],'折序工程');
   if(project.basicSettings!==undefined)validateDiagramBasicSettings(project.basicSettings);
   if(checkGeometry&&project.exportSettings!==undefined)validateDiagramExportSettings(project.exportSettings);
@@ -442,7 +448,7 @@ function validateProject(value:unknown,checkGeometry:boolean,figure=false,known?
     const session=record(project.insertion,['original','targetStepId'],['leafId','continuationId'],'插入草稿');
     const original=session.original as DiagramProject;
     if(figure||branches.length||!original||typeof original!=='object'||Object.hasOwn(original,'insertion'))throw Error('插入草稿不能嵌套或包含分支。');
-    if(checkGeometry)validateProject(original,true,false,known);
+    if(checkGeometry)validateProject(original,true,false,known,checkSnapshots);
     if(session.leafId!==undefined)identifier(session.leafId,'插入分支编号');
     if(session.continuationId!==undefined&&session.continuationId!==project.steps.at(-1)?.id)throw Error('插入草稿的承接页编号无效。');
     const target=original.steps?.find(step=>step.id===session.targetStepId)??original.branchSteps?.find(entry=>entry.step.id===session.targetStepId)?.step;
@@ -476,7 +482,7 @@ function validateProject(value:unknown,checkGeometry:boolean,figure=false,known?
       if(figure||!Array.isArray(step.processFigures))throw Error('过程图须为单层图列表，不能嵌套。');
       const figureIds=new Set<string>();
       for(const drawing of step.processFigures){
-        validateProject(drawing,checkGeometry,true,known);
+        validateProject(drawing,checkGeometry,true,known,checkSnapshots);
         if(figureIds.has(drawing.activeStepId))throw Error('同一步骤中的过程图编号重复。');
         figureIds.add(drawing.activeStepId);
       }
@@ -498,7 +504,7 @@ function validateProject(value:unknown,checkGeometry:boolean,figure=false,known?
     if(Object.hasOwn(step,'canvas'))validateDiagramCanvas(step.canvas);
     if(Object.hasOwn(step,'foldLink'))validateDiagramFoldLink(step.foldLink);
     if(Object.hasOwn(step,'simulationSurface')){
-      validateDiagramSimulationSurface(step.simulationSurface,checkGeometry);
+      validateDiagramSimulationSurface(step.simulationSurface,checkSnapshots);
       const surface=step.simulationSurface,source=states.get(surface.sourceStateId);
       if(!source||surface.sourceRevision>source.revision||surface.sourceRevision===source.revision&&!same(surface.sourceDoc,source.doc))throw Error('模拟曲面引用了未知或不一致的 CP 修订。');
       if(step.pose!==null||Object.hasOwn(step,'paperStates'))throw Error('模拟曲面不能同时作为刚性折图或平折层序结果。');
@@ -507,12 +513,12 @@ function validateProject(value:unknown,checkGeometry:boolean,figure=false,known?
       if(Object.hasOwn(step,'paperStates'))throw new Error('纸面状态缺少当前步骤姿态。');
       validateCutawayFaces(step.annotations as DiagramAnnotation[]|undefined,null);continue;
     }
-    const pose=validatePose(step.pose,states,checkGeometry,known);
+    const pose=validatePose(step.pose,states,checkSnapshots,known);
     validateCutawayFaces(step.annotations as DiagramAnnotation[]|undefined,pose);
     if(Object.hasOwn(step,'paperStates')) {
       const paper=record(step.paperStates,['active'],['flat','spatial','pulled','flatAnnotations','spatialAnnotations'],'纸面状态');
       if(!['flat','spatial','pulled'].includes(paper.active as string)||!paper[paper.active as string])throw new Error('当前纸面状态缺少对应姿态。');
-      const snapshots=['flat','spatial','pulled'].flatMap(key=>paper[key]?[validatePose(paper[key],states,checkGeometry,known)]:[]);
+      const snapshots=['flat','spatial','pulled'].flatMap(key=>paper[key]?[validatePose(paper[key],states,checkSnapshots,known)]:[]);
       if(snapshots.some(p=>p.sourceStateId!==pose!.sourceStateId||p.sourceRevision!==pose!.sourceRevision||!same(p.sourceDoc,pose!.sourceDoc)))throw new Error('各纸面状态必须来自同一 CP 快照。');
       if(paper.spatial&&!(paper.spatial as DiagramPose).spatial)throw Error('立体状态缺少空间姿态。');
       if(!same(pose,paper[paper.active as string]))throw new Error('当前纸面状态与步骤姿态不一致。');
@@ -537,6 +543,12 @@ function validateProject(value:unknown,checkGeometry:boolean,figure=false,known?
 
 export function validateDiagramProject(value:unknown,known?:DiagramSnapshotValidation):asserts value is DiagramProject {
   validateProject(value,true,false,known);
+}
+
+/** Check all CPs, snapshot bindings and branch references of an in-memory
+ * edit without running the physical solver on its existing illustrations. */
+export function validateDiagramProjectStructure(value:unknown):asserts value is DiagramProject {
+  validateProject(value,true,false,undefined,false);
 }
 
 /** Create independent before/after states from the current CP; no Doc metadata changes. */
@@ -648,6 +660,21 @@ export function newDiagramInsertionPage(project:DiagramProject,boundary:DiagramC
   return {step,after};
 }
 
+/** Take the curve actually bound to this input, or carry the previous
+ * capture through its authored view instructions onto the new page. */
+export function inheritDiagramInsertionSurface(inserted:DiagramStep,target:DiagramStep|undefined,previous:DiagramStep|undefined,boundary:DiagramCPState,input:DiagramCPState):boolean {
+  const surface=target?.simulationSurface;
+  if(surface?.sourceStateId===boundary.id&&surface.sourceRevision===boundary.revision){
+    inserted.simulationSurface={...structuredClone(surface),sourceStateId:input.id};
+    return true;
+  }
+  if(previous?.simulationSurface&&same(previous.simulationSurface.sourceDoc,boundary.doc)){
+    inheritSimulationSurfaceView(previous,inserted,input);
+    return true;
+  }
+  return false;
+}
+
 /** Split a boundary without changing any existing following drawing or CP.
  * Editing the inserted after CP subsequently revises the original next input. */
 export function insertDiagramStepBefore(project:DiagramProject,stepId:string,idFactory:DiagramIdFactory=newId):DiagramProject {
@@ -685,11 +712,7 @@ export function insertDiagramStepBefore(project:DiagramProject,stepId:string,idF
       }
     }
     inserted.viewMode=target.viewMode??'manual';
-  }else if(target.simulationSurface?.sourceStateId===boundary.id&&target.simulationSurface.sourceRevision===boundary.revision){
-    inserted.simulationSurface={...structuredClone(target.simulationSurface),sourceStateId:input.id};
-  }else if(previous?.simulationSurface&&same(previous.simulationSurface.sourceDoc,start.doc)){
-    inheritSimulationSurfaceView(previous,inserted,input);
-  }else if(previous?.pose&&same(previous.pose.sourceDoc,start.doc)){
+  }else if(!inheritDiagramInsertionSurface(inserted,target,previous,boundary,input)&&previous?.pose&&same(previous.pose.sourceDoc,start.doc)){
     Object.assign(inserted,inheritDiagramCurrentPose(next,previous.id,inserted.id).steps[index]);
     inserted.viewMode='auto';
   }
@@ -831,7 +854,7 @@ function inheritSimulationSurfaceView(previous:DiagramStep,target:DiagramStep,so
 export function advanceDiagramStep(project:DiagramProject,idFactory:DiagramIdFactory=newId):DiagramProject {
   validateProject(project,false);
   const index=project.steps.findIndex(step=>step.id===project.activeStepId),following=project.steps[index+1];
-  if(!following)return appendDiagramStep(project,idFactory);
+  if(!following)return appendToDiagramRoute(project,idFactory);
   const current=project.steps[index];
   if(current.simulationSurface){
     // An explicitly captured or edited following curve remains authoritative.
@@ -854,7 +877,7 @@ export function advanceDiagramStep(project:DiagramProject,idFactory:DiagramIdFac
       (previous.canvas?.drawingRotation??0)===(following.canvas?.drawingRotation??0)){
     next={...next,steps:next.steps.map(step=>step.id===following.id?{...step,viewMode:'auto'}:step)};
   }
-  return resyncDiagramStepViews(next,project);
+  return syncRouteViews(next,project);
 }
 
 /** Insert after this step. Copy its pose, retaining the actual calculation source. */
@@ -969,6 +992,21 @@ const isDefaultStepTitle=(title:string)=>/^步骤\s*\d+$/.test(title.trim());
  * a step, including after its symbols or title have been cleared. */
 export function updateDiagramAnnotations(project:DiagramProject,stepId:string,annotations:DiagramAnnotation[]):DiagramProject {
   validateProject(project,false);
+  return applyDiagramAnnotations(project,stepId,annotations);
+}
+
+/** A symbol edit can carry copied line records. Preserve the order, material
+ * assignments and every drawing property of inherited and linked lines. */
+export function sameDiagramDrawingLines(previous:readonly DiagramAnnotation[],next:readonly DiagramAnnotation[]):boolean {
+  if(previous===next)return true;
+  const savedLines=previous.filter(a=>a.kind==='line'),lines=next.filter(a=>a.kind==='line');
+  return lines.length===savedLines.length&&lines.every((line,index)=>same(line,savedLines[index]));
+}
+
+/** Apply a symbol edit to the validated snapshot owned by the editor. */
+export function updateDiagramStepSymbols(project:DiagramProject,stepId:string,annotations:DiagramAnnotation[]):DiagramProject {
+  const step=requireStep(project,stepId);
+  if(!sameDiagramDrawingLines(step.annotations??[],annotations))throw Error('符号编辑中包含折线变化，请使用折线编辑操作。');
   return applyDiagramAnnotations(project,stepId,annotations);
 }
 
@@ -1097,7 +1135,7 @@ export function applyDiagramSimulationSurface(project:DiagramProject,stepId:stri
   // CP-generated crease artwork belongs to the replaced geometry only.
   step.annotations=structuredClone(resolveDiagramPaperBindings(step.pose,step.annotations??[],project.basicSettings?.symbolStyles)).filter(annotation=>!annotation.id.startsWith('cp-existing:')).map(annotation=>{
     if(annotation.kind==='symbol'){delete annotation.paperBinding;if(annotation.cutawayFaces)annotation.cutawayFaces=[];}
-    if(annotation.kind==='line'){delete annotation.cameraSource;delete annotation.foldFaces;delete annotation.sinkFold;delete annotation.sinkGroup;delete annotation.sinkAssignment;}
+    if(annotation.kind==='line'){delete annotation.cameraSource;delete annotation.foldFaces;delete annotation.sinkFold;delete annotation.sinkGroup;delete annotation.sinkAssignment;delete annotation.sinkCreases;}
     return annotation;
   });
   step.pose=null;delete step.paperStates;delete step.pendingView;

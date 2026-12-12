@@ -16,10 +16,10 @@ import {selectProjectFile} from '../app/selectProjectFile';
 import {startProjectImport,type ProjectImportTask} from '../app/projectImportTask';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent,type CSSProperties,type ReactNode} from 'react';
 import type {DiagramProject,DiagramExportSettings} from '../app/diagramProject';
-import {PDF_PT_PER_MM,DEFAULT_DIAGRAM_SCALE_CHANGE_PERCENT,DIAGRAM_PDF_LAYOUTS,diagramPanelNumber,diagramPDFPanelPlacementKey,diagramPDFPanelSlotInfo,diagramPDFRibbonCaptionRects,planDiagramPDF,type DiagramPDFOptions,type DiagramPDFPlan} from '../app/diagramPDFLayout';
+import {PDF_PT_PER_MM,DEFAULT_DIAGRAM_PDF_RASTER_DPI,DEFAULT_DIAGRAM_SCALE_CHANGE_PERCENT,DIAGRAM_PDF_LAYOUTS,diagramPanelNumber,diagramPDFPanelPlacementKey,diagramPDFPanelSlotInfo,diagramPDFRibbonCaptionRects,planDiagramPDF,type DiagramPDFOptions,type DiagramPDFPlan} from '../app/diagramPDFLayout';
 import {prepareDiagramPDFProject,exportPreparedDiagramPDF} from '../app/diagramPDF';
 import {DIAGRAM_PREVIEW_TIMEOUT_MS} from '../app/diagramLayerDisplay';
-import {diagramPDFPreviewBodySVG} from '../app/diagramPDFPage';
+import {diagramPDFPreviewBodySVG,diagramPDFPreviewInk} from '../app/diagramPDFPage';
 import {createDiagramPDFPreviewPlanner,diagramPDFPreviewGeometry} from '../app/diagramPDFPreviewPlan';
 import {previewPageBody,loadPreviewPageBody,retainPreviewPageBodies} from './diagramPDFPreviewBody';
 import DiagramPDFGalleryControls from './DiagramPDFGalleryControls';
@@ -46,6 +46,7 @@ export default function DiagramPDFExport({editorDoc,project,onClose,onMessage,li
   const [cpExport,setCPExport]=useState(false),[enlarged,setEnlarged]=useState(false);
   const [selectedScaleTransition,setSelectedScaleTransition]=useState('');
   const [scalePercentDraft,setScalePercentDraft]=useState<string|null>(null);
+  const [rasterDpiDraft,setRasterDpiDraft]=useState<string|null>(null);
   const [coverTarget,setCoverTarget]=useState<'image'|'cp'>('image'),[coverAxis,setCoverAxis]=useState<'x'|'y'>('x');
   const [selectedGallery,setSelectedGallery]=useState<number|null>(null),[galleryBoxes,setGalleryBoxes]=useState<DiagramGalleryBox[]>([]);
   const [selectedGalleryPlace,setSelectedGalleryPlace]=useState<DiagramGalleryPlace>('result');
@@ -62,6 +63,9 @@ export default function DiagramPDFExport({editorDoc,project,onClose,onMessage,li
   const cpInput=useRef<HTMLInputElement>(null),cpTask=useRef<ProjectImportTask|null>(null),cpRequest=useRef(0);
   const scalePercent=options.scaleChangePercent??DEFAULT_DIAGRAM_SCALE_CHANGE_PERCENT;
   const invalidScalePercent=options.scaleIndicators&&scalePercentDraft!==null&&parseScalePercent(scalePercentDraft)===null;
+  const savedRasterDpi=options.rasterDpi??DEFAULT_DIAGRAM_PDF_RASTER_DPI;
+  const rasterDpi=rasterDpiDraft===null?savedRasterDpi:Number(rasterDpiDraft);
+  const invalidRasterDpi=format==='pdf'&&(!Number.isFinite(rasterDpi)||rasterDpi<1);
   async function loadCoverCP(file:File){
     const request=++cpRequest.current;cpTask.current?.cancel();setCPLoading(true);setCPError('');
     const task=startProjectImport(file,false);cpTask.current=task;
@@ -223,7 +227,7 @@ export default function DiagramPDFExport({editorDoc,project,onClose,onMessage,li
   },[project,preparationKey,retry]);
   function close(){cpRequest.current++;cpTask.current?.cancel();prepareController.current?.abort();exportController.current?.abort();onClose();}
   async function exportFile() {
-    if(!planned.plan||!preparedProject||busy||cpLoading||invalidScalePercent||exportController.current)return;setBusy(true);setExportError('');setProgress(`正在生成 0 / ${format==='images'?imagePanels.length+' 张图片':planned.plan.pages.length+' 页'}`);
+    if(!planned.plan||!preparedProject||busy||cpLoading||invalidScalePercent||invalidRasterDpi||exportController.current)return;setBusy(true);setExportError('');setProgress(`正在生成 0 / ${format==='images'?imagePanels.length+' 张图片':planned.plan.pages.length+' 页'}`);
     const controller=new AbortController();exportController.current=controller;
     const current=()=>mounted.current&&!controller.signal.aborted&&exportController.current===controller;
     try {
@@ -355,6 +359,13 @@ export default function DiagramPDFExport({editorDoc,project,onClose,onMessage,li
           <div className="diagram-export-fields">
             <label>纸张尺寸<select aria-label="PDF 纸张" value={options.paper} onChange={e=>update('paper',e.target.value as DiagramPDFOptions['paper'])}><option>A4</option><option>A3</option></select></label>
             <label>纸张方向<select aria-label="PDF 方向" value={options.orientation} onChange={e=>update('orientation',e.target.value as DiagramPDFOptions['orientation'])}><option value="portrait">纵向</option><option value="landscape">横向</option></select></label>
+            {format==='pdf'&&<label>折图分辨率（DPI）<input type="number" min={1} step="any" required
+              value={rasterDpiDraft??savedRasterDpi} aria-invalid={invalidRasterDpi} aria-describedby={invalidRasterDpi?'diagram-export-dpi-error':undefined}
+              onChange={event=>{
+                const input=event.currentTarget;
+                setRasterDpiDraft(input.value);
+                if(input.validity.valid&&input.valueAsNumber!==savedRasterDpi)update('rasterDpi',input.valueAsNumber);
+              }} onBlur={()=>{if(!invalidRasterDpi)setRasterDpiDraft(null);}}/></label>}
             {options.cover==='diagram'&&<label>首页步骤网格<select value={options.introLayout??'3x3'} onChange={e=>update('introLayout',e.target.value as DiagramPDFOptions['layout'])}>{layoutChoices}</select></label>}
             <label>{options.cover==='diagram'?'后续页步骤网格':'步骤网格'}<select aria-label="步骤网格" value={options.layout} onChange={e=>update('layout',e.target.value as DiagramPDFOptions['layout'])}>{layoutChoices}</select></label>
             {format==='pdf'&&<>
@@ -516,15 +527,15 @@ export default function DiagramPDFExport({editorDoc,project,onClose,onMessage,li
       </section>
     </div>
     <footer>
-      <div aria-live="polite">{exportError?<span role="alert" className="diagram-pdf-error">{exportError}</span>:progress||(preparing?currentPreparation?.progress:summary)}</div>
+      <div aria-live="polite">{invalidRasterDpi?<span role="alert" id="diagram-export-dpi-error" className="diagram-pdf-error">请在排版设置中输入至少 1 DPI 的折图分辨率。</span>:exportError?<span role="alert" className="diagram-pdf-error">{exportError}</span>:progress||(preparing?currentPreparation?.progress:summary)}</div>
       <button type="button" onClick={close}>{busy?'取消导出':'关闭'}</button>
-      <button type="button" className="diagram-pdf-primary" disabled={busy||cpLoading||invalidScalePercent||!planned.plan||!preparedProject} onClick={()=>void exportFile()}>{busy?'正在导出…':format==='images'?'导出图片包':'导出 PDF'}</button>
+      <button type="button" className="diagram-pdf-primary" disabled={busy||cpLoading||invalidScalePercent||invalidRasterDpi||!planned.plan||!preparedProject} onClick={()=>void exportFile()}>{busy?'正在导出…':format==='images'?'导出图片包':'导出 PDF'}</button>
     </footer>
   </div></div>;
 }
 
 function DiagramStepImagePreview({project,panel,palette}:{project:DiagramProject;panel:ReturnType<typeof diagramStepImagePanels>[number];palette:DiagramLineDefaults}) {
-  const svg=useMemo(()=>diagramStepImagePanelSVG(project,panel,palette,project.basicSettings?.adaptiveLines??readAdaptiveLineStyle()),[project,panel,palette]);
+  const svg=useMemo(()=>diagramPDFPreviewInk(diagramStepImagePanelSVG(project,panel,palette,project.basicSettings?.adaptiveLines??readAdaptiveLineStyle())),[project,panel,palette]);
   const viewBox=svg.match(/viewBox="([^"]+)"/)![1],dimensions=viewBox.split(/\s+/).map(Number);
   return <svg className="diagram-pdf-page" viewBox={viewBox} role="img" aria-label={'第 '+diagramPanelNumber(panel)+' 步图片预览'} style={{aspectRatio:dimensions[2]+'/'+dimensions[3],'--diagram-page-ratio':dimensions[2]/dimensions[3]} as CSSProperties} dangerouslySetInnerHTML={{__html:svg.slice(svg.indexOf('>')+1,svg.lastIndexOf('</svg>'))}}/>;
 }

@@ -13,6 +13,8 @@ export interface Segment {
   angle: number | null;
   /** Optional auxiliary display override; never an assignment or solver input. */
   displayColor?: string;
+  /** Temporary boundary added by a local CP crop. Kept across the child window transfer. */
+  localCPFrame?: true;
 }
 export interface Doc {
   /** Missing/1 denotes legacy geometry-only projects; new saves use 2. */
@@ -89,7 +91,7 @@ export interface FlatLayerPreference {below:number;above:number}
 export type FoldingConstraintSide = 'white' | 'color';
 export interface FoldingConstraint { face: number; side: FoldingConstraintSide; }
 export interface FlatFoldRequest { doc: Doc; options?: FlatFoldOptions; includeSource?: boolean }
-export type FlatWorkerRequest = FlatFoldRequest | { kind: 'layers'; result: FlatFoldResult; options?: Pick<FlatFoldOptions,'solutionIndex'|'constraints'|'layerAdjustment'|'layerPreferences'|'relativeConstraints'> };
+export type FlatWorkerRequest = FlatFoldRequest | { kind: 'layers'; result: FlatFoldResult; sourceDoc?:Doc; options?: Pick<FlatFoldOptions,'solutionIndex'|'constraints'|'layerAdjustment'|'layerPreferences'|'relativeConstraints'> };
 export type FlatConflictKind='maekawa'|'taco_taco'|'taco_tortilla'|'tortilla_tortilla'|'transitivity'|'adjacent'|'relative-order'|'visible-face'|'global';
 /** Bounded evidence from a failed calculation. Face/vertex/edge indices always
  * refer to the public original-face geometry, never private subdivisions.
@@ -134,6 +136,8 @@ export interface FlatFoldResult {
   layers: {
     status: 'solved' | 'no-solution' | 'unknown' | 'unsupported' | 'timeout' | 'cancelled' | 'error';
     message: string;
+    /** Material face pairs confirmed by an additional numerical check in this solve. */
+    calibratedContactPairs?: number;
     /** Exact coverage check and selected-candidate completion outcome. */
     selfDiagnosis?: {status:'verified'|'completed'|'conflict'|'error';missingPairs:number;stage:string};
     /** Only present for a proved no-solution result; not for timeouts/errors. */

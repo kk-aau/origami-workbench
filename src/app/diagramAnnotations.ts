@@ -52,7 +52,9 @@ export interface DiagramLineAnnotation {
    * can split its projected stroke into several handles of the same operation. */
   sinkFold?:true;
   sinkGroup?:string;
-  /** Physical CP assignment of the whole rim, chosen from the reference face
+  /** Selected closure spans in unfolded paper coordinates. */
+  sinkCreases?:{a:Point;b:Point}[];
+  /** Base CP assignment of the rim, chosen from the reference face
    * when drawn and kept when that face is later viewed from the other side. */
   sinkAssignment?:'M'|'V';
   /** Target magnitude in degrees. Legacy drawings retain the 180° default. */
@@ -159,7 +161,7 @@ export function validateDiagramAnnotations(value:unknown):asserts value is Diagr
     const kind=annotation&&typeof annotation==='object'?(annotation as Record<string,unknown>).kind:undefined;
     const fields=kind==='line'?['id','kind','a','b','style','color','width']:
       kind==='symbol'?['id','kind','symbol','position','size','rotation','color','width']:null;
-    if(!fields||!record(annotation,fields,kind==='symbol'?['params','mirrored','text','returnStepId','turnAngle','zoomArea','curveControl','cadProperties','cadAttributes','cutawayFaces','paperBinding','appearanceOverrides']:['foldFaces','foldAction','foldAngle','opensFlatHinge','strokePattern','animationTiming','appearanceOverrides','cameraSource','sinkFold','sinkGroup','sinkAssignment']))throw new Error('步骤折线或符号字段不完整或版本不支持。');
+    if(!fields||!record(annotation,fields,kind==='symbol'?['params','mirrored','text','returnStepId','turnAngle','zoomArea','curveControl','cadProperties','cadAttributes','cutawayFaces','paperBinding','appearanceOverrides']:['foldFaces','foldAction','foldAngle','opensFlatHinge','strokePattern','animationTiming','appearanceOverrides','cameraSource','sinkFold','sinkGroup','sinkAssignment','sinkCreases']))throw new Error('步骤折线或符号字段不完整或版本不支持。');
     if(typeof annotation.id!=='string'||!annotation.id.trim()||annotation.id.length>256||/[\u0000-\u001f\u007f]/.test(annotation.id)||ids.has(annotation.id))throw new Error('步骤折线或符号编号无效或重复。');
     ids.add(annotation.id);
     if(typeof annotation.color!=='string'||!/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(annotation.color))throw new Error('步骤折线或符号颜色必须为十六进制颜色。');
@@ -174,6 +176,8 @@ export function validateDiagramAnnotations(value:unknown):asserts value is Diagr
       if(Object.hasOwn(annotation,'sinkFold')&&(annotation.sinkFold!==true||annotation.foldAction==='precrease'||!['valley','mountain'].includes(annotation.style as string)))throw new Error('沉折边界须为谷线或峰线。');
       if(Object.hasOwn(annotation,'sinkGroup')&&(!annotation.sinkFold||typeof annotation.sinkGroup!=='string'||!annotation.sinkGroup.trim()||annotation.sinkGroup.length>256))throw new Error('沉折边界的操作编号无效。');
       if(Object.hasOwn(annotation,'sinkAssignment')&&(!annotation.sinkFold||annotation.sinkAssignment!=='M'&&annotation.sinkAssignment!=='V'))throw new Error('沉折边界须保留有效的 CP 山谷线型。');
+      if(Object.hasOwn(annotation,'sinkCreases')&&(!annotation.sinkFold||!Array.isArray(annotation.sinkCreases)||!annotation.sinkCreases.length||
+        !annotation.sinkCreases.every(s=>record(s,['a','b'])&&point(s.a)&&point(s.b)&&(s.a[0]!==s.b[0]||s.a[1]!==s.b[1]))))throw new Error('闭合沉折须保留选中的有效闭合线段。');
       if(Object.hasOwn(annotation,'foldAngle')&&(annotation.foldAngle!==null&&!finite(annotation.foldAngle,0,180)||!['valley','mountain'].includes(annotation.style as string)))throw new Error('折叠角度须为 0 到 180 度，仅适用于谷折或峰折。');
       if(Object.hasOwn(annotation,'animationTiming')){
         const timing=annotation.animationTiming;

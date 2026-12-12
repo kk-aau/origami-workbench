@@ -3,11 +3,13 @@ import type {FoldGraph,Point} from '../core/types';
 import type {RigidFoldPoint3} from '../core/rigidFoldGeometry';
 import type {DiagramSpatialPose} from './diagramSpatialPose';
 
+const diagnosticKinds = ['intersection','layer-cycle','missing-layer-order','layer-conflict','contact-precision','projection-precision'] as const;
+
 /** Indices always refer to the source CP, never a coplanar solver's subgraph.
  * This is a failed candidate for inspection, not a verified DiagramPose. */
 export interface DiagramSpatialDiagnostic {
   version:1;
-  kind:'intersection'|'layer-cycle'|'missing-layer-order'|'layer-conflict';
+  kind:typeof diagnosticKinds[number];
   message:string;
   faceIds:number[];
   /** A closed, directed path, when a cycle has actually been established. */
@@ -56,7 +58,7 @@ function isDiagnostic(value:unknown):value is DiagramSpatialDiagnostic {
   if(!value||typeof value!=='object')return false;
   const d=value as DiagramSpatialDiagnostic;
   const points=(rows:unknown,n:number):rows is number[][]=>Array.isArray(rows)&&rows.every(p=>Array.isArray(p)&&p.length===n&&p.every(v=>typeof v==='number'&&Number.isFinite(v)));
-  if(d.version!==1||!['intersection','layer-cycle','missing-layer-order','layer-conflict'].includes(d.kind)||typeof d.message!=='string'||!points(d.vertices3D,3)||!points(d.verticesCP,2)||d.vertices3D.length!==d.verticesCP.length||!Array.isArray(d.faces))return false;
+  if(d.version!==1||!diagnosticKinds.includes(d.kind)||typeof d.message!=='string'||!points(d.vertices3D,3)||!points(d.verticesCP,2)||d.vertices3D.length!==d.verticesCP.length||!Array.isArray(d.faces))return false;
   const face=(f:unknown):f is number=>Number.isSafeInteger(f)&&Number(f)>=0&&Number(f)<d.faces.length;
   const ring=(row:unknown):row is number[]=>Array.isArray(row)&&row.length>=3&&row.every(v=>Number.isSafeInteger(v)&&v>=0&&v<d.verticesCP.length);
   if(d.junctions&&(!Array.isArray(d.junctions)||!d.junctions.every(w=>w&&['t','loose','angle'].includes(w.kind)&&points([w.point],2))))return false;

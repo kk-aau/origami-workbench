@@ -109,7 +109,7 @@ export function applyDiagramSpatialCamera(project:DiagramProject,stepId:string,a
   if(!original||!pose?.spatial||original.paperStates?.active==='pulled'||pose.paperDeformation?.nodes.length)throw Error('请先切换到未拖角的立体状态再转动视角。');
   const source=project.states.find(s=>s.id===pose.sourceStateId);
   if(!source||source.revision!==pose.sourceRevision||!same(source.doc,pose.sourceDoc))throw Error('来源 CP 已变化，未应用旧视角。');
-  if(answer.result.layers.status!=='solved'||!same(answer.spatial.vertices,pose.spatial.vertices)||!same(answer.spatial.faceTransforms,pose.spatial.faceTransforms)||!same(answer.spatial.measuredAngles,pose.spatial.measuredAngles)||!same(answer.spatial.camera.frame,pose.spatial.camera.frame)||answer.result.geometry.startingFace!==pose.result.geometry.startingFace)throw Error('视角操作不能改变真实折角、纸面位置或固定面。');
+  if(answer.result.layers.status!=='solved'||answer.spatial.flatHingeCalibration!==pose.spatial.flatHingeCalibration||!same(answer.spatial.vertices,pose.spatial.vertices)||!same(answer.spatial.faceTransforms,pose.spatial.faceTransforms)||!same(answer.spatial.measuredAngles,pose.spatial.measuredAngles)||!same(answer.spatial.camera.frame,pose.spatial.camera.frame)||answer.result.geometry.startingFace!==pose.result.geometry.startingFace)throw Error('视角操作不能改变真实折角、纸面位置或固定面。');
   const after=project.states.find(s=>s.id===original.afterId)!;
   let next=updateDiagramPoseResult(project,stepId,answer.result,answer.spatial);
   let step=next.steps.find(s=>s.id===stepId)!;

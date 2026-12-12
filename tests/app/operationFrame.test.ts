@@ -37,6 +37,21 @@ test('screen frame exports against current camera without changing the frame',()
  assert.deepEqual(frameWorldBounds(frame,{x:100,y:50,units:2}),{x:140,y:110,width:200,height:160});
  assert.deepEqual(frame,before);
 });
+test('paper frame handles retain an eight-pixel target at different zoom levels',()=>{
+ for(const units of [.0625,1,1.5]){
+   const corner=beginFrameDrag(frame,[frame.x+7*units,frame.y],8,undefined,units);
+   assert.equal(corner.kind,'corner');
+   assert.deepEqual(updateFrameDrag(corner,[10,25]),{x:10,y:25,width:110,height:85});
+   const inside=beginFrameDrag(frame,[frame.x+9*units,70],8,undefined,units);
+   assert.equal(inside.kind,'move');
+   assert.deepEqual(updateFrameDrag(inside,[frame.x+9*units+10,80]),{...frame,x:30,y:40});
+ }
+});
+test('paper frame at high zoom accepts fractions of a millimetre and tests area in pixels',()=>{
+ const drag=beginFrameDrag(null,[50,50],8,undefined,.125);
+ assert.deepEqual(finishFrameDrag(drag,[50.25,50.125],.125),{x:50,y:50,width:.25,height:.125});
+ assert.equal(finishFrameDrag(drag,[50.25,50.125],1),null);
+});
 test('invalid geometry, hit radius, view and export overflow are explicit errors',()=>{
  assert.throws(()=>beginFrameDrag(null,[NaN,0],8),/坐标/);assert.throws(()=>beginFrameDrag(frame,[0,0],-1),/命中/);
  assert.throws(()=>frameCorners({...frame,width:-1}),/尺寸/);assert.throws(()=>frameBetween([0,0],[Infinity,0]),/坐标/);

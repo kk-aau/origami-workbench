@@ -12,9 +12,11 @@ import {modelRegionSVG,type ModelRegionSurfaceData} from './modelRegionSVG';
 import type {ModelColors} from './modelColors';
 import type {ModelViewState} from './modelViewState';
 import {modelProjection} from './modelProjection';
+import {diagramExactFlatSurface,diagramIsFlatJoint,exactBoundaryInk} from './diagramExactFlatSurface';
+import {modelExactSurfacePath} from './modelExactSurface';
 import {modelRegionPaths} from './modelRegionPaths';
 import type {ModelLayerRegion} from './modelRegionLayers';
-import {spatialFaceMatrix,validateDiagramSpatialPose} from './diagramSpatialPose';
+import {depthPlanes,validateDiagramSpatialPose} from './diagramSpatialPose';
 import {diagramSpatialFaceColor} from './diagramSpatialAppearance';
 
 export interface DiagramLocalSurfaceClips {definitions:string;clipForFace:(face:number)=>string}
@@ -50,7 +52,10 @@ function entryFor(pose:DiagramPose,side:FlatSide):SurfaceEntry|null {
         validateDiagramSpatialPose(pose);
         const marked=result.geometry.graph?.zhezhi_spatialEdgeOnFaces;
         if(!Array.isArray(marked)||marked.some(f=>!Number.isInteger(f)||f<0||f>=faces.length))throw Error('空间侧立纸面编号无效。');
-        for(const f of marked){const m=spatialFaceMatrix(pose.spatial,f);if(Math.abs(m[0]*m[3]-m[1]*m[2])>=Number.EPSILON*64)throw Error('空间侧立纸面与实际姿态不一致。');edgeOn.add(f);}
+        if(marked.length){
+          const planes=depthPlanes(pose.spatial,result);
+          for(const f of marked){if(planes[f])throw Error('空间侧立纸面与实际姿态不一致。');edgeOn.add(f);}
+        }
       }else if((result.geometry.graph?.zhezhi_spatialEdgeOnFaces as number[]|undefined)?.length)throw Error('侧立纸面缺少真实空间姿态。');
       if(faces.some((face,f)=>!edgeOn.has(f)&&Math.abs(polygonArea(face.map(v=>vertices[v])))<=1e-16))throw Error('局部遮挡含退化纸面，未采用实色显示。');
       state.overlap=modelOverlapRegions(result);
@@ -80,17 +85,6 @@ export function diagramLocalSurfaceIssue(pose:DiagramPose,side:FlatSide=pose.vie
   return entryFor(pose,side)?.error;
 }
 
-/** Test the material joint, not just two coincident projected strokes. */
-export function diagramIsFlatJoint(pose:DiagramPose,left:number|undefined,right:number|undefined,a:Point,b:Point):boolean {
-  const graph=pose.result.geometry.graph;if(!graph||left===undefined||right===undefined||left===right)return false;
-  const epsilon=Math.max(1e-8,Math.max(pose.sourceDoc.paper.width,pose.sourceDoc.paper.height)*1e-9);
-  return graph.edges_vertices.some(([u,v],index)=>{
-    const flat=graph.edges_assignment[index]==='F'||pose.spatial&&typeof pose.spatial.measuredAngles[index]==='number'&&Math.abs(pose.spatial.measuredAngles[index]!)<=1e-5;
-    if(!flat||!graph.edges_faces?.[index]?.includes(left)||!graph.edges_faces[index].includes(right))return false;
-    const start=graph.vertices_coords[u],end=graph.vertices_coords[v],dx=end[0]-start[0],dy=end[1]-start[1],length=Math.hypot(dx,dy);if(length<=epsilon)return false;
-    return [a,b].every(p=>{const x=p[0]-start[0],y=p[1]-start[1],along=(x*dx+y*dy)/length;return Math.abs(x*dy-y*dx)<=epsilon*length&&along>=-epsilon&&along<=length+epsilon;});
-  });
-}
 export function diagramWithoutFlatJoints(pose:DiagramPose,data:ModelRegionSurfaceData):ModelRegionSurfaceData {
   if(!pose.result.geometry.graph||!data.boundaries)return data;
   const top=(region:number|null)=>{if(region===null)return;const layers=data.regions[region].layers;return layers.status==='ordered'?layers.topToBottom[0]:undefined;};
@@ -100,28 +94,38 @@ export function diagramWithoutFlatJoints(pose:DiagramPose,data:ModelRegionSurfac
 
 /** No global rank is invented. Keep diagramPresentation.solid unchanged for
  * existing whole-face hit/snap ordering; only paper paint uses this surface. */
-export function diagramLocalSurfaceMarkup(pose:DiagramPose,view:ModelViewState,colors:ModelColors,omitFlatCreases=false,patterns?:PaperPatterns,boundaryWidth?:number):string|null {
+export function diagramLocalSurfaceMarkup(pose:DiagramPose,view:ModelViewState,colors:ModelColors,omitFlatCreases=false,patterns?:PaperPatterns,boundaryWidth?:number,drawBoundaryInk=true):string|null {
   if(view.xray)return null;
   const entry=entryFor(pose,view.side);if(!entry?.data||entry.error)return null;
-  const key=JSON.stringify([view.rotation,view.projectionCenter,colors,omitFlatCreases,boundaryWidth]),prior=patterns?undefined:entry.markup.get(key);if(prior!==undefined)return prior;
+  const key=JSON.stringify([view.rotation,view.projectionCenter,colors,omitFlatCreases,boundaryWidth,drawBoundaryInk]),prior=patterns?undefined:entry.markup.get(key);if(prior!==undefined)return prior;
   try{
-    const data=omitFlatCreases?diagramWithoutFlatJoints(pose,entry.data):entry.data;
+    const exact=diagramExactFlatSurface(pose,view.side,entry.data);
+    const projection=modelProjection(pose.result.geometry.vertices,view.side==='back',view.rotation);
+    const exactFaces=exact&&Array.from(exact.faceIds,(face,fill)=>({face,d:modelExactSurfacePath(exact,fill,projection.project)}));
+    const data=!drawBoundaryInk?{...entry.data,boundaries:undefined}:!exact&&omitFlatCreases?diagramWithoutFlatJoints(pose,entry.data):entry.data;
     const shade=diagramSpatialFaceColor(pose,view),front=flatPresentation(pose.result,view.side).frontMaterial;
     let overlay='';
     if(patterns){
       const mesh=diagramIllustrationMesh({...pose,view});
-      const projection=modelProjection(pose.result.geometry.vertices,view.side==='back',view.rotation);
       const print=diagramPaperPrint(patterns,mesh.graph.vertices_coords,mesh.vertices.map(projection.project));
-      const visible=modelRegionPaths(data.regions.filter(region=>region.layers.status==='ordered'),projection.project,
-        region=>String(region.layers.status==='ordered'?region.layers.topToBottom[0]:''));
-      const patches=visible.map(group=>{
-        const face=Number(group.fill),id='paper-region-'+(++clipSerial);
-        print.defs.push(`<clipPath id="${id}"><path d="${group.d}"/></clipPath>`);
+      const visible=exactFaces??modelRegionPaths(data.regions.filter(region=>region.layers.status==='ordered'),projection.project,
+        region=>String(region.layers.status==='ordered'?region.layers.topToBottom[0]:'')).map(group=>({face:Number(group.fill),d:group.d}));
+      const patches=visible.map(({face,d})=>{
+        const id='paper-region-'+(++clipSerial);
+        print.defs.push(`<clipPath id="${id}"><path d="${d}"/></clipPath>`);
         return `<g clip-path="url(#${id})">${mesh.triangles[face].map(tri=>print.triangle(tri,front[face],1)).join('')}</g>`;
       });
       overlay=`<defs>${print.defs.join('')}</defs>${patches.join('')}`;
     }
-    let markup=modelRegionSVG(pose.result,data,view.side,view.rotation,colors,{overlay,...(shade?{faceColors:front.map((isFront,face)=>shade(face,isFront?colors.front:colors.back))}:{}),boundaryWidth:boundaryWidth??(shade?1.35:.8)});
+    const width=boundaryWidth??(shade?1.35:.8);
+    let markup:string;
+    if(exact&&exactFaces){
+      const fills=exactFaces.map(({face,d})=>`<path data-region-fill="true" data-region-top="${face}" d="${d}" fill="${front[face]?colors.front:colors.back}" fill-rule="nonzero" stroke="none"/>`).join('');
+      const ink=drawBoundaryInk?exactBoundaryInk(pose,view,exact,colors.line,width,omitFlatCreases,projection.project).markup:'';
+      markup=`<g data-model-region-surface="true" data-model-exact-surface="true">${fills}${overlay}${ink}</g>`;
+    }else{
+      markup=modelRegionSVG(pose.result,data,view.side,view.rotation,colors,{overlay,...(shade?{faceColors:front.map((isFront,face)=>shade(face,isFront?colors.front:colors.back))}:{}),boundaryWidth:width});
+    }
     if(view.projectionCenter){
       const raw=modelProjection(pose.result.geometry.vertices,view.side==='back',view.rotation).project([0,0]);
       const anchored=modelProjection(pose.result.geometry.vertices,view.side==='back',view.rotation,view.projectionCenter).project([0,0]);
@@ -142,12 +146,15 @@ export function diagramLocalSurfaceClips(pose:DiagramPose,view:ModelViewState):D
   const key=JSON.stringify([view.rotation,view.projectionCenter]),previous=entry.clips.get(key);if(previous)return previous;
   try{
     const byFace=new Map<number,ModelLayerRegion[]>(),projection=modelProjection(pose.result.geometry.vertices,view.side==='back',view.rotation,view?.projectionCenter);
-    for(const region of entry.data.regions){
+    const exact=diagramExactFlatSurface(pose,view.side,entry.data);
+    const paths=new Map<number,string>();
+    if(exact)exact.faceIds.forEach((face,fill)=>paths.set(face,modelExactSurfacePath(exact,fill,projection.project)));
+    else for(const region of entry.data.regions){
       const faces=region.layers.status==='ordered'?region.layers.topToBottom.slice(0,1):region.faces;
       for(const face of faces){const rows=byFace.get(face)??[];rows.push(region);byFace.set(face,rows);}
     }
     const prefix=`diagram-local-ink-${(++clipSerial).toString(36)}`;
-    const paths=new Map([...byFace].map(([face,regions])=>[face,modelRegionPaths(regions,projection.project,()=>String(face)).map(group=>group.d).join(' ')]));
+    for(const [face,regions] of byFace)paths.set(face,modelRegionPaths(regions,projection.project,()=>String(face)).map(group=>group.d).join(' '));
     const definitions=pose.result.geometry.faces.map((_,face)=>`<clipPath id="${prefix}-${face}" clipPathUnits="userSpaceOnUse"><path d="${paths.get(face)??''}" clip-rule="nonzero"/></clipPath>`).join('');
     const clips={definitions,clipForFace:(face:number)=>`url(#${prefix}-${face})`};entry.clips.set(key,clips);
     if(entry.clips.size>8)entry.clips.delete(entry.clips.keys().next().value!);return clips;

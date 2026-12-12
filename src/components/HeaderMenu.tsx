@@ -30,7 +30,8 @@ export default function HeaderMenu({label,children,icon,align='right',onOpen}:{l
  </div>;
 }
 
-export function ChromeIcon({name}:{name:'edit'|'tess'|'sim'|'diagram'|'design'|'focus'|'settings'|'down'|'help'}){
- const paths={edit:'M4 3h16v18H4ZM4 3l16 18M20 3 4 21M12 3v18',tess:'m12 2 9 5v10l-9 5-9-5V7Zm0 0v20M3 7l18 10M21 7 3 17M7 5v14M17 5v14',sim:'m12 3 9 5v9l-9 5-9-5V8Zm-9 5 9 5 9-5m-9 5v9',diagram:'M3 3h7v7H3Zm11 11h7v7h-7ZM14 6h4v4m-3-3 3 3M6 14v4h4',focus:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',settings:'M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6',down:'m7 10 5 5 5-5',help:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18ZM9 8a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3v.1'};
+export function ChromeIcon({name}:{name:'precrease'|'edit'|'tess'|'sim'|'diagram'|'design'|'photo'|'focus'|'settings'|'down'|'help'}){
+ if(name==='photo')return <svg className="chrome-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/><circle cx="8" cy="9" r="1.4"/><path d="m3 16 5-5 4 4 5-7 4 7M12 15l4 5 1-12"/></svg>;
+ const paths={precrease:'M3 3h18v18H3ZM3 12h18M12 3v18M7 7l10 10M16 12h3v3',edit:'M4 3h16v18H4ZM4 3l16 18M20 3 4 21M12 3v18',tess:'m12 2 9 5v10l-9 5-9-5V7Zm0 0v20M3 7l18 10M21 7 3 17M7 5v14M17 5v14',sim:'m12 3 9 5v9l-9 5-9-5V8Zm-9 5 9 5 9-5m-9 5v9',diagram:'M3 3h7v7H3Zm11 11h7v7h-7ZM14 6h4v4m-3-3 3 3M6 14v4h4',focus:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',settings:'M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6',down:'m7 10 5 5 5-5',help:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18ZM9 8a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3v.1'};
  return <svg className="chrome-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={name==='design'?'M12 11 4 4M12 11l8-7M12 11l-7 9M12 11l8 9M2 2h4v4H2ZM18 2h4v4h-4ZM3 18h4v4H3ZM18 18h4v4h-4ZM10 9h4v4h-4Z':paths[name]}/></svg>;
 }

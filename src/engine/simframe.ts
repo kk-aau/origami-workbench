@@ -969,16 +969,29 @@ async function exportPng(scale=1){
 }
 
 async function captureDiagramFrame():Promise<SimulationImageCapture>{
-  if(!backend||!prepared||!stepAnimation||failed)throw Error('请先载入步骤动画。');
+  if(!backend||!prepared||failed)throw Error('请先载入有效的三维模型或步骤动画。');
   backend.readPositions(positions);stabilizeStepLayers();
   const camera=playbackCamera(canvas.width,canvas.height);
-  const assignments=simulationStepDisplayAssignments(prepared,stepAnimation,positions,camera,targetProgress,'target');
-  const topology={...meshTopologyFor(prepared),edgeAssignments:Uint8Array.from(assignments,edgeAssignmentCode)};
-  const paint=renderState(camera).settings;
-  const faceOrders=stepAnimation.layerTimeline?simulationStepLayerOrderAt(prepared,stepAnimation,stepAnimation.layerTimeline,targetProgress,positions):[];
-  const merged=simulationStepRenderLayers(prepared,stepAnimation,positions);
-  const compare=rasterLayerComparison(merged.positions,prepared.indices,camera,faceOrders.length?{triangleSourceFaces:prepared.triangleSourceFaces??prepared.facesVertices.map((_,f)=>f),faceOrders,rigidContact}:undefined);
-  const result=renderMeshToSvg(merged.positions,topology,camera,{...paint,lighting:false,diagramInkColor:settings.borderColor},{perspective:true,contactPlaneGroups:merged.planeGroups,compareContact:compare?(a,b,equalDepth)=>compare(a,b,equalDepth===true):undefined,coloredEdges:animationCreaseStyle==='assignment'?simulationStepTargetColors(prepared,stepAnimation):undefined,flatCreases:simulationStepFlatCreases(stepAnimation,targetProgress)});
+  const {settings:paint,surface}=renderState(camera,true);
+  let result;
+  if(stepAnimation){
+    const assignments=simulationStepDisplayAssignments(prepared,stepAnimation,positions,camera,targetProgress,'target');
+    const topology={...meshTopologyFor(prepared),edgeAssignments:Uint8Array.from(assignments,edgeAssignmentCode)};
+    const faceOrders=stepAnimation.layerTimeline?simulationStepLayerOrderAt(prepared,stepAnimation,stepAnimation.layerTimeline,targetProgress,positions):[];
+    const merged=simulationStepRenderLayers(prepared,stepAnimation,positions);
+    const compare=rasterLayerComparison(merged.positions,prepared.indices,camera,faceOrders.length?{triangleSourceFaces:prepared.triangleSourceFaces??prepared.facesVertices.map((_,f)=>f),faceOrders,rigidContact}:undefined);
+    result=renderMeshToSvg(merged.positions,topology,camera,{...paint,lighting:false,diagramInkColor:settings.borderColor},{perspective:true,contactPlaneGroups:merged.planeGroups,compareContact:compare?(a,b,equalDepth)=>compare(a,b,equalDepth===true):undefined,coloredEdges:animationCreaseStyle==='assignment'?simulationStepTargetColors(prepared,stepAnimation):undefined,flatCreases:simulationStepFlatCreases(stepAnimation,targetProgress)});
+  }else{
+    // A free simulation can be dragged, pinned or only partly relaxed at the
+    // same target percentage. Snapshot its live vertices and camera, including
+    // the visible endpoint surface and its material UVs when one is active.
+    const diagramStyle=creaseStyle!=='assignment';
+    const paper:RenderSettings={...paint,colorMode:'paper',faceAlpha:1,lighting:false,diagramStyle,
+      showFaces:displayOptions.showFaces,showFacets:diagramStyle,
+      diagramInkColor:settings.diagramInkColor??settings.borderColor};
+    result=renderMeshToSvg(surface?.positions??positions,surface?.topology??meshTopologyFor(prepared),
+      camera,paper,{perspective:true,background:false});
+  }
   if(!result)throw Error('当前视角没有可截取的纸面。');
   const artwork=frameArtworkFromSVG(result.svg);
   // A small preview supports the image picker and interactive crop. Print uses the paths.

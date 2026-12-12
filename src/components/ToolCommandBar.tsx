@@ -2,6 +2,7 @@ import {forwardRef,useEffect,useId,useImperativeHandle,useLayoutEffect,useMemo,u
 import type {Tool} from '../app/tools';
 import {TOOL_COMMANDS,normalizeToolCommand,resolveToolCommand,searchToolCommands,type ToolCommand} from '../app/toolCommands';
 import {floatingCommandPosition,type CommandPosition} from '../app/floatingCommandPosition';
+import {Semantic} from './tutorialAuthor/SemanticWorkspace';
 import './toolCommandBar.css';
 
 export interface ToolCommandBarProps<T extends string=Tool> {
@@ -155,7 +156,7 @@ function ToolCommandBarInner<T extends string=Tool>(
     </span>
     <div className="tool-command-input-wrap">
       <span className="tool-command-prompt" aria-hidden="true">›</span>
-      <input ref={input} type="text" role="combobox" aria-label={ariaLabel} aria-autocomplete="list"
+      <Semantic anchor="command.search" role="control" label="工具命令"><input ref={input} type="text" role="combobox" aria-label={ariaLabel} aria-autocomplete="list"
         aria-expanded={showList} aria-controls={showList?listId:undefined}
         aria-activedescendant={showList&&active>=0?`${listId}-${active}`:undefined}
         aria-invalid={!!error} aria-describedby={open&&error?errorId:undefined}
@@ -164,7 +165,7 @@ function ToolCommandBarInner<T extends string=Tool>(
         onChange={event=>{setText(event.target.value);setSelected(null);setError('');setOpen(true);}}
         onFocus={()=>{setOpen(true);setHelpOpen(false);}} onBlur={()=>{setOpen(false);setSelected(null);}}
         onCompositionStart={()=>{composing.current=true;}}
-        onCompositionEnd={()=>{composing.current=false;}} onKeyDown={keyDown}/>
+        onCompositionEnd={()=>{composing.current=false;}} onKeyDown={keyDown}/></Semantic>
     </div>
     {help&&<button type="button" className="tool-command-help-button" aria-label="当前工具说明" aria-expanded={helpOpen} aria-controls={helpOpen?helpId:undefined} disabled={disabled}
       onClick={()=>{setOpen(false);setHelpOpen(value=>!value);}}>
@@ -175,10 +176,10 @@ function ToolCommandBarInner<T extends string=Tool>(
     {showList&&<ul className="tool-command-options" id={listId} role="listbox" aria-label={`${ariaLabel}候选`}>
       {candidates.map((command,index)=><li key={command.tool} id={`${listId}-${index}`} role="option"
         aria-selected={index===active} aria-label={`${command.name} ${command.aliases.join(' ')}`}>
-        <button type="button" tabIndex={-1} title={`${command.name} · ${command.aliases.join(' / ')}`}
+        <Semantic anchor={`command.execute.${command.tool}`} role="menu-item" label={command.name}><button type="button" tabIndex={-1} title={`${command.name} · ${command.aliases.join(' / ')}`}
           onMouseDown={event=>event.preventDefault()} onClick={()=>execute(command)}>
           <span>{command.name}</span><code>{command.aliases.join(' · ')}</code>
-        </button>
+        </button></Semantic>
       </li>)}
     </ul>}
   </div>;

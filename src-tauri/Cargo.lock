@@ -2756,6 +2756,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "oristudio-geometry"
+version = "0.13.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "oristudio-precrease"
+version = "0.13.0"
+dependencies = [
+ "js-sys",
+ "oristudio-geometry",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "pango"
 version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3896,8 +3915,6 @@ dependencies = [
 [[package]]
 name = "svg2pdf"
 version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e50dc062439cc1a396181059c80932a6e6bd731b130e674c597c0c8874b6df22"
 dependencies = [
  "fontdb",
  "image",
@@ -5757,13 +5774,16 @@ name = "zhezhi-workbench-tauri"
 version = "0.13.53"
 dependencies = [
  "axum",
+ "cc",
  "chrono",
+ "data-url",
  "dirs 6.0.0",
  "hex",
  "http-body-util",
  "image",
  "mime_guess",
  "oristudio-bp",
+ "oristudio-precrease",
  "percent-encoding",
  "regex",
  "rfd",

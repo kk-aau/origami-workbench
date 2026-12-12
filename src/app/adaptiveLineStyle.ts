@@ -1,7 +1,7 @@
 import {preferenceStorage} from './preferenceStorage';
 
 export interface AdaptiveLineSpan {length:number;offset:number}
-export interface AdaptiveLineOptions {enabled:boolean;units:number;span?:AdaptiveLineSpan;linecap?:'round'|'butt'}
+export interface AdaptiveLineOptions {enabled:boolean;units:number;outputUnits?:number;span?:AdaptiveLineSpan;linecap?:'round'|'butt'}
 export interface AdaptiveLineStroke {width:number;dash?:string;dashOffset?:number;limited:boolean}
 export const ADAPTIVE_LINE_STYLE_KEY='zhezhi.adaptive-line-style.v1';
 export const ADAPTIVE_LINE_STYLE_EVENT='zhezhi:adaptive-line-style-change';
@@ -56,6 +56,14 @@ function adaptDashToLength(length:number,width:number,dash:string|undefined,opti
   const inkFloor=MIN_WIDTH_PIXELS*options.units,capWidth=rounded?width:0;
   const gaps=pattern.filter((_,index)=>index%2===1),ink=pattern.filter((_,index)=>index%2===0),minGap=Math.min(...gaps),minInk=Math.min(...ink);
   const limited:AdaptiveLineStroke={width:widthFloor,limited:true};
+  // Even with a proportional print pen a very short logical crease may
+  // lack space for a single distinguishable mountain/valley repeat.
+  if(options.outputUnits!==undefined&&options.outputUnits>options.units){
+    const physical=options.outputUnits,oneCycle=total/period;
+    const gap=minGap*oneCycle,ink=minInk*oneCycle;
+    const availablePen=rounded?Math.min(width,gap-MIN_GAP_PIXELS*physical):0;
+    if(gap<MIN_GAP_PIXELS*physical||rounded&&availablePen<Math.min(width,MIN_WIDTH_PIXELS*physical)||ink+availablePen<MIN_WIDTH_PIXELS*physical)return limited;
+  }
   // World-space diagram patterns can become subpixel even on a very long
   // source line. Enlarge only such unreadable patterns before counting repeats.
   const inkScale=minInk>0?Math.max(0,inkFloor-capWidth)/minInk:capWidth>=inkFloor?1:Infinity;

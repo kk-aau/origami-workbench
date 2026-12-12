@@ -1,4 +1,4 @@
-import {useEffect,useId,useMemo,useState,type CSSProperties,type DragEvent,type ReactNode} from 'react';
+import {useContext,cloneElement,useEffect,useId,useMemo,useState,type CSSProperties,type DragEvent,type ReactNode} from 'react';
 import {TOOL_GUIDES,type Tool} from '../app/tools';
 import {DOCK_LABELS} from '../app/orieditaToolLayout';
 import {TOOL_LAYOUT_ACTIONS,TOOL_LAYOUT_ITEM_IDS,toolLayoutPoolGroups,type ToolLayoutActionId,type ToolLayoutSide} from '../app/toolLayoutPreferences';
@@ -7,11 +7,16 @@ import type {ToolLayoutController,ToolLayoutDrop} from './useToolLayout';
 import {ToolLayoutName} from './ToolLayoutControls';
 import {Icon} from './Fields';
 import OverlayScrollArea from './OverlayScrollArea';
+import {EditToolScope,PracticeContext} from './tutorialAuthor/PracticeContext';
+import {Semantic} from './tutorialAuthor/SemanticWorkspace';
+import {TutorialEditTarget} from './TutorialEditTarget';
+import {playbackAt} from '../tutorial/localPlayback';
 export type ToolLayoutActions=Record<ToolLayoutActionId,()=>void>;
 const actionIcons:Record<ToolLayoutActionId,string>={'action:check':'check','action:duplicates':'eraseoverlap','action:merge':'mergevertex','action:cross-merge':'mergecrossvertex','action:fold-conflicts':'regioncheck','action:empty-branches':'trim'};
 export function layoutItemName(id:string){return TOOL_LAYOUT_ACTIONS.find(item=>item.id===id)?.name??TOOL_GUIDES[id as Tool]?.name??id;}
 function Grip({item=false}:{item?:boolean}){return <svg className={'tool-layout-grip-icon'+(item?' tool-layout-item-grip':'')} viewBox="0 0 14 18" fill="currentColor" aria-hidden="true">{[4,9].flatMap(x=>[4,9,14].map(y=><circle key={`${x}-${y}`} cx={x} cy={y} r="1.2"/>))}</svg>;}
 export default function CustomToolGroups({layout,side,actions,query='',surface='rail',collapsible=false,groupLeading,...props}:DockToolProps&{layout:ToolLayoutController;side:ToolLayoutSide|'pool';actions:ToolLayoutActions;query?:string;surface?:'rail'|'canvas';collapsible?:boolean;groupLeading?:Record<string,ReactNode>}){
+ const scope=useContext(EditToolScope),practice=useContext(PracticeContext);
  const {editing,template,drag,drop}=layout;
  const contentPrefix=useId(),[expanded,setExpanded]=useState<Record<string,boolean>>({});
  useEffect(()=>{const active=template.groups.find(group=>group.items.includes(props.tool));if(active)setExpanded(previous=>({...previous,[`${template.id}:${active.id}`]:true}));},[props.tool,template.id]);
@@ -38,7 +43,11 @@ export default function CustomToolGroups({layout,side,actions,query='',surface='
      {!editing&&groupLeading?.[group.id]&&<div className="tool-category-leading">{groupLeading[group.id]}</div>}
      <div className={'custom-tool-grid'+(allActions?' has-actions':'')} style={allActions&&!iconPalette?{'--tool-layout-grid':`repeat(${isPool?3:Math.min(2,columnCount||2)},minmax(0,1fr))`} as CSSProperties:undefined}>
       {group.items.map(id=>{const action=TOOL_LAYOUT_ACTIONS.find(item=>item.id===id),tool=id as Tool,name=layoutItemName(id),chosen=editing?layout.selectedItem===id:props.tool===id||id==='regionalswap'&&!!props.drawingSwap,atDrop=drag?.kind==='tool'&&drop?.surface===surface&&drop.side===side&&drop.itemId===id;
-       return <button type="button" key={id} data-layout-tool={id} data-tool={action?undefined:id} className={(drag?.id===id?'is-dragging ':'')+(atDrop?drop.after?'drop-after ':'drop-before ':'')+(!iconPalette&&!allActions&&columnCount!==1&&(action||[...(DOCK_LABELS[tool]??name)].length>4)?'is-wide-tool':'')} aria-label={name} aria-pressed={chosen} draggable={editing} title={editing?`${name} · 拖动排序或移至其他分组`:action?name:`${name} · ${TOOL_GUIDES[tool].usage}${props.bindings[`tool:${tool}`]?' · '+props.bindings[`tool:${tool}`]:''} · 右击设置快捷键`} onClick={()=>{if(editing)layout.setSelectedItem(id);else if(action)actions[action.id]();else props.onTool(tool);}} onContextMenu={event=>{event.preventDefault();event.stopPropagation();if(!editing&&!action)props.onShortcut(tool);}} onKeyDown={event=>{if(!editing&&!action&&(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10')){event.preventDefault();event.stopPropagation();props.onShortcut(tool);}}} onDragStart={event=>start(event,'tool',id,group.id)} onDragEnd={layout.stopDrag} onDragOver={event=>{if(drag?.kind!=='tool')return;const bounds=event.currentTarget.getBoundingClientRect();allow(event,itemTarget(group.id,id,event.clientX>bounds.left+bounds.width/2));}} onDrop={event=>{if(drag?.kind==='tool'){const bounds=event.currentTarget.getBoundingClientRect();receive(event,itemTarget(group.id,id,event.clientX>bounds.left+bounds.width/2));}}}>{editing&&<Grip item/>}<Icon name={action?actionIcons[action.id]:tool}/><span>{action?name:DOCK_LABELS[tool]??name}</span></button>;
+       const unavailable=practice&&(!!action||['localcp','regionalswap'].includes(id));
+       const button=<button disabled={unavailable} type="button" key={id} data-layout-tool={id} data-tool={action?undefined:id} className={(drag?.id===id?'is-dragging ':'')+(atDrop?drop.after?'drop-after ':'drop-before ':'')+(!iconPalette&&!allActions&&columnCount!==1&&(action||[...(DOCK_LABELS[tool]??name)].length>4)?'is-wide-tool':'')} aria-label={name} aria-pressed={chosen} draggable={editing} title={unavailable?'此操作需要主工程或全局设置，练习中不可用':editing?`${name} · 拖动排序或移至其他分组`:action?name:`${name} · ${TOOL_GUIDES[tool].usage}${props.bindings[`tool:${tool}`]?' · '+props.bindings[`tool:${tool}`]:''} · 右击设置快捷键`} onClick={event=>{if(editing)layout.setSelectedItem(id);else if(action)actions[action.id]();else {props.onTool(tool);if(id==='line')playbackAt(event.currentTarget)?.uiActivated(event.nativeEvent,'edit.tool.line');}}} onContextMenu={event=>{event.preventDefault();event.stopPropagation();if(!editing&&!action)props.onShortcut(tool);}} onKeyDown={event=>{if(!editing&&!action&&(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10')){event.preventDefault();event.stopPropagation();props.onShortcut(tool);}}} onDragStart={event=>start(event,'tool',id,group.id)} onDragEnd={layout.stopDrag} onDragOver={event=>{if(drag?.kind!=='tool')return;const bounds=event.currentTarget.getBoundingClientRect();allow(event,itemTarget(group.id,id,event.clientX>bounds.left+bounds.width/2));}} onDrop={event=>{if(drag?.kind==='tool'){const bounds=event.currentTarget.getBoundingClientRect();receive(event,itemTarget(group.id,id,event.clientX>bounds.left+bounds.width/2));}}}>{editing&&<Grip item/>}<Icon name={action?actionIcons[action.id]:tool}/><span>{action?name:DOCK_LABELS[tool]??name}</span></button>;
+       const register=(element:typeof button)=>editing||surface!=='rail'?element:<Semantic key={id} anchor={action?'edit.'+id:'edit.tool.'+id} role="control" label={name}>{element}</Semantic>;
+       if(id==='line'&&scope&&!editing&&surface==='rail')return <TutorialEditTarget key={id} lineTool {...scope} revision={scope.documentRef}>{ref=>register(cloneElement(button,{ref}))}</TutorialEditTarget>;
+       return register(button);
       })}
      </div>
      {editing&&!group.items.length&&<div className="tool-layout-empty-group">将工具拖到这里</div>}

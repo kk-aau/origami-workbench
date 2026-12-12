@@ -6,10 +6,12 @@ use tokio::{net::TcpListener,sync::{oneshot,Mutex},task::JoinHandle};
 use uuid::Uuid;
 use super::document_workers::DocumentWorkers;
 use super::diagram_open_cache;
+use super::photo_illustration::{PhotoJobs,Options as PhotoOptions};
 
 #[derive(Clone,Debug)]
 pub struct ServerConfig{pub data_root:PathBuf,pub dist_dir:PathBuf,pub engine_executable:PathBuf,pub engine_args:Vec<String>,pub version:String,pub native_dialogs:bool,pub port:u16}
 pub struct AppState{
+    photo_jobs:PhotoJobs,
     diagram_cache_dir:PathBuf,diagram_cache_gate:Mutex<()>,
     pub storage:Storage,pub activity:ActivityLog,pub tess:TessWorker,pub design:TessWorker,pub token:String,
     pub version:String,pub native_dialogs:bool,pub port:u16,pub dist_dir:PathBuf,
@@ -18,7 +20,7 @@ pub struct AppState{
 impl AppState {
     /// Called only after a native document is actually closed, never on a tab
     /// switch or reparent. Retired UUIDs reject delayed requests permanently.
-    pub fn release_document_workers(&self,owner:&str){self.document_workers.release(owner);}
+    pub fn release_document_workers(&self,owner:&str){self.document_workers.release(owner);self.photo_jobs.close(Some(owner));}
 }
 pub struct RunningServer{pub address:SocketAddr,pub state:Arc<AppState>,shutdown:Option<oneshot::Sender<()>>,task:Option<JoinHandle<()>>}
 impl RunningServer{
@@ -26,6 +28,7 @@ impl RunningServer{
         if self.shutdown.is_none()&&self.task.is_none(){return;}
         // Stop accepting work before draining existing requests or closing logs.
         if let Some(tx)=self.shutdown.take(){let _=tx.send(());}
+        self.state.photo_jobs.close(None);
         self.state.document_workers.shutdown().await;
         self.state.tess.stop().await;
         self.state.design.stop().await;
@@ -62,9 +65,10 @@ pub async fn start(config:ServerConfig)->Result<RunningServer,Box<dyn std::error
     let token=format!("{}{}",Uuid::new_v4().simple(),Uuid::new_v4().simple());
     let activity=ActivityLog::new(storage.clone(),config.version.clone(),vec![token.clone()]);
     let listener=TcpListener::bind(("127.0.0.1",config.port)).await?;let address=listener.local_addr()?;
+    let photo_jobs=PhotoJobs::new(config.engine_executable.clone());
     let tess=TessWorker::new(config.engine_executable,config.engine_args);let design=TessWorker::design(std::env::current_exe()?);
     let document_workers=DocumentWorkers::new(tess.clone(),design.clone());
-    let state=Arc::new(AppState{projects:ProjectStore::new(storage.clone()),artwork:ArtworkRecovery::new(storage.clone()),document_gate:Mutex::new(()),library_gate:Mutex::new(()),document_workers,storage,activity,
+    let state=Arc::new(AppState{photo_jobs,projects:ProjectStore::new(storage.clone()),artwork:ArtworkRecovery::new(storage.clone()),document_gate:Mutex::new(()),library_gate:Mutex::new(()),document_workers,storage,activity,
         diagram_cache_dir,diagram_cache_gate:Mutex::new(()),tess,design,token,version:config.version,native_dialogs:config.native_dialogs,port:address.port(),dist_dir:config.dist_dir});
     let app=Router::new().fallback(any(handle)).layer(DefaultBodyLimit::disable()).with_state(state.clone());
     let (stop,stopped)=oneshot::channel();
@@ -150,6 +154,14 @@ async fn dispatch(state:Arc<AppState>,request:Request)->Result<Response,ApiError
         }
         let worker_owner=request.headers().get("x-zhezhi-document").map(|value|value.to_str().map(str::to_owned).map_err(|_|ApiError::new(400,"作品计算标识无效。"))).transpose()?;
         if worker_owner.as_ref().is_some_and(|owner|Uuid::parse_str(owner).map(|id|id.to_string()!=*owner).unwrap_or(true)){return Err(ApiError::new(400,"作品标识无效。"))}
+        if let Some(id)=route.strip_prefix("/api/photo-illustration/"){
+            let id=Uuid::parse_str(id).map_err(|_|ApiError::new(400,"无效的照片任务标识。"))?;
+            if method==Method::DELETE{state.photo_jobs.cancel(id,worker_owner.as_deref());return Ok(StatusCode::NO_CONTENT.into_response());}
+            if method!=Method::POST{return Err(ApiError::new(405,"不支持此照片任务操作。"))}
+            let options=PhotoOptions::parse(request.headers().get("x-zhezhi-photo-options").and_then(|v|v.to_str().ok()).unwrap_or(""))?;
+            let bytes=state.photo_jobs.run(id,worker_owner,options,request.into_body()).await?;
+            return Ok(([(header::CONTENT_TYPE,"application/json"),(header::CACHE_CONTROL,"no-store")],bytes).into_response());
+        }
         // Backpressure starts before reading/decoding the HTTP body. The disk
         // mutex alone cannot prevent concurrent million-segment Value trees.
         // Waiting requests retain their streaming bodies and are never dropped.
@@ -188,6 +200,17 @@ async fn dispatch(state:Arc<AppState>,request:Request)->Result<Response,ApiError
             #[cfg(not(feature="desktop"))]{let _=kind;return Err(ApiError::new(501,"当前构建不能打开系统目录选择器。"))}
         }
         if route=="/api/storage/apply"&&method==Method::POST{let input=body(request,Some(16384),false).await?;let storage=state.storage.clone();let log=state.activity.clone();log.flush()?;return Ok(json_response(blocking(move||storage.apply(&input)).await?))}
+        if route=="/api/storage/tutorial" {
+            let storage=state.storage.clone();
+            let key=query.get("key").cloned().unwrap_or_default();
+            if method==Method::GET{return Ok(json_response(blocking(move||storage.tutorial_read(&key)).await?))}
+            if method==Method::POST{
+                let v=body(request,Some(64*1024*1024),false).await?;
+                let epoch=v["epoch"].as_str().ok_or_else(||ApiError::new(400,"缺少教学存储身份。"))?.to_owned();
+                let expected=match v.get("expected"){Some(Value::Null)=>None,Some(Value::String(s)) if s.len()==64=>Some(s.clone()),_=>return Err(ApiError::new(400,"缺少教学并发校验。"))};
+                return Ok(json_response(blocking(move||storage.tutorial_commit(&key,&epoch,expected.as_deref(),v["text"].as_str().ok_or_else(||ApiError::new(400,"缺少教学记录。"))?)).await?))
+            }
+        }
         if route=="/api/storage/preferences/snapshot"&&method==Method::GET{let storage=state.storage.clone();return Ok(json_response(blocking(move||storage.preferences_snapshot()).await?))}
         if route=="/api/storage/thumbnail"&&method==Method::GET{let key=query.get("key").cloned().unwrap_or_default();let storage=state.storage.clone();return Ok(json_response(blocking(move||storage.diagram_thumbnail(&key)).await?))}
         if route=="/api/storage/preferences"&&method==Method::GET{let key=query.get("key").cloned().unwrap_or_default();let storage=state.storage.clone();return blocking_json(move||Ok(json!({"value":storage.get_item(&key)?}))).await}
@@ -227,6 +250,14 @@ async fn dispatch(state:Arc<AppState>,request:Request)->Result<Response,ApiError
         // A view carries its stable UUID across all native windows. Legacy
         // callers without this header retain the existing single-worker path.
         if route=="/api/design/cancel"&&method==Method::POST{state.document_workers.worker(worker_owner.as_deref(),true)?.stop().await;return Ok(json_response(json!({"cancelled":true})));}
+        if route=="/api/precrease/cancel"&&method==Method::POST{state.document_workers.precrease(worker_owner.as_deref())?.stop().await;return Ok(json_response(json!({"cancelled":true})));}
+        if route=="/api/precrease/compute"&&method==Method::POST{
+            let worker=state.document_workers.precrease(worker_owner.as_deref())?;
+            let mut input=body(request,Some(128*1024*1024),false).await?;
+            if !input.is_object(){return Err(ApiError::new(400,"自动预折输入须为对象。"));}
+            input["kind"]=json!("precrease");
+            return Ok(json_response(worker.run(input).await?));
+        }
         if route=="/api/design/compute"&&method==Method::POST{
             let worker=state.document_workers.worker(worker_owner.as_deref(),true)?;
             let input=body(request,Some(128*1024*1024),false).await?;

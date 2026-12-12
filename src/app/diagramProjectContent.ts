@@ -1,4 +1,4 @@
-import type {DiagramProject,DiagramExportSettings} from './diagramProject';
+import {defaultDiagramCanvas,type DiagramProject,type DiagramExportSettings} from './diagramProject';
 import {defaultModelView} from './modelViewState';
 import {diagramBranchTree} from './diagramBranches';
 
@@ -44,8 +44,9 @@ function equal(left:unknown,right:unknown,scope:Scope,depth=0):boolean {
   return true;
 }
 
-/** Content that needs a new persisted drawing. Panning/zooming and the selected
- * step are browsing state; paper side/rotation/colors remain authored content.
+/** Content that needs a new persisted drawing. Panning/zooming and ordinary
+ * step navigation are browsing state. Insertion drafts retain the selected
+ * page for resuming work. Paper side/rotation/colors remain authored content.
  * Runtime layer certificates/diagnostics are excluded just as the model codec
  * excludes them. Explicit layer constraints and selected solutions remain. */
 const branchContent=new WeakMap<DiagramProject,object>();
@@ -60,12 +61,35 @@ function orderedBranchContent(project:DiagramProject){
 }
 export function sameDiagramProjectContent(a:DiagramProject,b:DiagramProject):boolean {
   if(a===b)return true;
+  if(a.insertion&&b.insertion&&a.activeStepId!==b.activeStepId)return false;
   if(a.branchSteps?.length&&b.branchSteps?.length)return equal(orderedBranchContent(a),orderedBranchContent(b),'project');
   return equal(a,b,'project');
 }
 
 /** A bound file also stores the selected step, cameras and layer solutions. */
 export function sameDiagramFileSnapshot(a:DiagramProject,b:DiagramProject):boolean {return equal(a,b,'value');}
+
+/** Capture only changes to authored artwork, before a camera change can
+ * reproject drawing handles. Equal cloned overlays and view-only transactions
+ * should keep both the saved scale and the original snapshot identity. */
+export function recordDiagramDrawingInk(previous:DiagramProject,next:DiagramProject,reference:{stepId:string;units:number}|null):DiagramProject {
+  if(!reference||!(reference.units>0)||!Number.isFinite(reference.units)||
+     previous.activeStepId!==reference.stepId||next.activeStepId!==reference.stepId)return next;
+  const old=previous.steps.find(s=>s.id===reference.stepId),index=next.steps.findIndex(s=>s.id===reference.stepId);
+  const step=next.steps[index];
+  if(!old||!step||old===step||step.canvas?.inkUnits===reference.units||
+     old.paperStates&&step.paperStates&&old.paperStates.active!==step.paperStates.active)return next;
+  const from=old.simulationSurface,to=step.simulationSurface;
+  if(equal(old.annotations??empty,step.annotations??empty,'value')&&equal(old.images??empty,step.images??empty,'value')&&
+     equal(old.callouts??empty,step.callouts??empty,'value')&&
+     (from===to||from&&to&&from.sourceStateId===to.sourceStateId&&from.sourceRevision===to.sourceRevision&&
+      equal(from.sourceDoc,to.sourceDoc,'value')&&equal(from.pose.solver,to.pose.solver,'value')&&
+      from.pose.progress===to.pose.progress&&equal(from.colors,to.colors,'value')))return next;
+  const canvas=step.canvas??defaultDiagramCanvas(next.states.find(state=>state.id===step.beforeId)?.doc.paper.width);
+  const steps=next.steps.slice();
+  steps[index]={...step,canvas:{...canvas,inkUnits:reference.units}};
+  return {...next,steps};
+}
 
 export interface DiagramCaptionEdits {
   name:string;activeStepId:string;captions:{id:string;title:string;description:string}[];

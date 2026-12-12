@@ -2,6 +2,7 @@ import {diagramImageDataInfo} from './diagramRasterData';
 export {diagramImageDataInfo,diagramRasterDataInfo,DIAGRAM_IMAGE_MAX_BYTES,DIAGRAM_IMAGE_MAX_SIDE,DIAGRAM_IMAGE_MAX_PIXELS,type DiagramImageMime} from './diagramRasterData';
 import type {PixelRect} from '../core/rasterBounds';
 import {frameArtworkSVG,validateFrameArtwork,type DiagramFrameArtwork,type DiagramFramePaint} from './diagramFrameArtwork';
+import {photoIllustrationSVG,validatePhotoIllustration,type PhotoIllustrationArtwork} from './photoIllustrationArtwork';
 import type {Point} from '../core/types';
 import {isDiagramCPLine,type DiagramAnnotation} from './diagramAnnotations';
 
@@ -13,6 +14,7 @@ export interface DiagramImage {
   /** The saved rectangle already represents the chosen image content, including white paper. */
   croppedToContent?:true;
   artwork?:DiagramFrameArtwork;
+  photoIllustration?:PhotoIllustrationArtwork;
 }
 export function markDiagramImageCropped(image:DiagramImage):DiagramImage {
   return image.croppedToContent?image:{...image,croppedToContent:true};
@@ -33,8 +35,10 @@ export function validateDiagramImages(value:unknown):asserts value is DiagramIma
     const image=raw as DiagramImage;
     const marked=Object.hasOwn(image,'croppedToContent');
     const vector=Object.hasOwn(image,'artwork');
+    const photo=Object.hasOwn(image,'photoIllustration');
+    if(photo){if(vector)throw Error('折序图片不能同时使用两种矢量图稿。');validatePhotoIllustration(image.photoIllustration);}
     if(vector)validateFrameArtwork(image.artwork);
-    if(Object.keys(raw).length!==imageKeys.length+Number(marked)+Number(vector)||(marked&&image.croppedToContent!==true))throw new Error('折序图片字段不完整或版本不支持。');
+    if(Object.keys(raw).length!==imageKeys.length+Number(marked)+Number(vector)+Number(photo)||(marked&&image.croppedToContent!==true))throw new Error('折序图片字段不完整或版本不支持。');
     if(typeof image.id!=='string'||!image.id.trim()||image.id.length>160||ids.has(image.id))throw new Error('折序图片编号无效或重复。');ids.add(image.id);
     if(typeof image.name!=='string'||image.name.length>160||!['file','simulation'].includes(image.source))throw new Error('折序图片名称或来源无效。');
     if(!Array.isArray(image.position)||image.position.length!==2||image.position.some(n=>!finite(n)||Math.abs(n)>1_000_000)||!finite(image.width)||image.width<=0||image.width>1_000_000||!finite(image.height)||image.height<=0||image.height>1_000_000||!finite(image.rotation)||Math.abs(image.rotation)>360_000)throw new Error('折序图片的位置、大小或旋转角度无效。');
@@ -57,6 +61,7 @@ export function diagramImageSVG(images:readonly DiagramImage[],regionFor?:(image
   return images.map(image=>{
     const [x,y]=image.position,rotate=`rotate(${image.rotation} ${x+image.width/2} ${y+image.height/2})`;
     if(image.artwork)return `<g transform="${rotate}">${frameArtworkSVG(image.artwork,x,y,image.width,image.height,lineWidth)}</g>`;
+    if(image.photoIllustration)return `<g transform="${rotate}">${photoIllustrationSVG(image.photoIllustration,x,y,image.width,image.height)}</g>`;
     const artwork=`<image href="${image.dataUrl}" x="${x}" y="${y}" width="${image.width}" height="${image.height}" preserveAspectRatio="none"`;
     const content=`<title>${escapeXML(image.name)}</title></image>`,region=regionFor?.(image);
     if(region===null)return '';

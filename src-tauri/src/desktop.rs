@@ -6,6 +6,10 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, Webview, Window, WebviewWindo
 use tokio::sync::oneshot;
 use uuid::Uuid;
 
+#[path="desktop_author.rs"]
+mod author;
+#[path="desktop_tutorial.rs"]
+mod tutorial;
 #[path="desktop_documents.rs"]
 mod documents;
 #[cfg(windows)]
@@ -33,6 +37,8 @@ struct Host {
     picker_owner: Mutex<Option<String>>,
     close_replies: Mutex<HashMap<String, documents::CloseReply>>,
     documents: Mutex<documents::Registry>,
+    author: Mutex<Option<author::AuthorLink>>,
+    tutorial: Mutex<Option<tutorial::Relay>>,
     document_gate: tokio::sync::Mutex<()>,
     exports: Arc<ExportStore>,
     blender_steps: Arc<blender::StepSessions>,
@@ -479,9 +485,9 @@ pub fn run() -> Result<(), Error> {
     tauri::webview_version().map_err(|_| "未检测到可用的 Microsoft Edge WebView2 Runtime。本版复用系统 WebView2；请先修复系统运行环境，或使用保留的 Electron 版。程序未自动下载安装运行环境，现有工程不会被删除。")?;
     let server=tauri::async_runtime::block_on(backend::start(config))?;
     let origin=format!("http://{}",server.address);
-    let host=Host{shell_files:shell_files.clone(),origin:origin.clone(),backend:server.state.clone(),server:tokio::sync::Mutex::new(Some(server)),closing:AtomicBool::new(false),ready:AtomicBool::new(false),picker_busy:AtomicBool::new(false),picker_owner:Mutex::new(None),close_replies:Mutex::new(HashMap::new()),documents:Mutex::new(documents::Registry::default()),document_gate:tokio::sync::Mutex::new(()),exports:Arc::new(ExportStore::default()),blender_steps:Arc::new(blender::StepSessions::default())};
+    let host=Host{author:Mutex::new(None),tutorial:Mutex::new(None),shell_files:shell_files.clone(),origin:origin.clone(),backend:server.state.clone(),server:tokio::sync::Mutex::new(Some(server)),closing:AtomicBool::new(false),ready:AtomicBool::new(false),picker_busy:AtomicBool::new(false),picker_owner:Mutex::new(None),close_replies:Mutex::new(HashMap::new()),documents:Mutex::new(documents::Registry::default()),document_gate:tokio::sync::Mutex::new(()),exports:Arc::new(ExportStore::default()),blender_steps:Arc::new(blender::StepSessions::default())};
     let app=tauri::Builder::default().manage(host)
-        .invoke_handler(tauri::generate_handler![desktop_cp_window,desktop_ready,desktop_close_ack,desktop_cancel_startup,desktop_open_logs,desktop_open_project,desktop_pick_directory,desktop_blender_step_status,desktop_prepare_export,desktop_write_export,desktop_finish_export,desktop_cancel_export,desktop_print,desktop_window_state,desktop_window_action,desktop_open_data_directory,documents::desktop_documents])
+        .invoke_handler(tauri::generate_handler![author::desktop_author,tutorial::desktop_tutorial,desktop_cp_window,desktop_ready,desktop_close_ack,desktop_cancel_startup,desktop_open_logs,desktop_open_project,desktop_pick_directory,desktop_blender_step_status,desktop_prepare_export,desktop_write_export,desktop_finish_export,desktop_cancel_export,desktop_print,desktop_window_state,desktop_window_action,desktop_open_data_directory,documents::desktop_documents])
         .setup(move |app| {
             let handle=app.handle();
             let profile=runtime_root().join("profile");fs::create_dir_all(&profile)?;

@@ -8,7 +8,7 @@ import {modelProjection} from '../../src/app/modelProjection';
 import {symbolNativeBaseline} from '../../src/app/diagramAnnotationSVG';
 import {validateDiagramAnnotations,type DiagramSymbolAnnotation} from '../../src/app/diagramAnnotations';
 import {bindDiagramArrow,diagramArrowBindingFaces,editDiagramPaperBindings,fitDiagramArrow,resolveDiagramArrowBinding,resolveDiagramPaperBindings} from '../../src/app/diagramPaperBinding';
-import {createDiagramProject,adoptDiagramPose,duplicateDiagramStep,updateDiagramAnnotations,updateDiagramPoseView,updateDiagramPaperPose,exportDiagramProject,importDiagramProject,type DiagramPose} from '../../src/app/diagramProject';
+import {createDiagramProject,adoptDiagramPose,duplicateDiagramStep,updateDiagramAnnotations,updateDiagramStepSymbols,updateDiagramPoseView,updateDiagramPaperPose,exportDiagramProject,importDiagramProject,type DiagramPose} from '../../src/app/diagramProject';
 import {followDiagramPaperAnnotations} from '../../src/app/diagramPaperFollow';
 import {recordDiagramPaperPull,switchDiagramPaperState} from '../../src/app/diagramPaperState';
 import {drawingSVG} from '../../src/app/diagramDrawing';
@@ -20,6 +20,17 @@ function arrow(start:Point=[30,20],end:Point=[120,20],cad=false):DiagramSymbolAn
   return fitDiagramArrow({id:'arrow',kind:'symbol',symbol:'fold',position:[0,0],size:50,rotation:0,color:'#123456',width:1,...(cad?{cadProperties:{}}:{params:{curve:20}})},start,end);
 }
 const close=(a:Point,b:Point)=>assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])<1e-6,`${a} != ${b}`);
+
+test('moving a bound symbol in the editor updates its material anchor through the usual binding rules',()=>{
+  const pose=poseOf(),project=createDiagramProject(pose.sourceDoc),id=project.activeStepId;
+  const posed=adoptDiagramPose(project,id,project.states[0].id,pose.result);
+  const bound=bindDiagramArrow(posed.steps[0].pose!,arrow(),0);
+  const saved=updateDiagramStepSymbols(posed,id,[bound]);
+  const moved={...bound,position:[bound.position[0]+5,bound.position[1]] as Point};
+  const changed=updateDiagramStepSymbols(saved,id,[moved]);
+  assert.deepEqual(changed,updateDiagramAnnotations(saved,id,[moved]));
+  assert.notDeepEqual((changed.steps[0].annotations![0] as DiagramSymbolAnnotation).paperBinding?.root,bound.paperBinding!.root);
+});
 
 test('tail binds to material while tip may extend outside, without modifying CP or glyph',()=>{
   const pose=poseOf(),a=arrow(),before=structuredClone({pose,a});assert.deepEqual(diagramArrowBindingFaces(pose,a),[0]);

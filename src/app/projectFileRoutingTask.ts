@@ -17,7 +17,7 @@ export async function identifyProjectFile(file:File,signal?:AbortSignal):Promise
       worker=new Worker(new URL('../workers/projectFileRouting.worker.ts',import.meta.url),{type:'module'});
       worker.onmessage=event=>{
         const value=event.data;
-        if(['crease','diagram','design','artwork','curve','model','models'].includes(value?.kind))finish(value.kind);
+        if(['precrease','crease','diagram','design','artwork','curve','model','models'].includes(value?.kind))finish(value.kind);
         else finish(undefined,new Error(typeof value?.error==='string'?value.error:'文件类型识别结果无效。'));
       };
       worker.onerror=event=>finish(undefined,new Error(event.message||'文件类型识别线程异常。'));

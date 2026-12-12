@@ -12,7 +12,7 @@ import {diagramPDFStepSVG,exportDiagramPDF} from '../../src/app/diagramPDF';
 import {defaultDiagramPDFOptions,planDiagramPDF} from '../../src/app/diagramPDFLayout';
 import {refreshDiagramFoldDrawing,reconcileDiagramFoldAnnotations} from '../../src/app/diagramFoldTransactions';
 const cssHook=registerHooks({load(url,context,nextLoad){return url.endsWith('.css')?{format:'module',source:'export default {};',shortCircuit:true}:nextLoad(url,context);}});
-const {DiagramPDFPagePreview}=await import('../../src/components/DiagramPDFExport');cssHook.deregister();
+const {default:DiagramPDFExport,DiagramPDFPagePreview}=await import('../../src/components/DiagramPDFExport');cssHook.deregister();
 
 const teachingLine=(id:string,overrides:Partial<DiagramLineAnnotation>={}):DiagramLineAnnotation=>({id,kind:'line',a:[15,25],b:[65,25],style:'valley',color:'#778899',width:.7,foldFaces:[],...overrides});
 function fixture(){
@@ -26,12 +26,37 @@ function fixture(){
 const palette=(color='#123456')=>changeGlobalDiagramLineStyle(defaultDiagramLineDefaults(),'valley',{color,width:2,strokePattern:'dotted'});
 const lines=(svg:string)=>[...svg.matchAll(/<line\b[^>]*>/g)].map(m=>m[0]);
 
+test('PDF dialog shows the saved fractional resolution or the legacy default; the step image ZIP keeps its own resolution',()=>{
+  const project=fixture(),options=defaultDiagramPDFOptions(project);
+  function dialog(format:'pdf'|'images',rasterDpi?:number) {
+    return renderToStaticMarkup(createElement(DiagramPDFExport,{project,options:{...options,rasterDpi},settings:{format},lineDefaults:palette(),onClose(){},onSettingsChange(){}}));
+  }
+  const input=(html:string)=>html.match(/折图分辨率（DPI）(<input\b[^>]*>)/)?.[1]??'';
+  assert.match(input(dialog('pdf')),/value="300"/);
+  const restored=input(dialog('pdf',317.5));
+  assert.match(restored,/value="317\.5"/);assert.match(restored,/step="any"/);
+  const images=dialog('images',317.5);
+  assert.equal(input(images),'');assert.match(images,/300 DPI PNG/);
+});
+
 test('PDF steps share the active category appearance while local fields, symbols, CP and saved poses remain intact',()=>{
   const project=fixture(),saved=structuredClone(project),settings=palette();
   const ordinary=diagramPDFStepSVG(project,project.steps[0],{width:200,height:150},settings);
   const local=diagramPDFStepSVG(project,project.steps[1],{width:200,height:150},settings);
-  assert.ok(lines(ordinary).some(line=>line.includes('stroke="#123456" stroke-width="2"')&&line.includes('stroke-dasharray="2 8"')));
-  assert.ok(lines(local).some(line=>line.includes('stroke="#ff6600" stroke-width="2"')&&line.includes('stroke-dasharray="2 8"')));
+  const thin=changeGlobalDiagramLineStyle(settings,'valley',{width:1});
+  function dottedWidth(svg:string,color:string) {
+    const matching=lines(svg).filter(line=>line.includes(`stroke="${color}"`));
+    assert.equal(matching.length,1);
+    const width=Number(matching[0].match(/stroke-width="([^"]+)"/)?.[1]);
+    assert.ok(width>0);
+    const dash=matching[0].match(/stroke-dasharray="([^"]+)"/)?.[1].split(' ').map(Number);
+    assert.deepEqual(dash,[width,4*width]);
+    return width;
+  }
+  const single=diagramPDFStepSVG(project,project.steps[0],{width:200,height:150},thin);
+  const doubleWidth=2*dottedWidth(single,'#123456');
+  assert.equal(dottedWidth(ordinary,'#123456'),doubleWidth);
+  assert.equal(dottedWidth(local,'#ff6600'),doubleWidth);
   assert.ok(ordinary.includes('#987654'),'symbols keep their independent appearance');
   assert.deepEqual(project,saved,'appearance resolution must not modify CP, source assignments, coordinates, poses, or saved artwork');
 });
@@ -107,16 +132,20 @@ test('PDF bounds contain a globally widened CP projection even without a matchin
 /** Keep real page planning and SVG generation, replacing only the browser
  * native conversion/PDF boundary so asynchronous snapshot behavior is tested.
  * Actual SVG transforms, fonts and conversion are covered by the browser probe. */
-function fakePDFBrowser(preferences:{getItem:(key:string)=>string|null}){
+function fakePDFBrowser(preferences:{getItem:(key:string)=>string|null},observe:{
+  measure?:(page:number)=>void;
+  convert?:(page:number)=>Promise<Response|undefined>;
+}={}){
   const saved=new Map<string,PropertyDescriptor|undefined>(),blobs:Blob[]=[];
+  const calls={measure:0,addPage:0,save:0};
   const install=(key:string,value:unknown)=>{saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});};
-  const pdf={setTitle(){},setAuthor(){},setCreator(){},setSubject(){},copyPages:async()=>[{}],addPage(){},save:async()=>new Uint8Array([37,80,68,70])};
+  const pdf={setTitle(){},setAuthor(){},setCreator(){},setSubject(){},copyPages:async()=>[{}],addPage(){calls.addPage++;},save:async()=>{calls.save++;return new Uint8Array([37,80,68,70]);}};
   install('window',{desktop:{preferences},PDFLib:{PDFDocument:{create:async()=>pdf,load:async()=>pdf}}});
-  install('document',{fonts:{ready:Promise.resolve()},importNode:(root:unknown)=>root,body:{append(){}}});
+  install('document',{fonts:{ready:Promise.resolve()},importNode:(root:unknown)=>root,body:{append(){observe.measure?.(++calls.measure);}}});
   install('DOMParser',class {parseFromString(markup:string){return {documentElement:{markup,style:{},getScreenCTM:()=>({}),querySelectorAll:()=>[],removeAttribute(){},remove(){}},querySelector:()=>null};}});
   install('XMLSerializer',class {serializeToString(root:{markup:string}){return root.markup;}});
-  install('fetch',async (url:string,options:RequestInit)=>{assert.equal(url,'/api/export/pdf-page');blobs.push(new Blob([JSON.parse(String(options.body)).svg]));return new Response('%PDF-test',{headers:{'Content-Type':'application/pdf'}});});
-  return {blobs,restore(){for(const [key,descriptor] of saved)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);}};
+  install('fetch',async (url:string,options:RequestInit)=>{assert.equal(url,'/api/export/pdf-page');blobs.push(new Blob([JSON.parse(String(options.body)).svg]));return await observe.convert?.(blobs.length)??new Response('%PDF-test',{headers:{'Content-Type':'application/pdf'}});});
+  return {blobs,calls,restore(){for(const [key,descriptor] of saved)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);}};
 }
 
 for(const explicit of [false,true])test(`multi-page export captures its ${explicit?'supplied':'persisted'} appearance once before asynchronous page rendering`,async()=>{
@@ -140,3 +169,38 @@ test('cancelling a vector export after one page prevents later conversion and fi
     assert.equal(browser.blobs.length,1);assert.deepEqual(project,before);
   }finally{browser.restore();}
 });
+
+for(const interruption of ['conversion error','user cancellation','lookahead error'] as const){
+  test(`page lookahead never advances or saves after ${interruption}`,{timeout:5000},async()=>{
+    const base=fixture(),project=duplicateDiagramStep(base,base.activeStepId);
+    const controller=new AbortController(),progress:number[]=[];
+    const nextPage=Promise.withResolvers<void>();
+    let convertingSecond=false;
+    const browser=fakePDFBrowser({getItem:()=>null},{
+      convert:async page=>{
+        if(page!==2)return;
+        convertingSecond=true;
+        await nextPage.promise;
+        if(interruption==='conversion error')return Response.json({error:'第二页转换失败'},{status:422});
+        // Even if native conversion finishes after cancellation, its page is discarded.
+      },
+      measure:page=>{
+        if(page!==3)return;
+        assert.ok(convertingSecond,'the next page was measured while the current native conversion was pending');
+        if(interruption==='user cancellation')controller.abort();
+        nextPage.resolve();
+        if(interruption==='lookahead error')throw Error('第三页准备失败');
+      },
+    });
+    try{
+      const options={...defaultDiagramPDFOptions(project),cover:'none' as const,layout:'1x1' as const};
+      const expected=interruption==='user cancellation'?{name:'AbortError'}:
+        {message:interruption==='conversion error'?'第二页转换失败':'第三页准备失败'};
+      await assert.rejects(exportDiagramPDF(project,options,done=>progress.push(done),palette(),{signal:controller.signal}),expected);
+      assert.deepEqual(progress,[1]);
+      assert.equal(browser.blobs.length,2,'the lookahead page must never enter native conversion');
+      assert.equal(browser.calls.addPage,1);
+      assert.equal(browser.calls.save,0);
+    }finally{nextPage.resolve();browser.restore();}
+  });
+}

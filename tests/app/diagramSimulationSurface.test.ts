@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import {blankDoc} from '../../src/app/state';
 import {diagramSimulationGraph} from '../../src/app/diagramSimulationAngles';
 import {prepareDiagramSimulationSurface} from '../../src/app/diagramSimulationSurface';
+import {beginDiagramInsertion,finishDiagramInsertion} from '../../src/app/diagramInsertion';
 import {createDiagramProject,applyDiagramSimulationSurface,appendDiagramStep,advanceDiagramStep,adoptDiagramPose,exportDiagramProject,importDiagramProject,updateDiagramSimulationSurfaceView,updateDiagramCP,duplicateDiagramStep,removeDiagramStep,selectDiagramStep,updateDiagramAnnotations,updateDiagramCanvas} from '../../src/app/diagramProject';
 import {prepareSimulationDocument} from '../../src/engine/simmodel';
 import {DEFAULT_SIMULATION_SOLVER_SETTINGS} from '../../src/engine/simSettings';
 import {OrigamiModel} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/model';
 import {ReferenceSolver} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/referenceSolver';
 import {buildDiagramFold} from '../../src/core/geometry';
+import type {Segment} from '../../src/core/types';
 import {computeFlatGeometry} from '../../src/core/flatFold';
 import type {SimulationMeshQuality} from '../../src/engine/simFlexibleMesh';
 import type {SimulationPose} from '../../src/engine/simPose';
@@ -32,6 +34,29 @@ function fixture(mesh:SimulationMeshQuality='standard'){
   const pose:SimulationPose={version:1,source,solver:solver.capturePose(),progress:.65,settings,mesh,view:{yaw:1.35,pitch:.7,zoom:1.2}};solver.dispose();
   return {project,pose,ids,doc,prepared};
 }
+
+test('insertion at a captured surface inherits its mesh and rejoins by CP while preserving the original capture',()=>{
+  const {project,pose,ids}=fixture('original');
+  const captured=applyDiagramSimulationSurface(project,project.activeStepId,pose,{idFactory:ids});
+  const target=captured.steps[1],surface=target.simulationSurface!;
+  const draft=beginDiagramInsertion(captured,target.id,ids),copy=draft.steps[0].simulationSurface!;
+  assert.deepEqual(copy,surface);
+  assert.notEqual(copy,surface);
+  assert.throws(()=>finishDiagramInsertion(draft),/还没有要插入的步骤/);
+  const end=draft.states[1],mark:Segment={id:'inserted-mark',a:[5,9],b:[12,9],assignment:'F',angle:0};
+  const result=finishDiagramInsertion(updateDiagramCP(draft,end.id,{...end.doc,segments:[...end.doc.segments,mark]}));
+  const restored=result.steps.find(s=>s.id===target.id)!;
+  assert.equal(result.activeStepId,target.id);
+  assert.deepEqual(restored.simulationSurface!.pose,surface.pose);
+  const boundary=result.states.find(s=>s.id===restored.beforeId)!;
+  assert.equal(restored.simulationSurface!.sourceStateId,boundary.id);
+  assert.ok(restored.simulationSurface!.sourceRevision<boundary.revision);
+  assert.ok(boundary.doc.segments.some(s=>s.assignment==='F'&&s.a[1]===9&&s.b[1]===9));
+  const next=appendDiagramStep(captured,ids,{inheritSurface:false});
+  const inherited=beginDiagramInsertion(next,next.activeStepId,ids).steps[0];
+  assert.deepEqual(inherited.simulationSurface!.pose.solver.positions,surface.pose.solver.positions);
+  assert.equal(inherited.simulationSurface!.sourceStateId,inherited.beforeId);
+});
 
 for(const mesh of ['original','standard','fine'] as const)test(`${mesh} curved surface applies to the next drawing and roundtrips without rewriting CP angles`,()=>{
   const {project,pose,ids,prepared}=fixture(mesh),original=JSON.stringify(project),input=JSON.stringify(pose);

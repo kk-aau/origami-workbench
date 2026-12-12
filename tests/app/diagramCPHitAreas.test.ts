@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {diagramCPHitAreas} from '../../src/components/diagramCPHitAreas';
+import {diagramCPHitAreas,diagramCPFaceSweep} from '../../src/components/diagramCPHitAreas';
 import type {Point} from '../../src/core/types';
 
 const distanceToEdge=(p:Point,a:Point,b:Point)=>{
@@ -8,6 +8,23 @@ const distanceToEdge=(p:Point,a:Point,b:Point)=>{
   const t=length?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/length)):0;
   return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);
 };
+
+test('one fast pointer movement selects every crossed CP strip and retracing adds no duplicates',()=>{
+  const xs=[0,10,10.000001,25,40],vertices=xs.flatMap((x):Point[]=>[[x,0],[x,10]]);
+  const faces=xs.slice(1).map((_,i)=>({rings:[[2*i,2*i+2,2*i+3,2*i+1]]}));
+  const trace=diagramCPFaceSweep(vertices,faces),selected=new Set([1]);
+  trace([-1,5],[43,5],selected);trace([43,5],[-1,5],selected);
+  assert.deepEqual([...selected].sort(),[0,1,2,3]);
+  const shared=new Set<number>();trace([10,1],[10,9],shared);
+  assert.deepEqual([...shared],[0,1]);
+});
+
+test('a sweep within a material hole leaves the surrounding face untouched',()=>{
+  const vertices:Point[]=[[0,0],[10,0],[10,10],[0,10],[2,2],[8,2],[8,8],[2,8]];
+  const trace=diagramCPFaceSweep(vertices,[{rings:[[0,1,2,3],[4,5,6,7]]},{rings:[[4,5,6,7]]}]);
+  const seen=new Set<number>();trace([3,5],[7,5],seen);assert.deepEqual([...seen],[1]);
+  trace([7,5],[11,5],seen);assert.deepEqual([...seen].sort(),[0,1]);
+});
 
 test('dense CP cells keep their interior available for face selection at every viewport scale',()=>{
   const vertices:Point[]=[],edges:[number,number][]=[],faces:{rings:number[][];clearance:number}[]=[],count=8,cell=2;

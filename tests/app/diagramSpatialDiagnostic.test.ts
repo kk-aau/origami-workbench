@@ -61,6 +61,12 @@ test('cycle discovery uses only faces in the same overlap cell, not a valid glob
 test('structured errors survive worker serialization while malformed data and ordinary errors remain ordinary',()=>{
   const {error,diagnostic}=intersection(),payload=structuredClone(serializeDiagramSpatialError(error));
   const restored=restoreDiagramSpatialError(payload.message,payload.diagnostic);assert.ok(restored instanceof Error);assert.deepEqual(getDiagramSpatialDiagnostic(restored),diagnostic);
+  for(const kind of ['contact-precision','projection-precision'] as const){
+    const uncertain={...diagnostic,kind,message:'无法确认这两张纸面的关系。'};
+    const uncertainPayload=structuredClone(serializeDiagramSpatialError(restoreDiagramSpatialError(uncertain.message,uncertain)));
+    assert.deepEqual(getDiagramSpatialDiagnostic(restoreDiagramSpatialError(uncertainPayload.message,uncertainPayload.diagnostic)),uncertain);
+  }
+  assert.equal(getDiagramSpatialDiagnostic(restoreDiagramSpatialError(payload.message,{...diagnostic,kind:'unrecognized'})),undefined);
   assert.equal(getDiagramSpatialDiagnostic(restoreDiagramSpatialError('cancelled',payload.diagnostic)),undefined);
   assert.equal(getDiagramSpatialDiagnostic(restoreDiagramSpatialError(payload.message,{...diagnostic,faceIds:[-1]})),undefined);
   assert.deepEqual(serializeDiagramSpatialError(Error('ordinary')),{ok:false,message:'ordinary'});

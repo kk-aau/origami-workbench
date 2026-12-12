@@ -16,6 +16,9 @@ export interface CreasePreparation {
   failed?:Set<string>;
 }
 export function prepareExistingCreases(project:DiagramProject,preparation?:CreasePreparation):DiagramProject {
+  // The saved overlay is part of the suspended edit, even when the author
+  // has not yet projected the CP lines onto the drawing.
+  if(project.insertion)return project;
   let next=refreshChangedViewDrawings(resyncDiagramStepViews(project),project);
   const updates:{stepId:string;annotations:DiagramAnnotation[]}[]=[];
   for(const [index,step] of next.steps.entries()){

@@ -152,6 +152,18 @@ test('back-side rotated paper, normal teaching lines and source CP remain untouc
   const line:DiagramAnnotation={id:'teaching',kind:'line',a:[30,25],b:[75,60],style:'mountain',color:'#1646ad',width:1.2};
   const annotations=[line,symbol('outside','rotateCCW',[-1200,0],300)],next=updateDiagramAnnotations(project,step.id,annotations),snapshot=structuredClone(next);
   const svg=diagramPDFStepSVG(next,next.steps[0],{width:220,height:120});assert.match(svg,/#1646ad/);assert.match(svg,/data-pdf-direction-symbol="rotateCCW"/);
-  assert.deepEqual(paper(svg),paper(diagramPDFStepSVG(project,step,{width:220,height:120})));
+  const plain=diagramPDFStepSVG(project,step,{width:220,height:120});
+  function facesInPaperUnits(artwork:string) {
+    const [,,width,height]=viewBox(artwork),unitsPerPoint=Math.max(width/220,height/120);
+    return paper(artwork).map(face=>{
+      const pen=face.match(/ stroke-width="([^"]+)"/);
+      assert.ok(pen&&Number(pen[1])>0);
+      return {path:face.replace(pen[0],''),pen:Number(pen[1])*unitsPerPoint};
+    });
+  }
+  const actual=facesInPaperUnits(svg),expected=facesInPaperUnits(plain);
+  assert.equal(expected.length,2);
+  assert.deepEqual(actual.map(face=>face.path),expected.map(face=>face.path));
+  actual.forEach((face,i)=>assert.ok(Math.abs(face.pen-expected[i].pen)<1e-9));
   assert.deepEqual(next,snapshot);assert.deepEqual(next.states,project.states);
 });

@@ -1,4 +1,5 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {recordDiagramDrawingInk} from '../app/diagramProjectContent';
 import {
   defaultDiagramCanvas,updateDiagramAnnotations,updateDiagramCanvas,updateDiagramProcessFigureImages,updateDiagramPoseView,
   updateDiagramPoseViewport,updateDiagramSimulationSurfaceView,updateDiagramStep,type DiagramProject,
@@ -56,9 +57,12 @@ export default function DiagramProcessFigureEditor({initial,parent,host,label,on
     return()=>{live=false;job.cancel();};
   },[showPaper,step.foldLink?.enabled,step.foldLink?.precreases,before,after,pose?.result,pose?.sourceStateId,pose?.sourceRevision,pose?.spatial,pose?.hiddenFaces,pose?.paperDeformation,pose?.displayOrder,viewKey]);
 
-  function edit(change:(current:DiagramProject)=>DiagramProject) {
+  const inkViewport=useRef<{stepId:string;units:number}|null>(null);
+  const reportInkViewport=useCallback(({units}:{units:number})=>{inkViewport.current={stepId:id,units};},[id]);
+  function edit(change:(current:DiagramProject)=>DiagramProject,artwork=false) {
     try{
-      const previous=latest.current,next=refreshChangedViewDrawings(change(previous),previous);
+      const previous=latest.current,changed=change(previous);
+      const next=refreshChangedViewDrawings(artwork?recordDiagramDrawingInk(previous,changed,inkViewport.current):changed,previous);
       latest.current=next;setFigure(next);setError('');return true;
     }catch(cause){setError(cause instanceof Error?cause.message:String(cause));return false;}
   }
@@ -89,7 +93,7 @@ export default function DiagramProcessFigureEditor({initial,parent,host,label,on
       const images=current.steps[0].images??[];
       if(images.find(item=>item.id===image.id)!==cropTarget)throw Error('这张图片已发生变化，请重新选择后裁切。');
       return updateDiagramProcessFigureImages(current,id,images.map(item=>item.id===image.id?image:item));
-    });
+    },true);
     setCropTarget(null);
   }
   return <AppDialog title={'编辑过程图 · '+label} size="large" className="diagram-process-editor" bodyClassName="diagram-process-body" onClose={onClose}
@@ -107,13 +111,13 @@ export default function DiagramProcessFigureEditor({initial,parent,host,label,on
       </span>
     </div>
     <div className="diagram-model-surface diagram-process-canvas">
-      <DiagramDrawingCanvas symbolStyles={symbolStyles??settings?.symbolStyles} pose={pose} simulationSurface={surface} paperPatterns={settings?.paperPatterns} zoomRegion={diagramProcessFigureZoom(parent,host,figure)??undefined} canvas={canvas} gridPaper={before.doc} annotations={step.annotations??[]} callouts={step.callouts}
+      <DiagramDrawingCanvas onInkViewport={reportInkViewport} symbolStyles={symbolStyles??settings?.symbolStyles} pose={pose} simulationSurface={surface} paperPatterns={settings?.paperPatterns} zoomRegion={diagramProcessFigureZoom(parent,host,figure)??undefined} canvas={canvas} gridPaper={before.doc} annotations={step.annotations??[]} callouts={step.callouts}
         calloutCPMarkup={(stateId,units,hideExistingCreases)=>{const cp=figure.states.find(s=>s.id===stateId);return cp?diagramCalloutCPMarkup(cp.doc,defaultCreaseDisplay(),{enabled:settings?.adaptiveLines,units,hideExistingCreases}):'';}}
-        images={step.images} paperVisible={showPaper} selectedImageId={imageId??undefined} onSelectImage={setImageId} onImagesChange={images=>edit(current=>updateDiagramProcessFigureImages(current,id,images))}
+        images={step.images} paperVisible={showPaper} selectedImageId={imageId??undefined} onSelectImage={setImageId} onImagesChange={images=>edit(current=>updateDiagramProcessFigureImages(current,id,images),true)}
         tool={tool} symbol={symbol} color="#293d35" width={0.7} lineStyle="valley" lineDefaults={lines} adaptiveLineStyle={settings?.adaptiveLines}
         selection={emptyVertices} onSelect={()=>{}} onMove={()=>{}} selectedIds={selected} onSelectedIds={setSelected} onClearSelection={()=>{setSelected([]);setImageId(null);}}
         onSymbolPlaced={selectTool} onCancelSymbolPlacement={selectTool} onQuickSelect={selectTool} active={!orbit&&!cropTarget} disabled={projecting}
-        onAnnotationsChange={annotations=>edit(current=>updateDiagramAnnotations(current,id,annotations))}
+        onAnnotationsChange={annotations=>edit(current=>updateDiagramAnnotations(current,id,annotations),true)}
         onDrawingRotationChange={drawingRotation=>edit(current=>updateDiagramCanvas(current,id,{...canvas,drawingRotation}))}
         onViewChange={next=>{if(pose)edit(current=>updateDiagramPoseViewport(current,id,next.cameras));}}
         foldLinkEnabled={preview!==undefined} foldLinkPreview={preview}

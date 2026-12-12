@@ -20,6 +20,7 @@ fn ids(v:&Value)->Result<Vec<u32>>{v["ids"].as_array().ok_or("缺少节点选区
 
 pub fn compute(input: Value) -> Result<Value> {
     match input["kind"].as_str() {
+        Some("precrease") => super::precrease::compute(input),
         Some("tree") => tree(input),
         Some("box") => box_pleating(input),
         _ => Err("请选择树形基础形或方格基础形。".into()),

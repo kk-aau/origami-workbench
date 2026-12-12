@@ -1,0 +1,21 @@
+{
+  "key": "software.edit",
+  "id": "83a21926-4050-4421-a844-1e90fe3a09cd",
+  "revision": "2026-12-08.1",
+  "title": "折痕编辑入门",
+  "summary": "切换直线工具，选择谷折，绘制指定对角线。",
+  "workspace": "edit",
+  "steps": 3,
+  "draft": "edit.tutorial-draft.json",
+  "project": "edit.project.json",
+  "draftHash": "63b9d88d8b0677e354391be7e314466d7d54bc2acc45c8032d11299c24896893",
+  "projectHash": "1a802583b187dc08e4835efafdb171270dcdbd0d5df8e92c5e5d520477b429a1",
+  "digest": "5509de8f9765f66385e332de8edb2f07774d3d3d943da42c0e02f00cc4cd8be4",
+  "releaseId": "34c95a65-fe1b-4edb-ba75-eb15e0c4b102",
+  "mode": "isolated",
+  "schema": 2,
+  "capabilities": [
+    "business.edit",
+    "target.ui"
+  ]
+}

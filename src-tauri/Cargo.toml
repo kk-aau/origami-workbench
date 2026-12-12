@@ -25,6 +25,7 @@ default = ["desktop"]
 desktop = ["dep:tauri", "dep:tauri-build", "dep:rfd", "dep:webview2-com"]
 
 [dependencies]
+tempfile = "3"
 tauri = { version = "2", optional = true, features = ["devtools", "unstable"] }
 axum = { version = "0.8", features = ["json", "http1", "tokio"] }
 tokio = { version = "1", features = ["full"] }
@@ -44,12 +45,15 @@ regex = "1"
 rfd = { version = "0.15", optional = true }
 svg2pdf = "=0.13.0"
 roxmltree = "0.20"
+data-url = "=0.3.2"
 # svg2pdf decodes WebP via image but does not enable that codec itself.
 # Reuse the same image crate and preserve imported WebP artwork.
 image = { version = "=0.25.10", default-features = false, features = ["webp"] }
 tokio-util = "0.7"
+http-body-util = "0.1"
 treemaker-core = { path = "../vendor/design/ori-studio/crates/treemaker-core" }
 oristudio-bp = { path = "../vendor/design/ori-studio/crates/oristudio-bp" }
+oristudio-precrease = { path = "../vendor/precrease/ori-studio/crates/oristudio-precrease" }
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = { version = "0.39", optional = true }
@@ -57,12 +61,11 @@ winreg = "0.56"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Networking_WinHttp", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
+cc = "1"
 tauri-build = { version = "2", optional = true, features = [] }
 
 [dev-dependencies]
-tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
-http-body-util = "0.1"
 
 [profile.release]
 codegen-units = 1
@@ -73,3 +76,4 @@ panic = "unwind"
 
 [patch.crates-io]
 tauri-runtime-wry = { path = "../vendor/tauri-runtime-wry" }
+svg2pdf = { path = "../vendor/svg2pdf" }

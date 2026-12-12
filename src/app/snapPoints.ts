@@ -1,6 +1,8 @@
 import { distance, epsilonFor, pointOnSegment, segmentIntersection } from '../core/geometry';
 import {overlappingSegmentPairs} from '../core/segmentPairs';
+import {BoundsIndex} from '../core/boundsIndex';
 import type { Doc, Point } from '../core/types';
+import {distanceToSegment} from './state';
 
 /** Derived editor geometry. The source segments and their IDs are never split or mutated. */
 export interface SnapPoint {
@@ -71,6 +73,37 @@ export function buildSnapPoints(doc: Doc): SnapPoint[] {
   }
   return points.map(({ segmentIds, ...point }) => ({ ...point, segmentIds: [...segmentIds].sort() }))
     .sort((a, b) => a.point[0] - b.point[0] || a.point[1] - b.point[1] || a.id.localeCompare(b.id));
+}
+
+/** Exact current-document candidates for a pointer while the large CP's
+ * complete index is being prepared. Nearby pointer moves share one query. */
+export function localCreaseSnapPoints(doc:Doc):(point:Point,radius:number)=>readonly SnapPoint[]{
+  const index=new BoundsIndex(doc.segments.map(({a,b})=>[
+    Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])
+  ]));
+  const eps=epsilonFor(doc);
+  const span=(a:Point,b:Point)=>Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));
+  let cache:{center:Point;half:number;points:SnapPoint[]}|undefined;
+  return (center,radius)=>{
+    if(cache&&span(cache.center,center)+radius<=cache.half)return cache.points;
+    const half=Math.max(radius*2,eps*8),outer=half+Math.max(radius,eps*16);
+    const reach=Math.SQRT2*(outer+4*eps);
+    const indices=index.query([center[0]-outer,center[1]-outer,center[0]+outer,center[1]+outer],4*eps)
+      .filter(i=>distanceToSegment(center,doc.segments[i])<=reach);
+    const complete=indices.length===doc.segments.length;
+    let points=buildSnapPoints(complete?doc:{...doc,segments:indices.map(i=>doc.segments[i])});
+    if(!complete){
+      // A raw endpoint or crossing can move by epsilon when deduplicated.
+      // An empty band wider than that isolates the cache from points outside
+      // the queried box, even in a chain of nearly coincident endpoints.
+      const band=points.map(p=>span(p.point,center)).filter(d=>d>=half&&d<=outer).sort((a,b)=>a-b);
+      let previous=half;
+      const isolated=[...band,outer].some(d=>{const gap=d-previous;previous=d;return gap>6*eps;});
+      if(!isolated){points=buildSnapPoints(doc);cache={center,half:Infinity,points};return points;}
+    }
+    cache={center,half:complete?Infinity:half,points};
+    return points;
+  };
 }
 
 /** Radius is in document units. excludeIds contains SnapPoint IDs, not segment IDs. */

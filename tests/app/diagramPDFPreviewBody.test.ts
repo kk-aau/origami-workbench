@@ -17,6 +17,9 @@ test('visible paper is reused for paint, seam edits and returning to a page, whi
   const options:DiagramPDFOptions={...defaultDiagramPDFOptions(project),cover:'none',layout:'2x2',readingOrder:'snake',ribbon:defaultDiagramPDFRibbon()};
   const plan=planner(project,options);
   const first=previewPageBody(project,options,plan,0,palette,true);
+  const lowerDpi={...options,rasterDpi:254};
+  assert.equal(planner(project,lowerDpi),plan);
+  assert.equal(previewPageBody(project,lowerDpi,plan,0,palette,true),first);
   const second=previewPageBody(project,options,plan,1,palette,true);
   assert.notEqual(first,second);
   const seam=diagramPDFPageSeams(options,plan,plan.pages[0]).find(seam=>seam.kind==='outgoing')!;

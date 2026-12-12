@@ -2,6 +2,7 @@ import {DiagramWorkCounter} from './diagramWork';
 import earcut from 'earcut';
 import ear from 'rabbit-ear';
 import {distance,epsilonFor,polygonArea} from '../core/geometry';
+import {pointBounds} from '../core/pointBounds';
 import {flatLayerEdges} from '../core/flatLayerOrder';
 import type {Doc,FlatFoldResult,FoldGraph,Point} from '../core/types';
 import type {DiagramPose,DiagramProject} from './diagramProject';
@@ -40,9 +41,10 @@ function contains(point:Point,ring:Point[],eps:number,budget:DiagramWorkCounter,
     if((a[1]>point[1])!==(b[1]>point[1])&&point[0]<(b[0]-a[0])*(point[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;
   }return inside;
 }
-function inFace(point:Point,graph:FoldGraph,face:number,eps:number,budget:DiagramWorkCounter,strict=false):boolean{
-  return contains(point,graph.faces_vertices![face].map(v=>graph.vertices_coords[v]),eps,budget,strict)&&
-    !(graph.faces_holes?.[face]??[]).some(ring=>contains(point,ring.map(v=>graph.vertices_coords[v]),eps,budget,!strict));
+function inFace(point:Point,material:{outer:Point[];holes:Point[][];bounds:ReturnType<typeof pointBounds>},eps:number,budget:DiagramWorkCounter,strict=false):boolean{
+  const {bounds,outer,holes}=material,[x,y]=point;
+  if(x<bounds.minX-eps||x>bounds.maxX+eps||y<bounds.minY-eps||y>bounds.maxY+eps)return false;
+  return contains(point,outer,eps,budget,strict)&&!holes.some(ring=>contains(point,ring,eps,budget,!strict));
 }
 function triangles(graph:FoldGraph,face:number):number[][]{
   const rings=[graph.faces_vertices![face],...(graph.faces_holes?.[face]??[])],ids=rings.flat(),holes:number[]=[];
@@ -86,21 +88,26 @@ export function diagramStepLayerPreferences(pose:DiagramPose,doc:Doc,result:Flat
   if(pose.result.layers.status!=='solved'||!pose.result.layers.faceOrders?.length)return [];
   const {old,next,eps,budget}=prepared(pose,doc,result),oldFaces=old.faces_vertices!,newFaces=next.faces_vertices!;
   const oldMatrices=oldFaces.map((_,f)=>faceMatrix(old,pose.result,f,eps,budget)),children=oldFaces.map(()=>[] as number[]);
+  const oldMaterial=oldFaces.map((face,i)=>{
+    const coords=(ring:number[])=>ring.map(v=>old.vertices_coords[v]),outer=coords(face);
+    return {outer,holes:(old.faces_holes?.[i]??[]).map(coords),bounds:pointBounds(outer)};
+  });
+  const materialTriangles=newFaces.map((_,f)=>triangles(next,f));
   for(let f=0;f<newFaces.length;f++){
     const matrix=faceMatrix(next,result,f,eps,budget);if(!matrix)continue;
     let parent:number|undefined,valid=true;
-    for(const triangle of triangles(next,f)){
+    for(const triangle of materialTriangles[f]){
       const points=triangle.map(v=>next.vertices_coords[v]),probe:Point=[points.reduce((sum,p)=>sum+p[0],0)/3,points.reduce((sum,p)=>sum+p[1],0)/3];
-      const hits=oldFaces.flatMap((_,candidate)=>inFace(probe,old,candidate,eps,budget,true)?[candidate]:[]);
+      const hits=oldMaterial.flatMap((material,candidate)=>inFace(probe,material,eps,budget,true)?[candidate]:[]);
       if(hits.length!==1||parent!==undefined&&parent!==hits[0]){valid=false;break;}
       parent=hits[0];
-      if(!points.every(p=>inFace(p,old,parent!,eps,budget))){valid=false;break;}
+      if(!points.every(p=>inFace(p,oldMaterial[parent!],eps,budget))){valid=false;break;}
     }
     if(valid&&parent!==undefined&&matricesMatch(oldMatrices[parent],matrix,eps))children[parent].push(f);
   }
   const normals=oldFaces.map(face=>Math.sign(polygonArea(face.map(v=>pose.result.geometry.vertices[v]))));
   if(normals.some(n=>!n))return [];
-  const nextTriangles=newFaces.map((_,f)=>triangles(next,f).map(row=>row.map(v=>result.geometry.vertices[v]))),preferences:DiagramLayerPreference[]=[],seen=new Set<string>();
+  const nextTriangles=materialTriangles.map(face=>face.map(row=>row.map(v=>result.geometry.vertices[v]))),preferences:DiagramLayerPreference[]=[],seen=new Set<string>();
   for(const [bottom,top] of flatLayerEdges(pose.result.layers.faceOrders,normals)){
     if(!children[bottom]||!children[top])throw Error('来源纸层证书的纸面编号无效。');
     for(const below of children[bottom])for(const above of children[top]){

@@ -7,3 +7,5 @@
 普通折痕沿用选区复制和几何提交逻辑，保留山谷类型、折角和显示颜色。独立 CP 支持原位粘贴；折痕编辑也可指定毫米偏移量。包含完整材料拓扑的快照沿用折痕编辑的材料粘贴确认流程。
 
 涉及 `src/app/workbenchClipboard.ts`、`src/App.tsx`、`SelectionClipboardPanel.tsx`、`DiagramCPWorkspace.tsx` 和 `DiagramCPPreviewWindow.tsx`。跨窗口回归见 `tests/browser/workbenchClipboardHarness.tsx`，覆盖两端已打开、复制后新开窗口、原位与偏移粘贴，以及未指定折角、零度与自定义折角。
+
+粘贴到含有重合折痕的目标 CP 时，应用阶段的检查见[原位粘贴后的重叠赋型冲突](ISSUE-20261202-01-cp-paste-overlap.md)。

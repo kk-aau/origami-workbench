@@ -34,7 +34,7 @@ function StrainLegend({clip,compact=false}:{clip:number;compact?:boolean}){
 }
 
 export interface SimulationControlsHandle {reset:()=>void;stop:()=>void}
-export default forwardRef<SimulationControlsHandle,{status:SimulatorStatus|null;progress:number;stale:boolean;onProgress:(n:number)=>void;onReset:()=>void;send:(command:SimulatorCommand)=>void;onCaptureImage?:()=>void;capturingImage?:boolean;paperPatterns?:import('../app/paperPatterns').PaperPatterns;diagramAppearance?:ModelColors;allowMeshRefinement?:boolean}>(function SimulationControls({status,progress,stale,onProgress,onReset,send,onCaptureImage,capturingImage=false,paperPatterns,diagramAppearance,allowMeshRefinement=true},ref){
+export default forwardRef<SimulationControlsHandle,{status:SimulatorStatus|null;progress:number;stale:boolean;onProgress:(n:number)=>void;onReset:()=>void;send:(command:SimulatorCommand)=>void;onCaptureImage?:(asFigure:boolean)=>void;capturingImage?:boolean;paperPatterns?:import('../app/paperPatterns').PaperPatterns;diagramAppearance?:ModelColors;allowMeshRefinement?:boolean}>(function SimulationControls({status,progress,stale,onProgress,onReset,send,onCaptureImage,capturingImage=false,paperPatterns,diagramAppearance,allowMeshRefinement=true},ref){
   const initialPreferences=(value:SimulationPreferences):SimulationPreferences=>diagramAppearance?{...value,mode:'paper',creaseStyle:'diagram',front:diagramAppearance.front,back:diagramAppearance.back,solver:{...value.solver,panelStiffness:FLEXIBLE_PAPER_SOLVER_SETTINGS.panelStiffness}}:value;
   const workspace=diagramAppearance?'diagram':'sim';
   const [preferences,setPreferences]=useState(()=>initialPreferences(readSimulationPreferences(undefined,workspace))),preferencesRef=useRef(preferences);
@@ -207,7 +207,8 @@ export default forwardRef<SimulationControlsHandle,{status:SimulatorStatus|null;
         <button className="outline" disabled={!ready} onClick={()=>{stopPlayback();send({type:status?.status==='running'?'zhezhi-sim-pause':'zhezhi-sim-resume'});}}>{status?.status==='running'?'暂停':'继续'}</button>
         <button className="outline" aria-label="推进 20 步" disabled={!paused} onClick={()=>{stopPlayback();send({type:'zhezhi-sim-step'});}}>单步×20</button>
         <button className="outline" aria-label="展开复位" disabled={!ready} onClick={reset}>复位</button>
-        {onCaptureImage&&<button type="button" className="outline" aria-label="插入折序" aria-busy={capturingImage||undefined} disabled={!ready} onClick={()=>{stopPlayback();onCaptureImage();}}>{capturingImage?'正在截取…':'插入折序'}</button>}
+        {onCaptureImage&&<button type="button" className="outline" aria-label="插入折序" aria-busy={capturingImage||undefined} disabled={!ready} onClick={()=>{stopPlayback();onCaptureImage(false);}}>{capturingImage?'正在截取…':'插入折序'}</button>}
+        {onCaptureImage&&<button type="button" className="outline" disabled={!ready} onClick={()=>{stopPlayback();onCaptureImage(true);}}>存为过程图</button>}
       </div>
       <details className="sim-advanced"><summary>模拟设置</summary>
         <div className="sim-advanced-panel">

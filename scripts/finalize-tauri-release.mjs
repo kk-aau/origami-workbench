@@ -6,9 +6,18 @@ const read=async name=>JSON.parse((await readFile(path.join(root,name),'utf8')).
 const pkg=await read('package.json'),config=await read('desktop-tauri/release.json'),id=`${pkg.version}-${config.candidate}`,prefix=`Zhezhi-Workbench-Tauri-${id}`;
 const evidence=`output/tauri-release-${id}`,candidate=`output/tauri-package-${id}`,source=`build/source-tauri/${id}`,debug=`build/debug/tauri/${id}`;
 const sha=async file=>createHash('sha256').update(await readFile(file)).digest('hex');
+const skipAcceptance=process.argv.includes('--skip-acceptance');
+const acceptanceReports=['engine-reuse.json','bundles.json','portable/gui-all.json','installed/gui-all.json','lifecycle.json'];
 const validation={};
-for(const name of ['engine-reuse.json','bundles.json','portable/gui-all.json','installed/gui-all.json','lifecycle.json']){
- const report=await read(`${evidence}/${name}`);if(!report.passed)throw Error(`Acceptance incomplete: ${name}`);validation[name]=true;
+let engineRegression='按用户要求，本轮打包跳过了计算引擎验收。';
+if(!skipAcceptance){
+ for(const name of acceptanceReports){
+  const report=await read(`${evidence}/${name}`);if(!report.passed)throw Error(`Acceptance incomplete: ${name}`);validation[name]=true;
+  if(name==='engine-reuse.json'){
+   if(!report.regressionBoundary)throw Error('Engine regression scope is missing');
+   engineRegression=report.regressionBoundary;
+  }
+ }
 }
 const sourceVerification=await read(`${source}/SOURCE-VERIFICATION.json`);if(!sourceVerification.zipAnd7zVerified)throw Error('Source archives not verified');
 // No post-freeze edit can silently acquire a mismatched source archive.
@@ -37,9 +46,8 @@ for(const item of inputs){
 }
 const groups={host:0,frontend:0,engine:0,legal:0,other:0};
 for(const file of payload.files){const group=file.path==='zhezhi-workbench-tauri.exe'?'host':file.path.startsWith('resources/dist/')?'frontend':file.path.startsWith('resources/engine/')?'engine':file.path.startsWith('resources/legal/')?'legal':'other';groups[group]+=file.bytes;}
-const engineEvidence=await read(`${evidence}/engine-reuse.json`);
-if(!engineEvidence.regressionBoundary)throw Error('Engine regression scope is missing');
-const report={id,version:pkg.version,candidate:config.candidate,created:new Date().toISOString(),architecture:'Tauri / Rust / system WebView2',validation,payloadBytes:payload.totalBytes,payloadGroups:groups,sourceDelivery:'separate-release-attachments',embeddedSourceArchives:0,sourceAvailability:availability,artifacts:delivered,engineRegression:engineEvidence.regressionBoundary,unsigned:payload.signed!==true,systemWebView2Required:true};
+const report={id,version:pkg.version,candidate:config.candidate,created:new Date().toISOString(),architecture:'Tauri / Rust / system WebView2',validation,payloadBytes:payload.totalBytes,payloadGroups:groups,sourceDelivery:'separate-release-attachments',embeddedSourceArchives:0,sourceAvailability:availability,artifacts:delivered,engineRegression,unsigned:payload.signed!==true,systemWebView2Required:true};
+if(skipAcceptance)report.acceptance={status:'skipped',reason:'用户要求本轮打包不检测',skippedReports:acceptanceReports};
 const reportName=`RELEASE-${id}.json`;await writeFile(path.join(destination,reportName),JSON.stringify(report,null,2));
 const checksum=[...delivered.map(a=>`${a.sha256}  ${a.file}`),`${await sha(path.join(destination,reportName))}  ${reportName}`].join('\n')+'\n';
 await writeFile(path.join(destination,`SHA256SUMS-${id}.txt`),checksum);await writeFile(path.join(destination,'SHA256SUMS.txt'),checksum);

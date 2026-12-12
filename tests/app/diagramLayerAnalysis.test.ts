@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {blankDoc} from '../../src/app/state';
 import {createDiagramProject,adoptDiagramPose,type DiagramProject} from '../../src/app/diagramProject';
 import {computeFlatFold,recomputeFlatLayers} from '../../src/core/flatFold';
-import {diagramLayerAnalysisKey,applyDiagramLayerAnalysis,applyDiagramLayerSolution,diagramPaperLayerAnalysisReason} from '../../src/app/diagramLayerAnalysis';
+import {diagramLayerAnalysisKey,applyCalibratedDiagramLayers,applyDiagramLayerAnalysis,applyDiagramLayerSolution,diagramPaperLayerAnalysisReason} from '../../src/app/diagramLayerAnalysis';
 import {prepareDiagramPaperAnchors,moveDiagramPaperVertices,alignDiagramPaperAnchors} from '../../src/app/diagramPaperDeformation';
 import {buildFold,buildDiagramFold} from '../../src/core/geometry';
 import type {FlatFoldResult} from '../../src/core/types';
@@ -23,6 +23,32 @@ function fixture(){
   assert.ok(key);assert.equal(result.layers.status,'solved',result.layers.message);
   return {project,stepId,result,key};
 }
+
+test('restored contact calibration commits the verified coordinates with their layer orders',()=>{
+  const {project,stepId,result,key}=fixture(),prior=project.steps[0].pose!;
+  // A rigid submicron shift models the distinction between the two bindings.
+  result.geometry.vertices=result.geometry.vertices.map(([x,y])=>[x+1e-7,y]);
+  result.geometry.graph!.vertices_coords=result.geometry.vertices;
+  assert.equal(result.layers.selfDiagnosis?.status,'verified');
+  const next=applyCalibratedDiagramLayers(project,stepId,key,result);
+  assert.deepEqual(next.steps[0].pose!.result,result);
+  assert.deepEqual(next.steps[0].pose!.view,prior.view);
+  assert.deepEqual(next.states,project.states);
+  assert.deepEqual(next.steps[0].foldLink,project.steps[0].foldLink);
+  assert.equal(prior.result.layers.status,'unknown');
+  const mutations:Array<(r:FlatFoldResult)=>void>=[
+    r=>{r.geometry.graph!.edges_assignment[0]='M';},
+    r=>{r.geometry.vertices[0][0]+=1;},
+    r=>{r.layers.selfDiagnosis!.missingPairs=1;},
+    r=>{r.layers.solutionIndex=1;},
+  ];
+  for(const change of mutations){
+    const invalid=structuredClone(result);change(invalid);
+    assert.equal(applyCalibratedDiagramLayers(project,stepId,key,invalid),project);
+  }
+  const stale=structuredClone(project);stale.states[0].revision++;
+  assert.equal(applyCalibratedDiagramLayers(stale,stepId,key,result),stale);
+});
 
 test('background analysis merges only layers on the original marks faces and keeps all user data',()=>{
   const {project,stepId,result,key}=fixture(),saved=structuredClone(project),pose=project.steps[0].pose!,next=applyDiagramLayerAnalysis(project,stepId,key,result),analysed=next.steps[0].pose!;

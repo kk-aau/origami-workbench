@@ -100,6 +100,7 @@ const aliases={
   customcolor:['CC'],
   voronoi:['VO'],
   text:['T'],
+  localcp:['LCP'],
   operationframe:['OF'],
   advancetype:['AT'],
   backgroundposition:['BP'],

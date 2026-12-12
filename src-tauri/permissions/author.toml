@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-desktop-author"
+description = "Role-checked author window and its registered source document."
+commands.allow = ["desktop_author"]

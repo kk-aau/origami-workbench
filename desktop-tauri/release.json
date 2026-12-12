@@ -1,5 +1,5 @@
 {
-  "candidate": "tauri.108",
+  "candidate": "tauri.124",
   "platform": "windows",
   "arch": "x64",
   "webview": "system-webview2",

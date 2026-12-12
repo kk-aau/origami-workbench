@@ -1,5 +1,6 @@
 import {buildSpatialPlaneUnions,projectedUnionRegions,planeUnionOrder,type UnionOrder} from './diagramSpatialPlaneUnion';
 import {sharedFoldPositions} from './diagramSharedFoldPositions';
+import {calibrateSpatialFlatHinges} from './diagramSpatialFlatCalibration';
 import {memoDiagramOpen} from '../core/diagramOpenMemo';
 import {spatialCellDepths,refineSeparatedSpatialDepth,planSpatialRegionDepths,SpatialDepth} from './diagramSpatialRegionDepth';
 import {solveAdaptiveFoldAngles} from '../core/adaptiveFoldAngles';
@@ -11,13 +12,17 @@ import {collinearProjectedFace,spatialOverlapRegions} from './modelOverlapRegion
 import type {DiagramPose} from './diagramProject';
 import type {DiagramFoldAnchor,DiagramFoldMatrix} from './diagramFoldLinkTypes';
 import {solveSpatialLayerContacts,solveSpatialLayerContactsUsing,solveSpatialLayerContactsAsync,spatialContactGeometry,type RestoreContactGroup,type SpatialLayerRequest} from './diagramSpatialLayerSolver';
-import {spatialDiagnosticError,findDiagramSpatialCycle,type DiagramSpatialDiagnostic} from './diagramSpatialDiagnostic';
+import {spatialDiagnosticError,findDiagramSpatialCycle,getDiagramSpatialDiagnostic,type DiagramSpatialDiagnostic} from './diagramSpatialDiagnostic';
+import {contactGroupGraph} from '../core/contactIslands';
+import {projectCertifiedEdgeOnGroups} from './diagramSpatialEdgeOnProof';
 
 export interface DiagramSpatialPose {
   version:1;vertices:RigidFoldPoint3[];faceTransforms:RigidFoldTransform3D[];
   measuredAngles:(number|null)[];camera:{yaw:number;elevation:number;frame?:RigidFoldTransform3D;rotation?:number[];pivot?:RigidFoldPoint3;offset?:RigidFoldPoint3};
   /** Construction frame for new poses. Legacy poses reconstruct directly from the fixed face. */
   referenceFace?:number;
+  /** Rebuild the calibrated shared mesh from the CP when restoring a saved pose. */
+  flatHingeCalibration?:1|2;
   /** Material-side preferences; imported values must be solved again. */
   layerContacts?:ContactOrders;layerConstraints?:ContactOrders;
 }
@@ -74,12 +79,25 @@ export function liftDiagramFoldMatrix(m:DiagramFoldMatrix):RigidFoldTransform3D 
   if(!vector(m,6))throw Error('原固定纸面二维变换无效。');
   const [a,b,c,d,x,y]=m,t={rotation:[a,c,0,b,d,0,0,0,a*d-b*c],translation:[x,y,0] as RigidFoldPoint3};checkTransform(t);return t;
 }
-export function depthPlanes(spatial:DiagramSpatialPose,result:FlatFoldResult){
+function screenVertices(spatial:DiagramSpatialPose):Point[]{
+  return spatial.vertices.map(p=>{const [x,y]=projectDiagramSpatialPoint(p,spatial.camera);return [x,y];});
+}
+function applySpatialProjection(spatial:DiagramSpatialPose,result:FlatFoldResult){
+  const graph=result.geometry.graph!,vertices=screenVertices(spatial);
+  const certified=projectCertifiedEdgeOnGroups(graph,spatial,vertices,result.geometry.startingFace??0);
+  result.geometry.vertices=vertices;graph.vertices_coords=vertices;
+  graph.zhezhi_spatialEdgeOnFaces=depthPlanes(spatial,result,new Set(certified)).flatMap((plane,f)=>plane?[]:[f]);
+}
+export function depthPlanes(spatial:DiagramSpatialPose,result:FlatFoldResult,certified?:Set<number>){
+  const graph=result.geometry.graph;
+  if(!certified&&graph&&Array.isArray(graph.zhezhi_spatialEdgeOnFaces)&&graph.zhezhi_spatialEdgeOnFaces.length){
+    certified=new Set(projectCertifiedEdgeOnGroups(graph,spatial,screenVertices(spatial),result.geometry.startingFace??0));
+  }
   return spatial.faceTransforms.map((t,f)=>{
     const {o,x,y}=projectedFaceBasis(t,spatial.camera),d=x[0]*y[1]-x[1]*y[0];
     // Angular roundoff alone cannot decide the coverage of a long, narrow
     // panel. Its projected boundary must also fit on a line in this view.
-    if(Math.abs(d)<Number.EPSILON*64&&collinearProjectedFace(result,f))return null;
+    if((Math.abs(d)<Number.EPSILON*64||certified?.has(f))&&collinearProjectedFace(result,f))return null;
     if(!d)throw Error('侧立纸面的投影顶点与刚性姿态不一致，请重新计算。');
     const a=(x[2]*y[1]-y[2]*x[1])/d,b=(y[2]*x[0]-x[2]*y[0])/d;
     return {origin:o,a,b,normalSign:Math.sign(d),condition:1+Math.abs(a)+Math.abs(b)};
@@ -124,7 +142,9 @@ function validatedSpatialGeometry(pose:DiagramPose){
 function checkSpatialGeometry(pose:DiagramPose){
   const s=pose.spatial;if(!s)throw Error('缺少真实空间姿态。');
   const graph=buildDiagramFold(pose.sourceDoc).graph;materialGraphMatches(graph,pose.result);
-  const root=pose.result.geometry.startingFace??0,check=solveRigidFoldGeometry(graph,{startingFace:root,fixedFaceTransform:s.faceTransforms[root],referenceFace:s.referenceFace,preferStableHinges:s.referenceFace!==undefined,edgesFoldAngle:graph.edges_foldAngle.map((a,e)=>a===null&&['M','V'].includes(graph.edges_assignment[e])?s.measuredAngles[e]:a)});
+  const root=pose.result.geometry.startingFace??0;
+  const angles=s.flatHingeCalibration?solveAdaptiveFoldAngles(graph):graph.edges_foldAngle.map((a,e)=>a===null&&['M','V'].includes(graph.edges_assignment[e])?s.measuredAngles[e]:a);
+  const check=solveRigidFoldGeometry(graph,{startingFace:root,fixedFaceTransform:s.faceTransforms[root],referenceFace:s.referenceFace,preferStableHinges:s.referenceFace!==undefined,edgesFoldAngle:angles});
   if(check.status!=='ready')throw Error(check.message);
   const tolerance=check.diagnostics.positionToleranceMm*4;
   if(s.vertices.length!==check.vertices.length||check.vertices.some((p,i)=>Math.hypot(...p.map((v,k)=>v-s.vertices[i][k]))>tolerance))throw Error('保存的空间姿态与 CP 折角不一致，请重新计算。');
@@ -134,13 +154,31 @@ function checkSpatialGeometry(pose:DiagramPose){
     if(a.rotation.some((v,k)=>Math.abs(v-b.rotation[k])>1e-8)||a.translation.some((v,k)=>Math.abs(v-b.translation[k])>tolerance))throw Error('空间纸面变换与实际姿态不一致。');
   }
   if(s.vertices.some((p,i)=>{const q=projectDiagramSpatialPoint(p,s.camera),shown=pose.result.geometry.vertices[i];return Math.hypot(q[0]-shown[0],q[1]-shown[1])>tolerance;}))throw Error('空间姿态投影与主图不一致。');
-  return {graph,check};
+  if(!s.flatHingeCalibration)return {graph,check};
+  const raw={...s,vertices:sharedFoldPositions(graph,check.vertices,check.faceTransforms,check.measuredAngles),faceTransforms:check.faceTransforms,measuredAngles:check.measuredAngles};
+  const calibration=calibrateSpatialFlatHinges(graph,raw,root,s.flatHingeCalibration);
+  if(!calibration)throw Error('无法根据来源 CP 和折角重建已保存的平折校准，请重新计算本步。');
+  // A valid rigid solve only locates the material approximately. A calibration
+  // marker must describe this specific, independently reconstructed mesh.
+  // Allow floating-point roundoff at the coordinate's scale, capped by the
+  // physical correction budget even for translated models.
+  const agrees=(value:number,expected:number)=>Math.abs(value-expected)<=Math.min(1e-10,32*Number.EPSILON*Math.max(1,Math.abs(expected)));
+  const agreesVector=(saved:readonly number[],expected:readonly number[])=>saved.every((n,k)=>agrees(n,expected[k]));
+  if(s.vertices.some((p,i)=>!agreesVector(p,calibration.vertices[i]))||
+    s.faceTransforms.some((t,f)=>!agreesVector(t.rotation,calibration.faceTransforms[f].rotation)||!agreesVector(t.translation,calibration.faceTransforms[f].translation))||
+    s.measuredAngles.some((angle,e)=>angle!==null&&!agrees(angle,check.measuredAngles[e]!)))throw Error('保存的平折校准网格或折角与来源 CP 复算结果不一致，请重新计算本步。');
+  const rebuilt={...raw,vertices:calibration.vertices,faceTransforms:calibration.faceTransforms};
+  const projected=screenVertices(rebuilt);
+  projectCertifiedEdgeOnGroups(graph,rebuilt,projected,root);
+  if(pose.result.geometry.vertices.some((p,i)=>!agreesVector(p,projected[i])))throw Error('已校准纸面的显示投影与来源 CP 复算结果不一致，请重新计算本步。');
+  return {graph,check,calibration};
 }
 export function validateDiagramSpatialPose(pose:DiagramPose,full=false):void {
   const s=pose.spatial;if(s===undefined)return;
   if(!s||s.version!==1||!Array.isArray(s.vertices)||s.vertices.length!==pose.result.geometry.vertices.length||s.vertices.some(p=>!vector(p,3))||!Array.isArray(s.faceTransforms)||s.faceTransforms.length!==pose.result.geometry.faces.length||!Array.isArray(s.measuredAngles)||s.measuredAngles.some(a=>a!==null&&(!finite(a)||Math.abs(a)>180)))throw Error('空间折叠姿态数据无效。');
   checkCamera(s.camera);s.faceTransforms.forEach(checkTransform);
   if(s.referenceFace!==undefined&&(!Number.isSafeInteger(s.referenceFace)||s.referenceFace<0||s.referenceFace>=s.faceTransforms.length))throw Error('空间姿态的计算基面无效。');
+  if(s.flatHingeCalibration!==undefined&&s.flatHingeCalibration!==1&&s.flatHingeCalibration!==2)throw Error('无法识别此空间姿态的平折校准版本。');
   for(const rows of [s.layerContacts,s.layerConstraints])if(rows!==undefined&&(!Array.isArray(rows)||rows.some(row=>!Array.isArray(row)||row.length!==3||row[0]===row[1]||row.slice(0,2).some(f=>!Number.isSafeInteger(f)||f<0||f>=s.faceTransforms.length)||Math.abs(row[2])!==1)))throw Error('保存的立体纸层关系无效。');
   if(pose.result.geometry.vertices.some(p=>!vector(p,2)))throw Error('空间姿态的二维投影数据无效。');
   if(full)validatedSpatialGeometry(pose);
@@ -217,7 +255,7 @@ export function cloneDiagramPoseWithSpatialProof(pose:DiagramPose):DiagramPose {
 }
 /** Whole CP-region coverage prevents child vertices from concealing a bridge
  * across a concave parent or a hole. */
-function parentFaces(source:FoldGraph,old:FoldGraph):number[]{
+export function diagramMaterialParentFaces(source:FoldGraph,old:FoldGraph,scope:'solver'|'preview'='solver'):number[]{
   // Both material graphs are rebuilt from the CP. An angle-only change can
   // reuse the identical face IDs, including each face's hole boundaries.
   if(same(source.vertices_coords,old.vertices_coords)&&same(source.faces_vertices,old.faces_vertices)&&same(source.faces_holes??[],old.faces_holes??[])){
@@ -226,7 +264,9 @@ function parentFaces(source:FoldGraph,old:FoldGraph):number[]{
   const offset=source.vertices_coords.length,count=source.faces_vertices!.length,vertices=[...source.vertices_coords,...old.vertices_coords],faces=[...source.faces_vertices!,...old.faces_vertices!.map(r=>r.map(v=>v+offset))],holes=[...source.faces_vertices!.map((_,f)=>source.faces_holes?.[f]??[]),...old.faces_vertices!.map((_,f)=>(old.faces_holes?.[f]??[]).map(r=>r.map(v=>v+offset)))];
   const graph:FoldGraph={vertices_coords:vertices,faces_vertices:faces,faces_holes:holes,edges_vertices:[],edges_assignment:[],edges_foldAngle:[]};
   const result:FlatFoldResult={geometry:{status:'ready',message:'',vertices,faces,graph},layers:{status:'unknown',message:''},warnings:[]},parents=Array.from({length:count},()=>new Set<number>());
-  for(const cell of completeRegions(result).cells)for(const f of cell.faces.filter(f=>f<count)){
+  const regions=scope==='solver'?completeRegions(result):spatialOverlapRegions(result);
+  if(regions.omittedThinRegions)return parents.map(()=>-1);
+  for(const cell of regions.cells)for(const f of cell.faces.filter(f=>f<count)){
     const covered=cell.faces.filter(f=>f>=count).map(f=>f-count);
     if(covered.length!==1)parents[f].add(-1);else parents[f].add(covered[0]);
   }
@@ -272,7 +312,7 @@ function prepareSpatialLayers(result:FlatFoldResult,spatial:DiagramSpatialPose,s
       // this lookup and the contact solver still validates the new order.
       const hidden=previous.spatial?liveSpatialProofs.get(previous.spatial)!.contacts:[];
       const orders=[...(layers.faceOrders??[]),...hidden];
-      inheritance={graph,parents:parentFaces(source,graph),orders};
+      inheritance={graph,parents:diagramMaterialParentFaces(source,graph),orders};
     }
     return inheritance;
   };
@@ -319,6 +359,35 @@ function prepareSpatialLayers(result:FlatFoldResult,spatial:DiagramSpatialPose,s
   const roundoff=magnitude*Number.EPSILON*512;
   const material=spatialContactGeometry(source,spatial);
   const unions=buildSpatialPlaneUnions(source,spatial,planes,(a,b)=>material.coplanar(a,b)&&material.coplanar(b,a));
+  const pairOverlap=new Map<number,boolean|undefined>();
+  function coplanarOverlap(a:number,b:number){
+    const key=pairKey(a,b);
+    if(!pairOverlap.has(key)){
+      let overlap:boolean|undefined;
+      if(material.coplanar(a,b)&&material.coplanar(b,a)){
+        const graph=contactGroupGraph([a,b],source,v=>material.footprintPoint(a,v),spatial.measuredAngles);
+        const input:FlatFoldResult={geometry:{status:'ready',message:'',vertices:graph.vertices_coords,faces:graph.faces_vertices!,graph},layers:{status:'unknown',message:''},warnings:[]};
+        const regions=spatialOverlapRegions(input);
+        overlap=regions.cells.some(cell=>cell.faces.length===2)||spatialOverlapRegions(input,'exact').cells.some(cell=>cell.faces.length===2);
+      }
+      pairOverlap.set(key,overlap);
+    }
+    return pairOverlap.get(key);
+  }
+  const materialSides=new Map<number,number|null>();
+  function materialOrder(a:number,b:number,contactVertex:ReturnType<typeof material.contactRimWitness>){
+    const key=pairKey(a,b);
+    const first=Math.min(a,b),second=Math.max(a,b);
+    if(!materialSides.has(key)){
+      const ab=material.halfSpaceSide(first,second,contactVertex)*-planes[first]!.normalSign;
+      const ba=material.halfSpaceSide(second,first,contactVertex)*planes[second]!.normalSign;
+      // Opposite half-space bounds cannot both hold on a positive projected
+      // overlap. The two finite sheets only share the projected boundary.
+      materialSides.set(key,ab&&ba&&ab!==ba?null:ab||ba);
+    }
+    const side=materialSides.get(key);
+    return side===null?null:(side??0)*(a===first?1:-1);
+  }
   const unionPlanes=unions.planes.map(plane=>planes[plane.root]!);
   const directions={...spatial.camera,pivot:undefined,offset:undefined,frame:spatial.camera.frame&&{...spatial.camera.frame,translation:[0,0,0] as RigidFoldPoint3}};
   const cuts=new Map<number,UnionOrder>();
@@ -333,7 +402,7 @@ function prepareSpatialLayers(result:FlatFoldResult,spatial:DiagramSpatialPose,s
     return order;
   };
   const {cells:unionCells,incomplete}=projectedUnionRegions(unions.planes,p=>projectDiagramSpatialPoint(p,spatial.camera));
-  function finish(selected:ContactOrders,computed?:ReadonlyMap<number,Int8Array>){
+  function finish(selected:ContactOrders,computed?:ReadonlyMap<number,Int8Array>,calibratedContactPairs=0){
     // Classify occupied union regions before resolving their CP face owners.
     // Mixed signs require the split geometry for attribution. A uniform
     // certified overlap can reuse one result for every underlying paper layer.
@@ -352,6 +421,7 @@ function prepareSpatialLayers(result:FlatFoldResult,spatial:DiagramSpatialPose,s
     }
     const regions=planes.some(Boolean)?completeRegions(result):{cells:[]};
     const selectedPairs=new Map(selected.map(([a,b,s])=>[a*faces.length+b,s]));
+    const contactVertex=material.contactRimWitness(selected);
     const selectedSign=(a:number,b:number)=>(selectedPairs.get(a*faces.length+b)??0)*screenNormals[b]||
       -(selectedPairs.get(b*faces.length+a)??0)*screenNormals[a];
     const contacts=new Map<number,ContactOrders[number]>(selected.map(row=>[pairKey(row[0],row[1]),row]));
@@ -380,10 +450,18 @@ function prepareSpatialLayers(result:FlatFoldResult,spatial:DiagramSpatialPose,s
       for(let i=0;i<cell.faces.length;i++)for(let j=i+1;j<cell.faces.length;j++){
         const a=cell.faces[i],b=cell.faces[j];
         const pa=unions.owner[a],pb=unions.owner[b];
-        const depth=unionDepth(pa,pb);
+        // The verified contact covers this pair's entire material overlap.
+        // Other, more distant faces can put the two banks in separate render
+        // unions. Extrapolating those union planes cannot invalidate the pair.
+        const signFromContact=selectedSign(a,b);
+        const materialOverlap=pa===pb?undefined:signFromContact?true:coplanarOverlap(a,b);
+        if(materialOverlap===false)continue;
+        const side=pa!==pb&&!materialOverlap?materialOrder(a,b,contactVertex):0;
+        if(side===null)continue;
+        const depth=materialOverlap?SpatialDepth.Contact:side||unionDepth(pa,pb);
         // A screen-depth tie can come from projection roundoff far from the
         // origin. Only material planes can certify contact for future folds.
-        if(depth===SpatialDepth.Contact&&pa!==pb){
+        if(depth===SpatialDepth.Contact&&pa!==pb&&!materialOverlap){
           unresolved.push({a,b,contact:false});continue;
         }
         if(depth===SpatialDepth.EdgeOn)throw Error('侧立纸面出现非零面积投影，无法确认遮挡。');
@@ -402,7 +480,19 @@ function prepareSpatialLayers(result:FlatFoldResult,spatial:DiagramSpatialPose,s
         local.set(bottom,above);
       }
       const cycle=findDiagramSpatialCycle(cell.faces,local);
-      if(cycle)throw diagnostic('layer-cycle','同一重叠区域的纸层关系形成循环，无法确认遮挡。',[...new Set(cycle)],cell.polygon,cycle);
+      if(cycle){
+        const ids=[...new Set(cycle)];
+        // Topology can certify a positive area whose distinct corners round to
+        // one display coordinate. Depth at that point cannot certify a cycle
+        // between transverse sheets. Keep the cell and its full diagnostic.
+        const point=cell.polygon[0];
+        if(cell.area>0&&point&&cell.polygon.every(([x,y])=>x===point[0]&&y===point[1])&&cycle.some((f,i)=>{
+          if(!i)return false;
+          const a=spatial.faceTransforms[cycle[i-1]].rotation,b=spatial.faceTransforms[f].rotation;
+          return Math.abs(a[2]*b[2]+a[5]*b[5]+a[8]*b[8])<1-1e-10;
+        }))throw diagnostic('projection-precision','这处重叠区域有面积，但所有角点投影到同一坐标，当前视角的深度精度无法验证这些纸面的前后关系。',ids,cell.polygon,cycle);
+        throw diagnostic('layer-cycle','同一重叠区域的纸层关系形成循环，无法确认遮挡。',ids,cell.polygon,cycle);
+      }
       if(!unresolved.length)continue;
       // A newly folded hinge can connect two already verified touching stacks.
       // Infer only through faces covering this same region: global reachability
@@ -419,7 +509,7 @@ function prepareSpatialLayers(result:FlatFoldResult,spatial:DiagramSpatialPose,s
       };
       for(const {a,b,contact} of unresolved){
         const ab=above(a).has(b),ba=above(b).has(a);
-        if(!ab&&!ba&&!contact)throw Error(`纸面 F${a+1} 与 F${b+1} 在此视角下的深度差低于坐标精度，无法确认遮挡。`);
+        if(!ab&&!ba&&!contact)throw diagnostic('projection-precision',`纸面 F${a+1} 与 F${b+1} 在此视角下的深度差低于坐标精度，无法确认遮挡。`,[a,b],cell.polygon);
         if(!ab&&!ba)throw diagnostic('missing-layer-order','空间纸面 F'+(a+1)+' 与 F'+(b+1)+' 共面，缺少已验证的前一步纸层；请按步骤顺序恢复。',[a,b],cell.polygon);
         addRelation(a,b,ab?-1:1,contact);
       }
@@ -432,6 +522,7 @@ function prepareSpatialLayers(result:FlatFoldResult,spatial:DiagramSpatialPose,s
     for(let head=0;head<queue.length;head++){const f=queue[head];order.push(f);for(const g of next[f])if(--incoming[g]===0)queue.push(g);}
     const faceOrders:[number,number,number][]=[...relations.values()].map(([bottom,top])=>[top,bottom,screenNormals[bottom]]);
     const layers:FlatFoldResult['layers']={status:'solved',message:'已按真实空间深度及验证后的共面关系确认投影遮挡；不代表连续路径或完整碰撞认证。',...(order.length===faces.length?{faceOrder:order}:{}),faceOrders,solutionIndex:0};
+    if(calibratedContactPairs>0)layers.calibratedContactPairs=calibratedContactPairs;
     layers.relativeConstraints=(spatial.layerConstraints??[]).flatMap(([a,b,sign])=>{const normal=Math.sign(polygonArea(faces[b].map(v=>vertices[v])));return normal?[sign*normal>0?{above:a,below:b}:{above:b,below:a}]:[];});
     remember(source,spatial,{...result,layers},[...contacts.values()]);return layers;
   }
@@ -442,17 +533,23 @@ export type RestoreContactSolution=(compute:()=>ContactOrders)=>ContactOrders;
 function resolveSpatialLayers(work:ReturnType<typeof prepareSpatialLayers>,reuse?:RestoreContactSolution,group?:RestoreContactGroup){
   const args=work.contactArgs;
   if(!args)return work.finish(work.chosen??[]);
-  const compute=()=>solveSpatialLayerContactsUsing(group,...args).contacts;
-  return work.finish(reuse?reuse(compute):compute());
+  let calibratedContactPairs=0;
+  const compute=()=>{
+    const answer=solveSpatialLayerContactsUsing(group,...args);
+    calibratedContactPairs=answer.calibratedContactPairs;
+    return answer.contacts;
+  };
+  const contacts=reuse?reuse(compute):compute();
+  return work.finish(contacts,undefined,calibratedContactPairs);
 }
 function spatialLayers(...input:SpatialLayersInput):FlatFoldResult['layers']{
   return resolveSpatialLayers(prepareSpatialLayers(...input));
 }
 async function spatialLayersAsync(...input:SpatialLayersInput):Promise<FlatFoldResult['layers']>{
   const work=prepareSpatialLayers(...input);
-  const contacts=work.contactArgs?(await solveSpatialLayerContactsAsync(...work.contactArgs)).contacts:work.chosen??[];
+  const answer=work.contactArgs?await solveSpatialLayerContactsAsync(...work.contactArgs):undefined;
   const depths=await planSpatialRegionDepths(work.cells,work.planes,work.roundoff);
-  return work.finish(contacts,depths);
+  return work.finish(answer?.contacts??work.chosen??[],depths,answer?.calibratedContactPairs);
 }
 function spatialPoseGeometry(doc:Doc,startingFace=0,fixed?:DiagramFoldAnchor,previous?:DiagramPose,camera=previous?.spatial?.camera??DEFAULT_DIAGRAM_SPATIAL_CAMERA,worldCamera=false){
   checkCamera(camera);const graph=buildDiagramFold(doc).graph;
@@ -472,18 +569,43 @@ function spatialPoseGeometry(doc:Doc,startingFace=0,fixed?:DiagramFoldAnchor,pre
     camera={...camera,rotation:multiply(multiply(r,transpose(old.rotation)),next.rotation),pivot:[0,1,2].map(i=>t[3*i]*delta[0]+t[3*i+1]*delta[1]+t[3*i+2]*delta[2]) as [number,number,number]};
   }
   camera={...camera,frame:structuredClone(worldCamera?{rotation:[1,0,0,0,1,0,0,0,1],translation:[0,0,0]}:rootFrame)};
-  const spatial:DiagramSpatialPose={version:1,referenceFace,vertices:sharedFoldPositions(graph,solved.vertices,solved.faceTransforms,solved.measuredAngles),faceTransforms:solved.faceTransforms,measuredAngles:solved.measuredAngles,camera:{...camera}},vertices=spatial.vertices.map(p=>projectDiagramSpatialPoint(p,camera)).map(([x,y]):Point=>[x,y]);
-  const result:FlatFoldResult={geometry:{status:'ready',message:'已按设定折角生成真实空间姿态。',vertices,faces:structuredClone(graph.faces_vertices!),graph:{...structuredClone(graph),vertices_coords:vertices},startingFace},layers:{status:'unknown',message:'正在确认空间遮挡。'},warnings:[]};
-  result.geometry.graph!.zhezhi_spatialEdgeOnFaces=depthPlanes(spatial,result).flatMap((plane,f)=>plane?[]:[f]);
+  const spatial:DiagramSpatialPose={version:1,referenceFace,vertices:sharedFoldPositions(graph,solved.vertices,solved.faceTransforms,solved.measuredAngles),faceTransforms:solved.faceTransforms,measuredAngles:solved.measuredAngles,camera:{...camera}};
+  const result:FlatFoldResult={geometry:{status:'ready',message:'已按设定折角生成真实空间姿态。',vertices:[],faces:structuredClone(graph.faces_vertices!),graph:structuredClone(graph),startingFace},layers:{status:'unknown',message:'正在确认空间遮挡。'},warnings:[]};
+  applySpatialProjection(spatial,result);
   return {result,spatial,graph};
 }
+function canCalibrate(error:unknown){
+  const kind=getDiagramSpatialDiagnostic(error)?.kind;
+  return kind!==undefined&&kind!=='missing-layer-order';
+}
+function* spatialGeometryCandidates(original:ReturnType<typeof spatialPoseGeometry>){
+  yield original;
+  const {graph}=original;
+  const versions=graph.edges_foldAngle.some(a=>a===90||a===-90)?[2,1] as const:[1] as const;
+  for(const version of versions){
+    const correction=calibrateSpatialFlatHinges(graph,original.spatial,original.result.geometry.startingFace??0,version);
+    if(!correction)continue;
+    const spatial:DiagramSpatialPose={...original.spatial,vertices:correction.vertices,faceTransforms:correction.faceTransforms,flatHingeCalibration:version};
+    const result:FlatFoldResult={...original.result,geometry:{...original.result.geometry,graph:{...original.result.geometry.graph!}}};
+    applySpatialProjection(spatial,result);
+    yield {graph,spatial,result};
+  }
+}
 export function createDiagramSpatialPose(...args:Parameters<typeof spatialPoseGeometry>){
-  const {result,spatial,graph}=spatialPoseGeometry(...args);
-  result.layers=spatialLayers(result,spatial,graph,args[3]);return {result,spatial};
+  let failure:unknown;
+  for(const {result,spatial,graph} of spatialGeometryCandidates(spatialPoseGeometry(...args))){
+    try{result.layers=spatialLayers(result,spatial,graph,args[3]);return {result,spatial};}
+    catch(error){if(!canCalibrate(error))throw error;failure=error;}
+  }
+  throw failure;
 }
 export async function createDiagramSpatialPoseAsync(...args:Parameters<typeof spatialPoseGeometry>){
-  const {result,spatial,graph}=spatialPoseGeometry(...args);
-  result.layers=await spatialLayersAsync(result,spatial,graph,args[3]);return {result,spatial};
+  let failure:unknown;
+  for(const {result,spatial,graph} of spatialGeometryCandidates(spatialPoseGeometry(...args))){
+    try{result.layers=await spatialLayersAsync(result,spatial,graph,args[3]);return {result,spatial};}
+    catch(error){if(!canCalibrate(error))throw error;failure=error;}
+  }
+  throw failure;
 }
 /** Reorient an already solved physical pose. No adaptive angle solve, root
  * selection or material transform is changed by a camera gesture. Serialized
@@ -519,9 +641,8 @@ function spatialProjectionGeometry(pose:DiagramPose,verified:readonly DiagramPos
   return (camera:DiagramSpatialPose['camera'])=>{
     checkCamera(camera);
     const spatial:DiagramSpatialPose={...base.spatial!,camera:{...camera,frame:base.spatial!.camera.frame}};
-    const vertices=spatial.vertices.map(p=>projectDiagramSpatialPoint(p,spatial.camera)).map(([x,y]):Point=>[x,y]);
-    const result:FlatFoldResult={...base.result,geometry:{...base.result.geometry,vertices,graph:{...base.result.geometry.graph!,vertices_coords:vertices}},layers:{status:'unknown',message:'正在确认新视角遮挡。'}};
-    result.geometry.graph!.zhezhi_spatialEdgeOnFaces=depthPlanes(spatial,result).flatMap((plane,f)=>plane?[]:[f]);
+    const result:FlatFoldResult={...base.result,geometry:{...base.result.geometry,graph:{...base.result.geometry.graph!}},layers:{status:'unknown',message:'正在确认新视角遮挡。'}};
+    applySpatialProjection(spatial,result);
     const args:SpatialLayersInput=[result,spatial,source,base,prepared,contacts];
     return {result,spatial,args};
   };
@@ -546,11 +667,11 @@ export async function adjustDiagramSpatialLayersAsync(pose:DiagramPose,request:S
 /** Saved orders are replaced, never reused as proof. Call in chronological order. */
 function restoredGeometry(pose:DiagramPose){
   validateDiagramSpatialPose(pose);
-  const {graph,check}=validatedSpatialGeometry(pose),spatial=pose.spatial!;
+  const {graph,check,calibration}=validatedSpatialGeometry(pose),spatial=pose.spatial!;
   // Canonicalize tolerated JSON roundoff before evaluating the depth planes.
-  spatial.vertices=sharedFoldPositions(graph,check.vertices,check.faceTransforms,check.measuredAngles);spatial.faceTransforms=check.faceTransforms;spatial.measuredAngles=check.measuredAngles;
-  const vertices=spatial.vertices.map(p=>projectDiagramSpatialPoint(p,spatial.camera)).map(([x,y]):Point=>[x,y]);pose.result.geometry.vertices=vertices;pose.result.geometry.graph!.vertices_coords=vertices;
-  pose.result.geometry.graph!.zhezhi_spatialEdgeOnFaces=depthPlanes(spatial,pose.result).flatMap((plane,f)=>plane?[]:[f]);
+  spatial.vertices=calibration?.vertices??sharedFoldPositions(graph,check.vertices,check.faceTransforms,check.measuredAngles);
+  spatial.faceTransforms=calibration?.faceTransforms??check.faceTransforms;spatial.measuredAngles=check.measuredAngles;
+  applySpatialProjection(spatial,pose.result);
   return graph;
 }
 function applyRestoredLayers(pose:DiagramPose,layers:FlatFoldResult['layers']){

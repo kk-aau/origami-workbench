@@ -1,6 +1,6 @@
-import {useCallback,useEffect,useLayoutEffect,useRef,useState,type DragEvent,type MouseEvent} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type MouseEvent,type PointerEvent} from 'react';
 import type {DesktopDocumentBounds,DesktopDocumentCommand,DesktopDocumentMenuItem,DesktopDocumentSnapshot} from '../desktop';
-import {activateLayoutDocument,createDocumentWindowLayout,documentGroups,moveLayoutDocument,reconcileDocumentWindowLayout,type DocumentGroup,type DocumentWindowLayout} from '../app/documentWindowLayout';
+import {activateLayoutDocument,createDocumentWindowLayout,documentGroups,documentViewBounds,moveLayoutDocument,reconcileDocumentWindowLayout,tabInsertionIndex,type DocumentGroup,type DocumentWindowLayout} from '../app/documentWindowLayout';
 import {readTheme,THEME_KEY} from '../app/theme';
 import {workspaceStyleKey} from '../app/workspaceStyle';
 import {preferenceStorage} from '../app/preferenceStorage';
@@ -12,12 +12,11 @@ import {identifyProjectFile} from '../app/projectFileRoutingTask';
 import {projectFileWorkspace} from '../app/projectFileRouting';
 import {launchWorkspaceFile} from '../app/workspaceFileWindow';
 
-const workspaceNames={edit:'折痕编辑',design:'基础形设计',tess:'镶嵌设计',sim:'三维模拟',diagram:'折序绘图'};
-const dragType='application/x-zhezhi-document';
+const workspaceNames={precrease:'自动预折',edit:'折痕编辑',design:'基础形设计',tess:'镶嵌设计',sim:'三维模拟',diagram:'折序绘图'};
 type MenuKind='file'|'edit'|'workspace';
-interface DraggedDocument {id:string;windowId:string}
+interface TabDrag {id:string;pointerId:number;x:number;y:number;button:HTMLButtonElement;moving:boolean}
 const message=(cause:unknown)=>cause instanceof Error?cause.message:String(cause);
-const workspaceFiles={edit:'折痕',design:'设计',tess:'折痕',sim:'折痕',diagram:'折序'};
+const workspaceFiles={precrease:'预折',edit:'折痕',design:'设计',tess:'折痕',sim:'折痕',diagram:'折序'};
 function TabGlyph({kind}:{kind:'close'|'plus'|'more'}){
  const paths={close:'m5 5 10 10M15 5 5 15',plus:'M10 4v12M4 10h12',more:'m5 8 5 5 5-5'};
  return <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={paths[kind]}/></svg>;
@@ -29,17 +28,25 @@ export default function DocumentWindowShell(){
  const [snapshot,setSnapshot]=useState<DesktopDocumentSnapshot|null>(null),[layout,setLayout]=useState<DocumentWindowLayout>(()=>createDocumentWindowLayout());
  const [failure,setFailure]=useState(''),[working,setWorking]=useState(false),[draggedId,setDraggedId]=useState<string|null>(null),[fallbackMenu,setFallbackMenu]=useState<{kind:MenuKind;items:DesktopDocumentMenuItem[];x:number;y:number}|null>(null);
  const [dropSlot,setDropSlot]=useState<{id:string;after:boolean}|null>(null);
+ const [layoutFailure,setLayoutFailure]=useState('');
  const [updateVersion,setUpdateVersion]=useState(''),[updateMessage,setUpdateMessage]=useState('');
  const checking=useRef<ReturnType<NonNullable<typeof service>['checkUpdate']>|null>(null);
  const snapshotRef=useRef(snapshot),layoutRef=useRef(layout),stage=useRef<HTMLDivElement>(null),paneElements=useRef(new Map<string,HTMLDivElement>()),disposed=useRef(false);
- const pendingBounds=useRef<{rects:DesktopDocumentBounds[];viewport:{width:number;height:number}}|null>(null),sendingBounds=useRef(false),lastBounds=useRef(''),dragged=useRef<(DraggedDocument&{handled:boolean})|null>(null);
+ const pendingBounds=useRef<{rects:DesktopDocumentBounds[];viewport:{width:number;height:number}}|null>(null),sendingBounds=useRef(false),lastBounds=useRef('');
+ const dragged=useRef<TabDrag|null>(null),suppressClick=useRef<string|null>(null);
  const tabButtons=useRef(new Map<string,HTMLButtonElement>());
- const clearDragHints=useCallback(()=>{setDraggedId(null);setDropSlot(null);},[]);
+ const endDrag=useCallback(()=>{
+  const drag=dragged.current;if(!drag)return;
+  dragged.current=null;
+  if(drag.moving)suppressClick.current=drag.id;
+  if(drag.button.hasPointerCapture(drag.pointerId))drag.button.releasePointerCapture(drag.pointerId);
+  setDraggedId(null);setDropSlot(null);
+ },[]);
  useEffect(()=>{
-  const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')clearDragHints();};
-  window.addEventListener('dragend',clearDragHints);window.addEventListener('drop',clearDragHints);window.addEventListener('pointerdown',clearDragHints);window.addEventListener('keydown',escape);
-  return()=>{window.removeEventListener('dragend',clearDragHints);window.removeEventListener('drop',clearDragHints);window.removeEventListener('pointerdown',clearDragHints);window.removeEventListener('keydown',escape);};
- },[clearDragHints]);
+  const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&dragged.current){event.preventDefault();suppressClick.current=dragged.current.id;endDrag();}};
+  window.addEventListener('keydown',escape);window.addEventListener('blur',endDrag);
+  return()=>{window.removeEventListener('keydown',escape);window.removeEventListener('blur',endDrag);};
+ },[endDrag]);
  snapshotRef.current=snapshot;layoutRef.current=layout;
  const ingest=useCallback((value:DesktopDocumentSnapshot)=>{
   if(disposed.current)return;
@@ -104,11 +111,12 @@ export default function DocumentWindowShell(){
   if(!service||sendingBounds.current)return;sendingBounds.current=true;
   try{while(pendingBounds.current&&!disposed.current){
    const measurement=pendingBounds.current;pendingBounds.current=null;const {rects,viewport}=measurement;const signature=JSON.stringify(measurement);if(signature===lastBounds.current)continue;
-   try{await service.setBounds(rects,viewport);lastBounds.current=signature;}
+   try{await service.setBounds(rects,viewport);lastBounds.current=signature;if(!disposed.current)setLayoutFailure('');}
    catch(cause){
     let obsolete=false;
     try{const latest=await service.list();const owned=new Set(latest.documents.filter(item=>item.windowId===latest.windowId).map(item=>item.id));obsolete=rects.some(rect=>!owned.has(rect.id));ingest(latest);}catch{/* Keep the original layout error when ownership cannot be checked. */}
-    if(obsolete)lastBounds.current='';else if(!disposed.current)setFailure('作品视图布局未更新：'+message(cause));
+    lastBounds.current='';
+    if(!disposed.current)setLayoutFailure(obsolete?'':'作品视图布局未更新：'+message(cause));
    }
   }}
   finally{sendingBounds.current=false;}
@@ -117,14 +125,10 @@ export default function DocumentWindowShell(){
   const current=snapshotRef.current;if(!service||!current)return;
   for(const group of documentGroups(layoutRef.current.root)){if(group.selectedId)tabButtons.current.get(group.selectedId)?.closest<HTMLElement>('[data-document-tab]')?.scrollIntoView({block:'nearest',inline:'nearest'});}
   const rectangles=new Map<string,DOMRect>();for(const group of documentGroups(layoutRef.current.root)){const element=paneElements.current.get(group.id);const id=element?.dataset.nativeDocument;if(element&&id)rectangles.set(id,element.getBoundingClientRect());}
-  const rects=current.documents.filter(item=>item.windowId===current.windowId).map(({id})=>{
-   const box=rectangles.get(id);
-   // A hidden native view keeps its last size. Zero dimensions skip the native resize.
-   if(!box||box.width<1||box.height<1)return {id,x:0,y:0,width:0,height:0,visible:false};
-   return {id,x:box.x,y:box.y,width:box.width,height:box.height,visible:true};
-  });
-  if(window.innerWidth<1||window.innerHeight<1)return;
-  pendingBounds.current={rects,viewport:{width:window.innerWidth,height:window.innerHeight}};
+  const viewport={width:window.innerWidth,height:window.innerHeight};
+  if(viewport.width<1||viewport.height<1)return;
+  const rects=current.documents.filter(item=>item.windowId===current.windowId).map(({id})=>documentViewBounds(id,rectangles.get(id),viewport));
+  pendingBounds.current={rects,viewport};
   void sendBounds();
  },[service,sendBounds]);
  const ownership=ownViews.map(item=>item.id).join(',');
@@ -148,7 +152,7 @@ export default function DocumentWindowShell(){
  }
  function menuItems(kind:MenuKind):DesktopDocumentMenuItem[]{
   const enabled=!!active?.ready,editable=enabled&&!active?.busy&&!active?.saving;
-  if(kind==='file')return[{id:'new',label:'新建作品\tCtrl+N'},{id:'open',label:'打开作品…\tCtrl+O',enabled:!!service},{id:'save-file',label:'保存工程\tCtrl+S',enabled:editable},{id:'save-file-as',label:'另存为…\tCtrl+Shift+S',enabled:editable},{id:'file-workspace-separator',label:'',separator:true},{id:'workspace-open',label:`打开${workspaceFiles[active?.workspace??'edit']}工程…`,enabled:editable},{id:'export',label:'导出当前工作区…',enabled:editable},{id:'print',label:(active?.workspace==='diagram'?'打印折序…':'打印折痕图…')+'\tCtrl+P',enabled:editable&&active?.workspace!=='design'},{id:'file-separator',label:'',separator:true},{id:'library',label:'打开文档库',enabled:editable},{id:'artwork-overview',label:'作品总览与恢复副本',enabled},{id:'settings',label:'工作区选项…',enabled:!!(active??home)?.ready},{id:'check-update',label:'检查更新…',enabled:!!service},{id:'file-close-separator',label:'',separator:true},{id:'close',label:'关闭当前作品\tCtrl+W',enabled:!!active},{id:'close-window',label:'关闭窗口'}];
+  if(kind==='file')return[{id:'new',label:'新建作品\tCtrl+N'},{id:'open',label:'打开作品…\tCtrl+O',enabled:!!service},{id:'save-file',label:'保存工程\tCtrl+S',enabled:editable},{id:'save-file-as',label:'另存为…\tCtrl+Shift+S',enabled:editable},{id:'file-workspace-separator',label:'',separator:true},{id:'workspace-open',label:`打开${workspaceFiles[active?.workspace??'edit']}工程…`,enabled:editable},{id:'export',label:'导出当前工作区…',enabled:editable},{id:'print',label:(active?.workspace==='diagram'?'打印折序…':'打印折痕图…')+'\tCtrl+P',enabled:editable&&active?.workspace!=='design'&&active?.workspace!=='precrease'},{id:'file-separator',label:'',separator:true},{id:'library',label:'打开文档库',enabled:editable},{id:'artwork-overview',label:'作品总览与恢复副本',enabled},{id:'settings',label:'工作区选项…',enabled:!!(active??home)?.ready},{id:'check-update',label:'检查更新…',enabled:!!service},{id:'file-close-separator',label:'',separator:true},{id:'close',label:'关闭当前作品\tCtrl+W',enabled:!!active},{id:'close-window',label:'关闭窗口'}];
   if(kind==='edit')return[{id:'undo',label:'撤销\tCtrl+Z',enabled:editable},{id:'redo',label:'重做\tCtrl+Shift+Z',enabled:editable}];
   if(kind==='workspace')return (Object.keys(workspaceNames) as (keyof typeof workspaceNames)[]).map(value=>({id:'workspace:'+value,label:workspaceNames[value],checked:active?.workspace===value,enabled:!!(active??home)?.ready}));
   return [];
@@ -172,17 +176,38 @@ export default function DocumentWindowShell(){
  });
  useEffect(()=>{if(!fallbackMenu)return;const close=()=>setFallbackMenu(null),escape=(event:KeyboardEvent)=>{if(event.key==='Escape')close();};window.addEventListener('pointerdown',close);window.addEventListener('keydown',escape);return()=>{window.removeEventListener('pointerdown',close);window.removeEventListener('keydown',escape);};},[fallbackMenu]);
 
- function dragStart(event:DragEvent,id:string){const item=documents.get(id);if(!item)return;const value={id,windowId:item.windowId};dragged.current={...value,handled:false};setDraggedId(id);event.dataTransfer.setData(dragType,JSON.stringify(value));event.dataTransfer.setData('text/plain',id);event.dataTransfer.effectAllowed='move';}
- function dragValue(event:DragEvent):DraggedDocument|null {try{const value=JSON.parse(event.dataTransfer.getData(dragType));return typeof value?.id==='string'&&typeof value.windowId==='string'?value:null;}catch{return null;}}
- function dragOver(event:DragEvent){if(!event.dataTransfer.types.includes(dragType))return;event.preventDefault();event.dataTransfer.dropEffect='move';if(!draggedId)setDraggedId(dragged.current?.id??'external');}
- async function drop(event:DragEvent,groupId:string,index?:number){
-  const value=dragValue(event);if(!value||!service)return;
-  event.preventDefault();event.stopPropagation();clearDragHints();
-  if(value.windowId!==snapshotRef.current?.windowId)return;
-  setLayout(current=>moveLayoutDocument(current,value.id,groupId,index));
-  await activate(value.id);
+ function startTabDrag(event:PointerEvent<HTMLButtonElement>,id:string){
+  if(event.button!==0||!event.isPrimary||dragged.current)return;
+  suppressClick.current=null;
+  const button=event.currentTarget;
+  // The editor is a separate WebView2 child and cannot deliver its drop to this shell.
+  button.setPointerCapture(event.pointerId);
+  dragged.current={id,pointerId:event.pointerId,x:event.clientX,y:event.clientY,button,moving:false};
  }
- function dragEnd(){dragged.current=null;clearDragHints();}
+ function trackTabDrag(event:PointerEvent<HTMLButtonElement>,group:DocumentGroup,release:boolean){
+  const drag=dragged.current;if(!drag||drag.pointerId!==event.pointerId)return;
+  if(!drag.moving&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<6){if(release)endDrag();return;}
+  drag.moving=true;
+  const strip=drag.button.closest<HTMLElement>('.document-pane-tabs');
+  const heading=strip?.parentElement;
+  if(!strip||!heading){endDrag();return;}
+  const tabs=Array.from(strip.querySelectorAll<HTMLElement>('[data-document-tab]'));
+  const index=tabInsertionIndex(event.clientX,event.clientY,heading.getBoundingClientRect(),tabs.map(tab=>tab.getBoundingClientRect()));
+  if(release){
+   endDrag();
+   if(index===null){void run(()=>service!.detach(drag.id));return;}
+   setLayout(current=>moveLayoutDocument(current,drag.id,group.id,index));
+   void activate(drag.id);
+   return;
+  }
+  setDraggedId(drag.id);
+  if(index===null){setDropSlot(null);return;}
+  const after=index===tabs.length,target=tabs[after?index-1:index]?.dataset.documentTab;
+  if(target)setDropSlot(before=>before?.id===target&&before.after===after?before:{id:target,after});
+  const box=strip.getBoundingClientRect();
+  if(event.clientX<box.left+24)strip.scrollLeft-=10;
+  else if(event.clientX>box.right-24)strip.scrollLeft+=10;
+ }
  async function closeTab(id:string){
   if(!service)return false;
   const before=layoutRef.current,group=documentGroups(before.root).find(group=>group.documentIds.includes(id)),index=group?.documentIds.indexOf(id)??-1;
@@ -197,6 +222,8 @@ export default function DocumentWindowShell(){
  async function tabAction(action:string,id:string){
   if(!service)return;
   const current=snapshotRef.current,item=current?.documents.find(item=>item.id===id&&item.windowId===current.windowId);if(!item)return;
+  if(action==='tab-detach'){await service.detach(id);return;}
+  if(action==='tab-attach-main'){await service.attach(id,'main');return;}
   if(action==='tab-close'){await closeTab(id);return;}
   if(action==='tab-close-others'||action==='tab-close-right'){
    const group=documentGroups(layoutRef.current.root).find(group=>group.documentIds.includes(id));
@@ -211,7 +238,9 @@ export default function DocumentWindowShell(){
   event.preventDefault();event.stopPropagation();if(!service||working)return;
   const current=snapshotRef.current,item=current?.documents.find(item=>item.id===id);if(!item)return;
   const group=documentGroups(layoutRef.current.root).find(group=>group.documentIds.includes(id));
-  const items:DesktopDocumentMenuItem[]=[{id:'tab-save',label:'保存工程',enabled:item.ready&&!item.busy&&!item.saving},{id:'tab-options',label:'工作区选项…',enabled:item.ready},{id:'tab-close-separator',label:'',separator:true},{id:'tab-close',label:'关闭作品'},{id:'tab-close-others',label:'关闭其他作品',enabled:ownDocuments.length>1},{id:'tab-close-right',label:'关闭右侧作品',enabled:!!group&&group.documentIds.indexOf(id)<group.documentIds.length-1}];
+  const items:DesktopDocumentMenuItem[]=[{id:'tab-save',label:'保存工程',enabled:item.ready&&!item.busy&&!item.saving},{id:'tab-options',label:'工作区选项…',enabled:item.ready},
+   {id:'tab-detach',label:'移到独立窗口'},...(!mainShell&&current?.windows.some(owner=>owner.id==='main')?[{id:'tab-attach-main',label:'移回主窗口'}]:[]),
+   {id:'tab-close-separator',label:'',separator:true},{id:'tab-close',label:'关闭作品'},{id:'tab-close-others',label:'关闭其他作品',enabled:ownDocuments.length>1},{id:'tab-close-right',label:'关闭右侧作品',enabled:!!group&&group.documentIds.indexOf(id)<group.documentIds.length-1}];
   const box=event.currentTarget.getBoundingClientRect();await run(async()=>{const selected=await service.popupMenu(items,{x:event.clientX||box.left+8,y:event.clientY||box.bottom});if(selected)await tabAction(selected,id);});
  }
  async function showTabList(event:MouseEvent<HTMLButtonElement>,group:DocumentGroup){
@@ -222,10 +251,14 @@ export default function DocumentWindowShell(){
  function groupView(group:DocumentGroup){
   const selected=documents.get(group.selectedId??'')??home,isActive=!!group.documentIds.includes(layout.activeId??'');
   return <section className="document-window-pane" data-active={isActive} data-group-id={group.id} aria-label={selected?.title||'作品组'}>
-   {group.documentIds.length>0&&<div className="document-pane-heading" onDragOver={dragOver} onDragLeave={event=>{const box=event.currentTarget.getBoundingClientRect();if(event.clientX<=box.left||event.clientX>=box.right||event.clientY<=box.top||event.clientY>=box.bottom)clearDragHints();}} onDrop={event=>void drop(event,group.id)}>
-    <div className="document-pane-tabs" role="tablist" aria-label="作品标签" onWheel={event=>{if(Math.abs(event.deltaY)>Math.abs(event.deltaX))event.currentTarget.scrollLeft+=event.deltaY;}} onDragOverCapture={event=>{if(!event.dataTransfer.types.includes(dragType))return;const box=event.currentTarget.getBoundingClientRect();if(event.clientX<box.left+24)event.currentTarget.scrollLeft-=10;else if(event.clientX>box.right-24)event.currentTarget.scrollLeft+=10;}}>
-     {group.documentIds.map((id,index)=>{const item=documents.get(id);if(!item)return null;return <div className="document-window-tab" key={id} draggable onDragStart={event=>{if((event.target as HTMLElement).closest('.document-tab-close')){event.preventDefault();return;}dragStart(event,id);}} onDragEnd={dragEnd} onDragOver={event=>{dragOver(event);if(!event.dataTransfer.types.includes(dragType))return;event.stopPropagation();const box=event.currentTarget.getBoundingClientRect(),after=event.clientX>box.x+box.width/2;setDropSlot(before=>before?.id===id&&before.after===after?before:{id,after});}} onDrop={event=>{const box=event.currentTarget.getBoundingClientRect();void drop(event,group.id,index+(event.clientX>box.x+box.width/2?1:0));}} onContextMenu={event=>void tabContext(event,id)} onAuxClick={event=>{if(event.button===1){event.preventDefault();void run(()=>closeTab(id));}}} onPointerDown={event=>{if(event.button===1)event.preventDefault();}} data-selected={group.selectedId===id} data-active={layout.activeId===id} data-document-tab={id} data-dragging={draggedId===id} data-drop={dropSlot?.id===id?(dropSlot.after?'after':'before'):undefined}>
-      <button type="button" role="tab" tabIndex={group.selectedId===id?0:-1} aria-selected={group.selectedId===id} ref={element=>{if(element)tabButtons.current.set(id,element);else tabButtons.current.delete(id);}} title={`${item.title}${item.dirty?' · 未保存':''} · 双击打开工作区选项`} onClick={()=>void activate(id)} onDoubleClick={()=>void run(()=>tabAction('tab-options',id))} onKeyDown={event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();event.stopPropagation();const next=event.key==='Home'?0:event.key==='End'?group.documentIds.length-1:(index+(event.key==='ArrowRight'?1:-1)+group.documentIds.length)%group.documentIds.length;void focusTab(group.documentIds[next]);}}><ChromeIcon name={item.workspace}/><span className="document-tab-title">{item.title||'未命名作品'}</span><span className="document-tab-mark" data-dirty={item.dirty} data-busy={item.busy||item.saving} aria-label={item.saving?'保存中':item.busy?'正在处理':item.dirty?'未保存':undefined}/></button>
+   {group.documentIds.length>0&&<div className="document-pane-heading">
+    <div className="document-pane-tabs" role="tablist" aria-label="作品标签" onWheel={event=>{if(Math.abs(event.deltaY)>Math.abs(event.deltaX))event.currentTarget.scrollLeft+=event.deltaY;}}>
+     {group.documentIds.map((id,index)=>{const item=documents.get(id);if(!item)return null;return <div className="document-window-tab" key={id} onContextMenu={event=>void tabContext(event,id)} onAuxClick={event=>{if(event.button===1){event.preventDefault();void run(()=>closeTab(id));}}} onPointerDown={event=>{if(event.button===1)event.preventDefault();}} data-selected={group.selectedId===id} data-active={layout.activeId===id} data-document-tab={id} data-dragging={draggedId===id} data-drop={dropSlot?.id===id?(dropSlot.after?'after':'before'):undefined}>
+      <button type="button" role="tab" tabIndex={group.selectedId===id?0:-1} aria-selected={group.selectedId===id} ref={element=>{if(element)tabButtons.current.set(id,element);else tabButtons.current.delete(id);}}
+       title={`${item.title}${item.dirty?' · 未保存':''} · 拖出标签栏可移到独立窗口，双击打开工作区选项`}
+       onPointerDown={event=>startTabDrag(event,id)} onPointerMove={event=>trackTabDrag(event,group,false)} onPointerUp={event=>trackTabDrag(event,group,true)}
+       onPointerCancel={event=>{if(dragged.current?.pointerId===event.pointerId)endDrag();}} onLostPointerCapture={event=>{if(dragged.current?.pointerId===event.pointerId)endDrag();}}
+       onClick={event=>{if(event.detail&&suppressClick.current===id){suppressClick.current=null;return;}void activate(id);}} onDoubleClick={()=>void run(()=>tabAction('tab-options',id))} onKeyDown={event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();event.stopPropagation();const next=event.key==='Home'?0:event.key==='End'?group.documentIds.length-1:(index+(event.key==='ArrowRight'?1:-1)+group.documentIds.length)%group.documentIds.length;void focusTab(group.documentIds[next]);}}><ChromeIcon name={item.workspace}/><span className="document-tab-title">{item.title||'未命名作品'}</span><span className="document-tab-mark" data-dirty={item.dirty} data-busy={item.busy||item.saving} aria-label={item.saving?'保存中':item.busy?'正在处理':item.dirty?'未保存':undefined}/></button>
       <button type="button" className="document-tab-close" tabIndex={group.selectedId===id?0:-1} draggable={false} title={'关闭作品：'+item.title} aria-label={'关闭作品：'+item.title} onClick={()=>void run(()=>closeTab(id))}><TabGlyph kind="close"/></button>
      </div>;})}
     </div>
@@ -253,7 +286,7 @@ export default function DocumentWindowShell(){
    </div>
    <WindowControls onError={setFailure}/>
   </header>
-  <main className="document-window-stage" ref={stage} onDragOver={dragOver} onDragLeave={event=>{if(!event.relatedTarget&&!dragged.current)setDraggedId(null);}}>
+  <main className="document-window-stage" ref={stage}>
    {service?groupView(documentGroups(layout.root)[0]):<div className="document-window-empty">请从桌面版打开作品窗口</div>}
   </main>
   <footer className="document-window-status">
@@ -261,7 +294,7 @@ export default function DocumentWindowShell(){
    <span className="document-window-status-spacer"/>
    {updateMessage&&<span role="status" title={updateMessage}>{updateMessage}</span>}
    {updateVersion&&<button className="document-window-update" title="打开发行页，查看版本说明并下载" onClick={()=>void run(()=>service!.openReleasePage())}>发现新版 {updateVersion} · 查看更新</button>}
-   {failure?<span role="alert" className="document-window-error" title={failure}>{failure}</span>:<span>{ownDocuments.length?`本窗口已打开 ${ownDocuments.length} 个工程标签`:'本窗口尚未打开工程'}{working?' · 正在处理':''}</span>}
+   {(failure||layoutFailure)?<span role="alert" className="document-window-error" title={failure||layoutFailure}>{failure||layoutFailure}</span>:<span>{ownDocuments.length?`本窗口已打开 ${ownDocuments.length} 个工程标签`:'本窗口尚未打开工程'}{working?' · 正在处理':''}</span>}
   </footer>
   {fallbackMenu&&<div className="document-window-fallback-menu" role="menu" aria-label="应用菜单" style={{left:fallbackMenu.x,top:fallbackMenu.y}} onPointerDown={event=>event.stopPropagation()}>{fallbackMenu.items.map(item=>item.separator?<hr key={item.id}/>:<button type="button" key={item.id} disabled={item.enabled===false} role={item.checked!==undefined?'menuitemcheckbox':'menuitem'} aria-checked={item.checked} onClick={()=>void run(()=>act(item.id))}>{item.checked?'✓ ':''}{item.label.replace('\t','　')}</button>)}</div>}
  </div>;

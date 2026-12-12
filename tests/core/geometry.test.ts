@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFold, splitIntersections } from '../../src/core/geometry';
+import { flatExactProof } from '../../src/app/flatExactProof';
+import { buildFold, interpolateMaterialPoint, splitIntersections } from '../../src/core/geometry';
 import { diagnose } from '../../src/core/diagnostics';
 import { computeFlatFold } from '../../src/core/flatFold';
 import { type Doc, type Segment, type Assignment, defaultAngle } from '../../src/core/types';
@@ -8,6 +9,24 @@ import { type Doc, type Segment, type Assignment, defaultAngle } from '../../src
 function segment(id: string, a: [number, number], b: [number, number], assignment: Assignment): Segment { return { id, a, b, assignment, angle: defaultAngle(assignment) }; }
 const boundary = [segment('b0', [0, 0], [100, 0], 'B'), segment('b1', [100, 0], [100, 100], 'B'), segment('b2', [100, 100], [0, 100], 'B'), segment('b3', [0, 100], [0, 0], 'B')];
 function doc(...segments: Segment[]): Doc { return { name: '测试', paper: { width: 100, height: 100 }, segments: structuredClone([...boundary, ...segments]) }; }
+
+test('material interpolation copies stored endpoints exactly while legacy source graphs keep their coordinates', () => {
+  const original=segment('ink',[95,48],[20.123456789,48],'M');
+  for(const [t,end] of [[0,original.a],[1,original.b]] as const){
+    const point=interpolateMaterialPoint(original.a,original.b,t);
+    assert.deepEqual(point,end);
+    assert.notEqual(point,end);
+  }
+  const across=segment('across',[50,20],[50,80],'V');
+  const source=doc(original,across);
+  const legacy=splitIntersections(source).segments.filter(s=>s.id.startsWith('ink#'));
+  const pieces=splitIntersections(source,false,interpolateMaterialPoint).segments.filter(s=>s.id.startsWith('ink#'));
+  assert.equal(pieces.length,2);
+  assert.deepEqual(pieces[0].a,original.a);
+  assert.deepEqual(pieces[0].b,legacy[0].b);
+  assert.deepEqual(pieces[1].b,original.b);
+  assert.deepEqual(legacy[1].b,[20.123456789000002,48]);
+});
 
 test('square boundary builds one face', () => {
   const graph = buildFold(doc()).graph;
@@ -112,7 +131,26 @@ test('analytic bird base builds fourteen faces and a layer solution', () => {
     d.segments.push(segment(`outer${i}`, p, [Math.sign(p[0]) * 100, Math.sign(p[1]) * 100], 'V'));
   });
   d.segments.push(segment('diagonal', [100, -100], [-100, 100], 'V'));
-  const r = computeFlatFold(d); assert.equal(r.geometry.status, 'ready', r.geometry.message); assert.equal(r.geometry.faces.length, 14); assert.equal(r.layers.status, 'solved', r.layers.message); assert.equal(r.layers.solutionCount, 1);
+  const r = computeFlatFold(d); assert.equal(r.geometry.status, 'ready', r.geometry.message); assert.equal(r.geometry.faces.length, 14); assert.equal(r.layers.status, 'solved', r.layers.message);
+  assert.deepEqual(r.layers.selfDiagnosis,{status:'completed',missingPairs:36,stage:'完整区域认证'});
+  const proof=flatExactProof(r);
+  assert.ok(proof);
+  assert.equal(proof.certificate.verifiedCells,proof.topology.cellArea.length);
+  assert.ok(proof.certificate.verifiedCells>=14);
+  assert.equal(Math.max(...proof.certificate.depth),14);
+  assert.equal(new Set(r.layers.faceOrder).size,14);
+  assert.ok(r.layers.faceOrders!.every(([a,b,order])=>a!==b&&a>=0&&a<14&&b>=0&&b<14&&Math.abs(order)===1));
+  assert.equal(r.layers.solutionCount,undefined);
+  assert.equal(r.layers.solutionCountExact,undefined);
+  assert.match(r.layers.message,/方案总数尚未枚举/);
+});
+test('a single enumerated hinge retains its exact candidate count after verification',()=>{
+  const result=computeFlatFold(doc(segment('hinge',[50,0],[50,100],'V')));
+  assert.equal(result.layers.status,'solved');
+  assert.equal(result.layers.selfDiagnosis?.status,'verified');
+  assert.equal(result.layers.solutionCount,1);
+  assert.equal(result.layers.solutionCountExact,'1');
+  assert.equal(result.layers.faceOrders?.length,1);
 });
 test('paper-exterior closed flap is not accepted as additional paper', () => {
   const d = doc(segment('outside1', [0, 0], [-50, 50], 'M'), segment('outside2', [-50, 50], [0, 100], 'M'));

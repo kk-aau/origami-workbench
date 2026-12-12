@@ -1,0 +1,18 @@
+{
+  "wheel": "opencv-python-headless 4.13.0.92 for Windows amd64",
+  "wheelCv2": "90034927004e4a4ebf29360480d609c8a8d2ca07c93f8b89dff86399e8534b2a",
+  "opencvReportedRevision": "4.13.0-1-gb4c5ec4042",
+  "sourceDelivery": "third-party/additional/native/opencv-photo",
+  "upstream": [
+    {
+      "included": "opencv-b4c5ec4042.tar.gz",
+      "upstream": "https://api.github.com/repos/opencv/opencv/tarball/b4c5ec4042",
+      "archiveSHA256": "af5bb4b95ab1e79a3c52eef0a7c117a3a41699b16259be6cd74b283dfd398956"
+    },
+    {
+      "included": "opencv-python-92.tar.gz",
+      "upstream": "https://api.github.com/repos/opencv/opencv-python/tarball/92",
+      "archiveSHA256": "e7f85ffdd8d8a6ce681b173118f4d2c28a6a77efab61e22ad0b7209505326841"
+    }
+  ]
+}

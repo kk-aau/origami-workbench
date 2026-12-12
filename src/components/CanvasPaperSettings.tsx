@@ -15,7 +15,7 @@ function readLibrary():{shapes:SavedPaperShape[];error:string}{
   catch(error){return {shapes:[],error:errorText(error)};}
 }
 
-export default function CanvasPaperSettings({doc,onApply,onMessage}:{doc:Doc;onApply:(next:Doc)=>boolean;onMessage?:(message:string)=>void}){
+export default function CanvasPaperSettings({doc,onApply,onMessage,allowLibraryWrites=true}:{allowLibraryWrites?:boolean;doc:Doc;onApply:(next:Doc)=>boolean;onMessage?:(message:string)=>void}){
   const bodyId=useId(),[collapsed,setCollapsed]=useState(false),[choice,setChoice]=useState('current');
   const [library,setLibrary]=useState(readLibrary),[name,setName]=useState(''),[message,setMessage]=useState(''),[problem,setProblem]=useState(''),[saving,setSaving]=useState(false);
   const [ratio,setRatio]=useState(()=>{const side=Math.min(doc.paper.width,doc.paper.height);return [numberText(doc.paper.width/side),numberText(doc.paper.height/side)];});
@@ -48,7 +48,7 @@ export default function CanvasPaperSettings({doc,onApply,onMessage}:{doc:Doc;onA
     }catch(error){setProblem(errorText(error));}
   }
   async function save(){
-    if(saving)return;setProblem('');setMessage('');
+    if(!allowLibraryWrites||saving)return;setProblem('');setMessage('');
     if(!preview.shape){setProblem(preview.error);return;}
     setSaving(true);
     try{
@@ -73,10 +73,10 @@ export default function CanvasPaperSettings({doc,onApply,onMessage}:{doc:Doc;onA
       {choice==='regular'&&<label className="canvas-paper-sides">边数<input aria-label="纸张边数" type="number" min={3} max={64} step={1} value={sides} disabled={saving} onChange={event=>setSides(event.target.value)}/></label>}
       {preview.shape&&<svg className="canvas-paper-preview" role="img" aria-label="纸张形状预览" viewBox={preview.viewBox}><path d={preview.path} fillRule="evenodd" vectorEffect="non-scaling-stroke"/></svg>}
       <div className="canvas-paper-apply-row"><span>{preview.change?clipped?`裁剪 ${preview.change.clipped} 条 · 移除 ${preview.change.removed} 条`:'保留当前折痕':preview.shape?'仅保存纸张边界':''}</span><button type="button" disabled={saving||!preview.change} onClick={apply}>{clipped?'应用并裁剪':'应用纸形'}</button></div>
-      <form className="canvas-paper-save" onSubmit={event=>{event.preventDefault();void save();}}>
+      {allowLibraryWrites&&<form className="canvas-paper-save" onSubmit={event=>{event.preventDefault();void save();}}>
         <input aria-label="纸形模板名称" placeholder="纸形名称" maxLength={160} required disabled={saving||!preview.shape} value={name} onChange={event=>setName(event.target.value)}/>
         <button type="submit" disabled={saving||!preview.shape} title="独立保存预览中的纸张边界，不包含折痕、标注或图片">{saving?'保存中…':'保存纸形'}</button>
-      </form>
+      </form>}
       <PaperPatternControls label="平折结果纸张外观" value={readPaperPatterns(doc.metadata?.paperPatterns)} onChange={patterns=>onApply(withPaperPatterns(doc,patterns))}/>
       {(problem||preview.error||library.error)&&<p className="canvas-settings-error" role="alert">{problem||preview.error||library.error}</p>}
       {message&&<p className="canvas-settings-note" role="status">{message}</p>}

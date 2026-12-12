@@ -32,6 +32,16 @@ function pull(project:DiagramProject,stepId:string,destination:[number,number]=[
   return recordDiagramPaperPull(next,stepId,previous,oldAnnotations);
 }
 
+test('a short first edge does not magnify solver roundoff into a paper pull',()=>{
+  const doc=blankDoc('long face',10,200),result=computeFlatFold(doc);
+  const pose:DiagramPose={sourceStateId:'before',sourceRevision:0,sourceDoc:doc,result};
+  const vertex=result.geometry.vertices[1];
+  vertex[1]+=0.000006;
+  assert.equal(isDiagramPaperPoseIsometric(pose),true);
+  vertex[1]+=0.0001;
+  assert.equal(isDiagramPaperPoseIsometric(pose),false);
+});
+
 test('first pull archives the exact pre-drag flat pose and annotations in one immutable transaction',()=>{
   const {project,id}=fixture(),before=structuredClone(project),pulled=pull(project,id),step=pulled.steps[0];
   assert.equal(step.paperStates?.active,'pulled');assert.ok(isDiagramPaperPulled(step));assert.deepEqual(step.pose,step.paperStates!.pulled);

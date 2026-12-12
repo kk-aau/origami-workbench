@@ -6,7 +6,7 @@ import {buildFold,epsilonFor} from '../../src/core/geometry';
 import {computeFlatGeometry,computeFlatFold,recomputeFlatLayers} from '../../src/core/flatFold';
 import {convexLayerGeometry} from '../../src/core/convexLayerGeometry';
 import {convexEdgesFacesOverlap,convexFacesOverlap,convexLayerContacts} from '../../src/core/convexLayerContacts';
-import {solveConvexLayerCandidate} from '../../src/core/convexLayerCandidate';
+import {forcedConvexLayerOrders,hasConvexRootContactConflict,solveConvexLayerCandidate} from '../../src/core/convexLayerCandidate';
 import {createLayerSolutionSelector,type FaceOrder,type LayerNode} from '../../src/core/layerSolutions';
 import type {FoldGraph,Point} from '../../src/core/types';
 import {foldedModelSVG} from '../../src/app/foldedModelSVG';
@@ -58,7 +58,26 @@ test('contact contradictions return no candidate and never certify an arbitrary 
   const graph=buildFold(doc).graph,geometry=computeFlatGeometry(graph,epsilonFor(doc));assert.equal(geometry.geometry.status,'ready');
   const privateGeometry=convexLayerGeometry(geometry.geometry.graph!,epsilonFor(doc));
   assert.throws(()=>ear.layer(privateGeometry.graph,privateGeometry.epsilon),/no solution possible/);
+  assert.ok(hasConvexRootContactConflict(privateGeometry.graph,privateGeometry.epsilon));
+  assert.equal(forcedConvexLayerOrders(privateGeometry.graph,privateGeometry.epsilon),undefined);
   assert.equal(solveConvexLayerCandidate(privateGeometry.graph,privateGeometry.epsilon),null);
+});
+
+test('numbered singleton proof matches every relation of full enumeration and defers free choices',()=>{
+  const doc=blankDoc('单解平行褶',100,100);
+  for(let i=1;i<5;i++)doc.segments.push({id:String(i),a:[20*i,0],b:[20*i,100],assignment:i%2?'V':'M',angle:i%2?180:-180});
+  for(const root of [0,1,4]){
+    const eps=epsilonFor(doc),folded=computeFlatGeometry(buildFold(doc).graph,eps,{startingFace:root});
+    const {graph,epsilon}=convexLayerGeometry(folded.geometry.graph!,eps),original=structuredClone(graph);
+    const selector=createLayerSolutionSelector(ear.layer(graph,epsilon) as unknown as LayerNode);
+    assert.equal(selector.count,1n);
+    const forced=forcedConvexLayerOrders(graph,epsilon);assert.ok(forced);
+    assert.equal(canonical(forced),canonical(selector.select(0)!));assert.deepEqual(graph,original);
+  }
+  const free=isolatedRectangles([[0,0,1,1],[0,0,1,1]]);
+  const selector=createLayerSolutionSelector(ear.layer(free,1e-6) as unknown as LayerNode);
+  assert.equal(selector.count,2n);assert.equal(forcedConvexLayerOrders(free,1e-6),undefined);
+  assert.equal(hasConvexRootContactConflict(free,1e-6),false);
 });
 
 test('a candidate privately rebuilds omitted adjacency while retaining the supplied faces',()=>{

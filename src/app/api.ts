@@ -105,9 +105,9 @@ export function download(text:string,name:string,type='application/json',options
 export function safeName(name:string) {return name.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100)||'折纸作品';}
 
 /** Local vector conversion; cancellation has no file-system side effects. */
-export async function convertSVGToPDFPage(svg:string,signal?:AbortSignal):Promise<Uint8Array> {
+export async function convertSVGToPDFPage(svg:string,signal?:AbortSignal,kind?:'diagram',rasterDpi?:number):Promise<Uint8Array> {
   signal?.throwIfAborted();
-  if(WEB_APP)return (await import('./browserPDF')).browserSVGToPDF(svg,signal);
+  if(WEB_APP)return (await import('./browserPDF')).browserSVGToPDF(svg,signal,kind,rasterDpi);
   const response=await fetch('/api/export/pdf-page',{method:'POST',headers:{'Content-Type':'application/json','X-Zhezhi-Token':sessionToken},body:JSON.stringify({svg}),signal});
   if(!response.ok){const error=await response.json().catch(()=>null);throw new Error(error?.error??'本机矢量 PDF 服务不可用，请启动更新后的迁移版。');}
   if(!response.headers.get('content-type')?.startsWith('application/pdf'))throw new Error('本机服务返回的 PDF 格式无效，未保存文件。');

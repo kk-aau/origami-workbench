@@ -21,6 +21,20 @@ function fixture(){
   return project;
 }
 
+test('changing an oblique boundary-to-boundary crease assignment retains both material endpoints exactly',()=>{
+  const doc=blankDoc('斜折痕赋型',100,100);
+  const hinge={id:'slanted',a:[91.23456789012345,0] as [number,number],b:[.135791357913579,100] as [number,number],assignment:'V' as const,angle:180};
+  doc.segments.push(hinge);
+  let project=createDiagramProject(doc);
+  for(const assignment of ['M','V','M'] as const){
+    const after=project.states[1],edge=findDiagramCPEdge(after,hinge);
+    project=editDiagramCPEdge(project,project.activeStepId,after.id,edge,assignment);
+    const changed=project.states[1].doc.segments.find(s=>s.assignment===assignment)!;
+    assert.deepEqual([changed.a,changed.b],[hinge.a,hinge.b]);
+    assert.deepEqual(project.states[0].doc,doc);
+  }
+});
+
 test('editing a CP half edge changes only that part and leaves the before CP intact',()=>{
   const project=fixture(),step=project.steps[0],source=project.states[0],original=structuredClone(project);
   const index=findDiagramCPEdge(source,{a:[0,50],b:[50,50]});assert.ok(index>=0);

@@ -5,12 +5,14 @@ import {hasMaterialTopology,type MaterialTopologyData} from './materialTopology'
 
 export interface JunctionWarning {kind:'t'|'angle'|'loose';point:Point;degrees?:number;rayCount?:number}
 const countsAsFold=(s:Segment)=>s.assignment==='M'||s.assignment==='V'||s.assignment==='U';
+const canDriveFold=(s:Segment)=>(s.assignment==='M'||s.assignment==='V')&&s.angle!==null&&s.angle!==0;
+const adaptiveHinge=(s:Segment)=>(s.assignment==='M'||s.assignment==='V')&&s.angle===null;
 const samePoint=(a:Point,b:Point)=>a[0]===b[0]&&a[1]===b[1];
 const sameSegment=(a:Segment,b:Segment)=>a===b||a.assignment===b.assignment&&a.angle===b.angle&&
   (samePoint(a.a,b.a)&&samePoint(a.b,b.b)||samePoint(a.a,b.b)&&samePoint(a.b,b.a));
 const bounds=({a,b}:Segment):Bounds2=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
 
-function classify(point:Point,incident:Segment[],eps:number):JunctionWarning|undefined{
+function classify(point:Point,incident:Segment[],eps:number,hasDriver:boolean):JunctionWarning|undefined{
   if(!incident.length||incident.some(s=>s.assignment==='B'))return;
   if(incident.length===1){
     const s=incident[0];
@@ -26,6 +28,10 @@ function classify(point:Point,incident:Segment[],eps:number):JunctionWarning|und
   if(angles.length>1&&angles[0]+2*Math.PI-angles[angles.length-1]<=1e-8)angles.pop();
   if(angles.length===3&&angles.some((a,i)=>angles.slice(i+1).some(b=>Math.abs(b-a-Math.PI)<=1e-4)))return {kind:'t',point};
   if(angles.length<2)return;
+  // Kawasaki's alternating sum assumes a completely flat fold at this vertex.
+  // With a known driver, an unspecified M/V angle is an adaptive hinge.
+  if(incident.some(s=>hasDriver&&adaptiveHinge(s)||
+    countsAsFold(s)&&s.angle!==null&&Math.abs(s.angle)>0&&Math.abs(s.angle)<180))return;
   if(angles.length%2)return {kind:'angle',point,rayCount:angles.length};
   let alternating=0;
   for(let i=0;i<angles.length;i+=2)alternating+=angles[i+1]-angles[i];
@@ -35,19 +41,19 @@ function classify(point:Point,incident:Segment[],eps:number):JunctionWarning|und
 /** Read-only views backed by an already split graph use its actual vertex identities. */
 export function graphJunctions(graph:FoldGraph,spatial=false):JunctionWarning[]{
   const fans=graph.vertices_coords.map(()=>[] as Segment[]);
-  let span=1;
+  let span=1,hasDriver=false;
   for(const [i,[a,b]] of graph.edges_vertices.entries()){
     const assignment=graph.edges_assignment[i] as Segment['assignment'];
     if(assignment==='A')continue;
     const edge={id:String(i),a:graph.vertices_coords[a],b:graph.vertices_coords[b],assignment,angle:graph.edges_foldAngle[i]};
+    if(canDriveFold(edge))hasDriver=true;
     span=Math.max(span,distance(edge.a,edge.b));
     fans[a].push(edge);fans[b].push(edge);
   }
   const eps=Math.max(1e-6,span*1e-8);
-  const partial=graph.edges_foldAngle.some((angle,i)=>angle!==null&&Math.abs(angle)>0&&Math.abs(angle)<180&&['M','V','U'].includes(graph.edges_assignment[i]));
   return fans.flatMap((edges,i)=>{
-    const issue=classify(graph.vertices_coords[i],edges,eps);
-    return issue&&(!(spatial||partial)||issue.kind!=='angle')?[issue]:[];
+    const issue=classify(graph.vertices_coords[i],edges,eps,hasDriver);
+    return issue&&(!spatial||issue.kind!=='angle')?[issue]:[];
   });
 }
 
@@ -83,6 +89,11 @@ export class EditedJunctionCheck {
   check(before:Doc,after:Doc,priorWarnings:readonly JunctionWarning[]=[]):JunctionWarning[]|undefined{
     const topologyChanged=before.metadata?.materialTopology!==after.metadata?.materialTopology;
     if(before.segments===after.segments&&!topologyChanged)return;
+    const hasDriver=after.segments.some(canDriveFold);
+    if(before.segments.length&&before.segments.some(canDriveFold)!==hasDriver&&after.segments.some(adaptiveHinge)){
+      // The first or last driver also changes how remote adaptive fans are checked.
+      return this.check({...after,segments:[]},after);
+    }
     const previous=new Map(before.segments.map(s=>[s.id,s])),next=new Map(after.segments.map(s=>[s.id,s]));
     const changed=(s:Segment,other:Map<string,Segment>)=>s.assignment!=='A'&&(!other.has(s.id)||!sameSegment(s,other.get(s.id)!));
     const old=before.segments.filter(s=>changed(s,next)),fresh=after.segments.filter(s=>changed(s,previous));
@@ -121,7 +132,7 @@ export class EditedJunctionCheck {
       }
       const fans=new Map<number,Segment[]>();
       material.edgeSegmentIds.forEach((id,e)=>{const s=next.get(id);if(s&&s.assignment!=='A')for(const v of g.edges_vertices[e])if(affected.has(v)){const rows=fans.get(v)??[];rows.push(s);fans.set(v,rows);}});
-      return retained.concat([...fans].flatMap(([v,lines])=>classify(g.vertices_coords[v],lines,eps)??[]));
+      return retained.concat([...fans].flatMap(([v,lines])=>classify(g.vertices_coords[v],lines,eps,hasDriver)??[]));
     }
     const all=after.segments.filter(s=>s.assignment!=='A');
     if(this.doc?.segments===before.segments&&this.index)this.index.update(old,fresh,all);
@@ -133,7 +144,7 @@ export class EditedJunctionCheck {
       for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++)if(points.get(i+','+j)?.some(q=>distance(p,q)<=eps))return;
       const key=x+','+y,bucket=points.get(key)??[];bucket.push(p);points.set(key,bucket);
       const lines=index.query([p[0],p[1],p[0],p[1]],eps).filter(s=>distance(s.a,s.b)>eps&&pointOnSegment(p,s,eps));
-      const issue=classify(p,lines,eps);if(issue)issues.push(issue);
+      const issue=classify(p,lines,eps,hasDriver);if(issue)issues.push(issue);
     }
     for(const s of [...old,...fresh]){
       visit(s.a);visit(s.b);
@@ -147,7 +158,7 @@ export class EditedJunctionCheck {
   }
 }
 
-interface CheckedCP {all:JunctionWarning[];spatial:JunctionWarning[];partial:boolean}
+interface CheckedCP {all:JunctionWarning[];spatial:JunctionWarning[]}
 const cache=new WeakMap<Doc,CheckedCP>();
 export function checkedJunctions(doc:Doc,spatial=false,before?:Doc,checker?:EditedJunctionCheck):JunctionWarning[]{
   let result=cache.get(doc);
@@ -156,8 +167,7 @@ export function checkedJunctions(doc:Doc,spatial=false,before?:Doc,checker?:Edit
     const prior=before&&cache.get(before);
     const all=prior&&before?(checker.check(before,doc,prior.all)??prior.all):
       checker.check({...doc,segments:[]},doc)??[];
-    const partial=doc.segments.some(s=>countsAsFold(s)&&s.angle!==null&&Math.abs(s.angle)>0&&Math.abs(s.angle)<180);
-    result={all,partial,spatial:all.filter(w=>w.kind!=='angle')};cache.set(doc,result);
+    result={all,spatial:all.filter(w=>w.kind!=='angle')};cache.set(doc,result);
   }
-  return spatial||result.partial?result.spatial:result.all;
+  return spatial?result.spatial:result.all;
 }

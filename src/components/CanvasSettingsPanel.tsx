@@ -11,6 +11,7 @@ import CanvasPaperSettings from './CanvasPaperSettings';
 import './CanvasSettingsPanel.css';
 
 export interface CanvasSettingsPanelProps {
+  practice?:boolean;
   paper?:Doc;
   onPaperChange?:(doc:Doc)=>boolean;
   onPaperMessage?:(message:string)=>void;
@@ -88,7 +89,8 @@ function GridRotationControl({value,disabled,onChange}:{value:number;disabled:bo
   </div>;
 }
 
-export default function CanvasSettingsPanel({paper,onPaperChange,onPaperMessage,grid,onGridChange,gridScope,onGridScopeChange,divisions,onDivisionsChange,diagonalGrid,onDiagonalGridChange,gridPattern='square',onGridPatternChange,gridRotation=0,onGridRotationChange,snap,onSnapChange,defaultDivisions,display,onDisplayChange}:CanvasSettingsPanelProps){
+import {Semantic} from './tutorialAuthor/SemanticWorkspace';
+export default function CanvasSettingsPanel({practice=false,paper,onPaperChange,onPaperMessage,grid,onGridChange,gridScope,onGridScopeChange,divisions,onDivisionsChange,diagonalGrid,onDiagonalGridChange,gridPattern='square',onGridPatternChange,gridRotation=0,onGridRotationChange,snap,onSnapChange,defaultDivisions,display,onDisplayChange}:CanvasSettingsPanelProps){
   const [adaptive]=useAdaptiveLineStyle(),[error,setError]=useState('');
   const panelId=useId(),gridBodyId=`${panelId}-grid`,styleBodyId=`${panelId}-style`;
   const [gridCollapsed,setGridCollapsed]=useState(false),[styleCollapsed,setStyleCollapsed]=useState(false);
@@ -99,11 +101,11 @@ export default function CanvasSettingsPanel({paper,onPaperChange,onPaperMessage,
   function changeDisplay(patch:Partial<CreaseDisplay>){onDisplayChange({...display,...patch});}
   function selectStyle(style:CanvasLineStyle){try{changeDisplay({lineStyle:style});setError('');}catch(e){setError(e instanceof Error?e.message:String(e));}}
   function selectPointStyle(pointStyle:NonNullable<CreaseDisplay['pointStyle']>){try{changeDisplay({pointStyle});setError('');}catch(e){setError(e instanceof Error?e.message:String(e));}}
-  return <div className="canvas-settings-panel" aria-label="画布设置">
-    {paper&&onPaperChange&&<CanvasPaperSettings doc={paper} onApply={onPaperChange} onMessage={onPaperMessage}/>}
+  return <Semantic anchor="edit.panel.canvas-settings" role="container" label="画布设置面板"><div className="canvas-settings-panel" aria-label="画布设置">
+    {paper&&onPaperChange&&<CanvasPaperSettings allowLibraryWrites={!practice} doc={paper} onApply={onPaperChange} onMessage={onPaperMessage}/>}
     <section className={'canvas-settings-section'+(gridCollapsed?' is-collapsed':'')}><div className="canvas-grid-heading"><h3><button type="button" className="canvas-section-toggle" aria-expanded={!gridCollapsed} aria-controls={gridBodyId} onClick={()=>setGridCollapsed(value=>!value)}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d={gridCollapsed?'m4 2 4 4-4 4':'m2 4 4 4 4-4'} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>网格与吸附</button></h3><button type="button" onClick={()=>{onDivisionsChange(clampGridDivisions(defaultDivisions));changeScope('paper');onDiagonalGridChange(false);onGridPatternChange?.('square');onGridRotationChange?.(0);}}>重置网格</button></div>
       <div id={gridBodyId} className="canvas-settings-body" hidden={gridCollapsed}>
-      <div className="canvas-grid-visibility"><label className="canvas-setting-check" title="显示或隐藏网格"><input aria-label="显示网格" type="checkbox" checked={shown} onChange={event=>changeScope(event.target.checked?previousScope.current:'off')}/>网格</label><select aria-label="网格范围" title="网格显示范围" value={shown?gridScope:'off'} onChange={event=>changeScope(event.target.value as CanvasSettingsPanelProps['gridScope'])}><option value="paper">纸内</option><option value="canvas">全画布</option><option value="off">关闭</option></select><div className="canvas-grid-actions" role="group" aria-label="网格等分调整"><button type="button" aria-label="网格等分减半" disabled={divisions<=GRID_MIN} onClick={()=>onDivisionsChange(adjustGridDivisions(divisions,-1))}>÷2</button><NumberField label="网格等分" value={divisions} min={GRID_MIN} max={GRID_MAX} step={1} onChange={value=>onDivisionsChange(clampGridDivisions(value))}/><button type="button" aria-label="网格等分加倍" disabled={divisions>=GRID_MAX} onClick={()=>onDivisionsChange(adjustGridDivisions(divisions,1))}>×2</button></div></div>
+      <div className="canvas-grid-visibility"><label className="canvas-setting-check" title="显示或隐藏网格"><Semantic anchor="edit.param.show-grid" role="parameter" label="显示网格"><input aria-label="显示网格" type="checkbox" checked={shown} onChange={event=>changeScope(event.target.checked?previousScope.current:'off')}/></Semantic>网格</label><select aria-label="网格范围" title="网格显示范围" value={shown?gridScope:'off'} onChange={event=>changeScope(event.target.value as CanvasSettingsPanelProps['gridScope'])}><option value="paper">纸内</option><option value="canvas">全画布</option><option value="off">关闭</option></select><div className="canvas-grid-actions" role="group" aria-label="网格等分调整"><button type="button" aria-label="网格等分减半" disabled={divisions<=GRID_MIN} onClick={()=>onDivisionsChange(adjustGridDivisions(divisions,-1))}>÷2</button><NumberField label="网格等分" value={divisions} min={GRID_MIN} max={GRID_MAX} step={1} onChange={value=>onDivisionsChange(clampGridDivisions(value))}/><button type="button" aria-label="网格等分加倍" disabled={divisions>=GRID_MAX} onClick={()=>onDivisionsChange(adjustGridDivisions(divisions,1))}>×2</button></div></div>
       <div className="canvas-grid-options">{onGridPatternChange&&<label className="canvas-grid-pattern"><span>网格格式</span><select aria-label="网格格式" value={gridPattern==='triangular'?'triangular':diagonalGrid?'diagonal':'square'} disabled={!shown} onChange={event=>{const value=event.target.value;onGridPatternChange(value==='triangular'?'triangular':'square');onDiagonalGridChange(value==='diagonal');}}><option value="square">方格</option><option value="diagonal">方格＋对角</option><option value="triangular">正三角</option></select></label>}<div className="canvas-grid-checks">{!onGridPatternChange&&<label className="canvas-setting-check" title="显示原有对角参考线，吸附启用时可吸附线与网格交点"><input type="checkbox" checked={diagonalGrid} disabled={!shown} onChange={event=>onDiagonalGridChange(event.target.checked)}/>对角线</label>}<label className="canvas-setting-check" title="吸附网格、端点与交点"><input type="checkbox" checked={snap} onChange={event=>onSnapChange(event.target.checked)}/>吸附</label></div></div>
       {gridPattern==='square'&&onGridRotationChange&&<GridRotationControl value={gridRotation} disabled={!shown} onChange={onGridRotationChange}/>}
       </div>
@@ -115,9 +117,9 @@ export default function CanvasSettingsPanel({paper,onPaperChange,onPaperMessage,
       <DisplaySizeControl label="线宽" value={display.lineWidth} min={.5} max={20} step={.1} onChange={lineWidth=>changeDisplay({lineWidth})}/>
       <div className="canvas-point-controls"><label className="canvas-point-style"><span>点样式</span><select aria-label="点样式" value={display.pointStyle??'hollow'} onChange={event=>selectPointStyle(event.target.value as NonNullable<CreaseDisplay['pointStyle']>)}><option value="hollow">空心圆</option><option value="square">实心方块</option><option value="circle">实心圆</option></select></label><DisplaySizeControl label="点大小" value={display.pointSize} min={0} max={20} step={1} integer onChange={pointSize=>changeDisplay({pointSize})}/></div>
       <p className="canvas-settings-note">点大小按像素计，为半径或半边长；0 隐藏端点，仍可选择和吸附。</p>
-      <JunctionWarningSwitch/>
+      <JunctionWarningSwitch disabled={practice}/>
       {error&&<p className="canvas-settings-error" role="alert">{error}</p>}
       </div>
     </section>
-  </div>;
+  </div></Semantic>;
 }

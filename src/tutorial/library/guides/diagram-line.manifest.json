@@ -1,0 +1,23 @@
+{
+  "key": "software.diagram-line",
+  "id": "a70b89df-db83-4eac-9d7d-c928a6ea82ac",
+  "revision": "2026-12-09.1",
+  "title": "折序绘图：画一条对角谷折线",
+  "summary": "在线段工具和折序主图之间跟随鼠标提示，从左上纸角起笔，到右下纸角完成一条谷线。",
+  "workspace": "diagram",
+  "steps": 3,
+  "draft": "diagram-line.tutorial-draft.json",
+  "project": "diagram-line.project.json",
+  "draftHash": "3f5bfd6f6640e68a94edd34a520372335edffa65ea6a0ab2c16c3a5c825ff891",
+  "projectHash": "075d119d69a199b38ed9cd1094119c00a12be20ed010b070e72e3d7dd3683c7d",
+  "digest": "ee528609c7d57267173d8d57d75aaa3e5e4e1a5be1bc251f2c18481df2e79643",
+  "releaseId": "3a7f3de5-d3a9-4d18-9412-7152c8e73f2c",
+  "mode": "isolated",
+  "schema": 2,
+  "capabilities": [
+    "business.diagramLine",
+    "input.click",
+    "target.point",
+    "target.ui"
+  ]
+}

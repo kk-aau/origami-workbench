@@ -6,7 +6,7 @@ import {moveFoldedVertices} from '../../src/app/foldedVertexEdit';
 import {defaultModelView} from '../../src/app/modelViewState';
 import {
   createDiagramProject,appendDiagramStep,advanceDiagramStep,inheritDiagramCurrentPose,duplicateDiagramStep,selectDiagramStep,updateDiagramStep,
-  updateDiagramAnnotations,
+  updateDiagramAnnotations,updateDiagramStepSymbols,
   updateDiagramCP,adoptDiagramPose,updateDiagramPoseResult,updateDiagramPoseView,updateDiagramPoseDisplayOrder,
   updateDiagramHiddenFaces,updateDiagramOrientationLock,removeDiagramStep,
   exportDiagramProject,importDiagramProject,validateDiagramProject,type DiagramProject,
@@ -266,6 +266,26 @@ test('material paper snapshots retain cut banks and explicit face incidence in d
 
 const titleSymbol=(id='arrow',symbol:DiagramSymbolAnnotation['symbol']='fold'):DiagramSymbolAnnotation=>({id,kind:'symbol',symbol,position:[20,25],size:30,rotation:0,color:'#293d35',width:.7});
 const titleLine:DiagramLineAnnotation={id:'drawing-line',kind:'line',a:[0,0],b:[100,100],style:'valley',color:'#293d35',width:.7};
+
+test('validated editor symbol edits retain physical lines, CP angles, first title and input checks',()=>{
+  const {project,result}=fixture(),id=project.activeStepId;
+  const posed=adoptDiagramPose(project,id,project.states[0].id,result);
+  const fold={...titleLine,foldAngle:135},drawn=updateDiagramAnnotations(posed,id,[fold]),arrow=titleSymbol();
+  const placed=updateDiagramStepSymbols(drawn,id,[structuredClone(fold),arrow]);
+  assert.equal(placed.steps[0].title,'谷折箭头');assert.equal(placed.steps[0].firstSymbolPlaced,true);
+  assert.equal(placed.states,drawn.states);assert.equal(placed.steps[0].pose,drawn.steps[0].pose);
+  assert.deepEqual(placed.steps[0].annotations,[fold,arrow]);assert.deepEqual(drawn.steps[0].annotations,[fold]);
+  assert.deepEqual(placed,updateDiagramAnnotations(drawn,id,[fold,arrow]));
+  for(const lines of [[],[{...fold,foldAngle:90}],[fold,{...fold,id:'extra'}]]){
+    assert.throws(()=>updateDiagramStepSymbols(drawn,id,[...lines,arrow]),/折线变化/);
+  }
+  assert.throws(()=>updateDiagramStepSymbols(drawn,id,[fold,{...arrow,size:-1}]));
+  assert.throws(()=>updateDiagramStepSymbols(drawn,id,[fold,{...arrow,id:fold.id}]),/重复/);
+  const second={...fold,id:'second',style:'mountain' as const},pair=updateDiagramAnnotations(posed,id,[fold,second]);
+  assert.throws(()=>updateDiagramStepSymbols(pair,id,[second,arrow,fold]),/折线变化/);
+  const invalid={...drawn,states:[]};
+  assert.throws(()=>updateDiagramAnnotations(invalid,id,[fold,arrow]),/CP 状态/);
+});
 
 test('new and appended steps leave their titles empty while retaining the supplied CP and shared state chain',()=>{
   const {doc,project,factory}=fixture(),next=advanceDiagramStep(project,factory),third=appendDiagramStep(next,factory);

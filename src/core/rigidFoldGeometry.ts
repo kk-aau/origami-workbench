@@ -1,7 +1,6 @@
 import ear from 'rabbit-ear';
 import type {FoldGraph,Point} from './types';
-import {materialFaceRings} from './materialRings';
-import {materialOrientation,materialPointInside} from './materialTraceGeometry';
+import {materialFaceContainsMark,materialFaceRings} from './materialRings';
 
 export type RigidFoldPoint3=[number,number,number];
 /** Row-major rotation, followed by translation; maps CP [x,y,0] into world. */
@@ -109,9 +108,6 @@ function ringNormal(vertices:V[],ring:number[],sign:number):V {
   const a=vertices[ring[0]],sum:V=[0,0,0];
   for(let i=0;i<ring.length;i++){const n=cross(sub(vertices[ring[i]],a),sub(vertices[ring[(i+1)%ring.length]],a));for(let k=0;k<3;k++)sum[k]+=n[k]*sign;}
   return unit(sum);
-}
-function onRing(point:Point,points:Point[],ring:number[]):boolean {
-  return ring.some((v,i)=>{const a=points[v],b=points[ring[(i+1)%ring.length]];return !materialOrientation(a,b,point)&&point[0]>=Math.min(a[0],b[0])&&point[0]<=Math.max(a[0],b[0])&&point[1]>=Math.min(a[1],b[1])&&point[1]<=Math.max(a[1],b[1]);});
 }
 
 type Neighbour={face:number;weight:number};
@@ -261,8 +257,7 @@ export function solveRigidFoldGeometry(graph:FoldGraph,options:RigidFoldGeometry
       if(edges.some((edge,e)=>edge.includes(v)&&assignments[e]!=='F'))fail('invalid','UNOWNED_VERTEX','折痕顶点不属于完整材料面。');
       let count=0;
       rings.forEach((rs,f)=>{
-        const inOuter=onRing(p,points,rs[0])||materialPointInside(p,rs[0].map(i=>points[i]));
-        if(inOuter&&!rs.slice(1).some(r=>materialPointInside(p,r.map(i=>points[i])))){faceVertices[f].push(v);count++;}
+        if(materialFaceContainsMark(points,rs,p)){faceVertices[f].push(v);count++;}
       });
       if(!count)fail('invalid','UNOWNED_VERTEX','展开折痕标记落在纸面外或孔洞内。');
     });

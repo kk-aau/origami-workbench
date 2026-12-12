@@ -20,7 +20,6 @@
 .cp-grid-count .number-input input{box-sizing:border-box;width:100%;min-width:0;appearance:textfield;text-align:center;padding:0}
 .cp-grid-count .field-error{overflow-wrap:anywhere}
 .cp-grid-count input::-webkit-inner-spin-button{appearance:none}
-.diagram-cp-interactive[data-cp-scope-picking] :is(.diagram-cp-edge,.diagram-cp-vertex,.diagram-cp-edge-hit,.diagram-cp-vertex-hit){pointer-events:none}
 .diagram-cp-detached .diagram-cp-zoom{display:flex;gap:6px;align-items:center;justify-content:center;font-size:12px;margin:4px}
 .diagram-cp-detached .diagram-cp-zoom button{padding:3px 8px}
 

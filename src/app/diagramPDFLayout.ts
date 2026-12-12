@@ -34,6 +34,8 @@ export interface DiagramPDFPageLayout {
   columns?:number;rows?:number;count?:number;snakeDirection?:DiagramPDFSnakeDirection;
 }
 export interface DiagramPDFOptions {
+  /** Target resolution of the exported PDF artwork, in pixels per inch. */
+  rasterDpi?:number;
   gallery?:DiagramGalleryView[];
   branchPagination?:'lanes'|Partial<Record<'grid'|'free','lanes'>>;
   layoutMode?:'grid'|'free';freeSpacing?:'compact'|'airy';
@@ -71,6 +73,11 @@ export interface DiagramPDFOptions {
   scaleChangePercent?:number;
 }
 export const DEFAULT_DIAGRAM_SCALE_CHANGE_PERCENT=10;
+export const DEFAULT_DIAGRAM_PDF_RASTER_DPI=300;
+export function resolveDiagramPDFRasterDpi(value:number=DEFAULT_DIAGRAM_PDF_RASTER_DPI):number {
+  if(!Number.isFinite(value)||value<1)throw Error('PDF 分辨率须为至少 1 DPI 的有效数字。');
+  return value;
+}
 export const PDF_PT_PER_MM=72/25.4;
 export function diagramPDFSnakeDirection(options:DiagramPDFOptions,pageIndex:number):DiagramPDFSnakeDirection {
   return options.pageLayouts?.[pageIndex]?.snakeDirection??options.snakeDirection??'horizontal';
@@ -337,6 +344,7 @@ export function diagramPDFPageBands(options:DiagramPDFOptions,projectName:string
 }
 /** File settings and preview share the same schema. Step limits depend on the current export. */
 export function validateDiagramPDFOptions(options:DiagramPDFOptions) {
+  resolveDiagramPDFRasterDpi(options.rasterDpi);
   validateGalleryViews(options.gallery);
   validateDiagramPDFDecoration(options);
   validateDiagramPDFFurniture(options.pageFurniture);

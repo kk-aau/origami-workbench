@@ -66,9 +66,12 @@ self.onmessage=async(event:MessageEvent<DiagramProjectImportRequest>)=>{
           // An unfinished but structurally valid drawing can still be saved.
           // Do not label missing spatial/depth results as ready; its next open
           // retains the existing recovery path, rather than solving at save.
-          const blob='source' in event.data?event.data.source:await writeIndexedDiagram(project);
-          if(snapshot)await (await openDiagramContactCache(blob,false))?.markRestored();
-          self.postMessage({type:'diagram-file',blob,restored:!!snapshot});return;
+          const blob='source' in event.data&&!snapshot?.repairedPaperStates
+            ?event.data.source
+            :await writeIndexedDiagram(snapshot?.repairedPaperStates?snapshot.project:project,source?.archive());
+          const restored=!!snapshot&&!snapshot.pendingSpatialLayers;
+          if(restored)await (await openDiagramContactCache(blob,false))?.markRestored();
+          self.postMessage({type:'diagram-file',blob,restored});return;
         }
         if('restored' in event.data&&event.data.restored){
           // This is an unchanged authored snapshot, not a new solver result.
@@ -123,8 +126,11 @@ self.onmessage=async(event:MessageEvent<DiagramProjectImportRequest>)=>{
       // fields into one JSON string and parsing a second geometry bank.
       const snapshot=withDiagramOpenMemo(()=>restoreSavedDiagramSnapshot(indexedFile.project));
       if(snapshot){
-        mark('校验并恢复分块图示');await indexedReceipt?.markRestored();
-        await publish(snapshot.project,mark,timings,(event.data as File).name,indexedFile.archive(),true,true);return;
+        mark('校验并恢复分块图示');
+        // A receipt skips restoration on the next open. Only issue it for
+        // bytes whose saved paper states already match the restored project.
+        if(!snapshot.pendingSpatialLayers&&!snapshot.repairedPaperStates)await indexedReceipt?.markRestored();
+        await publish(snapshot.project,mark,timings,(event.data as File).name,snapshot.pendingSpatialLayers?undefined:indexedFile.archive(),!snapshot.pendingSpatialLayers,true);return;
       }
     }
     // A foreign file or changed computation build must pass the same complete
@@ -160,8 +166,8 @@ self.onmessage=async(event:MessageEvent<DiagramProjectImportRequest>)=>{
     const snapshot=withDiagramOpenMemo(()=>restoreSavedDiagramSnapshot(decoded));
     if(snapshot){
       mark('校验并恢复已保存图示');raw='';
-      await cache?.markRestored();
-      await publish(snapshot.project,mark,timings,fileName,snapshot.archive,true,largeInput);return;
+      if(!snapshot.pendingSpatialLayers&&!snapshot.repairedPaperStates)await cache?.markRestored();
+      await publish(snapshot.project,mark,timings,fileName,snapshot.pendingSpatialLayers?undefined:snapshot.archive,!snapshot.pendingSpatialLayers,largeInput);return;
     }
     const originalMatches=file?.complete&&cache&&await file.matches(file.project);
     let project:DiagramProject|undefined;

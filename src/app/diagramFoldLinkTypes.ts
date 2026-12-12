@@ -40,6 +40,8 @@ export interface DiagramFoldPreviewSegment {
   existing?:boolean;
   /** This formerly folded M/V hinge is being opened to F on this step. */
   unfolding?:boolean;
+  /** Drawing-only identity of the authored opening stroke on this material interval. */
+  openingActionId?:string;
   /** Display-only duplicate of a visible crease with the same continuous
    * material motion. Keep the material target for editing and X-ray views. */
   redundantFold?:boolean;
