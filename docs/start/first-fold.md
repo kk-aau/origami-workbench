@@ -2,6 +2,8 @@
 
 [返回首页](../../README.md) · [English](first-fold.en.md) · [打开网页版](https://kk-aau.github.io/origami-workbench/) · [查看示例 PDF](first-fold.pdf)
 
+**[下载中英文入门资料包 · 1.7 MiB](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Origami-Workbench-Quickstart-zh-CN-en.zip)**　解压后可离线阅读 7 页图文指南，打开三浦折示例 `miura.cp`，或查看成品图解 `first-fold.pdf`。
+
 这次练习把一张正方形纸沿对角线折成两层三角形。左侧主图让你看纸折成了什么形状，右侧折痕图（CP）让你看折痕在展开的纸上落在哪里。
 
 网页版和 Windows 版都能练习。以下截图来自网页版，桌面版的工具名称相同。
@@ -52,7 +54,7 @@
 
 ## 接下来试试三浦折
 
-1. 保存 [miura.cp](https://raw.githubusercontent.com/kk-aau/origami-workbench/main/docs/start/miura.cp)。如果浏览器直接显示一列数字，右键链接选择「链接另存为」，保留 `.cp` 扩展名。
+1. 找到入门资料包中的 `miura.cp`。也可以在仓库里[查看示例文件](miura.cp)。
 2. 在折痕编辑中打开文件。示例纸张为 300 × 300 mm，共 58 条线段，含 20 段纸边和 38 段折痕。
 3. 点 **计算平折**，查看结果。进 **三维模拟** 后点 **载入当前折痕**，把目标折叠比例调到 50%，选择 **红蓝**，拖动视角观察形态。
 
@@ -65,3 +67,11 @@
 - **从现有 CP 开始**　在桌面版的「自动预折」里规划压折和展开的顺序，另存 `.precrease.json`，将方案转成可编辑的折序草稿，再编排成品的收拢步骤。
 
 [绘图工具与文件格式](../使用教程.md) · [浏览器保存与备份](../网页版部署与使用.md) · [回到首页](../../README.md)
+
+### 验证入门资料包
+
+下载 ZIP 后，可用下方的 SHA256 核对整包。解压后，包内的 `SHA256SUMS.txt` 可用于逐一验证文件。
+
+```text
+34f6f1bfae3ea16ff47b195541255d6bd139825089765f5a43815ece4d32a59f
+```

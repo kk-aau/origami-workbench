@@ -6,13 +6,13 @@
   <strong><a href="https://kk-aau.github.io/origami-workbench/">在线试用</a></strong> ·
   <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Zhezhi-Workbench-Tauri-0.13.53-tauri.127-Portable.exe">Windows 便携版</a> ·
   <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Zhezhi-Workbench-Tauri-0.13.53-tauri.127-Setup.exe">安装版</a> ·
-  <a href="docs/start/first-fold.md">第一次对折图文教程</a> ·
+  <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Origami-Workbench-Quickstart-zh-CN-en.zip">入门资料包</a> ·
   <a href="README.en.md">English</a>
 </p>
 
 ![在折纸工坊里旋转观察三浦折，目标折叠比例为 50%](docs/start/miura.gif)
 
-**试试图中的三浦折**　保存 [miura.cp](https://raw.githubusercontent.com/kk-aau/origami-workbench/main/docs/start/miura.cp)，用折纸工坊打开文件。点「计算平折」，再进「三维模拟」，载入当前折痕，把目标折叠调到 50%，拖动模型就能换个角度看。[查看折痕图与平折结果](docs/start/miura-flat.png)
+**试试图中的三浦折**　解压[入门资料包](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Origami-Workbench-Quickstart-zh-CN-en.zip)，打开 `miura.cp`。点「计算平折」，再进「三维模拟」载入当前折痕。把目标折叠调到 50%，拖动模型就能换个角度看。[查看折痕图与平折结果](docs/start/miura-flat.png)
 
 ## 第一次用，从一张正方形开始
 
@@ -22,7 +22,7 @@
 2. **指定哪一边不动。** 点「左右对照」→「操作后 CP1」，选右上三角形内的圆点，点「固定纸面」，再点「继续」。
 3. **看折叠结果。** 点主图下方的「下一步」。两层纸叠成三角形后，点「继续」完成练习。
 
-[对照截图走一遍](docs/start/first-fold.md) · [查看这次对折导出的 PDF](docs/start/first-fold.pdf) · [绘图工具与快捷键](docs/使用教程.md)
+[第一次对折图文教程](docs/start/first-fold.md) · [查看这次对折导出的 PDF](docs/start/first-fold.pdf) · [绘图工具与快捷键](docs/使用教程.md)
 
 ## 从设计到讲解
 

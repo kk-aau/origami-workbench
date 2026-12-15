@@ -6,13 +6,13 @@
   <strong><a href="https://kk-aau.github.io/origami-workbench/">Try it online</a></strong> ·
   <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Zhezhi-Workbench-Tauri-0.13.53-tauri.127-Portable.exe">Windows portable</a> ·
   <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Zhezhi-Workbench-Tauri-0.13.53-tauri.127-Setup.exe">Installer</a> ·
-  <a href="docs/start/first-fold.en.md">First fold guide</a> ·
+  <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Origami-Workbench-Quickstart-zh-CN-en.zip">Starter kit</a> ·
   <a href="README.md">简体中文</a>
 </p>
 
 ![Rotating a Miura fold in the 3D simulator with the fold target set to 50%](docs/start/miura.gif)
 
-**Try the Miura fold above.** Save [miura.cp](https://raw.githubusercontent.com/kk-aau/origami-workbench/main/docs/start/miura.cp) and open it in the app. Click **计算平折** (calculate flat fold), switch to **三维模拟** (3D simulation), and load the current creases with **载入当前折痕**. Set the fold target to 50% and drag to orbit. [Compare the crease pattern with the flat fold](docs/start/miura-flat.png).
+**Try the Miura fold above.** Unzip the [starter kit](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Origami-Workbench-Quickstart-zh-CN-en.zip) and open `miura.cp` in the app. Click **计算平折** (calculate flat fold), switch to **三维模拟** (3D simulation), and load the current creases with **载入当前折痕**. Set the fold target to 50% and drag to orbit. [Compare the crease pattern with the flat fold](docs/start/miura-flat.png).
 
 ## Your first fold
 

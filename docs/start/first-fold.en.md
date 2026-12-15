@@ -2,6 +2,8 @@
 
 [Back to the English README](../../README.en.md) · [简体中文](first-fold.md) · [Open the web app](https://kk-aau.github.io/origami-workbench/) · [Sample PDF](first-fold.pdf)
 
+**[Download the bilingual starter kit · 1.7 MiB](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Origami-Workbench-Quickstart-zh-CN-en.zip)**. Unzip it to read the seven-page guide offline, open `miura.cp` and inspect the sample diagram in `first-fold.pdf`.
+
 This exercise folds a square diagonally into a two-layer triangle. The main view shows the folded paper. The crease pattern (CP) shows where the same crease lies on the unfolded sheet.
 
 Both the web and Windows editions include this exercise. The screenshots are from the web app. The Chinese labels below match the buttons on screen.
@@ -52,7 +54,7 @@ In the web app, wait for the browser download to finish. On Windows, choose a de
 
 ## Try a Miura fold
 
-1. Save [miura.cp](https://raw.githubusercontent.com/kk-aau/origami-workbench/main/docs/start/miura.cp). If it opens as rows of numbers, right-click the link, choose “Save link as” and keep the `.cp` extension.
+1. Locate `miura.cp` in the extracted starter kit. You can also [view the file in the repository](miura.cp).
 2. In **折痕编辑** (Crease editor), open the file. A 300 × 300 mm square has 58 segments in this example, including 20 boundary segments and 38 crease segments.
 3. Click **计算平折** (Calculate flat fold). Open **三维模拟** (3D simulation) and select **载入当前折痕** (Load current creases). Set the target to 50%, choose **红蓝** (Red/blue), and drag to rotate the view.
 
@@ -65,3 +67,11 @@ On Windows, **基础形设计** (Base design) creates a pattern from a tree or a
 If you already have a CP, use **自动预折** (Automatic precreasing) to plan the preliminary folds and unfolds. Save the plan as `.precrease.json`, convert it to a draft sequence, then add the steps that collapse the model into its final shape.
 
 [Back to the English README](../../README.en.md) · [Drawing tools and file formats (Chinese)](../使用教程.md)
+
+### Check the starter kit
+
+Compare the SHA256 of the downloaded ZIP with the value below. The archive also includes `SHA256SUMS.txt` for the individual files.
+
+```text
+34f6f1bfae3ea16ff47b195541255d6bd139825089765f5a43815ece4d32a59f
+```
