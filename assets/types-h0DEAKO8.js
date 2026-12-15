@@ -1,0 +1,1 @@
+var e=1500,t={objects:e};function n(e){return e===`M`?-180:e===`V`?180:e===`U`?null:0}export{n,e as r,t};
