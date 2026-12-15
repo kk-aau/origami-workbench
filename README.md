@@ -1,77 +1,60 @@
-# 折纸工坊 · Origami Workbench
+<h1 align="center"><img src="docs/start/workbench.png" width="32" height="32" alt=""> 折纸工坊 · Origami Workbench</h1>
 
-[在线使用网页版](https://kk-aau.github.io/origami-workbench/) · [下载完整桌面版](https://github.com/kk-aau/origami-workbench/releases/latest)
+<p align="center">画出折痕，看看纸会怎么折，再把每一步排成一份可以打印的图解。</p>
 
-测试交流群：**640671848**。欢迎反馈使用问题、交流测试体验。
+<p align="center">
+  <strong><a href="https://kk-aau.github.io/origami-workbench/">在线试用</a></strong> ·
+  <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Zhezhi-Workbench-Tauri-0.13.53-tauri.127-Portable.exe">Windows 便携版</a> ·
+  <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Zhezhi-Workbench-Tauri-0.13.53-tauri.127-Setup.exe">安装版</a> ·
+  <a href="docs/start/first-fold.md">第一次对折图文教程</a> ·
+  <a href="README.en.md">English</a>
+</p>
 
-网页版提供折痕编辑、平折、折序绘图和三维模拟／动画，计算与工程保存在当前浏览器。请下载工程备份；基础形设计、镶嵌及部分高级构造仍需桌面版。网页版 PDF 使用 300 dpi 图像页面，矢量 CP 可导出 SVG。详见[网页版使用与部署](docs/网页版部署与使用.md)。
+![在折纸工坊里旋转观察三浦折，目标折叠比例为 50%](docs/start/miura.gif)
 
-自 2026-10-28 起，本迁移版是后续开发、修复、体验、打包和发布的默认主项目。原 `../workbench/` 保留为只读历史对照；后续需求直接在本目录落实。
+**试试图中的三浦折**　保存 [miura.cp](https://raw.githubusercontent.com/kk-aau/origami-workbench/main/docs/start/miura.cp)，用折纸工坊打开文件。点「计算平折」，再进「三维模拟」，载入当前折痕，把目标折叠调到 50%，拖动模型就能换个角度看。[查看折痕图与平折结果](docs/start/miura-flat.png)
 
-本地优先的中文折纸设计工具，包含折痕编辑、基础形设计、镶嵌设计、三维模拟和折序绘图。当前源码版本为 **0.13.53-tauri.127**，采用 Tauri、系统 WebView2 和 Rust 宿主，保留完整 Python 离线计算引擎。
+## 第一次用，从一张正方形开始
 
-Windows 10/11 x64 用户可使用发行附件中的 `Setup.exe` 安装版或 `Portable.exe` 免安装版。系统需已安装 Microsoft Edge WebView2 Runtime；应用包不内嵌该运行环境。计算和工程数据在本机处理。
+打开「使用教程」，在「完成第一次对折」卡片上点 **进入第一次对折**。练习使用独立工程，可以放心试错。
 
-本仓库保存应用源码、锁文件和必要的第三方组件源码，不提交 `node_modules`、工具链缓存、用户工程或本机恢复记录。发行附件另外提供完整对应源码 ZIP／7z（含锁定的 Rust 依赖源码）、独立调试材料和 SHA256 校验清单。GitHub 自动生成的 Source code 附件不能替代完整对应源码附件。
+1. **画谷折线。** 选「线段」，保持「谷线」和 180°，依次点纸张左上角和右下角，点教学卡上的「继续」。
+2. **指定哪一边不动。** 点「左右对照」→「操作后 CP1」，选右上三角形内的圆点，点「固定纸面」，再点「继续」。
+3. **看折叠结果。** 点主图下方的「下一步」。两层纸叠成三角形后，点「继续」完成练习。
 
-后续发行采用“应用包＋同版本独立源码附件”：应用不内嵌完整源码，完整源码ZIP／7z、调试材料和SHA256清单另行提供；应用保留所有运行功能、离线引擎、必要许可证和源码获取说明。当前规则见[打包与体积控制要求](docs/打包与体积控制要求.md)。
+[对照截图走一遍](docs/start/first-fold.md) · [查看这次对折导出的 PDF](docs/start/first-fold.pdf) · [绘图工具与快捷键](docs/使用教程.md)
 
-请先阅读 [独立迁移说明](MIGRATION.md)，使用 `npm run desktop` 或 `启动独立迁移版.cmd` 启动。下面保留的原项目介绍用于功能对照，原 Electron 发布命令不适用于迁移版。
+## 从设计到讲解
 
-## 新增：基础形设计工作区
+| 折痕图与平折 | 折序图解 |
+|:--|:--|
+| [![三浦折的山谷线与平折后的纸面并排显示](docs/start/miura-flat.png)](docs/start/miura-flat.png) | [![导出前预览对角折的两步图解](docs/start/layout.png)](docs/start/first-fold.pdf) |
+| 在折痕图（CP）上画山折、谷折，计算平折后检查纸面与层序。 | 逐步添加箭头、文字和局部放大，预览排版后导出 PDF 或步骤图片。 |
+| **跟着提示练习** | **制作交互教程** |
+| [![第一次对折练习标出左上角起笔点](docs/start/draw.png)](docs/start/first-fold.md) | [![教学编排器连接纸角、高亮、文字、鼠标引导与画线检测](docs/start/author.png)](docs/start/author.png) |
+| 在真实画布上画线、选面，软件根据操作结果给出下一条提示。 | 在独立编排器里录制操作，用节点调整提示、鼠标引导和完成条件。 |
 
-左侧“基础形设计”提供树形基础形与方格 / Box Pleating 两种方法。可编辑节点和分支长度，调整纸瓣布局，调用本机原生引擎优化并生成 CP；生成的折痕图作为独立副本送入原有编辑区，原设计保留。
+平折计算和三维模拟回答不同的问题。前者用来检查压平后的纸层关系，后者用来观察形态变化。复杂模型仍可能出现层序冲突或穿插，建议用实纸复核。
 
-设计文档自动暂存，手动保存为 `.design.json`；支持 TreeMaker `.tmd/.tmd5`、BPS `.bps` 文件交换。完整作品同时保存当前可编辑设计，恢复后重新计算派生 CP。长计算可手动停止；失败或停止不替换已有设计。构造 CP 不等于证明连续折叠路径可行。
+## 选用网页版还是桌面版
 
-| 设计操作 | 使用方式 |
-| --- | --- |
-| 从空白画骨架 | 选择设计方法，在“画分支”模式点击建立节点；选中节点后点击空白处延伸。入口另有示例。 |
-| 选择与移动 | Shift / Ctrl 增减选择，拖框多选，拖动选中组；Alt 拖动骨架节点移动末端子树。方向键微调，Shift 放大步长。 |
-| 观察设计 | 骨架与布局分屏联动选择；滚轮围绕鼠标缩放，空格拖动或中键平移，Home / 百分比按钮恢复适配。 |
-| 修改结构 | 右键菜单插入中间节点、编辑名称或长度、删除末端分支；F2 编辑节点名称。 |
-| 调整方格布局 | 拖动纸瓣，使用四角手柄调整矩形尺寸；连续预览合并请求，松开后只记一次撤销，Esc 或“取消拖动”恢复原设计。 |
-| 多设计切换 | 顶部标签分别保留选择、视图和撤销／重做；关闭标签后，设计仍在文档库。 |
+| 使用场景 | 建议 |
+|:--|:--|
+| 试画折痕、计算平折、查看三维模型或播放折序动画 | [打开网页版](https://kk-aau.github.io/origami-workbench/)。工程保存在当前浏览器，换设备或清理站点数据前，请下载备份。 |
+| 离线使用、设计基础形与镶嵌、自动规划预折或照片转折图 | [下载桌面版](https://github.com/kk-aau/origami-workbench/releases/tag/v0.13.53-tauri.127)。支持 Windows 10 / 11 x64，需要系统已安装 Microsoft Edge WebView2 运行时。 |
 
-参数框尚未失焦时保存，会先提交最新参数，再生成设计工程或完整作品。较窄窗口的分屏区域可滚动，也可切换到单画布。
+**0.13.53-tauri.127**　[便携版 · 68.0 MiB](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Zhezhi-Workbench-Tauri-0.13.53-tauri.127-Portable.exe) 和 [安装版 · 68.5 MiB](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Zhezhi-Workbench-Tauri-0.13.53-tauri.127-Setup.exe) 任选一个。程序未签名，可对照 [SHA256 校验清单](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/SHA256SUMS.txt) 核验。 [Gitee 备用下载](https://gitee.com/kk-Origami/origami-workbench/releases/tag/v0.13.53-tauri.127)
 
-以下原项目功能说明为历史对照。
+**保存作品**　网页版 PDF 使用 300 dpi 图像页面，需要矢量折痕图时选 SVG。完整作品用 `.oriw` 备份。可编辑的预折方案另存为 `.precrease.json`，教学草稿也需单独保留。[网页版存储与导出说明](docs/网页版部署与使用.md)
 
-## 原项目功能介绍
+## 反馈与开发
 
-一款本地优先的中文折纸设计工作台，集折痕编辑、镶嵌构造、平折分析、三维预览和折序绘图于一体。
+遇到问题可以[提交反馈](https://github.com/kk-aau/origami-workbench/issues)，或加入 QQ 交流群 **640671848**。请附版本、操作步骤以及预期和实际结果。分享工程前请移除个人信息。
 
-## 工作台功能
+网页开发使用 Node.js 24。在仓库根目录运行 `npm ci` 和 `npm run dev -- --mode web`，打开 `http://127.0.0.1:5173/origami-workbench/`。`npm run build:web` 生成静态站点。
 
-- **折痕编辑**：绘制和修改 CP，支持山谷线及辅助几何工具。
-- **镶嵌构造**：参数化设计折纸镶嵌与纸模型。
-- **折叠预览**：平折分析与三维数值预览。
-- **折序绘图**：编排折叠步骤，导出图文 PDF。
-- **本机文档**：工程管理、独立草稿和多种格式导入导出。
+桌面版采用 Tauri、Rust、WebView2 和本地 Python 计算引擎。[发行页](https://github.com/kk-aau/origami-workbench/releases/tag/v0.13.53-tauri.127)的 **Source.zip** 和 **Source.7z** 包含完整对应源码与配套依赖，任选一份即可。 [桌面开发说明](MIGRATION.md) · [构建与验收](docs/打包与体积控制要求.md)
 
-折痕编辑和折序绘图提供共享的“自适应线型”，帮助辨识复杂图案中的短山谷线；折序符号包含纸面局部放大与操作前后 CP 局部图。使用方式见[短折痕自适应线型](docs/短折痕自适应线型-20261019.md)及[圆形细节框](docs/折序拖角节点与圆形细节框-20261019.md)。
+感谢 [Oriedita](https://github.com/oriedita/oriedita)、[Rabbit Ear](https://github.com/rabbit-ear/rabbit-ear)、[Ori Studio](https://github.com/zacharyfmarion/ori-studio)、[Origami Simulator](https://github.com/amandaghassaei/OrigamiSimulator) 和 [Pleat](https://github.com/imagirom/pleat) 对绘图交互、几何计算、三维模拟和镶嵌设计的贡献。
 
-“局部放大”符号支持圆形与波浪线分区，从下一步开始自动放大并持续到“缩小视图”符号的下一步。操作与示例见[自动放大选区](docs/折序符号自动放大与波浪选区-20261019.md)。
-
-工程与草稿保存在本地。
-
-## 借鉴与致谢
-
-- [Oriedita](https://github.com/oriedita/oriedita)：参考折痕绘制工具与交互。
-- [Rabbit Ear](https://github.com/rabbit-ear/rabbit-ear)：用于平折几何与层序分析。
-- [Ori Studio](https://github.com/zacharyfmarion/ori-studio) / [Origami Simulator](https://github.com/amandaghassaei/OrigamiSimulator)：复用 Ori Studio 的独立模拟包，其求解器源自 Origami Simulator。
-- [Pleat](https://github.com/imagirom/pleat)：复用部分镶嵌平铺与山谷赋型算法。
-
-## 下载与使用
-
-发布附件按版本分别提供安装版、便携版及完整对应源码。普通使用者只需下载其中一个 EXE，不必下载源码和调试附件。源码开发者请同时阅读构建说明；源码附件不是预编译的 macOS 应用，目前已验收的发行包仅为 Windows x64。
-
-更多使用说明见[项目文档](docs/开发与使用记录.md)。
-
-## 开发与打包要求
-
-本目录使用 `npm run desktop:build` 进行开发构建，不生成安装包。启动脚本使用最新编译的宿主；当前端或宿主源码比构建更新时，会先构建对应部分，避免旧宿主缺少新功能接口。
-
-正式发行仍须遵循[打包与体积控制要求](docs/打包与体积控制要求.md)中的完整功能、源码许可、调试归档、体积核验及真实验收要求，并补齐 Rust 对应源码与依赖许可。文档中的 Electron 专用命令及旧源码归档不能直接用于迁移版；日常开发不自动发布。
-
-许可证：[GPL-3.0-only](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
+[GPL-3.0-only](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)
