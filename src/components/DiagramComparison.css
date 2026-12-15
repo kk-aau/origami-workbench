@@ -13,7 +13,7 @@
 .diagram-comparison-cp>nav button[aria-pressed=true],.diagram-comparison-heading button[aria-pressed=true]{background:var(--tint);border-color:var(--accent);color:var(--ink)}
 .diagram-comparison-cp>nav span{font-size:11px;color:var(--diagram-muted)}
 .diagram-workspace.diagram-compact-workspace .diagram-comparison-cp>.diagram-cp-card{flex:1;min-height:0;border:0;border-radius:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--diagram-muted) var(--diagram-sheet)}
-.diagram-workspace.diagram-compact-workspace .diagram-comparison-cp .diagram-cp-card>svg.diagram-cp-image.diagram-cp-interactive{flex:1 1 0;height:0;min-height:160px;margin:0;width:100%;background:var(--paper);touch-action:none}
+.diagram-workspace.diagram-compact-workspace .diagram-comparison-cp .diagram-cp-card>.diagram-cp-viewport{flex:1 1 0;height:0;min-height:160px;margin:0;width:100%;background:var(--paper);touch-action:none}
 .diagram-cp-zoom{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-shrink:0;padding:6px 9px;color:var(--diagram-muted);font-size:11px}
 .diagram-cp-zoom>span{margin-right:auto}
 .diagram-cp-zoom button{min-height:28px;min-width:28px;font-size:11px;padding:4px 6px}

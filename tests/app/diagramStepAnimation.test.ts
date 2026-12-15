@@ -20,7 +20,7 @@ import {createSimulationStepRigidDriver} from '../../src/engine/simStepRigid';
 import {stepViewPositions} from '../../src/engine/simStepViewFrame';
 import {planDiagramStepPlayback,planVerifiedSimulationStepAnimation} from '../../src/engine/simStepPlanning';
 import {createSimulationStepPathEvaluator} from '../../src/engine/simStepPath';
-import {planSimulationStepDynamic} from '../../src/engine/simStepDynamic';
+import {planSimulationStepDynamic,validateSimulationStepDynamicMotion} from '../../src/engine/simStepDynamic';
 import {SimulationRasterizer} from '../../src/engine/simRaster';
 import {cameraUniforms} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/camera';
 import type {RenderSettings} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/meshRenderer';
@@ -285,6 +285,41 @@ test('forced numerical playback of a raw inside reverse fold retries material st
   t.diagnostic(JSON.stringify({retries,endAngleError:motion.endAngleError,maxEdgeStrain:motion.maxEdgeStrain,maxAreaStrain:motion.maxAreaStrain}));
   assert.ok(retries>0);
   assert.ok(motion.maxEdgeStrain<.12&&motion.maxAreaStrain<.25&&motion.endAngleError<.001);
+});
+
+test('内翻重算须保留原固定点、源折角、重放验证和作者的显式约束',()=>{
+  const {clip,prepared}=insideReverseFold();
+  const raw={...clip.animation,motionPolicy:'allow-dynamic' as const,collisionPolicy:'allow' as const};
+  const original=structuredClone(raw),initial=structuredClone(prepared.positions);
+  const opts={steps:48,iterationsPerStep:640,finalIterations:12800};
+  const motion=planSimulationStepDynamic(prepared,raw,opts);
+  assert.ok(motion.settleStart!==undefined);
+  const restored=validateSimulationStepDynamicMotion(prepared,raw,JSON.parse(JSON.stringify(motion)));
+  assert.equal(JSON.stringify(restored),JSON.stringify(motion));
+  assert.ok(restored.maxFixedDisplacement<1e-6);
+  const tip=raw.ranges.find(r=>r.viaAngle===0&&r.fromAngle===-r.toAngle)!;
+  for(const input of [{...raw,insideReverseSpine:'closed' as const},
+    {...raw,timings:[{edge:tip.edge,start:0,end:1}]},{...raw,dynamic:motion},{...raw,targetCreases:undefined}]){
+    const messages:string[]=[];
+    planSimulationStepDynamic(prepared,input,{...opts,onProgress:s=>messages.push(s)});
+    assert.ok(!messages.some(s=>s.includes('打开相邻旧折脊')));
+  }
+  const stop=new Error('停止计算');
+  assert.throws(()=>planSimulationStepDynamic(prepared,raw,{...opts,onProgress:s=>{
+    if(s.includes('打开相邻旧折脊'))throw stop;
+  }}),e=>e===stop);
+  assert.deepEqual(raw,original);
+  assert.deepEqual(prepared.positions,initial);
+});
+
+test('200 毫米纸的步骤姿态拒绝与原纸不符的几何精度',()=>{
+  const project=createDiagramProject(blankDoc('精度校验',200,200));
+  const {doc,id}=project.states[0],graph=buildDiagramFold(doc).graph;
+  const wrong=computeFlatGeometry(graph,1e-6);
+  assert.throws(()=>adoptDiagramPose(project,project.activeStepId,id,wrong),/源纸张精度/);
+  assert.equal(project.steps[0].pose,null);
+  const valid=adoptDiagramPose(project,project.activeStepId,id,computeFlatGeometry(graph,epsilonFor(doc)));
+  assert.equal(valid.steps[0].pose?.result.geometry.sourceEpsilon,epsilonFor(doc));
 });
 
 test('unsupported unknown assignments and material cuts report specific reasons',()=>{

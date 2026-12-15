@@ -1,8 +1,11 @@
+import {applyFlatRays,type FlatRayConstruction} from './flatRayContacts';
 import {constrainLayerSolutionTree,certifyRelativeLayerConstraints,MissingLayerOverlapError} from './relativeLayerConstraints';
 import ear from 'rabbit-ear';
 import { diagnose } from './diagnostics';
-import {flatContactRoundoffCandidate,flatFittedContactCandidate,flatPlacedContactCandidate,flatRoundoffRecovery} from './flatRoundoffRecovery';
+import {flatArithmeticContactCandidate,flatArithmeticContactFrame,flatContactRoundoffCandidate,flatFittedContactCandidate,flatPlacedContactCandidate,flatRoundoffRecovery} from './flatRoundoffRecovery';
 import {flatMaterialFrameReferences} from './flatMaterialFrame';
+import {flatConstructedContacts} from './flatConstructedContacts';
+import {applyTwistContacts,type TwistContacts} from './flatTwistContacts';
 import {makeFlatFaceMatrices} from './flatFaceMatrices';
 import {pointBounds} from './pointBounds';
 import { buildFold, cross, distance, epsilonFor, polygonArea, sub, type BuildFoldResult } from './geometry';
@@ -11,19 +14,19 @@ import {createLayerSolutionSelector,selectMatchingLayerSolution,validateLayerOrd
 import {convexLayerGeometry} from './convexLayerGeometry';
 import {flatLayerOrder} from './flatLayerOrder';
 import {isSimpleLayerPolygon,solveConcaveLayerOrders} from './concaveLayers';
-import {hasMaterialTopology,inspectMaterialTopology} from './materialTopology';
+import {hasMaterialTopology,hasUnplacedMaterialComponents,inspectMaterialTopology} from './materialTopology';
 import {computeMaterialFlatGeometry} from './materialFlatGeometry';
 import {hasWeakMaterialRings,hasWeakMaterialBanks,hasUnresolvedMaterialHinge} from './materialWeak';
 import {materialLayerRegions} from './materialLayerRegions';
-import {flatCreaseFacesAtPoint,flatCreaseLayerRegions} from './flatCreaseSupport';
+import {flatCreaseFacesAtPoint,flatCreaseIncidence,flatCreaseLayerRegions} from './flatCreaseSupport';
 import {selectAdjustedLayerSolution} from './layerAdjustment';
 import {selectPreferredLayerSolution,validateLayerPreferences} from './layerPreferences';
 import {forcedConvexLayerOrders,hasConvexRootContactConflict,solveConvexLayerCandidate} from './convexLayerCandidate';
 import {hasConcaveRootContactConflict,solveConcaveLayerCandidate} from './concaveLayerCandidate';
 import {reportFlatComputationProgress,reportExactTopologyProgress,reportLayerRegionProgress} from './flatComputationProgress';
 import type {FaceOrder} from './layerSolutions';
-import {buildExactModelTopology,walkExactCoverage} from '../app/modelExactTopology';
-import {flatExactProof,rememberFlatExactProof} from '../app/flatExactProof';
+import {buildExactModelTopology,walkExactCoverage} from './modelExactTopology';
+import {flatExactProof,rememberFlatExactProof} from './flatExactProof';
 import {makeLayerConflict,conflictsFromLayerError,maekawaConflicts} from './flatConflictDiagnostics';
 import {diagnoseFlatLayerCoverage} from './flatLayerSelfDiagnosis';
 import {coveragePairMembership} from './regionTournament';
@@ -32,17 +35,47 @@ import {traceFlatLayerError} from './flatLayerConflictTrace';
 export function emptyFoldResult(status: FlatFoldResult['geometry']['status'], message: string): FlatFoldResult {
   return { geometry: { status, message, vertices: [], faces: [] }, layers: { status: status === 'timeout' || status === 'cancelled' ? status : 'unknown', message: '尚未得到层序解。' }, warnings: [] };
 }
-function hasOneBoundary(graph: FoldGraph): boolean {
+function boundaryKind(graph: FoldGraph): 'broken'|'single'|'multiple' {
   const adjacency = new Map<number, number[]>();
   graph.edges_vertices.forEach(([a, b], e) => {
     if (graph.edges_assignment[e] !== 'B') return;
     adjacency.set(a, [...(adjacency.get(a) ?? []), b]); adjacency.set(b, [...(adjacency.get(b) ?? []), a]);
   });
-  if (!adjacency.size || [...adjacency.values()].some(v => v.length !== 2)) return false;
+  if (!adjacency.size || [...adjacency.values()].some(v => v.length !== 2)) return 'broken';
   const seen = new Set<number>(), queue = [adjacency.keys().next().value as number];
   while (queue.length) { const v = queue.pop()!; if (seen.has(v)) continue; seen.add(v); queue.push(...(adjacency.get(v) ?? [])); }
-  return seen.size === adjacency.size;
+  return seen.size === adjacency.size?'single':'multiple';
 }
+
+function independentBoundaryPieces(graph:FoldGraph):boolean {
+  // Never complete partial declarations. Standalone B polygons may omit all
+  // three tables: each vertex belongs to one face, each edge to one corner.
+  if(Object.hasOwn(graph,'faces_edges')||Object.hasOwn(graph,'edges_faces')||Object.hasOwn(graph,'faces_faces'))
+    return hasUnplacedMaterialComponents(graph);
+  const faces=graph.faces_vertices;
+  if(!Array.isArray(faces)||!Array.isArray(graph.vertices_coords)||!Array.isArray(graph.edges_assignment))return false;
+  const n=graph.vertices_coords.length;
+  // The material vertex budget also bounds edges and corners in this case.
+  if(n>8192||faces.length*3>n||graph.edges_vertices.length!==n||
+    graph.edges_assignment.length!==n||!graph.edges_assignment.every(a=>a==='B')||
+    Object.hasOwn(graph,'faces_holes')||Object.hasOwn(graph,'faces_holeEdges')||Object.hasOwn(graph,'faces_holeFaces'))return false;
+  const seen=new Uint8Array(n);
+  let corners=0;
+  for(const face of faces){
+    if(!Array.isArray(face)||face.length<3||face.length>n-corners)return false;
+    for(const v of face){
+      if(!Number.isInteger(v)||v<0||v>=n||seen[v])return false;
+      seen[v]=1;
+    }
+    corners+=face.length;
+  }
+  if(corners!==n)return false;
+  try{
+    const indexed=flatCreaseIncidence(graph);
+    return hasUnplacedMaterialComponents({...indexed,faces_faces:faces.map(face=>Array(face.length).fill(null))});
+  }catch{return false;}
+}
+
 function isConvex(points: Point[], eps: number): boolean {
   let sign = 0;
   for (let i = 0; i < points.length; i++) {
@@ -256,20 +289,28 @@ function solveFiniteFlatCreaseLayers(result:FlatFoldResult,regions:FoldGraph,eps
 // Only live, CP-generated geometry can nominate another material face to
 // verify a contact conflict. Edited and restored models have no such evidence.
 const foldedClosure=new WeakMap<FlatFoldResult['geometry'],{source:FoldGraph;raw:FlatFoldResult;residual:number;epsilon:number}>();
+const beforeArithmeticFrame=new WeakMap<FlatFoldResult['geometry'],{raw:FlatFoldResult;corrections:string[]}>();
 
 /** Geometry-only stage for an already constructed planar graph. Run off the UI thread. */
-export function computeFlatGeometry(graph:FoldGraph,eps:number,options:Pick<FlatFoldOptions,'startingFace'>={}):FlatFoldResult {
-  return computeFlatGeometryAtFace(graph,eps,options.startingFace??0,true);
+export function computeFlatGeometry(graph:FoldGraph,eps:number,options:Pick<FlatFoldOptions,'startingFace'>={},
+  contactRays?:FlatRayConstruction|null,twistContacts?:TwistContacts|null):FlatFoldResult {
+  const generated=computeFlatGeometryAtFace(graph,eps,options.startingFace??0,true);
+  return applyTwistContacts(applyFlatRays(generated,graph,eps,contactRays),graph,eps,twistContacts);
 }
 function computeFlatGeometryAtFace(graph:FoldGraph,eps:number,startingFace:number,useReference:boolean):FlatFoldResult {
   try {
     const faces=graph.faces_vertices??[];
     if (!faces.length) return emptyFoldResult('invalid', '没有闭合纸面，请检查边界与交点。');
     if (!Number.isInteger(startingFace) || startingFace < 0 || startingFace >= faces.length) return emptyFoldResult('invalid', '起始面不存在，请在当前展开图中重新选择纸面。');
-    if (!hasOneBoundary(graph)) {
+    const boundary=boundaryKind(graph);
+    if (boundary!=='single') {
       // Explicit rings from boundary-region construction must still pass the
       // material-area validator; multiple loops are not themselves an error.
-      if(!graph.faces_holes)return emptyFoldResult('invalid','纸张边界未形成可确定的材料区域。');
+      if(!graph.faces_holes){
+        if(boundary==='multiple'&&Number.isFinite(eps)&&eps>0&&independentBoundaryPieces(graph))
+          return emptyFoldResult('unsupported','当前材料包含独立部件，普通平折无法由一个起始面确定各部件的相对位置。');
+        return emptyFoldResult('invalid','纸张边界未形成可确定的材料区域。');
+      }
       if(!flatCreaseLayerRegions(graph,eps))materialLayerRegions(graph,eps);
     }
     // Candidate planar folding is independent of mountain/valley sign. Non-flat target angles stay in the source doc.
@@ -322,6 +363,18 @@ function computeFlatGeometryAtFace(graph:FoldGraph,eps:number,startingFace:numbe
       }
       if(useReference)foldedClosure.set(calibrated.geometry,{source:graph,raw:result,residual:closureResidual,epsilon:eps});
       return calibrated;
+    }
+    if(useReference&&closureResidual>0&&graph.zhezhi_flatCreases==='marks'){
+      // Do this before publishing the preview. Switching the fixed face should
+      // only move the material, not pick a different set of corner contacts.
+      try{
+        const common=flatArithmeticContactFrame(result,eps,graph,
+          ()=>startingFace===0?result:computeFlatGeometryAtFace(graph,eps,0,false),closureResidual);
+        if(common){
+          beforeArithmeticFrame.set(common.geometry,{raw:result,corrections:common.warnings});
+          return common;
+        }
+      }catch{ /* A missing reference never suppresses the ordinary full solve. */ }
     }
     return result;
   } catch(e) {return emptyFoldResult('error',`平折几何计算失败：${e instanceof Error?e.message:String(e)}`);}
@@ -439,7 +492,7 @@ function recomputeFlatLayersInternal(input: FlatFoldResult, options:Pick<FlatFol
 export function computeFlatFold(doc:Doc,onGeometry?: (result:FlatFoldResult)=>void,options:FlatFoldOptions={},onSource?:(graph:FoldGraph)=>void):FlatFoldResult {
   const required=options.relativeConstraints??[];
   const result=computeFlatFoldInternal(doc,onGeometry?g=>onGeometry(certifyRelativeLayerConstraints(g,required)):undefined,options,onSource);
-  return finishFlatLayers(result,required,epsilonFor(doc),options,doc);
+  return finishFlatLayers(result,required,epsilonFor(doc),options,doc,'fresh');
 }
 export function recomputeFlatLayers(input:FlatFoldResult,options:Pick<FlatFoldOptions,'solutionIndex'|'constraints'|'layerAdjustment'|'layerPreferences'|'relativeConstraints'>={},sourceDoc?:Doc):FlatFoldResult {
   const required=options.relativeConstraints??input.layers.relativeConstraints??[];
@@ -447,7 +500,32 @@ export function recomputeFlatLayers(input:FlatFoldResult,options:Pick<FlatFoldOp
   const recovered=recoverSavedContact(input,{...options,relativeConstraints:required},sourceDoc);
   if(recovered)return recovered;
   const result=recomputeFlatLayersInternal(input,{...options,relativeConstraints:required});
-  return finishFlatLayers(result,required,undefined,options,sourceDoc);
+  return explainReanalysisFailure(finishFlatLayers(result,required,undefined,options,sourceDoc),sourceDoc);
+}
+
+/** Reanalysis starts at a folded graph, so a global rejection may lose the
+ * original vertex diagnosis. Rebuild the source evidence, never trust a
+ * conflict stored in a file or change the search result on its account. */
+function explainReanalysisFailure(result:FlatFoldResult,sourceDoc?:Doc):FlatFoldResult {
+  const {layers,geometry}=result,folded=geometry.graph;
+  if(!sourceDoc||geometry.modified||geometry.status!=='ready'||!folded||layers.status!=='no-solution'||
+    layers.conflicts?.some(issue=>issue.kind!=='global')||hasMaterialTopology(sourceDoc))return result;
+  try{
+    const report=diagnose(sourceDoc);
+    if(!report.issues.some(issue=>issue.code==='maekawa'&&issue.severity==='error')||
+      report.issues.some(issue=>issue.code!=='maekawa'&&issue.severity==='error'))return result;
+    const graph=buildFold(sourceDoc,{flatCreases:folded.zhezhi_flatCreases==='marks'?'marks':undefined}).graph;
+    if(graph.vertices_coords.length!==geometry.vertices.length||
+      JSON.stringify(graph.faces_vertices)!==JSON.stringify(geometry.faces)||
+      JSON.stringify(graph.edges_vertices)!==JSON.stringify(folded.edges_vertices)||
+      JSON.stringify(graph.edges_assignment)!==JSON.stringify(folded.edges_assignment))return result;
+    const conflicts=maekawaConflicts(report.issues,graph,epsilonFor(sourceDoc));
+    if(conflicts.length)return {...result,layers:{...layers,conflicts}};
+  }catch{
+    // There is already a verified terminal result. Missing optional source
+    // evidence must not turn it into a new outcome or invent public face IDs.
+  }
+  return result;
 }
 
 export function unresolvedDiagramTimeout(input:FlatFoldResult):boolean{
@@ -497,7 +575,7 @@ function flatLayerEpsilon(result:FlatFoldResult):number {
   const {minX,minY,maxX,maxY}=pointBounds(result.geometry.vertices);
   return Math.max(1e-6,Math.max(maxX-minX,maxY-minY)*1e-8);
 }
-function finishFlatLayers(result:FlatFoldResult,required:FlatLayerPreference[],epsilon?:number,options:FlatFoldOptions={},sourceDoc?:Doc,recoverRoundoff=true):FlatFoldResult{
+function finishFlatLayers(result:FlatFoldResult,required:FlatLayerPreference[],epsilon?:number,options:FlatFoldOptions={},sourceDoc?:Doc,recoverRoundoff:'fresh'|'stored'|false='stored'):FlatFoldResult{
   epsilon??=flatLayerEpsilon(result);
   const checked=certifyRelativeLayerConstraints(result,required);
   const final=withConflictExplanation(certifyRelativeLayerConstraints(selfDiagnoseLayers(checked,epsilon),required));
@@ -525,14 +603,40 @@ function finishFlatLayers(result:FlatFoldResult,required:FlatLayerPreference[],e
     const verified=finishFlatLayers(retried,required,epsilon,retryOptions,undefined,false);
     if(verified.layers.status==='solved')return verified;
   };
+  const frame=beforeArithmeticFrame.get(final.geometry);
+  if(frame&&(failedCompletion||failedRoot)){
+    // Inconclusive registration must not lose an independently verifiable
+    // solution on the original traversal. Carry the same request throughout.
+    const checkedRaw=retry({...frame.raw,warnings:final.warnings.filter(w=>!frame.corrections.includes(w))});
+    if(checkedRaw)return checkedRaw;
+  }
   if(sourceDoc&&!final.geometry.modified&&!hasMaterialTopology(sourceDoc)&&!options.layerAdjustment
     &&(options.solutionIndex===undefined||options.solutionIndex===0)&&(failedCompletion||(failedRoot&&rootConflict))){
     const closure=foldedClosure.get(final.geometry);
     try{
       const source=closure?.source??buildFold(sourceDoc,{flatCreases:final.geometry.graph?.zhezhi_flatCreases==='marks'?'marks':undefined}).graph;
-      const fitted=flatFittedContactCandidate(closure?.raw??final,epsilonFor(sourceDoc),source);
-      const verified=retry(fitted);
+      const materialEps=epsilonFor(sourceDoc);
+      const certifyCorrection=(candidate:FlatFoldResult|null)=>{
+        const calibrated=retry(candidate);
+        if(calibrated){
+          // Never let the old certificate travel with changed coordinates.
+          // Rebuild coverage on the returned geometry. No additional or
+          // replacement relations are permitted at this final check.
+          const certified=diagnoseFlatLayerCoverage({...calibrated,layers:{...calibrated.layers}},()=>null);
+          if(certified.layers.status==='solved'&&certified.layers.selfDiagnosis?.status==='verified'&&flatExactProof(certified))return certified;
+        }
+      };
+      if(!frame&&!closure){
+        const common=flatArithmeticContactFrame(final,materialEps,source,()=>computeFlatGeometryAtFace(source,materialEps,0,false));
+        const placed=certifyCorrection(common);
+        if(placed)return placed;
+      }
+      const verified=certifyCorrection(flatFittedContactCandidate(closure?.raw??final,materialEps,source));
       if(verified)return verified;
+      if(failedCompletion){
+        const calibrated=certifyCorrection(flatArithmeticContactCandidate(final,materialEps,source));
+        if(calibrated)return calibrated;
+      }
     }catch{ /* Invalid material evidence cannot replace the original diagnosis. */ }
     if(closure){
       // Check the folds on the faces named by the conflict in independent
@@ -574,6 +678,25 @@ function finishFlatLayers(result:FlatFoldResult,required:FlatLayerPreference[],e
     }
     const verified=retry(flatRoundoffRecovery(final,epsilon,source));
     if(verified)return verified;
+  }
+  // Preserve every placement verified by the original recovery pipeline.
+  // A closure residual below the eager fitting threshold can still create
+  // a small three-way overlap. Refit only fresh CP geometry, never saved or
+  // manually adjusted coordinates. Keep every original comparison unchanged.
+  const cycle=final.layers.conflicts?.some(c=>c.kind==='transitivity'&&c.scope==='branch');
+  if(recoverRoundoff==='fresh'&&(cycle||failedCompletion)&&final.layers.selfDiagnosis?.status==='conflict'&&
+     sourceDoc&&!hasMaterialTopology(sourceDoc)&&!final.geometry.modified&&final.geometry.graph?.zhezhi_flatCreases!=='marks'&&
+     !options.layerAdjustment&&(options.solutionIndex??0)===0){
+    const orders=final.layers.faceOrders;
+    try{
+      const source=buildFold(sourceDoc).graph;
+      const candidate=flatConstructedContacts(final,sourceDoc,source,epsilon);
+      if(candidate&&orders?.length){
+        const verified=retry(candidate),after=verified?.layers.faceOrders;
+        if(verified&&after?.length===orders.length&&orders.every(([a,b,d],i)=>after[i][0]===a&&after[i][1]===b&&after[i][2]===d)
+          &&verified.layers.selfDiagnosis?.status==='verified'&&flatExactProof(verified))return verified;
+      }
+    }catch{ /* The original geometry and three-face witness remain available. */ }
   }
   return final;
 }
@@ -617,8 +740,9 @@ export async function solveEditorFlatRequest(request:FlatWorkerRequest,
       result='kind' in request?solve():computeFlatFoldInternal(request.doc,undefined,options);
     }
   }
-  return finishFlatLayers(result,required,tolerance??('doc' in request?epsilonFor(request.doc):undefined),options,
-    'doc' in request?request.doc:request.sourceDoc);
+  const final=finishFlatLayers(result,required,tolerance??('doc' in request?epsilonFor(request.doc):undefined),options,
+    'doc' in request?request.doc:request.sourceDoc,'doc' in request?'fresh':'stored');
+  return 'doc' in request?final:explainReanalysisFailure(final,request.sourceDoc);
 }
 
 function selfDiagnoseLayers(result:FlatFoldResult,eps:number):FlatFoldResult{

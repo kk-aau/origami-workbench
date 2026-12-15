@@ -6,7 +6,7 @@ import {diagramExportPagePanels,diagramExportPanelArtwork,type DiagramExportPane
 import type {DiagramSymbolStyles} from './diagramSymbolStyles';
 import {embedDiagramPDFSVG,normalizeDiagramPDFStrokes} from './diagramPDFPage';
 import {readDiagramLineDefaults,type DiagramLineDefaults} from './diagramLineStyles';
-import {readAdaptiveLineStyle} from './adaptiveLineStyle';
+import {diagramExportAdaptiveLines} from './diagramPDFDelivery';
 import type {DiagramZoomRegion} from './diagramZoomGeometry';
 import {diagramStepZooms} from './diagramStepZoom';
 import {rasterizeDiagramThumbnail} from './diagramThumbnailRaster';
@@ -81,7 +81,7 @@ export function prepareDiagramImageProject(project:DiagramProject,options:Diagra
  * so ZIP stores it directly instead of blocking on redundant compression. */
 export async function exportDiagramImagesZIP(project:DiagramProject,options:DiagramPDFOptions,onProgress?:(completed:number,total:number)=>void,palette:DiagramLineDefaults=readDiagramLineDefaults(),preparation:DiagramPDFPreparationOptions={}):Promise<Blob> {
   checkCancelled(preparation.signal);
-  const savedOptions=structuredClone(options),linePalette=structuredClone(palette),adaptiveLines=readAdaptiveLineStyle();
+  const savedOptions=structuredClone(options),linePalette=structuredClone(palette),adaptiveLines=diagramExportAdaptiveLines(project);
   const snapshot=await prepareDiagramImageProject(project,savedOptions,preparation),panels=diagramStepImagePanels(snapshot,savedOptions);
   const zooms=snapshot.branchSteps?.length?undefined:diagramStepZooms(snapshot);
   if(document.fonts?.ready)await document.fonts.ready;checkCancelled(preparation.signal);

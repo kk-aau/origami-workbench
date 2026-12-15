@@ -1,7 +1,12 @@
 .tutorial-target-tools { flex:none; padding:3px 6px; font-size:12px; }
 .tutorial-target-tools [role=group] { display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:4px 0; }
 .tutorial-target-tools input:not([type=checkbox]) { max-width:14em; min-width:5em; }
-.tutorial-dense-pick-panel { position:fixed; left:50%; bottom:12px; transform:translateX(-50%); z-index:1102; width:min(940px,94vw); max-height:32vh; overflow:auto; contain:layout paint style; background:var(--paper,#fff); border:1px solid var(--line,#999); border-radius:5px; }
+.tutorial-dense-pick-panel { position:fixed; left:50%; bottom:12px; transform:translateX(-50%); z-index:2147483645; width:max-content; max-width:min(940px,calc(100vw - 12px)); max-height:min(50dvh,420px); box-sizing:border-box; overflow:auto; contain:layout paint style; background:var(--paper,#fff); color:var(--ink); border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line)); border-radius:9px; box-shadow:0 5px 22px #09282124; }
+.tutorial-dense-pick-panel button.pick-grip { cursor:grab; color:var(--muted); background:transparent; border-color:transparent; padding-inline:4px; }
+.tutorial-dense-pick-panel [role="group"] > [role="status"] { padding-inline:6px; color:var(--muted); }
+.tutorial-dense-pick-panel [role="group"] > button:nth-last-of-type(2):enabled { background:#185f4e; color:white; border-color:#185f4e; }
+.tutorial-dense-pick-panel fieldset { display:flex; min-width:0; gap:10px; align-items:center; flex-wrap:wrap; border-color:var(--line); }
+.tutorial-dense-pick-panel details summary { cursor:pointer; color:var(--accent); }
 .tutorial-target-tools fieldset { width:100%; }
 .tutorial-target-tools pre,.tutorial-anchor-panel pre { max-height:12em; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
 .tutorial-target-tools details { max-height:13em; overflow:auto; }
@@ -9,6 +14,7 @@
 .tutorial-edit-target { position:relative; align-self:center; }
 .tutorial-anchor-panel { position:fixed; z-index:101; inset:60px 12px auto auto; max-height:calc(100vh - 80px); overflow:auto; margin-top:6px; padding:8px; max-width:min(25rem,90vw); color:var(--ink); background:var(--paper,#fff); border:1px solid var(--line,#999); border-radius:5px; box-shadow:0 2px 8px #0002; }
 .tutorial-anchor-panel button { margin:3px; }
+body>.tutorial-anchor-panel[data-tutorial-author-input] { z-index:1660; }
 
 .tutorial-main-target-tools{position:absolute;z-index:9;inset:6px 6px auto auto;max-width:min(360px,92%);max-height:65%;overflow:auto;background:var(--paper,#fff);border-radius:5px}
 .tutorial-main-target-tools:has(.tutorial-target-tools:empty){display:none}

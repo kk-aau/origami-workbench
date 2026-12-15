@@ -1,6 +1,22 @@
 import {useId,useLayoutEffect,useRef,type CSSProperties,type ComponentPropsWithoutRef,type ReactNode,type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 
+/** WebView2 moves focus to BODY when a clicked control becomes disabled.
+ * If a modal still owns the keyboard, don't let canvas capture handlers
+ * interpret that as Escape/Delete on the drawing. Keep native cancel and Tab. */
+export function installDialogKeyGuard(doc:Document){
+  const win=doc.defaultView!,dialogs=doc.getElementsByTagName('dialog');
+  const guard=(event:KeyboardEvent)=>{
+    if(event.target!==doc.body&&event.target!==doc.documentElement)return;
+    if(dialogs.length&&Array.from(dialogs).some(d=>d.open&&d.matches(':modal'))){
+      event.stopImmediatePropagation();
+    }
+  };
+  const options={capture:true};
+  win.addEventListener('keydown',guard,options);
+  return ()=>win.removeEventListener('keydown',guard,options);
+}
+
 /** Shared lifecycle for existing geometry dialogs that keep their own layout. */
 export function openAppDialog(dialog:HTMLDialogElement|null):()=>void {
   const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;

@@ -2,7 +2,7 @@ import type {DiagramWorkspaceHandle} from '../DiagramWorkspace';
 import type {CPReturnTarget} from '../../app/workspaceFileWindow';
 import type {Doc} from '../../core/types';
 import {diagramCPForTransfer,prepareDiagramEditorCP} from '../../app/diagramEditorCP';
-import {sha} from '../../tutorial/library/repository';
+import {sha} from '../../tutorial/library/identity';
 export function transferState(workspace:DiagramWorkspaceHandle,target:CPReturnTarget){
  const p=workspace.capture({flush:false}),step=p?.steps.find(s=>s.id===target.stepId),state=p?.states.find(s=>s.id===target.stateId);
  const phase=step?.beforeId===target.stateId?'before':step?.afterId===target.stateId?'after':undefined;

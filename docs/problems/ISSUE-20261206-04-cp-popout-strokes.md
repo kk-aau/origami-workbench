@@ -17,3 +17,5 @@
 两万段及以上的 CP 在首次打开时由工作线程建立完整交点索引。已就绪的独立画线窗再次改线时，`useCreaseTopology` 合并紧邻的后台重建请求，`snapPoints` 和 `creaseDrawingSnap` 按当前文档在指针附近求交点。Shift 约束、网格、圆、图层显隐与吸附释放半径仍进入同一套吸附判断。合成大图的桌面验证记录在 `.runtime/cp-follow-1206/large-desktop.json`。
 
 源码入口为 `CreaseCanvas.tsx`、`DiagramCPWorkspace.tsx`、`DiagramCPPreviewWindow.tsx`、`DiagramCPPopout.tsx`、`DiagramWorkspace.tsx` 与 `src/app/diagramCPStroke.ts`。复现和对照记录位于 `.runtime/cp-follow-1206/continuous-before.json` 与 `continuous-after.json`。这一轮同时修复的[跨步跟随](ISSUE-20261206-03-cp-popout-follow.md)由窗口来源绑定引起。
+
+2026-12-13 关联复核见[20261213-35 撤销后重画同修订号，旧折痕编辑窗口覆盖折序新分支](ISSUE-20261213-35-cp-return-branch.md)。

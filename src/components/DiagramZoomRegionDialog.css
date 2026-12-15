@@ -8,7 +8,7 @@
 .diagram-zoom-region-grid>section{min-width:0;padding:16px 20px}
 .diagram-zoom-region-grid h3{margin:0 0 12px;color:var(--ui-dialog-ink);font-size:13px;font-weight:600}
 .diagram-zoom-region-source{border-right:1px solid var(--ui-dialog-line)}
-.diagram-zoom-region-source>svg{display:block;width:100%;height:min(410px,47dvh);background:white;border:1px solid var(--ui-dialog-line);touch-action:none;user-select:none;cursor:crosshair;box-sizing:border-box}
+.diagram-zoom-region-source>svg{display:block;width:100%;height:min(410px,47dvh);background:white;border:1px solid var(--ui-dialog-line);touch-action:none;user-select:none;cursor:var(--wb-precise,crosshair);box-sizing:border-box}
 .diagram-zoom-region-source>svg:focus-visible{outline:2px solid #426d59;outline-offset:3px}
 .diagram-zoom-region-fields{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-top:14px}
 .diagram-zoom-region-fields>label{display:grid;gap:5px;flex:1;min-width:68px;color:var(--ui-dialog-ink);font-size:12px}

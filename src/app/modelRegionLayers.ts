@@ -1,10 +1,10 @@
 import type {FlatFoldResult} from '../core/types';
 import {polygonArea} from '../core/geometry';
 import type {FlatSide} from './flatPresentation';
-import type {ModelOverlapRegions,ModelOverlapCell} from './modelOverlapRegions';
+import type {ModelOverlapRegions} from './modelOverlapRegions';
 
-export type ModelRegionLayerOrder={status:'ordered';topToBottom:number[]}|{status:'unconfirmed'|'conflict';message:string};
-export interface ModelLayerRegion extends ModelOverlapCell {layers:ModelRegionLayerOrder}
+import type {ModelRegionLayerOrder,ModelLayerRegion} from '../core/modelSurfaceProtocol';
+export type {ModelRegionLayerOrder,ModelLayerRegion} from '../core/modelSurfaceProtocol';
 
 /** Local top-to-bottom order, not an invented global order. Only relationships
  * among faces covering this region apply: global cycles across distinct regions

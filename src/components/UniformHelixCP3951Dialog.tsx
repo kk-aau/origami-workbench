@@ -31,7 +31,7 @@ function MillimetrePlot({doc,guides,recipe}:{doc:Doc;guides:boolean;recipe:Unifo
  {doc&&<DocumentJunctionMarks doc={doc} spatial/>}</svg><figcaption><span>蓝 · 原曲线弦 U</span><span>橙 · 左纸边 B</span><span>绿 · 右纸边 B</span>{guides&&<span>紫虚线 · 原单位宽参考</span>}</figcaption><p>网格 {label(step)} mm · 1 原坐标单位 = 1 mm；显示仅改变视窗。</p></figure>;
 }
 
-export default function UniformHelixCP3951Dialog({initial,onClose,onAdoptCP}:{initial?:UniformHelixCP3951Recipe;onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean}){
+export default function UniformHelixCP3951Dialog({initial,onClose,onAdoptCP}:{initial?:UniformHelixCP3951Recipe;onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean|Promise<boolean>}){
  const [draft,setDraft]=useState<Draft>(()=>draftFor(initial??UNIFORM_HELIX_CP_3951_EXAMPLE)),[source,setSource]=useState<{key:string;build:(r:unknown)=>Doc}|null>(null),
   [busy,setBusy]=useState(false),[sourceError,setSourceError]=useState(''),[adoptError,setAdoptError]=useState(''),[guides,setGuides]=useState(false);
  const input=useMemo(()=>{try{return {recipe:parse(draft),error:''};}catch(e){return {recipe:null,error:(e as Error).message};}},[draft]),
@@ -54,8 +54,8 @@ export default function UniformHelixCP3951Dialog({initial,onClose,onAdoptCP}:{in
    <input type="number" aria-label={label} value={draft[k]} min={min} max={max} step={step} onChange={e=>edit(k,e.target.value)}/>
    <input type="range" aria-label={label+'滑条'} value={Number.isFinite(Number(draft[k]))?Number(draft[k]):min} min={min} max={max} step={step} onChange={e=>edit(k,e.target.value)}/>
   </div></label>,
-  adopt=()=>{if(!doc||state!=='ready'||!onAdoptCP)return;try{setAdoptError('');const adopted=structuredClone(doc);
-   if(!uniformHelixCP3951SourceMatches(adopted))throw Error('当前纸域与原解析源绑定已变化，未采用。');if(onAdoptCP(adopted))onClose();
+  adopt=async ()=>{if(!doc||state!=='ready'||!onAdoptCP)return;try{setAdoptError('');const adopted=structuredClone(doc);
+   if(!uniformHelixCP3951SourceMatches(adopted))throw Error('当前纸域与原解析源绑定已变化，未采用。');if(await onAdoptCP(adopted))onClose();
   }catch(e){setAdoptError((e as Error).message);}};
  return <TessDialog title="原均匀螺旋 · 解析两面纸域 CP" onClose={onClose}><div className="uniform3951-cp" data-testid="uniform3951-dialog">
   <div className="uniform3951-workspace"><aside className="uniform3951-controls"><p className="uniform3951-kicker">ORIGINAL IN[3951/3953] / UNIFORM HELIX</p>

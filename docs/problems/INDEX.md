@@ -4,6 +4,64 @@
 
 ## 使用与维护
 
+- [20261215-01 发行输入中的个人路径](ISSUE-20261215-01-release-path-privacy.md)
+
+- [20261214-12 工具与命令搜索中的山谷折术语](ISSUE-20261214-12-crease-terms.md)
+- [20261214-11 桌面宿主的保存提示与练习隔离](ISSUE-20261214-11-shell-save-context.md)
+- [20261214-10 图解预检、交付一致性与失败页定位](ISSUE-20261214-10-print-fidelity.md)
+- [20261214-09 全程演示失败后的断点和路线恢复](ISSUE-20261214-09-playback-recovery.md)
+- [20261214-08 计算失败定位与恢复](ISSUE-20261214-08-calculation-feedback.md)
+- [20261214-07 保存和导出范围](ISSUE-20261214-07-save-scope.md)
+- [20261214-06 折序下一步的定位与改错](ISSUE-20261214-06-drawing-guidance.md)
+- [20261214-05 普通平折的层序可靠性](ISSUE-20261214-05-flat-reliability.md)
+- [20261214-04 录制上限与审阅恢复](ISSUE-20261214-04-recording-limit.md)
+- [20261214-03 首课入口与工作区导航](ISSUE-20261214-03-guide-access.md)
+- [20261214-02 自动预折重算保护手工编辑](ISSUE-20261214-02-precrease-replan.md)
+- [20261214-01 已停用的操作界面与当前保存说明不一致](ISSUE-20261214-01-retired-workflows.md)
+- [20261213-43 重折连续碰撞证明在并发测试中一次未完成](ISSUE-20261213-43-refold-budget.md)
+- [20261213-42 混合迁移少计实际复制的普通偏好](ISSUE-20261213-42-migration-count.md)
+- [20261213-41 来源校验期间关闭原圆例仍产生作品](ISSUE-20261213-41-source-adoption-session.md)
+- [20261213-40 播放器首次布局瞬间遮挡工具命令框](ISSUE-20261213-40-command-dock-visibility.md)
+- [20261213-39 参数修改弹窗打开时，宿主仍能撤销来源](ISSUE-20261213-39-parameter-window-history.md)
+- [20261213-38 普通平折误将缺少共同姿态的独立材料部件归为坏边界](ISSUE-20261213-38-unplaced-material-components.md)
+- [20261213-37 已有预览时手动镶嵌重算因限流静默退出](ISSUE-20261213-37-tessellation-busy-retry.md)
+- [20261213-36 采用参数构造的 CP 后留在镶嵌窗口](ISSUE-20261213-36-parameter-cp-transfer.md)
+- [20261213-35 撤销后重画同修订号，旧折痕编辑窗口覆盖折序新分支](ISSUE-20261213-35-cp-return-branch.md)
+- [20261213-34 连续收到外窗主题变化时，工作区与标题栏仍可能停在旧主题](ISSUE-20261213-34-workspace-theme-sync.md)
+- [20261213-33 逐块扭转预览沿用的层序缺少窄重叠关系](ISSUE-20261213-33-tess-continuation-certificate.md)
+- [20261213-32 退出学习后目录遮挡作者录制画布](ISSUE-20261213-32-author-directory-focus.md)
+- [20261213-31 Node 渲染空间图预览和折序纸层侧栏的回归](ISSUE-20261213-31-workspace-ssr-contracts.md)
+- [20261213-30 第 36 节 In［3081］ 的扭转接触缺少构造依据](ISSUE-20261213-30-p36-contact-basis.md)
+- [20261213-29 CAD 工具命令测试仍要求 93 项](ISSUE-20261213-29-command-catalog.md)
+- [20261213-28 重叠预览应返回覆盖多边形](ISSUE-20261213-28-coverage-preview.md)
+- [20261213-27 第 37 节独立三角切分产生空包围盒](ISSUE-20261213-27-p37-independent-triangulation.md)
+- [20261213-26 第 36 节 In［3088］ 诊断图与实时折后点不一致](ISSUE-20261213-26-p36-diagnostic.md)
+- [20261213-25 双面纸面请求与取消后的回调](ISSUE-20261213-25-surface-subscriptions.md)
+- [20261213-24 平折线程结束与并行池释放](ISSUE-20261213-24-flat-worker-lifecycle.md)
+- [20261213-23 主窗口与后台任务资源](ISSUE-20261213-23-workspace-resources.md)
+- [20261213-22 共用编辑命令与练习隔离](ISSUE-20261213-22-editor-commands.md)
+- [20261213-21 折序提交、撤销、保存和跨窗口回写](ISSUE-20261213-21-diagram-transactions.md)
+- [20261213-20 材料编辑与参数重放依赖](ISSUE-20261213-20-material-boundaries.md)
+- [20261213-19 运行依赖与自动架构检查](ISSUE-20261213-19-architecture-check.md)　[六项整改、测试和恢复](../软件架构整改与桌面复验-20261213.md)
+
+- [20261213-18 同一 CP 更换固定面和姿态后层序反复报错](ISSUE-20261213-18-fold-contact-frames.md)　原件 24 步共 845 次固定面试算，111 次未认证降至 0 次。[回归汇总](../手势与教学及折序回归-20261213.md)
+- [20261213-17 用户提供的 24 步原工程，沉折及后段衔接](ISSUE-20261213-17-reported-sink-continuity.md)
+- [20261213-16 小提示和关闭确认的样式不统一，工作区缺少共用外观设置](ISSUE-20261213-16-workbench-appearance.md)
+- [20261213-15 手绘线悬浮提示、操作说明入口与隐藏层顺序](ISSUE-20261213-15-canvas-hints-and-paint.md)
+- [20261213-14 叠层步骤动画的 CPU 计算时间](ISSUE-20261213-14-stacked-recording-cost.md)
+- [20261213-13 同页编排切换工作区后主流程被挡住](ISSUE-20261213-13-compact-author-overlay.md)
+- [20261213-12 多层纸角的自动沉折中间姿态缺少前页纸层](ISSUE-20261213-12-sink-guide-history.md)
+- [20261213-11 切步和改标题未拦截共享历史中的无效纸张](ISSUE-20261213-11-drawing-route-headers.md)
+- [20261213-10 折序动画往返测试的源纸张精度不匹配](ISSUE-20261213-10-animation-fixture-precision.md)
+- [20261213-09 非 45° 单顶点内翻的数值录制停在起始分支](ISSUE-20261213-09-raw-reverse-motion.md)
+- [20261213-08 教学编排器的本地教程管理文字难以辨认](ISSUE-20261213-08-author-dialog-contrast.md)
+- [20261213-07 “完成第一次对折”点亮绘图与纸层后仍停在原步](ISSUE-20261213-07-first-fold-guidance.md)
+- [20261213-06 沉折后动画准备与层序诊断](ISSUE-20261213-06-sink-animation.md)　第 9 步、CP25、79 面、186 组遗漏，实件复现和修复见 17、18。
+- [20261213-05 折序文档库继续绘图](ISSUE-20261213-05-resume-active-drawing.md)　复用已打开的工程及历史。
+- [20261213-04 教学候选丢失、节点位移和引导落点](ISSUE-20261213-04-tutorial-interaction.md)　作者拾取、节点编排与学员画布定位。
+- [20261213-03 组件拖放和画布精确落点](ISSUE-20261213-03-pointer-gestures.md)　折序符号、排版跨栏、指针捕获及教学相关手势。
+- [20261213-02 密集 CP 平移与前端渲染架构](ISSUE-20261213-02-cp-camera-rendering.md)　网页折序对照区平移长帧已在开发树处理，保留隔离试验与合入后的对照数据。
+- [20261213-01 材料曲线参数重放的薄面层序断言](ISSUE-20261213-01-material-curve-thin-layer.md)　[软件架构审查](../折纸工坊软件架构审查-20261213.md) 复现 8F 第 46 项，现有覆盖认证和原断言不一致。保留 R1，待独立核验。
 - [20261212-01 教学播放栏拥挤、空格继续与鼠标引导落点](ISSUE-20261212-01-player-and-guide.md)
 - [20261210-02 折序线型高亮与整窗拾取条的目标类型切换](ISSUE-20261210-02-diagram-line-type-pick.md)
 - [20261210-01 自动预折工作区、持久化及折序草稿兼容](ISSUE-20261210-01-precrease-workspace.md)：引入原生预折规划与独立工作区，保持 F/0° 材料和操作意图分离；源码与桌面开发运行已验证，未打包。

@@ -11,6 +11,12 @@
 .diagram-full-animation .diagram-animation-error{color:var(--ink);background:var(--paper);border-color:var(--warn)}
 .diagram-full-error-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .diagram-full-failure{position:absolute;inset:0;background:var(--surface)}
+.diagram-full-failure .diagram-animation-error{width:min(540px,calc(100% - 32px));box-sizing:border-box;padding:18px 20px}
+.diagram-full-failure .diagram-full-boundary{color:var(--muted)}
+.diagram-full-independent{border-top:1px solid var(--line);margin-top:14px;padding-top:2px}
+.diagram-full-independent .diagram-full-error-actions{margin-top:8px}
+.diagram-full-steps button[data-breakpoint=true][aria-current=step]{color:var(--danger);border-color:currentColor;font-weight:700}
+.diagram-full-steps button[aria-current=step]{max-width:none}
 .diagram-full-description{margin:0 0 12px;font-size:12px;line-height:1.6;max-height:3.2em;overflow:auto;white-space:pre-wrap}
 .diagram-full-progress{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
 .diagram-full-progress output{font-variant-numeric:tabular-nums;color:var(--ink)}

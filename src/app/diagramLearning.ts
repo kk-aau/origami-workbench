@@ -36,8 +36,8 @@ export const DIAGRAM_LESSONS:LearningLesson[]=[
  ]},
  {id:'fold',title:'完成第一次对折',description:'画谷折线，在操作后 CP 固定纸面，再生成下一步。',revision:2,tasks:[
   {id:'line',title:'沿对角线画谷折',goal:'在正方形上从左上角画到右下角，折角保持 180°。',hints:['选择“线段”，使用谷线，在网格角点之间画线。','点击正方形左上角，再点击右下角。完成后按 Esc 结束画线。'],target:'line',check:diagonal},
-  {id:'fixed',title:'在操作后 CP 固定纸面',goal:'打开左右对照，在操作后 CP 选中对角线右上侧的纸面，再点击“固定纸面”。',hints:['点击“左右对照”，切换到“操作后 CP”，跟随圆点选择右上侧纸面。','选中纸面后，点击“绘图与纸层”中的“固定纸面”，再进入下一步。'],target:'cp-after',check:p=>{const s=p.steps[0],f=s.foldLink?.fixed;if(f?.target?.stateId!==s.afterId||f.target.kind!=='face')return false;const graph=buildDiagramFold(p.states.find(st=>st.id===s.afterId)!.doc).graph,face=learningFixedCPFace(p);return face>=0&&materialFaceInside(graph,face,f.point);}},
-  {id:'next',title:'进入下一步',goal:'点击下一步，等待折图计算完成。',hints:['右下角的“下一步”会按操作后 CP 生成新结果。','计算期间可以等待或手动停止；有报错时修正后再计算。'],target:'next',check:p=>p.steps.length>1&&p.activeStepId!==p.steps[0].id&&!!current(p).pose&&current(p).pose!.result.layers.status==='solved'},
+  {id:'fixed',title:'在操作后 CP 固定纸面',goal:'打开“左右对照”，切换到“操作后 CP”。点右上三角形，再点“固定纸面”。',hints:['右侧折痕图中，对角线把纸分成两个三角形。点击右上三角形内部，避开边线和顶点。','在顶部点击“固定纸面”。窗口较窄时先打开“样式”。“固定朝向”只锁定视角。'],target:'cp-after',check:p=>{const s=p.steps[0],f=s.foldLink?.fixed;if(f?.target?.stateId!==s.afterId||f.target.kind!=='face')return false;const graph=buildDiagramFold(p.states.find(st=>st.id===s.afterId)!.doc).graph,face=learningFixedCPFace(p);return face>=0&&materialFaceInside(graph,face,f.point);}},
+  {id:'next',title:'进入下一步',goal:'点击下一步，等待折图计算完成。',hints:['点击主图下方的“下一步”，查看第一次对折后的三角形。','计算期间可以等待或手动停止；有报错时修正后再计算。'],target:'next',check:p=>p.steps.length>1&&p.activeStepId!==p.steps[0].id&&!!current(p).pose&&current(p).pose!.result.layers.status==='solved'},
  ]},
  {id:'symbols',title:'写成可读的步骤',description:'添加折纸符号、标题与动作说明。',tasks:[
   {id:'symbol',title:'放一个折纸符号',goal:'选择一个谷折箭头，放在纸面附近。',hints:['展开左侧的“折纸符号”，在标题行选“折叠动作”。','点击“谷折箭头”，再点击画布放置；可选中后拖动位置。'],target:'symbols',check:p=>current(p).annotations?.some(a=>a.kind==='symbol'&&a.symbol==='fold')??false},
@@ -69,6 +69,17 @@ export function createLearningProject(lesson:LearningLesson):DiagramProject {
   after.revision=1;
  }
  s.foldLink={enabled:true,layers:'all',selectedFaces:[]};return p;
+}
+export type DiagramGuideTarget='fold'|'catalog';
+export function diagramGuideChoices(workspace:string,search:string){
+ const query=search.trim().toLowerCase(),visible=!workspace||workspace==='diagram';
+ const active=DIAGRAM_LESSONS.filter(l=>!l.withdrawn);
+ const first=active.find(l=>l.id==='fold');
+ const titles=active.filter(l=>l!==first).map(l=>l.title);
+ return {
+  first:visible&&first&&[first.title,first.description,'新手入门 折序绘图 第一次对折'].some(t=>t.toLowerCase().includes(query))?first:undefined,
+  titles:visible&&['折序绘图 其他课程 旧版教程 自定义教学',...titles].some(t=>t.toLowerCase().includes(query))?titles:[],
+ };
 }
 export interface LearningProgress {task:number;completed:string[];skipped:string[];project:DiagramProject;baseline?:DiagramProject;revision?:number}
 const KEY='zhezhi.diagram-learning.v1';

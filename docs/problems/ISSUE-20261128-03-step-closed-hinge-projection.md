@@ -13,3 +13,7 @@
 | 真实界面 | 独立 Edge 环境从文件选择器打开工程副本，两次从“工程操作 → 步骤动画”进入第 54A 步，拖到 50% 后播放至 100%。起、中、终三个画面各不相同，两次播放的对应画面逐像素一致。 |
 | 关联测试 | 两个最小反例在修复前均失败，分别验证共享积分节点的舍入与近似重复约束引起的虚假位移。修后闭合铰链相关套件 24 项通过，另行运行的数值规划、弯曲纸面、内翻重折、连续演示与视角回归套件 39 项通过，两组含重叠用例。 |
 | 变更与证据 | 源码 `src/engine/simStepClosedHinges.ts`、`tests/app/simulationStepClosedHinges.test.ts`。本机 `.runtime/step54a-1128/` 留有 `current.log`、`old.log`、`solver-final.log`、`view-check.log`、`after-ui.json` 和修改前后 `closed-{before,after}.sha256`。用户原件与当前窗口均未写入，本次为开发版修复。 |
+
+## 2026-12-13 关联复核
+
+[叠层数值录制](ISSUE-20261213-14-stacked-recording-cost.md)沿用闭脊投影。`scope-end.log` 第 981–984 项在 2、5 层及合并、未合并四种组合中逐批对照参考实现，包含投影后位置。[校徽第 33、34 步](ISSUE-20261213-06-sink-animation.md)各自仍因终角、应变未达标停止。未单独重演本记录的绅士 54A 私有工程，不能据此判断其实际桌面效果。

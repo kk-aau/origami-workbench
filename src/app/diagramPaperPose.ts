@@ -2,7 +2,7 @@ import {epsilonFor} from '../core/geometry';
 import {buildDiagramPoseFold} from './diagramFoldGeometry';
 import type {Point} from '../core/types';
 import type {DiagramPose,DiagramStep} from './diagramProject';
-import {diagramPaperVertices} from './diagramPaperDeformation';
+import {diagramPaperVertices} from './diagramPaperGeometry';
 import {hasNonFlatFoldAngles,spatialFaceMatrix,validateDiagramSpatialPose} from './diagramSpatialPose';
 import {applyRigidFoldTransform,type RigidFoldPoint3} from '../core/rigidFoldGeometry';
 

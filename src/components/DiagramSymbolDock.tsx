@@ -3,8 +3,9 @@ import type {DiagramSymbolKind} from '../app/diagramAnnotations';
 import {diagramSymbolPreview} from '../app/diagramAnnotationSVG';
 import {DIAGRAM_SYMBOL_GROUPS,SYMBOL_CATALOG} from '../app/diagramSymbolCatalog';
 import {DIAGRAM_GRIP_STYLES} from '../app/diagramSymbolGrips';
-import {CALLOUT_MIME,DIAGRAM_CALLOUT_SYMBOLS,diagramCalloutSymbolPreview,type DiagramCalloutSymbolType} from '../app/diagramCalloutSymbols';
-import {SYMBOL_MIME} from './DiagramDrawingCanvas';
+import {DIAGRAM_CALLOUT_SYMBOLS,diagramCalloutSymbolPreview,type DiagramCalloutSymbolType} from '../app/diagramCalloutSymbols';
+import {dragDiagramSymbol} from './diagramSymbolDrag';
+import {matchesCreaseTerm} from '../app/creaseTermSearch';
 import './DiagramSymbolDock.css';
 
 interface DiagramSymbolDockProps {
@@ -27,9 +28,9 @@ const SHORT_LABELS:Partial<Record<DiagramSymbolKind,string>>={
 };
 function paletteItems(symbolStyles?:DiagramSymbolDockProps['symbolStyles']){return [
   ...SYMBOL_CATALOG.map(item=>({...item,key:item.kind,caption:SHORT_LABELS[item.kind]??item.label,keywords:item.cadName,
-    mime:SYMBOL_MIME,preview:diagramSymbolPreview(item.kind,symbolStyles),kind:'symbol' as const,value:item.kind})),
+    preview:diagramSymbolPreview(item.kind,symbolStyles),kind:'symbol' as const,value:item.kind})),
   ...DIAGRAM_CALLOUT_SYMBOLS.map(item=>({...item,key:item.type,caption:item.type==='cp'?'CP 放大':'局部圆框',
-    mime:CALLOUT_MIME,preview:diagramCalloutSymbolPreview(item.type,symbolStyles),kind:'callout' as const,value:item.type})),
+    preview:diagramCalloutSymbolPreview(item.type,symbolStyles),kind:'callout' as const,value:item.type})),
 ];}
 
 export default function DiagramSymbolDock({symbolStyles,forceExpanded,selectedSymbol,placing,symbolSelected,disabled,onChoose,onChooseCallout,onGenerateArrow,autoArrowUnavailable}:DiagramSymbolDockProps) {
@@ -40,7 +41,8 @@ export default function DiagramSymbolDock({symbolStyles,forceExpanded,selectedSy
   useEffect(()=>{if(searchOpen)searchRef.current?.focus();},[searchOpen]);
   const query=search.trim().toLowerCase();
   const catalog=useMemo(()=>paletteItems(symbolStyles),[symbolStyles]);
-  const items=catalog.filter(item=>item.group===group&&(!query||(item.label+' '+item.caption+' '+item.keywords).toLowerCase().includes(query)));
+  const items=catalog.filter(item=>item.group===group&&(!query||(item.label+' '+item.caption+' '+item.keywords).toLowerCase().includes(query)||
+    item.kind==='symbol'&&matchesCreaseTerm('symbol:'+item.value,query)));
   const showAutoArrow=onGenerateArrow&&group==='折叠动作'&&'生成主箭头'.includes(query);
   function toggleSearch(){
     setExpanded(true);setSearchOpen(!searchOpen);setSearch('');
@@ -61,10 +63,10 @@ export default function DiagramSymbolDock({symbolStyles,forceExpanded,selectedSy
       <div className="diagram-tool-group" role="group" aria-label={group+'符号'}>
         {items.map(item=>{
           const callout=item.kind==='callout',hint=callout?'拖入主图或点击，选择圆形区域后放置':'拖入主图，或点击后在主图放置';
-          return <button key={item.key} type="button" className="diagram-symbol-dock-item" draggable={!disabled} disabled={disabled}
+          return <button key={item.key} type="button" className="diagram-symbol-dock-item" draggable={false} disabled={disabled} data-internal-drag="symbol"
             data-callout-symbol={callout?item.value:undefined} aria-label={(callout?'创建':'放置')+item.label+'符号'} aria-pressed={callout?undefined:placing&&selectedSymbol===item.value}
             title={item.label+'：'+hint} onClick={()=>{if(item.kind==='callout')onChooseCallout(item.value);else onChoose(item.value);}}
-            onDragStart={event=>{if(disabled){event.preventDefault();return;}event.dataTransfer.setData(item.mime,item.value);event.dataTransfer.effectAllowed='copy';}}>
+            onPointerDown={event=>{if(!disabled)dragDiagramSymbol(event,item);}}>
             <svg className="icon diagram-symbol-mark" viewBox="-50 -50 100 100" aria-hidden="true" dangerouslySetInnerHTML={{__html:item.preview}}/>
             <span>{item.caption}</span>
           </button>;

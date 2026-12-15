@@ -1,3 +1,4 @@
+import {confirmWorkbench} from '../../ui/decisions';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {blank,type Draft} from '../../tutorial/author/draft';
 import {decodeDraft,fileLimit,encodeDraft} from '../../tutorial/author/storage';
@@ -47,14 +48,14 @@ export function TutorialCenter({repo,edit,close,learn,renderRelease,extra,openLe
  <button onClick={()=>void doIt(async()=>say(await saveText(await repo.raw(e.draft),e.title+'.tutorial-draft.json')))}>导出库草稿</button>
  {e.legacyEvidence&&<button onClick={()=>void doIt(async()=>say(await saveText(await repo.raw(e.legacyEvidence!),e.title+'.migration.json')))}>导出迁移记录</button>}{e.compatibility&&e.origin&&<button onClick={()=>{if(openLegacy){void openLegacy().then(close).catch(e=>say(String(e)));return;}if(!window.dispatchEvent(new Event('tutorial-open-v1',{cancelable:true})))close();else say('请在折序工作区打开学习与引导，导入原文或继续旧进度。');}}>打开 V1 学习与引导</button>}
  {e.raw&&<button onClick={()=>void doIt(async()=>say(await saveText(await repo.raw(e.raw!),e.title+'.source.json')))}>导出原文</button>}
- {e.previous&&<button onClick={()=>void doIt(async()=>{const prior=decodeDraft(await repo.raw(e.previous!));if(window.confirm('将上次确认的草稿另存为恢复副本？')){prior.id=crypto.randomUUID();prior.title+=' 恢复副本';select((await repo.save(prior)).id);}})}>恢复上一草稿</button>}</div>
+ {e.previous&&<button onClick={()=>void doIt(async()=>{const prior=decodeDraft(await repo.raw(e.previous!));if(await confirmWorkbench('将上次确认的草稿另存为恢复副本，保留当前草稿。',{title:'恢复上一草稿？',accept:'另存副本'})){prior.id=crypto.randomUUID();prior.title+=' 恢复副本';select((await repo.save(prior)).id);}})}>恢复上一草稿</button>}</div>
  <label>库名称<input value={title} onChange={ev=>setTitle(ev.target.value)}/></label><label>标签<input value={tags} onChange={ev=>setTags(ev.target.value)}/></label><button onClick={()=>void doIt(async()=>{if(!title.trim())throw Error('请输入名称');const d=await repo.draft(e);d.title=title.trim();const hash=await repo.put(encodeDraft(d));await repo.change(e.id,e.rev,old=>({...old!,draft:hash,previous:old!.draft,title:d.title,tags:[...new Set(tags.split(/[，,]/).map(v=>v.trim()).filter(Boolean))]}));})}>保存名称和标签</button>
  {e.releases.slice(-1).map(r=><fieldset key={r.id}><legend>可学习教程 · {r.steps} 步</legend><button onClick={()=>void doIt(async()=>say(await saveText(await repo.raw(r.digest),e.title+'-v'+r.number+'.tutorial-v2.json')))}>导出正式定义</button>
  <ReleaseProgress repo={repo} e={e} r={r} learn={learn}/>{renderRelease?.(e,r)}</fieldset>)}</section>}
- </fieldset>{damaged&&<button onClick={()=>void doIt(async()=>{if(window.confirm('保留损坏索引并恢复到上一确认目录？'))await repo.recover();})}>恢复上一目录</button>}{notice&&<p role="status">{notice}</p>}{extra}</section>;
+ </fieldset>{damaged&&<button onClick={()=>void doIt(async()=>{if(await confirmWorkbench('损坏的索引将保留一份副本。',{title:'恢复上一目录？',accept:'恢复目录'}))await repo.recover();})}>恢复上一目录</button>}{notice&&<p role="status">{notice}</p>}{extra}</section>;
 }
 function ReleaseProgress({repo,e,r,learn}:Pick<Props,'repo'|'learn'>&{e:Entry;r:Release}){
  const [p,set]=useState<Progress>(),[err,say]=useState('');useEffect(()=>{let live=true;const practice=practiceId(e,r);(async()=>{const raw=await repo.head(await progressKey(e,r,practice));if(raw){const value=parseProgress(raw,e,r,practice,await repo.definition(r));if(live)set(value);}else if(live)set(undefined);})().catch(e=>{if(live)say(String(e));});return ()=>{live=false;};},[repo,e.id,r.id]);
  const results=Object.values(p?.results??{}),done=results.filter(v=>v.status==='completed').length;
- return <><small>{err||(p?(p.step?'学习中':'已走完')+' · 完成 '+done+'/'+r.steps+' · 跳过 '+(results.length-done)+' · '+new Date(p.updated).toLocaleString():'尚未学习')}</small>{p?.step&&!r.restartOnly&&<button onClick={()=>learn(e,r,true)}>继续学习</button>}<button disabled={!!err} onClick={()=>{if(!p||window.confirm('另建学习尝试，保留上次记录？'))learn(e,r,false);}}>{p?'重新学习':'开始学习'}</button></>;
+ return <><small>{err||(p?(p.step?'学习中':'已走完')+' · 完成 '+done+'/'+r.steps+' · 跳过 '+(results.length-done)+' · '+new Date(p.updated).toLocaleString():'尚未学习')}</small>{p?.step&&!r.restartOnly&&<button onClick={()=>learn(e,r,true)}>继续学习</button>}<button disabled={!!err} onClick={async()=>{if(!p||await confirmWorkbench('将从头开始本次练习，保留上次学习记录。',{title:'重新学习？',accept:'重新学习'}))learn(e,r,false);}}>{p?'重新学习':'开始学习'}</button></>;
 }

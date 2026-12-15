@@ -120,9 +120,6 @@
 .tool-category-fallback{padding:7px 10px;border-bottom:1px solid var(--line)}
 .tool-category-fallback>span{display:block;margin-bottom:6px;font-size:11px;color:var(--muted)}
 .tool-layout-search-empty{font-size:12px;color:var(--muted);padding:8px 0;margin:0}
-.compact-tool-rail .dock-rail-header{padding:8px 10px;gap:6px}
-.compact-tool-rail .dock-rail-header input{min-height:30px;font-size:12px}
-.compact-tool-rail .dock-rail-header button{border:1px solid var(--line);border-radius:4px;min-height:30px;padding:4px 6px}
 .compact-tool-rail .dock-rail-footer{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:7px 8px;flex-shrink:0}
 .dock-history-controls{width:100%;min-width:0}
 .dock-history-controls:empty{display:none}

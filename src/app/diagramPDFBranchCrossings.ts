@@ -1,6 +1,7 @@
 import type {Point} from '../core/types';
 import type {DiagramPDFPage,DiagramPDFRect} from './diagramPDFLayout';
-import {diagramPDFBranchLocalPath,type DiagramPDFBranchCell,type DiagramPDFBranchNode,type DiagramPDFBranchPage,
+import {diagramPDFBranchLocalPath} from './diagramPDFBranchPath';
+import {type DiagramPDFBranchCell,type DiagramPDFBranchNode,type DiagramPDFBranchPage,
   type DiagramPDFBranchEdge,type DiagramPDFBranchPageSpec} from './diagramPDFBranchLayout';
 import {diagramPDFBranchContinuationPaths,diagramPDFForkRowTurn,diagramPDFRibbonAnchor,type ContinuationLayout} from './diagramPDFBranchContinuation';
 import {defaultDiagramPDFRibbon,diagramPDFBranchRibbonTracks,diagramPDFRibbonKey,ribbonSegments} from './diagramPDFDecoration';

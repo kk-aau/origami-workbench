@@ -1,5 +1,5 @@
 import {XMLParser, XMLValidator} from 'fast-xml-parser';
-import {getDrawingBounds, type Bounds} from '../app/paper';
+import {getDrawingBounds, type Bounds} from './drawingBounds';
 import {analyzeCPPaths,cpPathMetrics,cpProcessingLineRuns,checkCPPathLimits,cpPathTurnCount,type CPPathOptimization} from './cpPathOptimizer';
 import {DXF_LAYERS, exportDXF} from './dxf';
 import {writeDxf} from '../../vendor/cp-path-optimizer/src/dxf.mjs';

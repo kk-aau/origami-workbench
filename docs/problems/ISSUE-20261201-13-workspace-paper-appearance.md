@@ -14,3 +14,5 @@ tauri.108 打包前的桌面复验还发现，分区后的灯光设置能实时�
 | 显示偏好 | 工作区主题、网格外观、折痕显示、图层可见性使用各工作区的偏好键。已有全局配置提供初始值。独立三维模拟与折序动画的场景背景、灯光和模拟显示设置分别保存。见 `src/app/workspaceStyle.ts`、`tests/app/workspaceCanvasStyle.test.ts`、`tests/app/simulationPreferences.test.ts` 及 `tests/app/theme.test.ts`。 |
 | 实际桌面复现 | 隔离目录中的 Tauri WebView2 对折痕编辑设置红色正面、蓝色背面，并把背面改成和纸。已算好的平折结果即时呈现两面，CP 保持素纸。Ctrl+S 后检查默认目录的工程 JSON，包括两面色值与背面纹理。在另一次实际 CP 窗口中修改颜色和纹理，再应用返回，折序仍显示原正面青色和纸与背面原设置。记录在 `.runtime/paper-workspaces/desktop-ur6Vyf/result.json`。 |
 | 回归与对照 | `tests/app/paperPatterns.test.ts` 覆盖独立保存、带样式的返回操作、旧状态样式、真实折痕修改和 CP／平折图像导出。混合模型用例还覆盖完整 CP、选区、历史来源、清除纸张外观，以及保存重开并重新分析层序后的单图、组合图和整板导出。工作区相关的 225 项验证通过，见 `.runtime/unfold-style/regressions.log`；三维与折序切换的场景检查见 `.runtime/flat-hinge-presentation/scene-ui.json` 和 `paper-ui.json`。额外运行的关闭自适应线型的 CP 导出旧断言在此次修改前后的 tauri.107 对照中有相同的虚线长度差异，见 `.runtime/paper-workspaces/frozen-test.log`。 |
+
+2026-12-13 关联复核见[20261213-34 连续收到外窗主题变化时，工作区与标题栏仍可能停在旧主题](ISSUE-20261213-34-workspace-theme-sync.md)、[20261213-35 撤销后重画同修订号，旧折痕编辑窗口覆盖折序新分支](ISSUE-20261213-35-cp-return-branch.md)。

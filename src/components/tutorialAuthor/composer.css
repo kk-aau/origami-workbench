@@ -1,5 +1,5 @@
-.composer{position:fixed;inset:0;z-index:500;background:#18212a;color:#e8eff3;display:flex;flex-direction:column;font:14px/1.45 "Microsoft YaHei UI",system-ui,sans-serif;color-scheme:dark}.composer *{box-sizing:border-box}.composer header,.composer footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 14px;background:#27333f}.composer header strong{font-size:17px}.composer input,.composer select,.composer textarea,.composer button{font:inherit;color:inherit;background:#34434e;border:1px solid #5b6c78;border-radius:4px;padding:4px 8px}.composer button{cursor:pointer}.composer button[aria-pressed=true],.composer button:hover:enabled{border-color:#85cfc1;background:#334f52}.composer button:disabled{opacity:.45;cursor:default}.composer-work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(145px,17%) minmax(240px,1fr) minmax(190px,25%)}.composer-work>nav,.composer-work>aside,.composer-work>section{min-width:0;overflow:auto;padding:12px;border-right:1px solid #394954}.composer nav button,.composer dialog button{margin:3px}.composer footer{font-size:12px}.composer output{white-space:pre-wrap;color:#f2c67d}.composer h2{font-size:15px}.composer label{display:block;margin:6px 0}.composer fieldset,.composer details{margin:6px 0;border:1px solid #475560;padding:6px}.composer select,.composer input{max-width:100%}.composer dialog{z-index:10;position:absolute;top:25%;background:#283844;color:inherit;padding:20px;min-width:300px;max-height:60%;overflow:auto;box-shadow:0 12px 80px #0009}.composer button:focus-visible,.composer input:focus-visible{outline:2px solid #85cfc1}
-.composer-work>.graph-host{padding:0;overflow:hidden}.composer-graph{height:100%;display:flex;flex-direction:column;outline:none;min-height:0;background:#18232d}.graph-tools,.composer-path{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:5px 9px;background:#263642;border-bottom:1px solid #415461}.graph-tools{font-size:12px;background:#1d2c37}.composer .react-flow{flex:1;min-height:0}.composer-node{width:202px;background:#263542;border:1px solid #5d6e7c;border-top:3px solid #c5d4df;border-radius:7px;box-shadow:0 3px 10px #0c161e88;color:#f0f5f8;padding:7px 0}.composer-node small,.composer-node b,.composer-node>span{display:block;padding:0 10px;overflow:hidden;text-overflow:ellipsis}.composer-node small,.composer-node>span,.composer-work nav small{font-size:11px;color:#bbcad5}.composer-node b{font-size:15px;margin:3px 0}.composer-node.module{border-top-color:#83b5f1}.composer-node.condition{border-top-color:#f0b374}.composer-node.target{border-top-color:#7acba7}.composer-node.disabled{border-style:dashed}.selected>.composer-node{outline:2px solid #8ee3d3}.composer-ports{margin-top:5px}.composer-ports .port{position:relative;font-size:10px;padding:0 12px;color:#c2d0d9;line-height:16px}.composer-ports .out{text-align:right}.composer .react-flow__handle{width:10px;height:10px;border:2px solid #293743;background:#9edccb}.composer .react-flow__minimap{background:#24323d}.composer .react-flow__controls-button{fill:#eee}.composer nav details button{display:block;width:100%;text-align:left}.composer-work nav small{display:block}.composer footer output{max-height:54px;overflow:auto}.composer [hidden]{display:none!important}.composer dialog{position:fixed;inset:20% auto auto 50%;transform:translateX(-50%)}.composer header input[aria-label=教程名称]{width:160px}.composer [data-palette]{cursor:grab}.composer nav h2,.composer aside h2{font-weight:550;color:#bdd2df}.composer nav input{width:100%}.composer .react-flow__node:focus-visible{outline:2px solid #75c9b7}
+.composer{position:fixed;inset:0;z-index:500;background:#18212a;color:#e8eff3;display:flex;flex-direction:column;font:14px/1.45 "Microsoft YaHei UI",system-ui,sans-serif;color-scheme:dark}.composer *{box-sizing:border-box}.composer header,.composer footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 14px;background:#27333f}.composer header strong{font-size:17px}.composer input,.composer select,.composer textarea,.composer button{font:inherit;color:inherit;background:#34434e;border:1px solid #5b6c78;border-radius:4px;padding:4px 8px}.composer button{cursor:pointer}.composer button[aria-pressed=true],.composer button:hover:enabled{border-color:#85cfc1;background:#334f52}.composer-work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(145px,17%) minmax(240px,1fr) minmax(190px,25%)}.composer-work>nav,.composer-work>aside,.composer-work>section{min-width:0;overflow:auto;padding:12px;border-right:1px solid #394954}.composer nav button,.composer dialog button{margin:3px}.composer footer{font-size:12px}.composer output{white-space:pre-wrap;color:#f2c67d}.composer h2{font-size:15px}.composer label{display:block;margin:6px 0}.composer fieldset,.composer details{margin:6px 0;border:1px solid #475560;padding:6px}.composer select,.composer input{max-width:100%}.composer button:focus-visible,.composer input:focus-visible{outline:2px solid #85cfc1}
+.composer-work>.graph-host{padding:0;overflow:hidden}.composer-graph{height:100%;display:flex;flex-direction:column;outline:none;min-height:0;background:#18232d}.graph-tools,.composer-path{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:5px 9px;background:#263642;border-bottom:1px solid #415461}.graph-tools{font-size:12px;background:#1d2c37}.composer .react-flow{flex:1;min-height:0}.composer-node{width:202px;background:#263542;border:1px solid #5d6e7c;border-top:3px solid #c5d4df;border-radius:7px;box-shadow:0 3px 10px #0c161e88;color:#f0f5f8;padding:7px 0}.composer-node small,.composer-node b,.composer-node>span{display:block;padding:0 10px;overflow:hidden;text-overflow:ellipsis}.composer-node small,.composer-node>span,.composer-work nav small{font-size:11px;color:#bbcad5}.composer-node b{font-size:15px;margin:3px 0}.composer-node.module{border-top-color:#83b5f1}.composer-node.condition{border-top-color:#f0b374}.composer-node.target{border-top-color:#7acba7}.composer-node.disabled{border-style:dashed}.selected>.composer-node{outline:2px solid #8ee3d3}.composer-ports{margin-top:5px}.composer-ports .port{position:relative;font-size:10px;padding:0 12px;color:#c2d0d9;line-height:16px}.composer-ports .out{text-align:right}.composer .react-flow__handle{width:10px;height:10px;border:2px solid #293743;background:#9edccb}.composer .react-flow__minimap{background:#24323d}.composer .react-flow__controls-button{fill:#eee}.composer nav details button{display:block;width:100%;text-align:left}.composer-work nav small{display:block}.composer footer output{max-height:54px;overflow:auto}.composer [hidden]{display:none!important}.composer header input[aria-label=教程名称]{width:160px}.composer [data-palette]{cursor:grab}.composer nav h2,.composer aside h2{font-weight:550;color:#bdd2df}.composer nav input{width:100%}.composer .react-flow__node:focus-visible{outline:2px solid #75c9b7}
 .composer-playbar{display:flex;gap:6px;flex-wrap:wrap;padding:6px;background:#263642}.composer-playbar details{position:relative;margin:0}.composer-playbar pre{position:absolute;bottom:100%;right:0;max-width:65vw;max-height:45vh;overflow:auto;background:#1b2833;padding:12px;z-index:3}
 
 .record-author{max-width:min(760px,94vw);max-height:82vh;overflow:auto}
@@ -14,6 +14,14 @@
 
 .composer header [role=group]{display:inline-flex;align-items:center;gap:3px;padding-inline:4px;border-inline-start:1px solid #50606d}
 .composer-file-menu,.graph-find{position:relative}
+.composer>header .composer-file-menu{margin:0;padding:0}
+.composer>header [role=group]{min-width:0;flex-wrap:wrap}
+@media(min-width:850px){
+  .composer>header{padding:8px 10px;gap:5px}
+  .composer>header button{padding-inline:6px}
+  .composer>header input[aria-label=教程名称]{width:clamp(9em,11.5vw,14em)}
+  .composer>header>button:last-child{margin-inline-start:auto}
+}
 .composer-file-menu summary,.graph-find summary{cursor:pointer;padding:5px 8px}
 .composer-file-menu[open]>div,.graph-find[open]{z-index:8;background:#263540;border:1px solid #647582;border-radius:5px}
 .composer-file-menu[open]>div{position:absolute;right:0;top:100%;padding:6px;display:grid;min-width:9rem;box-shadow:0 6px 18px #10182080}
@@ -34,3 +42,55 @@
 .composer .author-guide-stop{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:7px 0;border-top:1px solid #405461;overflow-wrap:anywhere}
 .composer .author-guide-stop b{color:#a8e3d1;font-weight:500}
 .composer .author-guide-stop button{font-size:12px;padding:4px 6px}
+.composer [data-palette]{touch-action:none;user-select:none;-webkit-user-drag:none}
+.composer [data-palette]:disabled{cursor:default}
+.composer-ghost{position:absolute;top:0;left:0;pointer-events:none;user-select:none;box-sizing:border-box;z-index:1001;min-height:72px;padding:10px;background:#224039eb;color:#ddfff7;font-weight:600;border:2px dashed #8ee3d3;border-radius:7px;text-align:center}
+.composer-node{box-sizing:border-box}
+.composer .react-flow__handle{box-sizing:border-box;width:13px;height:13px}
+.composer .react-flow__handle.connectable{cursor:crosshair}
+.composer .react-flow__handle.connectable:hover,.composer .react-flow__handle.valid{outline:2px solid #fff;background:#54f0c7}
+.composer .react-flow__handle:not(.connectable){background:#8997a1;cursor:inherit}
+.composer .react-flow__edge.selected .react-flow__edge-path{stroke:#baffed!important;stroke-width:4!important}
+.composer .react-flow__edge:hover .react-flow__edge-path{stroke-width:3.5!important}
+
+/* The library is also used outside the composer, where it follows the workspace theme. */
+.composer :is(dialog,.tutorial-center,select){
+  --paper:#23323e;--ink:#edf4f8;--line:#657c8d;--muted:#c1d0db;
+  --accent:#91e2d1;--tint:#355558;--on-accent:#14272a;
+  color-scheme:dark;
+}
+.composer :is(dialog,.tutorial-center){
+  position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);
+  margin:0;padding:clamp(10px,2vw,18px);max-width:calc(100vw - 24px);max-height:calc(100dvh - 40px);
+  background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+  box-shadow:0 14px 55px #0009;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;
+  scrollbar-color:var(--line) var(--paper);caret-color:var(--accent);
+}
+.composer dialog{z-index:10;min-width:min(300px,calc(100vw - 24px));max-width:min(580px,calc(100vw - 24px))}
+.composer dialog.record-author{max-width:min(760px,calc(100vw - 24px))}
+.composer dialog>h2:first-child{margin-top:0}
+.composer :is(dialog,.tutorial-center) button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.composer .tutorial-center{width:600px;padding:0;max-height:min(86dvh,calc(100dvh - 24px))}
+.composer .tutorial-center>header{
+  position:sticky;top:0;z-index:1;gap:8px;padding:10px 14px;
+  background:#293b49;border-color:var(--line);margin:0;
+}
+.composer .tutorial-center>fieldset{border:none;padding:12px 14px;margin:0}
+.composer .tutorial-center>p{margin:0;padding:0 14px 12px}
+.composer .tutorial-center :is(fieldset,section,nav){border-color:var(--line)}
+.composer .tutorial-center :is(label,.author-actions){gap:8px;flex-wrap:wrap}
+.composer .tutorial-center label{display:flex;margin:10px 0}
+.composer .tutorial-center label input:not([type=checkbox]){flex:1 1 10rem;max-width:100%}
+.composer .tutorial-center select{flex:1 1 7rem;max-width:100%}
+.composer .tutorial-center small{color:var(--muted)}
+.composer :is(dialog,.tutorial-center) [role=alert]{color:#ffc3ae}
+.composer :is(dialog,.tutorial-center) :is(button,input,textarea,summary,select):focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px
+}
+.composer button[aria-pressed=true]{color:#b4f6e7;outline-color:#85cfc1}
+.composer :is(button,input,select,textarea,option):disabled{
+  opacity:1;cursor:default;background:#283540;color:#aab9c5;border-color:#485b69;
+}
+.composer :is(input,textarea)::placeholder{color:#b7c7d3}
+.composer select option{background:var(--paper);color:var(--ink)}
+.composer select option:enabled:is(:checked,:hover,:focus-visible){background:var(--tint);color:var(--accent)}

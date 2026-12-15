@@ -1,11 +1,12 @@
+import {rememberLibrarySave,rememberNativeSave} from '../app/nativeSaveReceipt';
 import {Semantic,SemanticWorkspace} from './tutorialAuthor/SemanticWorkspace';
 import {diagramTutorialIdentity} from '../tutorial/diagramIdentity';
 import {DiagramCanvasStyleContext} from '../app/workspaceCanvasStyle';
 import {TutorialTargetLibrary} from './TutorialCPPicker';
 import type {CPPreviewData} from './DiagramCPPreviewWindow';
-import {diagramBranchNumbering,repairDiagramBranchLabels,setDiagramBranchLabels} from '../app/diagramBranches';
+import {diagramBranchNumbering,setDiagramBranchLabels} from '../app/diagramBranches';
 import DiagramBranchInsertDialog from './DiagramBranchInsertDialog';
-import {beginDiagramInsertion,cancelDiagramInsertion,trackDiagramInsertionEdit} from '../app/diagramInsertion';
+import {beginDiagramInsertion,cancelDiagramInsertion} from '../app/diagramInsertion';
 import {useJunctionWarningsEnabled} from '../app/junctionWarningPreference';
 import {checkedJunctions} from '../core/editedJunctions';
 import {emptyJunctionWarnings,JunctionWarningSwitch,JunctionWarnings,useEditedJunctions} from './JunctionWarnings';
@@ -15,10 +16,10 @@ import DiagramLearningHost from './DiagramLearningHost';
 import type {LearningObservation} from '../app/diagramLearning';
 import {useWebTablet} from '../app/useWebTablet';
 import TabletPanelBar,{TabletPanelHeading} from './TabletPanelBar';
-import {applyDiagramDrawingEdit,prepareExistingCreases,refreshChangedViewDrawings} from '../app/diagramProjectPreparation';
+import {prepareExistingCreases} from '../app/diagramProjectPreparation';
 import {startDiagramProjectImport,exportDesktopDiagramFile} from '../app/diagramProjectImportTask';
 import {createDiagramFilePreparation} from '../app/diagramFilePreparation';
-import {isIndexedDiagramFile} from '../app/diagramIndexedFile';
+import {saveDiagramFileSnapshot} from '../app/diagramWorkspaceFileSave';
 import {isPreparedArtworkDiagram} from '../app/artworkImportPreparation';
 import {startDiagramThumbnailImport} from '../app/diagramThumbnailTask';
 import {updateDiagramSimulationSurfaceView} from '../app/diagramProject';
@@ -27,7 +28,7 @@ import {startDiagramSimulationEditable} from '../app/diagramSimulationEditableTa
 import {startDiagramGeometry} from '../app/diagramGeometryTask';
 import type {DiagramGeometryKind,DiagramGeometryArgs} from '../app/diagramGeometryOperations';
 import {createDiagramLibrarySaveClient} from '../app/diagramLibrarySaveTask';
-import {sameDiagramProjectContent,sameDiagramFileSnapshot,diagramProjectNeedsReplacementConfirmation} from '../app/diagramProjectContent';
+import {sameDiagramProjectContent,diagramProjectNeedsReplacementConfirmation} from '../app/diagramProjectContent';
 import DiagramSimulationSurfaceOrbit from './DiagramSimulationSurfaceOrbit';
 import {useAdaptiveLineStyle} from '../app/useAdaptiveLineStyle';
 import {readAdaptiveLineStyle} from '../app/adaptiveLineStyle';
@@ -42,21 +43,21 @@ import {relativeLayerConstraintsMatch} from '../core/relativeLayerConstraints';
 import {connectedSinkCrease,selectableSinkCrease,toggleSinkCrease,type SinkCrease} from '../app/diagramSinkSelection';
 import {buildDiagramFold,epsilonFor} from '../core/geometry';
 import {materialFaceInside,materialFaceRings} from '../core/materialRings';
-import {startFlatFold, startFlatLayerReanalysis, type FlatFoldTask} from '../core/workerClient';
+import {startFlatFold, startFlatLayerReanalysis, type FlatFoldTask} from '../app/flatWorkerClient';
 import {unresolvedDiagramTimeout} from '../core/flatFold';
-import {diagramLayerAnalysisKey,applyDiagramLayerAnalysis,applyDiagramStepLayerAnalysis,requestedDiagramLayerSolutionIndex,applyDiagramLayerSolution,diagramPaperLayerAnalysisReason,applyCalibratedDiagramLayers} from '../app/diagramLayerAnalysis';
+import {diagramLayerFailure,diagramLayerAnalysisKey,applyDiagramLayerAnalysis,applyDiagramStepLayerAnalysis,requestedDiagramLayerSolutionIndex,applyDiagramLayerSolution,diagramPaperLayerAnalysisReason,applyCalibratedDiagramLayers,diagramLayerNotice,diagramLayerRejection} from '../app/diagramLayerAnalysis';
 import {diagramLayerDisplayState,diagramLayerDisplaySignature,startDiagramLayerDisplayPreparation} from '../app/diagramLayerDisplay';
 import {diagramLocalSurface,diagramLocalSurfaceIssue} from '../app/diagramLocalSurface';
 import {resolveStartingFace,clearStartingFace} from '../app/flatFoldSettings';
 import {setDiagramStartingFace as setStartingFace} from '../app/diagramFoldSettings';
 import {buildDiagramPoseFold} from '../app/diagramFoldGeometry';
-import {download, downloadBlob, safeName, saveNamedDiagram} from '../app/api';
+import {download, downloadBlob, safeName} from '../app/api';
 import DiagramFileSavingDialog,{type DiagramFileSaveProgress} from './DiagramFileSavingDialog';
 import {recordActivity} from '../app/activityLog';
 import {readProjectFile} from '../app/importFile';
 import {originalDiagramFileNames} from '../app/diagramProjectTransport';
-import {diagramFileName} from '../app/diagramFileName';
-import {projectFileBinding,saveProjectFile,selectProjectFile} from '../app/selectProjectFile';
+import {saveDiagramLibrarySnapshot,diagramHasUnsavedChanges,withDiagramCaptions,type DiagramSaveRequest,type PendingDiagramCaptions} from '../app/diagramWorkspaceSave';
+import {projectFileBinding,selectProjectFile} from '../app/selectProjectFile';
 import {preferenceStorage} from '../app/preferenceStorage';
 import {blankDoc} from '../app/state';
 import {diagramPanelNumber,diagramPDFStepLabel,defaultDiagramPDFOptions} from '../app/diagramPDFLayout';
@@ -82,11 +83,11 @@ import {
   insertDiagramStepOnBranch,createDiagramProcessFigure,upsertDiagramProcessFigure,removeDiagramProcessFigure,
   updateDiagramStep, updateDiagramCP, adoptDiagramPose, updateDiagramPoseResult,updateDiagramPaperPose,
   updateDiagramPoseView, updateDiagramPoseViewport, updateDiagramOrientationLock, updateDiagramHiddenFaces, updateDiagramAnnotations, updateDiagramStepSymbols, sameDiagramDrawingLines, updateDiagramCanvas, updateDiagramFoldLink,updateDiagramCallouts, defaultDiagramCanvas, exportDiagramProject, importDiagramProject,
-  getDiagramStepInitialView, resyncDiagramStepViews,
+  getDiagramStepInitialView,
   type DiagramProject, type DiagramExportSettings, type DiagramPose, type DiagramCPState, type DiagramCanvasSettings,
 } from '../app/diagramProject';
 import {normalizeDiagramCP,normalizeDiagramProjectCP} from '../app/diagramCP';
-import {diagramFoldFacesAtPoint,pickDiagramFoldAnchor,diagramFoldStartingFace,alignDiagramFoldResult,projectDiagramFoldCP,diffDiagramFoldCP,mapDiagramFoldLines} from '../app/diagramFoldLink';
+import {diagramFoldFacesAtPoint,pickDiagramFoldAnchor,prepareDiagramFixedPreview,diagramFoldStartingFace,alignDiagramFoldResult,projectDiagramFoldCP,diffDiagramFoldCP,mapDiagramFoldLines} from '../app/diagramFoldLink';
 import {diagramOpeningDrawing,projectDiagramStepCP,defaultDiagramFoldLink,reconcileDiagramFoldAnnotations,changeDiagramFoldLayerScope,updateDiagramScopeFaces,type DiagramFaceSweep,applyDiagramSimulationFoldAngles,adoptDiagramFoldCP,refreshDiagramFoldDrawing,updateDiagramFoldDrawingFromCP} from '../app/diagramFoldTransactions';
 import {hasDiagramActiveFoldChanges,chooseDiagramPrecreaseAnchor} from '../app/diagramPrecreaseAdvance';
 import {diagramSpatialRetryAnchor,diagramStepLayerPreferences,inheritDiagramFixedAnchor} from '../app/diagramStepInheritance';
@@ -97,10 +98,12 @@ import {modelProjection} from '../app/modelProjection';
 import {followDiagramPaperAnnotations} from '../app/diagramPaperFollow';
 import {recordDiagramPaperPull,retainDiagramPaperStates,switchDiagramPaperState,initializeDiagramPaperStates,isDiagramPaperPulled,isDiagramPaperPoseIsometric} from '../app/diagramPaperState';
 import DiagramCPWorkspace from './DiagramCPWorkspace';
-import {diagramCPDocumentVersion,drawDiagramCPStroke} from '../app/diagramCPStroke';
-import {applyReturnedDiagramCP,applyDiagramCPEdit,getDiagramCPEditAccess} from '../app/diagramCPEditing';
+import {prepareDiagramCPTransfer,receiveDiagramCP,resolveDiagramCPPreview,changesDiagramCP,type CPPreviewEdit} from '../app/diagramWorkspaceCP';
+import {diagramCPDocumentVersion} from '../app/diagramCPStroke';
+import {applyDiagramCPEdit,getDiagramCPEditAccess} from '../app/diagramCPEditing';
 import {withDiagramPDFInkReference,type DiagramPDFInkReference} from '../app/diagramPDFInkReference';
-import {recordDiagramDrawingInk} from '../app/diagramProjectContent';
+import {commitDiagramEdit,prepareDiagramAnnotations} from '../app/diagramWorkspaceCommit';
+import {emptyDiagramHistory,moveDiagramHistory,type DiagramSettlement,type DiagramTransition} from '../app/diagramWorkspaceHistory';
 import DiagramDrawingCanvas, {canvasFoldPreview,type DiagramDrawingTool} from './DiagramDrawingCanvas';
 import DiagramProcessFigureEditor from './DiagramProcessFigureEditor';
 import DiagramSpatialOrbit,{type DiagramSpatialCameraJob} from './DiagramSpatialOrbit';
@@ -117,7 +120,6 @@ import DiagramDrawerRail from './DiagramDrawerRail';
 import DiagramThumbnail from './DiagramThumbnail';
 import DiagramBranchRail from './DiagramBranchRail';
 import DiagramPrecisionToolbar,{type DiagramPrecisionSettings} from './DiagramPrecisionToolbar';
-import type {CPPreviewEdit} from './DiagramCPPreviewWindow';
 import DiagramCPPopout,{useCPPopout} from './DiagramCPPopout';
 import DiagramCPInteractive,{type DiagramCPHit} from './DiagramCPInteractive';
 import DiagramLayerStack from './DiagramLayerStack';
@@ -166,7 +168,7 @@ import {diagramCPEdgeSegment,diagramCPEdgeProperties,diagramCPEdgeFoldAngle,edit
 import {diagramCreaseCPEdges} from '../app/diagramCreaseSelection';
 import {selectedDiagramLineRange,type DiagramLineFaceSelection} from '../app/diagramLinePick';
 import {isolateDiagramLineEdits} from '../app/diagramLineEditScope';
-import {isDiagramCPLine,type DiagramAnnotation,type DiagramLineAnnotation,type DiagramLineAnimationTiming,type DiagramLineStyle,type DiagramSymbolKind,type DiagramSymbolParams,type DiagramSymbolAnnotation} from '../app/diagramAnnotations';
+import {isDiagramCPLine,isDiagramCPExistingLine as isExistingCrease,type DiagramAnnotation,type DiagramLineAnnotation,type DiagramLineAnimationTiming,type DiagramLineStyle,type DiagramSymbolKind,type DiagramSymbolParams,type DiagramSymbolAnnotation} from '../app/diagramAnnotations';
 import {SYMBOL_LABELS,LINE_LABELS} from '../app/diagramAnnotationSVG';
 import {diagramPoseView as poseView,diagramPresentation,drawingSVG,mayExtendBeyondPaper} from '../app/diagramDrawing';
 import {canBindDiagramArrow,resolveDiagramPaperBindings} from '../app/diagramPaperBinding';
@@ -186,16 +188,23 @@ import ColorPicker from '../ui/ColorPicker';
 import {readDiagramLineDefaults,changeGlobalDiagramLineStyle,changeDiagramLineCategory,applyDiagramLineAppearance,resolveDiagramLineAppearance,overrideDiagramLineAppearance,resetDiagramLineAppearance,type DiagramLineAppearance,type DiagramLineDefaults} from '../app/diagramLineStyles';
 import './DiagramWorkspace.css';
 import './DiagramWorkspaceLayout.css';
+import DiagramCalculationNotice from './DiagramCalculationNotice';
+import {changedDiagramSources,diagramWorkflowAdvice,type DiagramLayerFailure} from '../app/diagramWorkflowAdvice';
+import DiagramFixedGuide,{fixedGuideOwner,type FixedGuideOwner} from './DiagramFixedGuide';
 import './DiagramComparison.css';
 import DiagramLocalLayers from './DiagramLocalLayers';
 import {prepareDiagramLocalLayerProbe} from '../app/diagramLocalLayerProbe';
 import './DiagramSaveConflict.css';
 
 export interface DiagramWorkspaceHandle {
+  saveOwner?():string|undefined;
+  saveTarget?():import('../app/saveContext').WorkspaceFileTarget|undefined;
   photoIllustrationSteps():{projectKey:string;name:string;activeId:string;steps:{id:string;label:string}[]}|null;
   insertPhotoIllustration(image:PreparedDiagramImage,projectKey:string,stepId:string):void;
   startFile(file:WorkspaceFile):Promise<void>;
+  resumeCurrent():boolean;
   currentCP():Doc|null;
+  openDiagramGuide?(target:'fold'|'catalog'):void;
   showTutorialViewport(view:string):void;
   tutorialCP(phase:'before'|'after'):CPPreviewData|null;
   applyReturnedCP(target:CPReturnTarget,doc:Doc):void;
@@ -214,6 +223,7 @@ export interface DiagramWorkspaceProps {
   browseOnly?:boolean;
   editorCPSources?:EditorCPSources;
   onLearning?:()=>void;
+  onFirstFold?:()=>void;
   learningPractice?:{authorRecording?:boolean;initial:DiagramProject;tutorial?:{documentRef:string;viewportId:string};onChange:(project:DiagramProject,observation:LearningObservation)=>void;onExit:()=>void};
   showCursorHint?:boolean;
   onCursorHintChange?:(enabled:boolean)=>void;
@@ -230,7 +240,6 @@ export interface DiagramWorkspaceProps {
   onArtworkChange?:()=>void;
 }
 const STORAGE_KEY='zhezhi.diagram-project.v1';
-const HISTORY_LIMIT=24;
 const diagramCameraPresets=[
   {name:'俯视',badge:'固定面俯视',title:'垂直固定纸面观察，保持折痕角度',camera:DEFAULT_DIAGRAM_SPATIAL_CAMERA},
   {name:'斜视',badge:'斜视 · 30°',title:'从正向倾斜 30° 查看纸面高度',camera:{yaw:0,elevation:30}},
@@ -240,7 +249,7 @@ const errorText=(e:unknown)=>e instanceof Error?e.message:String(e);
 const emptySelection=():FoldedVertexSelection=>({group:[], selected:[]});
 const withBasicSettings=(project:DiagramProject)=>ensureDiagramBasicSettings(project,readDiagramLineDefaults(),readAdaptiveLineStyle());
 const round=(n:number)=>Number(n.toFixed(4));
-const isExistingCrease=(a:DiagramAnnotation):a is DiagramLineAnnotation&{id:`cp-existing:${string}`}=>a.kind==='line'&&a.id.startsWith('cp-existing:');
+
 const hasCPSourceBindings=(step:DiagramProject['steps'][number])=>!!step.foldLink?.enabled||step.foldLink?.generated!==undefined||(step.annotations??[]).some(annotation=>isDiagramCPLine(annotation)||annotation.kind==='line'&&annotation.foldFaces!==undefined);
 const TOOL_HINTS:Partial<Record<DiagramDrawingTool,string>>={
   select:'空白处拖框多选 · Shift 增减选择 · 拖动移动 · Ctrl+D 复制 · Delete 删除',
@@ -261,33 +270,6 @@ function sourceGraph(pose:DiagramPose|null):FoldGraph|null {
   if(!pose)return null;
   try{return buildDiagramPoseFold(pose).graph;}catch{return null;}
 }
-/** View changes do not enter drawing history; keep them when undoing a drawing edit. */
-function keepCurrentViews(next:DiagramProject,current:DiagramProject):DiagramProject {
-  let result:DiagramProject={...next,exportSettings:current.exportSettings,steps:next.steps.map(step=>{
-    const latestStep=current.steps.find(s=>s.id===step.id),latest=latestStep?.pose;
-    if(latestStep?.canvas?.drawingRotation!==undefined)step={...step,canvas:{...(step.canvas??defaultDiagramCanvas(next.states.find(state=>state.id===step.beforeId)!.doc.paper.width)),drawingRotation:latestStep.canvas.drawingRotation}};
-    if(latestStep?.orientationLocked!==undefined)step={...step,orientationLocked:latestStep.orientationLocked};
-    if(step.pose&&latest&&step.pose.sourceStateId===latest.sourceStateId&&step.pose.sourceRevision===latest.sourceRevision){
-      // Relief moves drawing coordinates, so undo it with the artwork rather
-      // than retaining it like an ordinary viewport change.
-      const view=structuredClone(poseView(latest));
-      if(step.pose.view?.depth)view.depth=structuredClone(step.pose.view.depth);else delete view.depth;
-      const pose={...step.pose,view:structuredClone(view)};
-      return {...step,pose,...(latestStep?.viewMode==='manual'?{viewMode:'manual' as const}:{}),...(step.paperStates?{paperStates:{...step.paperStates,[step.paperStates.active]:structuredClone(pose)}}:{})};
-    }
-    return step;
-  })};
-  const ribbon=result.exportSettings?.pdf?.ribbon,previousColors=next.exportSettings?.pdf?.ribbon?.branchColors;
-  if(ribbon&&next.branchOrder!==current.branchOrder&&(previousColors||ribbon.branchColors)){
-    // A splice can replace the first step of an arm. Restore the colors of
-    // arms returning to the tree and keep current colors on surviving arms.
-    result.exportSettings={...result.exportSettings,pdf:{...result.exportSettings?.pdf,ribbon:{...ribbon,branchColors:{...previousColors,...ribbon.branchColors}}}};
-    repairDiagramBranchLabels(result);
-  }
-  result=resyncDiagramStepViews(result,next);
-  return refreshChangedViewDrawings(result,next);
-}
-
 function DiagramIntegerField({label,value,min,max,disabled,onChange}:{label:string;value:number;min:number;max:number;disabled?:boolean;onChange:(value:number)=>void}) {
   const [revision,setRevision]=useState(0);
   return <NumberField key={revision} label={label} value={value} min={min} max={max} step={1} disabled={disabled} onChange={next=>{
@@ -353,7 +335,7 @@ function WorkspaceExportDialog({readSettings,onSettingsChange,...props}:Omit<Dia
   return <DiagramPDFExport {...props} settings={settings} options={options} onSettingsChange={patch=>{onSettingsChange(patch);refresh();}}/>;
 }
 
-const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(function DiagramWorkspace({doc,model,onOpenFile,onOpenPhotoIllustration,launchFile,browseOnly,editorCPSources,onMessage,onRevealCP,active=true,incomingImage,onImageReceived,onArtworkChange,showCursorHint=true,onCursorHintChange,showToolGuide=true,onToolGuideChange,onLearning,learningPractice},ref){
+const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(function DiagramWorkspace({doc,model,onOpenFile,onOpenPhotoIllustration,launchFile,browseOnly,editorCPSources,onMessage,onRevealCP,active=true,incomingImage,onImageReceived,onArtworkChange,showCursorHint=true,onCursorHintChange,showToolGuide=true,onToolGuideChange,onLearning,onFirstFold,learningPractice},ref){
   const tablet=useWebTablet();
   const [tabletPanel,setTabletPanel]=useState('');
   useEffect(()=>setTabletPanel(''),[tablet,active]);
@@ -396,11 +378,8 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
   const checkpointProject=useRef(project);
   const importWrite=useRef<Promise<void>|null>(null);
   const manuallySavedProject=useRef<DiagramProject|null>(!recovered.current||libraryIndex.documents.some(entry=>entry.id===recoveredLibraryId.current&&!diagramLibraryIsDraft(entry))?project:null);
-  const past=useRef<DiagramProject[]>([]),future=useRef<DiagramProject[]>([]);
-  const insertionHistory=useRef<{past:DiagramProject[];future:DiagramProject[]}|null>(null);
-  const [historyVersion,setHistoryVersion]=useState(0),[selection,setSelection]=useState(emptySelection);
-  const currentHistoryVersion=useRef(0);
-  function advanceHistoryVersion(){setHistoryVersion(++currentHistoryVersion.current);}
+  const historyRef=useRef(emptyDiagramHistory()),historyVersion=historyRef.current.version;
+  const [selection,setSelection]=useState(emptySelection);
   const [tool,setTool]=useState<DiagramDrawingTool>('select'),[tab,setTab]=useState<'model'|'drawing'|'step'|'project'>('drawing');
   const [propertiesOpen,setPropertiesOpen]=useState(false);
   const [depthPreview,setDepthPreview]=useState<{stepId:string;pose:DiagramPose;value:DiagramDepth}|null>(null),[depthCameraVisible,setDepthCameraVisible]=useState(false),depthFrame=useRef(0),depthViewport=useRef<{pose:DiagramPose;cameras:ModelViewState['cameras']}|null>(null);
@@ -542,10 +521,11 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
   },[active,libraryOpen,currentDiagnostic,spatialFailure]);
   const recordedComputation=useRef<{request:number;end:(outcome:'failed'|'cancelled')=>void}|undefined>(undefined);
   const task=useRef<{cancel():void}|null>(null),ticket=useRef(0),mounted=useRef(true);
-  const analysedLayers=useRef(new Map<string,{layers?:FlatFoldResult['layers'];error?:string}>()),consumedLayerRetry=useRef(0);
+  const analysedLayers=useRef(new Map<string,{layers?:FlatFoldResult['layers'];error?:string;failure?:DiagramLayerFailure}>()),consumedLayerRetry=useRef(0);
   const stopLayerAnalysis=useRef<(()=>void)|null>(null);
   const [layerRetry,setLayerRetry]=useState<{key:string;revision:number}|null>(null);
-  const [layerAnalysis,setLayerAnalysis]=useState<{key:string;running:boolean;error?:string}|null>(null);
+  const [layerAnalysis,setLayerAnalysis]=useState<{key:string;running:boolean;error?:string;failure?:DiagramLayerFailure}|null>(null);
+  const [foldFailure,setFoldFailure]=useState<{id:string;before:DiagramCPState;after:DiagramCPState;pose?:DiagramPose|null;message:string;inherited:boolean}|null>(null);
   const [thumbnailLayerErrors,setThumbnailLayerErrors]=useState(new Map<string,{key:string;message:string}>());
   const [thumbnailVisibility,setThumbnailVisibility]=useState(()=>({rail:new Set<string>(),overview:new Set<string>()}));
   const onThumbnailVisibility=useCallback((id:string,visible:boolean,surface:'rail'|'overview')=>{
@@ -739,7 +719,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
   const layerAnalysisError=layerAnalysis?.key===layerAnalysisKey?layerAnalysis.error:undefined;
   useEffect(()=>{setLayerOrderEditing(false);setLayerOrderFace(undefined);setLayerChoice(null);},[step.id,pose?.sourceStateId,pose?.sourceRevision,pose?.result.geometry]);
   const [draftTitle,setDraftTitle]=useState(step.title),[draftDescription,setDraftDescription]=useState(step.description),[draftName,setDraftName]=useState(project.name);
-  const pendingCaptions=useRef<{stepId:string;title?:string;description?:string}|null>(null);
+  const pendingCaptions=useRef<PendingDiagramCaptions|null>(null);
   useEffect(()=>{setDraftTitle(step.title);setDraftDescription(step.description);setDraftName(project.name);},[step.id,step.title,step.description,project.name]);
   useEffect(()=>{if(propertyScroll.current)propertyScroll.current.scrollTop=0;},[tab]);
   const simulationSurface=step.simulationSurface;
@@ -755,6 +735,17 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
   const localSurfaceEnabled=!!pose&&!currentView.xray&&!paperPresentation?.manual&&!annotations.some(annotation=>annotation.kind==='symbol'&&annotation.symbol==='tearWindow'&&annotation.cutawayFaces?.length);
   const paperLocalSurface=useMemo(()=>pose&&localSurfaceEnabled?diagramLocalSurface(pose,currentView.side):null,[pose,localSurfaceEnabled,currentView.side]);
   const localSurfaceIssue=pose&&localSurfaceEnabled?diagramLocalSurfaceIssue(pose,currentView.side):undefined;
+  const foldError=foldFailure?.id===step.id&&foldFailure.before===before&&foldFailure.after===after&&foldFailure.pose===pose?foldFailure:null;
+  useEffect(()=>{if(foldFailure&&!foldError)setFoldFailure(null);},[foldFailure,foldError]);
+  const changedSources=useMemo(()=>changedDiagramSources(project),[project.steps,project.states]);
+  const laterSources=useMemo(()=>{
+    if(!changedSources.length)return [];
+    const changed=new Set(changedSources);
+    return project.steps.slice(stepIndex+1).filter(candidate=>changed.has(candidate.id));
+  },[changedSources,project.steps,stepIndex]);
+  const workflowAdvice=diagramWorkflowAdvice({result:pose?.result,stale,running:layerAnalysing,
+    error:layerAnalysisError,failure:layerAnalysis?.key===layerAnalysisKey?layerAnalysis.failure:undefined,
+    surfaceIssue:localSurfaceIssue,geometryFailure:foldError?.message,laterCount:laterSources.length});
   const paperLayerStatus=!pose?'':paperPresentation?.manual?'绘图遮挡顺序':pose.result.layers.status==='solved'
     ?paperPresentation?.hasOrder?'层序已确认':paperLocalSurface?'局部层序已确认 · 分区显示':'局部层序已确认'
     :'层序未确认';
@@ -773,7 +764,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     try{return JSON.stringify(buildDiagramFold(pose.sourceDoc).graph.faces_vertices)!==JSON.stringify(pose.result.geometry.faces);}catch{return false;}
   },[pose]);
   const [cpHovered,setCPHovered]=useState<{stateId:string;hit:DiagramCPHit;fromScope?:boolean}|null>(null);
-  type PaperHover={kind:'drawing';point:Point}|{kind:'cp';point?:Point}|{kind:'layer';face:number};
+  type PaperHover={kind:'drawing';point:Point;clearance?:number}|{kind:'cp';point?:Point}|{kind:'layer';face:number};
   const [paperHover,setPaperHover]=useState<PaperHover|null>(null);
   const hoverFrame=useRef<number|null>(null),pendingPaperHover=useRef<PaperHover|null>(null);
   const showPaperLayerHover=!['line','polyline','parallel','perpendicular','bisector','trim','mirror-copy'].includes(tool);
@@ -841,8 +832,28 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     });
   },[before.revision,after.revision]);
   const [foldFaceCandidates,setFoldFaceCandidates]=useState<number[]>([]);
-  const [foldPickPoint,setFoldPickPoint]=useState<Point|null>(null);
+  const [foldPickPoint,setFoldPickPoint]=useState<Point|null>(null),foldPickClearance=useRef(0);
   const [foldPickKind,setFoldPickKind]=useState<'fixed'|'layer'>('layer');
+  const [placedArrow,setPlacedArrow]=useState<string|null>(null);
+  const arrowTip=!learningPractice&&placedArrow&&selectedAnnotation?.kind==='symbol'&&selectedAnnotation.id===placedArrow&&tool==='select'&&active&&!libraryOpen&&!overview&&!centralCP?selectedAnnotation:null;
+  useEffect(()=>{if(placedArrow&&!arrowTip)setPlacedArrow(null);},[placedArrow,arrowTip]);
+  const [fixedPrompt,setFixedPrompt]=useState<FixedGuideOwner|null>(null);
+  const fixedGuide=fixedPrompt&&!learningPractice&&active&&!libraryOpen&&!overview&&!centralCP&&!paperPulled&&!stale&&
+    fixedPrompt.generation===fileGeneration.current&&step.id===fixedPrompt.stepId&&
+    fixedPrompt.before===before&&fixedPrompt.after===after&&foldLink.enabled&&fixedPrompt.fixed===foldLink.fixed&&
+    (tool==='fixed'||tool==='select')?fixedPrompt:null;
+  useEffect(()=>{if(fixedPrompt&&!fixedGuide)setFixedPrompt(null);},[fixedPrompt,fixedGuide]);
+  const fixedProbe=useMemo(()=>{
+    if(!pose||fixedGuide?.mode!=='paper'||!paperVisible||tool!=='fixed')return;
+    try{return prepareDiagramFixedPreview(pose,before,after);}catch{return;}
+  },[fixedGuide,pose,paperVisible,tool,before,after]);
+  const previewIndex=useMemo(()=>{
+    if(!fixedProbe||paperHover?.kind!=='drawing'||busy)return;
+    try{return fixedProbe(paperHover.point,paperHover.clearance);}catch{return;}
+  },[fixedProbe,paperHover,busy]);
+  const fixedPreview=useMemo(()=>previewIndex===undefined?undefined:
+    cpMap({stateId:after.id,hit:{kind:'face',index:previewIndex}}).highlight,
+    [previewIndex,pose,after,originState,numbering]);
   const openingDrawing=useMemo(()=>diagramOpeningDrawing(step),[step.foldLink,step.annotations]);
   // Saving an annotation clones the overlay, including unchanged hinge handles.
   // Only the handles and their fold settings are inputs to the projection worker.
@@ -1069,46 +1080,30 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     if(!mounted.current||ticket.current!==request)throw new DOMException('已停止折序计算。','AbortError');
     return result;
   }
-  function commit(next:DiagramProject,history=true,settle?:'apply'|'cancel'|'autoNext'){
-    const previous=projectRef.current;
-    if(next===previous)return;
-    if(history&&!settle&&inkViewport.current?.generation===fileGeneration.current)
-      next=recordDiagramDrawingInk(previous,next,inkViewport.current);
-    next=settle==='apply'?refreshChangedViewDrawings(next,previous):applyDiagramDrawingEdit(next,previous);
-    next=trackDiagramInsertionEdit(previous,next,settle==='autoNext');
-    if(!previous.insertion&&next.insertion){
-      insertionHistory.current={past:past.current,future:future.current};
-      past.current=[];future.current=[];
-    }else if((settle==='apply'||settle==='cancel')&&previous.insertion&&!next.insertion){
-      const outer=insertionHistory.current;
-      past.current=outer?.past??[];future.current=outer?.future??[];
-      if(settle==='apply'){
-        past.current=[...past.current,cancelDiagramInsertion(previous)].slice(-HISTORY_LIMIT);
-        future.current=[];
-      }
-      insertionHistory.current=null;
-    }else if(history){
-      past.current=[...past.current,previous].slice(-HISTORY_LIMIT);future.current=[];
-    }
-    if(history)advanceHistoryVersion();
-    projectRef.current=next;setProject(next);
-    if(history)recordActivity('diagram.edit',{count:next.steps.length});
+  function publishEdit(change:DiagramTransition,activity?:'diagram.edit'|'diagram.undo'|'diagram.redo'){
+    historyRef.current=change.history;
+    replaceProjectSnapshot(change.project);
+    if(activity)recordActivity(activity,{count:change.project.steps.length});
+  }
+  function commit(next:DiagramProject,history=true,settle?:DiagramSettlement){
+    const view=inkViewport.current;
+    const change=commitDiagramEdit(projectRef.current,historyRef.current,next,{history,settle,ink:view?.generation===fileGeneration.current?view:undefined});
+    if(change)publishEdit(change,history?'diagram.edit':undefined);
   }
   function replaceProjectSnapshot(next:DiagramProject){
-    // A complete saved drawing already contains coordinates for its saved
-    // view. Loading it is not an incremental observation-angle edit.
     projectRef.current=next;setProject(next);
   }
-  function undo(){if(!past.current.length)return;cancelTask();resetDrawingSelection();future.current.push(projectRef.current);const next=keepCurrentViews(past.current.pop()!,projectRef.current);projectRef.current=next;setProject(next);setSelection(emptySelection());advanceHistoryVersion();recordActivity('diagram.undo',{count:next.steps.length});}
-  function redo(){if(!future.current.length)return;cancelTask();resetDrawingSelection();past.current.push(projectRef.current);const next=keepCurrentViews(future.current.pop()!,projectRef.current);projectRef.current=next;setProject(next);setSelection(emptySelection());advanceHistoryVersion();recordActivity('diagram.redo',{count:next.steps.length});}
+  function navigateHistory(direction:'undo'|'redo'){
+    const change=moveDiagramHistory(projectRef.current,historyRef.current,direction);
+    if(!change)return;
+    cancelTask();resetDrawingSelection();setSelection(emptySelection());
+    publishEdit(change,direction==='undo'?'diagram.undo':'diagram.redo');
+  }
+  function undo(){navigateHistory('undo');}
+  function redo(){navigateHistory('redo');}
   // Keep native text undo while typing. Persistence and leave protection also
   // include the focused field, without recording each character as a drawing edit.
-  function projectWithPendingCaptions(){
-    const current=projectRef.current,pending=pendingCaptions.current,target=pending&&current.steps.find(item=>item.id===pending.stepId);
-    if(!pending||!target)return current;
-    const title=pending.title?.trim()??target.title,description=pending.description??target.description;
-    return title===target.title&&description===target.description?current:updateDiagramStep(current,target.id,{title,description});
-  }
+  function projectWithPendingCaptions(){return withDiagramCaptions(projectRef.current,pendingCaptions.current);}
   function editCaption(field:'title'|'description',value:string){
     pendingCaptions.current={...(pendingCaptions.current?.stepId===step.id?pendingCaptions.current:{}),stepId:step.id,[field]:value};
     if(field==='title')setDraftTitle(value);else setDraftDescription(value);
@@ -1180,72 +1175,69 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     const changed=!sameDiagramProjectContent(checkpointProject.current,snapshot);checkpointProject.current=snapshot;
     if(notify&&changed)artworkChangeRef.current?.();
   }
-  async function checkpointDraft(snapshot?:DiagramProject,idle=false):Promise<boolean> {
+  async function checkpointDraft(snapshot?:DiagramProject,idle=false):Promise<boolean>{
     if(learningPractice){learningPractice.onChange(snapshot??projectWithPendingCaptions(),{comparison,editCP,tool,selectedLineCount:selectedLines.length,side:currentView.side,cpSelection:cpSelected?{stateId:cpSelected.stateId,kind:cpSelected.hit.kind,index:cpSelected.hit.index}:null});return true;}
-    const generation=fileGeneration.current;
-    if(importWrite.current)await importWrite.current;
-    if(generation!==fileGeneration.current||!mounted.current)return false;
-    if(documentIdRef.current&&!library.hasPendingSave()&&sameDiagramProjectContent(snapshot??projectWithPendingCaptions(),checkpointProject.current))return true;
-    if(saveConflictRef.current)return false;
-    try{
-      // Resolve the first save's ID before queuing another new-document save.
-      if(!documentIdRef.current&&library.hasPendingSave())await library.waitForPendingSaves();
-      if(generation!==fileGeneration.current||!mounted.current)return false;
-      do{
-        const source=projectRef.current,captions=JSON.stringify(pendingCaptions.current),current=snapshot??projectWithPendingCaptions();
-        if(documentIdRef.current&&sameDiagramProjectContent(current,checkpointProject.current))return true;
-        const entry=await library.saveAsync(current,{id:documentIdRef.current??undefined,kind:'draft'},{incremental:idle,coalesce:idle,legacyDraft:!idle});
-        if(generation!==fileGeneration.current||!mounted.current)return false;
-        documentIdRef.current=entry.id;setDocumentId(entry.id);if(!idle)void refreshLibrary();setLibraryError('');rememberCheckpoint(current,!idle);setStorageMessage(sameDiagramProjectContent(projectWithPendingCaptions(),current)?'草稿已暂存':'正在等待自动暂存');
-        if(idle&&!sameDiagramProjectContent(projectWithPendingCaptions(),current)){snapshot=undefined;continue;}
-        if(snapshot||source===projectRef.current&&captions===JSON.stringify(pendingCaptions.current))return true;
-        // Leaving waits for edits made while the previous snapshot was saving.
-      }while(!saveConflictRef.current);
-      return false;
-    }catch(e){
-      if(generation!==fileGeneration.current||!mounted.current)return false;
-      recordActivity('diagram.save.error',{stage:'draft',reason:errorText(e),count:(snapshot??projectRef.current).steps.length},'error');
-      if(e instanceof DiagramLibraryConflictError)markSaveConflict(e.message);else setLibraryError(errorText(e));
-      message('绘图暂存未完成：'+errorText(e)+'。当前内容仍保留，可下载工程备份。');return false;
-    }
+    return runDiagramSave({kind:'draft',snapshot,idle});
   }
-  async function save(){
-    while(libraryAction.current&&mounted.current)await new Promise(resolve=>setTimeout(resolve,50));
-    if(importWrite.current)await importWrite.current;
-    if(!mounted.current)return;
-    flushFields();const generation=fileGeneration.current;
-    if(learningPractice)await checkpointDraft();
-    recordActivity('diagram.save.start',{count:projectRef.current.steps.length});
-    if(saveConflictRef.current){message(saveConflictRef.current);return;}
-    try{
-      if(!documentIdRef.current&&library.hasPendingSave())await library.waitForPendingSaves();
-      if(generation!==fileGeneration.current||!mounted.current)return;
-      const snapshot=projectRef.current;
-      if(documentIdRef.current&&manuallySavedProject.current&&sameDiagramProjectContent(snapshot,manuallySavedProject.current)&&sameDiagramProjectContent(snapshot,checkpointProject.current)){message('内容没有变化，已保存的工程保持不变。');return;}
-      const entry=await library.saveAsync(snapshot,{id:documentIdRef.current??undefined,kind:'saved'});
-      if(generation!==fileGeneration.current||!mounted.current)return;
-      documentIdRef.current=entry.id;setDocumentId(entry.id);refreshLibrary();setLibraryError('');manuallySavedProject.current=snapshot;rememberCheckpoint(snapshot);
-      const unchanged=sameDiagramProjectContent(projectRef.current,snapshot);
-      setStorageMessage(unchanged?'已保存到文档库':'已保存 · 后续修改待暂存');recordActivity('diagram.save.success',{count:snapshot.steps.length});
-      message(unchanged?'折序工程已保存到文档库，包含步骤、CP、纸层状态、折痕与符号。':'保存完成；保存期间的新修改仍在当前画布，下次切换步骤或保存时写入。');
-    }catch(e){if(generation!==fileGeneration.current||!mounted.current)return;recordActivity('diagram.save.error',{reason:errorText(e)},'error');if(e instanceof DiagramLibraryConflictError)markSaveConflict(e.message);else setLibraryError(errorText(e));message('保存未完成：'+errorText(e)+'。当前内容仍保留，可下载工程备份。');}
-  }
+  async function save(){await runDiagramSave({kind:'saved'});}
   async function saveAsNewDrawing(){
-    if(libraryAction.current)return;libraryAction.current=true;
-    flushFields();const generation=fileGeneration.current;
-    try{
-      if(importWrite.current)await importWrite.current;
-      await library.waitForPendingSaves();
-      if(generation!==fileGeneration.current||!mounted.current)return;
-      const current=projectRef.current,suffix='（副本）',next={...current,name:current.name.slice(0,160-suffix.length)+suffix};
-      const entry=await library.saveAsync(next,{kind:'saved'});
-      if(generation!==fileGeneration.current||!mounted.current)return;
-      documentIdRef.current=entry.id;setDocumentId(entry.id);
-      const latest=projectRef.current===current?next:{...projectRef.current,name:next.name};
-      diskBinding.current=undefined;diskSnapshot.current=null;diskSource.current=null;replaceProjectSnapshot(latest);setDraftName(next.name);clearSaveConflict();refreshLibrary();setLibraryError('');manuallySavedProject.current=next;rememberCheckpoint(next);setStorageMessage('已另存到文档库');
-      recordActivity('diagram.save.success',{stage:'save-as',count:next.steps.length});message('当前完整绘图已另存为「'+next.name+'」，原绘图及其他窗口的版本均保留。');
-    }catch(error){setLibraryError(errorText(error));message('另存未完成：'+errorText(error)+'。当前内容仍保留，可下载工程备份。');}
-    finally{finishLibraryAction();}
+    if(libraryAction.current)return;
+    libraryAction.current=true;
+    try{await runDiagramSave({kind:'copy'});}finally{finishLibraryAction();}
+  }
+  async function runDiagramSave(request:DiagramSaveRequest):Promise<boolean>{
+    const generation=fileGeneration.current,isCurrent=()=>mounted.current&&generation===fileGeneration.current;
+    const draft=request.kind==='draft',copy=request.kind==='copy',idle=draft&&request.idle;
+    if(copy)flushFields();
+    if(request.kind==='saved')while(libraryAction.current&&isCurrent())await new Promise(resolve=>setTimeout(resolve,50));
+    if(!isCurrent())return false;
+    if(importWrite.current)await importWrite.current;
+    if(!isCurrent())return false;
+    if(request.kind==='saved'){
+      flushFields();
+      // The lesson's explicit backup action is separate from its private checkpoint.
+      if(learningPractice)await checkpointDraft();
+      recordActivity('diagram.save.start',{count:projectRef.current.steps.length});
+    }
+    const result=await saveDiagramLibrarySnapshot({
+      library,isCurrent,
+      read:()=>({project:projectRef.current,pending:pendingCaptions.current,id:documentIdRef.current,
+        checkpoint:checkpointProject.current,saved:manuallySavedProject.current,conflict:saveConflictRef.current}),
+      accept:({id,snapshot,renamed,unchanged})=>{
+        documentIdRef.current=id;setDocumentId(id);
+        if(renamed){
+          diskBinding.current=undefined;diskSnapshot.current=null;diskSource.current=null;
+          replaceProjectSnapshot(renamed);setDraftName(renamed.name);clearSaveConflict();
+        }
+        if(!idle)void refreshLibrary();
+        setLibraryError('');
+        if(!draft)manuallySavedProject.current=snapshot;
+        rememberCheckpoint(snapshot,!idle);
+        if(draft)setStorageMessage(unchanged?'草稿已暂存':'正在等待自动暂存');
+      }
+    },request);
+    if(!isCurrent()||result.status==='obsolete')return false;
+    if(result.status==='blocked'){if(!draft)message(result.reason);return false;}
+    if(result.status==='failed'){
+      const reason=errorText(result.error);
+      if(!copy)recordActivity('diagram.save.error',draft?{stage:'draft',reason,count:(request.snapshot??projectRef.current).steps.length}:{reason},'error');
+      if(result.conflict&&!copy)markSaveConflict(reason);else setLibraryError(reason);
+      message((draft?'绘图暂存未完成：':copy?'另存未完成：':'保存未完成：')+reason+'。当前内容仍保留，可下载工程备份。');
+      return false;
+    }
+    if(!draft){
+      if(result.status==='unchanged'){message('内容没有变化，已保存的工程保持不变。');return true;}
+      const {snapshot,unchanged}=result.receipt;
+      if(!learningPractice)rememberLibrarySave('diagram-library',result.receipt.id);
+      if(copy){
+        setStorageMessage('已另存到文档库');recordActivity('diagram.save.success',{stage:'save-as',count:snapshot.steps.length});
+        message('当前完整绘图已另存为「'+snapshot.name+'」，原绘图及其他窗口的版本均保留。');
+      }else{
+        setStorageMessage(unchanged?'已保存到文档库':'已保存 · 后续修改待暂存');recordActivity('diagram.save.success',{count:snapshot.steps.length});
+        message(unchanged?'折序工程已保存到文档库，包含步骤、CP、纸层状态、折痕与符号。':'保存完成；保存期间的新修改仍在当前画布，下次切换步骤或保存时写入。');
+      }
+    }
+    return true;
   }
   function saveFile(asCopy=false){
     return writeDiagramFile(asCopy?'save-as':'save');
@@ -1273,43 +1265,29 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
         await importWrite.current?.catch(()=>{});await library.waitForPendingSaves();
         if(!current())return;
       }
+      if(!current())return;
       flushFields();
-      const snapshot=projectRef.current;
-      const binding=mode==='save'?diskBinding.current:undefined;
-      if(binding&&diskSnapshot.current&&diskSource.current&&window.desktop?.verifyProjectFile&&sameDiagramFileSnapshot(snapshot,diskSnapshot.current)&&await isIndexedDiagramFile(diskSource.current)){
-        progress('正在校验原文件…');
-        const start=performance.now(),path=await window.desktop.verifyProjectFile(binding);
-        recordActivity('diagram.save.stage',{stage:'原文件校验',durationMs:Math.round(performance.now()-start)});
-        if(current()){message('折序工程已保存到 '+path+'（内容无变化）');setFileSaving({started,stage:'原文件校验完成，内容无变化。',done:true});}
+      const snapshot=projectRef.current,writeStart=performance.now();
+      const result=await saveDiagramFileSnapshot({
+        isCurrent:current,snapshot,binding:diskBinding.current,diskSnapshot:diskSnapshot.current,source:diskSource.current,
+        prepare:filePreparation.prepare,progress,writeProgress,verify:window.desktop?.verifyProjectFile,
+      },mode);
+      if(!current()||result.status==='obsolete')return;
+      if(result.status==='cancelled'){setFileSaving(null);return;}
+      if(result.status==='verified'){
+        recordActivity('diagram.save.stage',{stage:'原文件校验',durationMs:Math.round(performance.now()-writeStart)});
+        message('折序工程已保存到 '+result.path+'（内容无变化）');setFileSaving({started,stage:'原文件校验完成，内容无变化。',done:true});
         return;
       }
-      let savedSnapshot=snapshot;
-      let content:Blob;
-      const encode=async(filename?:string)=>{
-        const name=filename?diagramFileName(filename):undefined;
-        if(filename&&!name)throw Error('请选择 1 至 160 个字符的折序工程名称。');
-        savedSnapshot=!exportDraft&&name&&name!==snapshot.name?{...snapshot,name}:snapshot;
-        content=await filePreparation.prepare(savedSnapshot,progress);
-        if(!mounted.current||generation!==fileGeneration.current)throw Error('当前折序工程已切换。');
-        progress('工程编码完成，正在准备写入…');return content;
-      };
-      if(!mounted.current||generation!==fileGeneration.current)return;
-      const writeStart=performance.now(),filename=safeName(snapshot.name)+(exportDraft?' - 插入草稿.zds':'.zds');
-      if(!binding)progress('请选择保存位置…');
-      const result=!binding
-        ?await saveNamedDiagram(filename,encode,{onProgress:writeProgress})
-        :await saveProjectFile(await encode(binding&&diskSource.current instanceof File?diskSource.current.name:undefined),filename,binding,{onProgress:writeProgress});
-      if(!current())return;
-      if(result.status==='cancelled'){setFileSaving(null);return;}
       if(exportDraft){
-        const stage=result.status==='saved'?'插入草稿已导出到 '+result.path:'已发起插入草稿下载，请在浏览器中确认下载结果。';
+        const stage=result.status==='exported'?'插入草稿已导出到 '+result.path:'已发起插入草稿下载，请在浏览器中确认下载结果。';
         message(stage);setFileSaving({started,stage,done:true});return;
       }
       if(result.status==='saved'){
-        diskBinding.current=result.binding;diskSnapshot.current=savedSnapshot;
-        diskSource.current=new File([content!],result.path.split(/[\\/]/).pop()!,{type:content!.type});
-        if(savedSnapshot.name!==snapshot.name&&projectRef.current.name===snapshot.name){
-          replaceProjectSnapshot({...projectRef.current,name:savedSnapshot.name});setDraftName(savedSnapshot.name);
+        if(!learningPractice)rememberNativeSave(result,'diagram-file',result.binding);
+        diskBinding.current=result.binding;diskSnapshot.current=result.snapshot;diskSource.current=result.source;
+        if(result.snapshot.name!==snapshot.name&&projectRef.current.name===snapshot.name){
+          replaceProjectSnapshot({...projectRef.current,name:result.snapshot.name});setDraftName(result.snapshot.name);
         }
         recordActivity('diagram.save.stage',{stage:'原文件校验与原子写回',durationMs:Math.round(performance.now()-writeStart)});
         message('折序工程已保存到 '+result.path);
@@ -1338,7 +1316,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     svgPreparation.current?.cancel();svgPreparation.current=null;svgSaveController.current?.abort();setSVGExporting(false);setThumbnailLayerErrors(new Map());
     fileGeneration.current++;
     pendingCaptions.current=null;
-    cancelTask();past.current=[];future.current=[];insertionHistory.current=null;replaceProjectSnapshot(next);documentIdRef.current=id;setDocumentId(id);advanceHistoryVersion();
+    cancelTask();historyRef.current=emptyDiagramHistory(historyRef.current.version+1);replaceProjectSnapshot(next);documentIdRef.current=id;setDocumentId(id);
     setLayerScopeEditing(false);
     setSelection(emptySelection());setSelectedAnnotationIds([]);setSelectedLineFaces({});setCPSelected(null);setCPHovered(null);setFoldFaceCandidates([]);setFoldPickPoint(null);setEditCP(null);setConfirmReplace(null);setOverview(false);setTool('select');setTab('drawing');setLibraryOpen(false);
     const entry=id&&knownSaved===undefined?library.read().documents.find(item=>item.id===id):null;
@@ -1403,23 +1381,19 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     });
   }
   function enterWorkspace(){if(returnFromCPEditor.current){returnFromCPEditor.current=false;setLibraryOpen(false);}else void showLibrary();}
+  function cpOwner(){return {origin:learningPractice?.tutorial?.documentRef??window.desktop?.documentId,generation:fileGeneration.current};}
   async function revealCPInEditor(state:DiagramCPState){
     if(project.insertion&&state.id===project.steps[0].beforeId){message(getDiagramCPEditAccess(project,step.id,state.id).reason);return;}
     flushFields();
-    const origin=learningPractice?.tutorial?.documentRef??window.desktop?.documentId;
-    const target:CPReturnTarget|undefined=origin?{origin,session:crypto.randomUUID(),stepId:step.id,stateId:state.id,revision:state.revision,generation:fileGeneration.current,spatial:spatialStructure,label:'第 '+stepNumber+' 步 · '+(state.id===step.beforeId?'操作前 CP':'操作后 CP')}:undefined;
-    if(await onRevealCP?.(structuredClone(diagramCPForTransfer(state.doc)),target)){
+    const owner=cpOwner(),transfer=prepareDiagramCPTransfer(owner,step,state,stepNumber,spatialStructure);
+    if(await onRevealCP?.(transfer.doc,transfer.target)&&mounted.current&&owner.generation===fileGeneration.current)
       returnFromCPEditor.current=true;
-    }
   }
   function applyReturnedCP(target:CPReturnTarget,doc:Doc){
-    if(fileGeneration.current!==target.generation)throw Error('来源窗口已切换绘图，修改仍保留在折痕编辑窗口。');
-    if(busy||fileOpening||editCP||libraryAction.current||saveConflictRef.current)throw Error('请先完成折序窗口中的当前操作，再应用 CP。');
-    flushFields();
-    const current=projectRef.current,cleaned=normalizeDiagramCP(doc);
-    const updated=applyReturnedDiagramCP(current,target.stepId,target.stateId,target.revision,cleaned.doc);
-    if(updated!==current){cancelTask();commit(updated);clearDrawingSelection();}
-    setLibraryOpen(false);message(target.label+' 已应用。'+cleaned.warnings.join(''));
+    const blocked=!!(busy||fileOpening||editCP||libraryAction.current||saveConflictRef.current);
+    const result=receiveDiagramCP(cpOwner(),blocked,()=>{flushFields();return projectRef.current;},target,doc);
+    if(result.changed){cancelTask();commit(result.project);clearDrawingSelection();}
+    setLibraryOpen(false);message(target.label+' 已应用。'+result.warnings.join(''));
   }
   async function openLibraryDocument(id:string){
     await runLibraryAction(async()=>{
@@ -1471,7 +1445,21 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
       const paint=settings.lineDefaults[lineStyle];setDrawingColor(paint.color);setDrawingWidth(paint.width);setDrawingPattern(paint.strokePattern);setBasicDialog(null);message('基本信息已更新，随当前工程保存。');
     }finally{setBasicBusy(false);}
   }
+  function resumeCurrent(){
+    if(!libraryOpen||browseOnly||learningPractice||!documentIdRef.current||busy||deletingRef.current||deleteTargetRef.current)return false;
+    // This view already owns the live project and its undo stack.
+    // Re-opening by storage ID would focus this tab and leave its library visible.
+    setLibraryOpen(false);setLibraryError('');
+    recordActivity('diagram.open.success',{stage:'continue',count:projectRef.current.steps.length});
+    return true;
+  }
+  function openDrawingEntry(id:string){
+    if(id===documentIdRef.current&&resumeCurrent())return;
+    if(launchFile)void launchFile({kind:'stored',id}).catch(e=>setLibraryError(errorText(e)));
+    else void openLibraryDocument(id);
+  }
   async function continueLibraryDocument(){
+    if(resumeCurrent())return;
     await runLibraryAction(async()=>{
       recordActivity('diagram.open.start',{stage:'continue'});
       if(!documentIdRef.current&&!await checkpointDraft()){recordActivity('diagram.open.error',{stage:'checkpoint',reason:'当前绘图暂存未完成。'},'error');return;}
@@ -1641,7 +1629,10 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     if(learningPractice?.tutorial?.viewportId==='diagram-line-tool')revealTutorialLineTool();
   },[learningPractice?.tutorial?.viewportId,tablet]);
 
-  useImperativeHandle(ref,()=>({tutorialCP:phase=>libraryOpen?null:previewData(step.id,phase),showTutorialViewport(view:string){
+  useImperativeHandle(ref,()=>({
+    saveOwner:()=>learningPractice?undefined:diskBinding.current??documentIdRef.current??undefined,
+    saveTarget:()=>learningPractice?'practice':diskBinding.current?'file':documentIdRef.current||!libraryOpen||recovered.current?'library':undefined,
+    tutorialCP:phase=>libraryOpen?null:previewData(step.id,phase),showTutorialViewport(view:string){
     if(!learningPractice?.tutorial||libraryOpen||busy)return;
     setPracticeView(view);
     if(view==='diagram-line-tool'||view==='diagram-main'||view==='main-before'||view==='main-after'){
@@ -1657,7 +1648,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     else if(file.kind==='diagram-new')await newLibraryDocument(file.name,file.settings,file.paper);
     else if(file.kind==='file')await readDiagramFile(file.file,true);
     else if(file.kind==='diagram-source'){const next=createDiagramProject({...diagramCPForTransfer(file.doc),name:file.name});next.basicSettings=file.settings;await completeProjectReplacement(next);}
-  },save,saveFile,open,export:openPDFExport,print,library:showLibrary,enter:enterWorkspace,storageChanged,capture:captureArtworkDiagram,restore:restoreArtworkDiagram,undo,redo,status:()=>{const present=!!documentIdRef.current||!libraryOpen||recovered.current;return {name:present?projectRef.current.name:null,present,dirty:present&&(diskBinding.current?(!diskSnapshot.current||!sameDiagramProjectContent(projectWithPendingCaptions(),diskSnapshot.current)):(library.hasPendingSave()||!manuallySavedProject.current||!sameDiagramProjectContent(projectWithPendingCaptions(),manuallySavedProject.current))),busy:diskSaving||!!busy||!!fileOpening||!!importWrite.current||libraryAction.current};},checkpoint:async()=>{while(libraryAction.current&&mounted.current)await new Promise(resolve=>setTimeout(resolve,50));if(!mounted.current)return false;flushFields();await library.waitForPendingSaves();return libraryOpen&&!documentIdRef.current?true:await checkpointDraft();}}));
+  },save,saveFile,open,resumeCurrent,export:openPDFExport,print,library:showLibrary,enter:enterWorkspace,storageChanged,capture:captureArtworkDiagram,restore:restoreArtworkDiagram,undo,redo,status:()=>{const present=!!documentIdRef.current||!libraryOpen||recovered.current;return {name:present?projectRef.current.name:null,present,dirty:present&&diagramHasUnsavedChanges(projectWithPendingCaptions(),manuallySavedProject.current,library.hasPendingSave(),diskBinding.current,diskSnapshot.current),busy:diskSaving||!!busy||!!fileOpening||!!importWrite.current||libraryAction.current};},checkpoint:async()=>{while(libraryAction.current&&mounted.current)await new Promise(resolve=>setTimeout(resolve,50));if(!mounted.current)return false;flushFields();await library.waitForPendingSaves();return libraryOpen&&!documentIdRef.current?true:await checkpointDraft();}}));
   const artworkChangeRef=useRef(onArtworkChange);artworkChangeRef.current=onArtworkChange;
 
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;ticket.current++;task.current?.cancel();fileImportTask.current?.cancel();fileImportTask.current=null;if(libraryReadRequest.current){libraryReadRequest.current.cancelled=true;libraryReadRequest.current.task?.cancel();libraryReadRequest.current=null;}};},[]);
@@ -1676,7 +1667,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
         const latest=projectRef.current,next=applyDiagramLayerAnalysis(latest,step.id,key,{...current.result,layers:cached.layers});
         if(next!==latest){projectRef.current=next;setProject(next);}
       }
-      setLayerAnalysis({key,running:false,...(cached.error?{error:cached.error}:{})});
+      setLayerAnalysis({key,running:false,error:cached.error,failure:cached.failure});
       return;
     }
     if(retry)consumedLayerRetry.current=layerRetry!.revision;
@@ -1702,25 +1693,28 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
       const calibrated=materialSource&&completed.layers.status==='solved'&&
         JSON.stringify(current.result.geometry.vertices)!==JSON.stringify(completed.geometry.vertices);
       const next=calibrated?applyCalibratedDiagramLayers(latest,step.id,key,completed):applyDiagramLayerAnalysis(latest,step.id,key,completed);
-      const accepted=next!==latest||diagramLayerAnalysisKey(latest,step.id)===key&&JSON.stringify(latest.steps.find(item=>item.id===step.id)?.pose?.result.layers)===JSON.stringify(completed.layers);
-      const error=accepted?undefined:'纸面已变化，本次层序结果未应用。请重新分析。';
+      const samePose=next!==latest||diagramLayerAnalysisKey(latest,step.id)===key;
+      const accepted=next!==latest||samePose&&JSON.stringify(latest.steps.find(item=>item.id===step.id)?.pose?.result.layers)===JSON.stringify(completed.layers);
+      const error=accepted?undefined:diagramLayerRejection(completed.layers,samePose);
       const confirmed=accepted&&completed.layers.status==='solved';
-      recordActivity(!accepted?'diagram.layers.error':confirmed?'diagram.layers.success':'diagram.layers.result',{stage:'reanalysis',status:completed.layers.status,result:accepted?(completed.layers.faceOrder?'global-order':confirmed?'local-order':'unconfirmed'):'stale-result',...(!confirmed?{reason:error??completed.layers.message}:{})},!accepted?'error':confirmed?'info':'warning');
-      if(!calibrated)analysedLayers.current.set(key,accepted?{layers:structuredClone(completed.layers)}:{error});
+      recordActivity(!accepted?'diagram.layers.error':confirmed?'diagram.layers.success':'diagram.layers.result',{stage:'reanalysis',status:completed.layers.status,result:accepted?(completed.layers.faceOrder?'global-order':confirmed?'local-order':'unconfirmed'):samePose?'rejected-result':'stale-result',...(!confirmed?{reason:error??completed.layers.message}:{})},!accepted?'error':confirmed?'info':'warning');
+      const failure=!accepted&&samePose?diagramLayerFailure(current.result,completed):undefined;
+      if(!calibrated&&samePose)analysedLayers.current.set(key,accepted?{layers:structuredClone(completed.layers)}:{error,failure});
       if(analysedLayers.current.size>64)analysedLayers.current.delete(analysedLayers.current.keys().next().value!);
       if(next!==latest){
         // Keep automatic certificates outside undo history and drawing
         // transactions; only the current layer cache has changed.
         projectRef.current=next;setProject(next);
       }
-      setLayerAnalysis({key,running:false,...(error?{error}:{})});
+      setLayerAnalysis({key,running:false,error,failure});
     }).catch(error=>{
       if(!live||!mounted.current)return;
       const message='层序分析未完成：'+errorText(error);
       recordActivity('diagram.layers.error',{stage:'reanalysis',reason:errorText(error)},'error');
-      analysedLayers.current.set(key,{error:message});
+      const failure:DiagramLayerFailure={status:'error',message};
+      analysedLayers.current.set(key,{error:message,failure});
       if(analysedLayers.current.size>64)analysedLayers.current.delete(analysedLayers.current.keys().next().value!);
-      setLayerAnalysis({key,running:false,error:message});
+      setLayerAnalysis({key,running:false,error:message,failure});
     });
     return()=>{stop();if(stopLayerAnalysis.current===stop)stopLayerAnalysis.current=null;if(mounted.current)setLayerAnalysis(previous=>previous?.key===key&&previous.running?{key,running:false}:previous);};
   },[active,libraryOpen,pdfOpen,editCP,confirmReplace,fileOpening,drawingDialogOpen,busy,currentDiagnostic,step.id,layerAnalysisKey,pose?.result.layers.status,layerRetry]);
@@ -1747,6 +1741,16 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     if(!active||libraryOpen||editCP||confirmReplace||fileOpening){svgPreparation.current?.cancel();svgPreparation.current=null;svgSaveController.current?.abort();setSVGExporting(false);}
   },[active,libraryOpen,editCP,confirmReplace,fileOpening]);
   useEffect(()=>()=>{svgPreparation.current?.cancel();svgSaveController.current?.abort();},[]);
+  function stopActiveLayerAnalysis(){
+    const key=layerAnalysisKey;
+    if(!key||!layerAnalysing||!stopLayerAnalysis.current||diagramLayerAnalysisKey(projectRef.current,step.id)!==key)return;
+    stopLayerAnalysis.current();stopLayerAnalysis.current=null;
+    const failure:DiagramLayerFailure={status:'cancelled',message:'已停止本次分析。折图和原有层序均已保留。'};
+    analysedLayers.current.set(key,{failure,error:failure.message});
+    if(analysedLayers.current.size>64)analysedLayers.current.delete(analysedLayers.current.keys().next().value!);
+    setLayerAnalysis({key,running:false,error:failure.message,failure});
+    recordActivity('diagram.layers.cancel',{stage:'reanalysis',result:'user'});
+  }
   function retryLayerAnalysis(){if(pose?.spatial){void changeSpatialLayers({});return;}if(layerAnalysisKey)setLayerRetry(previous=>({key:layerAnalysisKey,revision:(previous?.revision??0)+1}));}
   async function changeSpatialLayers(options:SpatialLayerRequest){
     const p=projectRef.current,s=p.steps.find(item=>item.id===p.activeStepId),current=s?.pose;
@@ -1829,7 +1833,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     }
   }
   useEffect(()=>{
-    const protect=(e:BeforeUnloadEvent)=>{if(window.desktop?.role==='document'&&!learningPractice)return;if(library.hasPendingSave()||!manuallySavedProject.current||!sameDiagramProjectContent(projectWithPendingCaptions(),manuallySavedProject.current)){e.preventDefault();e.returnValue='';}};
+    const protect=(e:BeforeUnloadEvent)=>{if(window.desktop?.role==='document'&&!learningPractice)return;if(diagramHasUnsavedChanges(projectWithPendingCaptions(),manuallySavedProject.current,library.hasPendingSave())){e.preventDefault();e.returnValue='';}};
     window.addEventListener('beforeunload',protect);return()=>window.removeEventListener('beforeunload',protect);
   },[]);
   useEffect(()=>{if(!active){cancelTask();setEditCP(null);setConfirmReplace(null);setPDFOpen(false);cancelLibraryDeletion();}},[active]);
@@ -2015,6 +2019,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     }catch(e){message(errorText(e));}
   }
   function resetDrawingSelection(){
+    setFixedPrompt(null);
     setSelectedCalloutId(null);
     setSelectedImageId(null);setSelection(emptySelection());setSelectedAnnotationIds([]);setSelectedLineFaces({});setCPSelected(null);setCPHovered(null);
     setFixedHighlightShown(false);setFoldFaceCandidates([]);setFoldPickPoint(null);setLayerScopeEditing(false);setLayerOrderFace(undefined);
@@ -2023,6 +2028,24 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     resetDrawingSelection();setCommandActivation(n=>n+1);
     if(!preserveLineTool||tool!=='line'&&tool!=='polyline')setTool('select');
     message('已取消选择和当前绘制操作。');
+  }
+  function startFixedGuide(mode:'paper'|'cp'){
+    resetDrawingSelection();setScopeCard(null);setLayerOrderEditing(false);setOrbitMode(false);
+    setTab('drawing');setOverview(false);setPropertiesOpen(false);setEditCP(null);
+    if(tablet)setTabletPanel('');
+    if(mode==='cp'){
+      setComparisonPhase('after');setComparisonCPCollapsed(false);setComparison(true);
+    }
+    setTool(mode==='cp'?'select':'fixed');
+    setFixedPrompt(fixedGuideOwner(projectRef.current,fileGeneration.current,mode));message('');
+  }
+  function finishFixedPick(){
+    if(fixedGuide)setFixedPrompt(fixedGuideOwner(projectRef.current,fileGeneration.current,'ready'));
+    setFixedHighlightShown(true);setTool('select');setFoldFaceCandidates([]);setFoldPickPoint(null);
+  }
+  function dismissFixedGuide(){
+    setFixedPrompt(null);
+    if(fixedGuide?.mode!=='ready'){setTool('select');setFoldFaceCandidates([]);setFoldPickPoint(null);}
   }
   function fixCP(face:number,pick:typeof cpSelected=cpSelected){
     if(!pick||!pose||busy||paperPulled||stale)return;
@@ -2034,13 +2057,13 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
       const afterState=next.states.find(st=>st.id===s.afterId)!,fixed=fixedDiagramCPSelection(s.pose,state,pick.hit,face,afterState.doc,pick.point,beforeState);
       const doc=setStartingFace(afterState.doc,diagramFoldStartingFace(afterState.doc,fixed));
       next=updateDiagramFoldLink(next,s.id,{...config,fixed});if(JSON.stringify(doc)!==JSON.stringify(afterState.doc))next=updateDiagramCP(next,afterState.id,doc);
-      commit(next);setFixedHighlightShown(true);setTool('select');setFoldFaceCandidates([]);setFoldPickPoint(null);message(`${pick.hit.kind==='face'?'纸面 F':'顶点 V'}${pick.hit.index+1} 已固定，参考主图纸面 F${face+1}；下一步沿用其位置和朝向。`);
+      commit(next);finishFixedPick();message(`${pick.hit.kind==='face'?'纸面 F':'顶点 V'}${pick.hit.index+1} 已固定，参考主图纸面 F${face+1}；下一步沿用其位置和朝向。`);
     }catch(e){message(errorText(e));}
   }
   function unfixCP(){
     if(busy)return;
     setFixedHighlightShown(false);
-    try{const current=projectRef.current,s=current.steps.find(s=>s.id===current.activeStepId)!,{fixed:_fixed,...settings}=s.foldLink??defaultDiagramFoldLink();let next=updateDiagramFoldLink(current,s.id,settings);const state=next.states.find(st=>st.id===s.afterId)!,doc=clearStartingFace(state.doc);if(doc!==state.doc)next=updateDiagramCP(next,state.id,doc);commit(next);message('已取消固定，可重新选择纸面或顶点。');}catch(e){message(errorText(e));}
+    try{const current=projectRef.current,s=current.steps.find(s=>s.id===current.activeStepId)!,{fixed:_fixed,...settings}=s.foldLink??defaultDiagramFoldLink();let next=updateDiagramFoldLink(current,s.id,settings);const state=next.states.find(st=>st.id===s.afterId)!,doc=clearStartingFace(state.doc);if(doc!==state.doc)next=updateDiagramCP(next,state.id,doc);commit(next);if(fixedGuide&&!projectRef.current.steps.find(item=>item.id===s.id)?.foldLink?.fixed)startFixedGuide(paperVisible?'paper':'cp');message('已取消固定，可重新选择纸面或顶点。');}catch(e){message(errorText(e));}
   }
   async function nextStep(){
     if(busy)return;
@@ -2078,7 +2101,17 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
       const fixed=currentStep.foldLink?.enabled?currentStep.foldLink.fixed:undefined;
       const {cleaned,activeFold}=await geometry('prepare',[fixed?undefined:beforeState.doc,source.doc],request,'正在整理操作后 CP，准备进入下一步…');
       if(projectRef.current!==current)throw Error('工程在准备期间发生变化，请重试下一步。');
-      if(currentStep.foldLink?.enabled&&!currentStep.simulationSurface&&activeFold&&!currentStep.foldLink.fixed){recordActivity('diagram.next.wait',{stage:'fixed-side',result:'requires-fixed-side'});setTab('drawing');setTool('fixed');message('请在主图点选本次保持不动的部分，再进入下一步。');return;}
+      if(currentStep.foldLink?.enabled&&!currentStep.simulationSurface&&activeFold&&!currentStep.foldLink.fixed){
+        recordActivity('diagram.next.wait',{stage:'fixed-side',result:'requires-fixed-side'});
+        if(!learningPractice&&!isDiagramPaperPulled(currentStep)&&activeRef.current&&mounted.current&&ticket.current===request){
+          const canUseCP=afterDetached!==currentStep.id;
+          if(!paperVisible&&!canUseCP){message('请先显示主图纸面，或将操作后 CP 收回当前窗口，再选择固定侧。');return;}
+          startFixedGuide(!paperVisible||comparison&&canUseCP?'cp':'paper');
+        }else{
+          setTab('drawing');setTool('fixed');message('请在主图点选本次保持不动的部分，再进入下一步。');
+        }
+        return;
+      }
       stage='step-chain';
       const base=cleaned.changed?updateDiagramCP(current,source.id,cleaned.doc):current;
       let next=advanceDiagramStep(base);
@@ -2178,7 +2211,14 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
   async function compute(stateId:string,reanalyse=false,history=true,preserveView=false,inherit?:DiagramNextInheritance,camera?:DiagramSpatialPose['camera'],mode?:'flat'|'spatial'){
     const report=!inherit&&!reanalyse?learnerOperation(guideDocumentId,window.event):undefined;
     const record=!inherit&&!reanalyse?recordingGesture(guideDocumentId,window.event,'diagram-main'):undefined;
-    cancelTask();let p=projectRef.current,state=p.states.find(item=>item.id===stateId);
+    cancelTask();setFoldFailure(null);let p=projectRef.current,state=p.states.find(item=>item.id===stateId);
+    const rememberFailure=(text:string)=>{
+      if(reanalyse||learningPractice||p!==projectRef.current)return;
+      const row=p.steps.find(item=>item.id===p.activeStepId);
+      if(!row||row.beforeId!==stateId)return;
+      const beforeCP=p.states.find(item=>item.id===row.beforeId),afterCP=p.states.find(item=>item.id===row.afterId);
+      if(beforeCP&&afterCP)setFoldFailure({id:row.id,before:beforeCP,after:afterCP,pose:row.pose,message:text,inherited:!!inherit});
+    };
     const source=inherit?'autoNext':undefined;
     if(!state){message('找不到本次计算的 CP 状态。');return;}
     const operation=reanalyse?'layers':'fold';
@@ -2191,7 +2231,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
       if(ticket.current!==preparationRequest||!mounted.current)return;
       if(projectRef.current!==p)throw Error('工程在准备期间发生变化，请重新计算。');
       if(cleaned.changed&&!(p.insertion&&p.steps[0].beforeId===stateId)){p=updateDiagramCP(p,stateId,cleaned.doc);commit(p,history,source);state=p.states.find(item=>item.id===stateId)!;}
-    }catch(e){if(recordedComputation.current?.request===preparationRequest){recordedComputation.current.end('failed');recordedComputation.current=undefined;}if(mounted.current&&ticket.current===preparationRequest){task.current=null;setBusy(null);setComputeMessage('');recordActivity('diagram.compute.error',{stage:'normalize-cp',reason:errorText(e)},'error');message(errorText(e));}return;}}
+    }catch(e){if(recordedComputation.current?.request===preparationRequest){recordedComputation.current.end('failed');recordedComputation.current=undefined;}if(mounted.current&&ticket.current===preparationRequest){task.current=null;setBusy(null);setComputeMessage('');recordActivity('diagram.compute.error',{stage:'normalize-cp',reason:errorText(e)},'error');rememberFailure(errorText(e));message(errorText(e));}return;}}
     const s=p.steps.find(item=>item.id===p.activeStepId)!;
     if(mode==='spatial'&&!hasNonFlatFoldAngles(state.doc)){recordedComputation.current?.end('failed');recordedComputation.current=undefined;task.current=null;setBusy(null);setComputeMessage('');message('折痕角度均为 0° 或 180°，请使用平整状态。');return;}
     let fixed=!reanalyse?(inherit?.fixed??(stateId===s.afterId&&s.foldLink?.enabled?s.foldLink.fixed:undefined)):undefined;
@@ -2261,7 +2301,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
       task.current=null;setBusy(null);setComputeMessage('');
       const latest=projectRef.current,current=latest.steps.find(item=>item.id===s.id),cp=latest.states.find(item=>item.id===stateId);
       if(latest.activeStepId!==s.id||cp?.revision!==revision||!current||(reanalyse&&current.pose!==snapshot)){message('计算来源已变化，未覆盖当前折图。');return;}
-      if(result.geometry.status!=='ready'||!result.geometry.vertices.length){recordActivity('diagram.compute.error',{stage:'fold-geometry',status:result.geometry.status,reason:result.geometry.message},'error');message(sourceWarning+result.geometry.message);return;}
+      if(result.geometry.status!=='ready'||!result.geometry.vertices.length){recordActivity('diagram.compute.error',{stage:'fold-geometry',status:result.geometry.status,reason:result.geometry.message},'error');rememberFailure(sourceWarning+result.geometry.message);message(sourceWarning+result.geometry.message);return;}
       const completed=sourceWarning?{...result,warnings:[...result.warnings,sourceWarning]}:result;
       let next=reanalyse?updateDiagramPoseResult(latest,s.id,completed,spatial):adoptDiagramPose(latest,s.id,stateId,completed,inherit?.view??{...getDiagramStepInitialView(latest,s.id),cameras:{}},spatial);
       if(preserveView&&current.pose&&!reanalyse)next=updateDiagramPoseView(next,s.id,{...poseView(current.pose),cameras:{}});
@@ -2303,7 +2343,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
         setBusy({stepId:s.id,stateId,kind:'fold'});
         const inherited=await geometry('fixed',[inherit.sourcePose,completedStep.pose,inherit.sourceFixed,completedStep.afterId,next.states.find(st=>st.id===completedStep.afterId)!.doc],request,'正在核对固定纸面的继承…');
         if(inherited){next=updateDiagramFoldLink(next,s.id,{...(completedStep.foldLink??defaultDiagramFoldLink()),fixed:inherited});fixedInheritance='已沿用未改动的固定纸面。';}
-        else fixedInheritance='原固定纸面已变化，请重新选择固定侧。';
+        else fixedInheritance='纸面已重新分区，下次折叠时需重新选固定侧。';
       }
       // Layer analysis updates only the active snapshot; it never changes the paper state.
       if(!reanalyse)next=retainDiagramPaperStates(next,s.id,current);
@@ -2316,8 +2356,10 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
       const calibrated=result.layers.calibratedContactPairs;
       recordActivity(result.layers.status==='solved'?'diagram.compute.success':'diagram.compute.result',{stage:operation,status:result.layers.status,count:result.geometry.faces.length,...(spatial?.flatHingeCalibration?{method:'flat-hinge-calibration'}:calibrated?{method:'contact-calibration'}:{}),...(result.layers.status!=='solved'?{reason:result.layers.message}:{})},result.layers.status==='solved'?'info':'warning');
       const calibration=spatial?.flatHingeCalibration?'已按平折铰链自动校准纸面位置，并验证了层序。':calibrated?`已自动校准并确认 ${calibrated} 对纸面的接触。`:'';
-      setSelection(emptySelection());message(sourceWarning+(spatial?'本步空间姿态已生成，纸面实际停在设定折角。':result.layers.status==='solved'?(result.layers.faceOrder?.length===result.geometry.faces.length?'本步平折计算完成。':'本步平折几何已生成，层序按局部区域确定。'):result.layers.message||'已取得平折几何，层序尚未确认。')+calibration+layerInheritance+fixedInheritance);
-    }catch(e){if(mounted.current&&ticket.current===request){setBusy(null);task.current=null;setComputeMessage('');recordActivity('diagram.compute.error',{stage:operation,reason:errorText(e)},'error');message(errorText(e)+captureSpatialDiagnostic(e,diagnosticSource));}}
+      const notice=spatial?'本步空间姿态已生成，纸面实际停在设定折角。'+calibration+layerInheritance:
+        diagramLayerNotice(result,numbering.stepLabels.get(s.id)??String(stepIndex+1),calibration,layerInheritance);
+      setSelection(emptySelection());message(sourceWarning+notice+fixedInheritance);
+    }catch(e){if(mounted.current&&ticket.current===request){setBusy(null);task.current=null;setComputeMessage('');recordActivity('diagram.compute.error',{stage:operation,reason:errorText(e)},'error');rememberFailure(errorText(e));message(errorText(e)+captureSpatialDiagnostic(e,diagnosticSource));}}
     finally{if(recordedComputation.current?.request===request){recordedComputation.current.end('failed');recordedComputation.current=undefined;}}
   }
   function move(selection:FoldedVertexSelection,destination:Point,view?:ModelViewState,editPose?:DiagramPose){
@@ -2431,37 +2473,17 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
       // glyph can be configured from its selection panel afterwards.
       if(singleChange){openZoomSelection(newZoom,added);return true;}
     }
-    const linesUnchanged=sameDiagramDrawingLines(annotations,next);
-    if(!convertedSources&&linesUnchanged){
-      try{commit(updateDiagramStepSymbols(projectRef.current,step.id,next));return true;}catch(error){message(errorText(error));return false;}
-    }
-    if(!paperVisible){
-      // Artwork annotations never become physical folds or replace saved CP lines.
-      const current=projectRef.current,s=current.steps.find(item=>item.id===step.id)!,old=s.annotations??[];
-      const physical=old.filter(annotation=>!isDiagramImageAnnotationVisible(annotation));
-      const oldIds=new Set(old.map(annotation=>annotation.id)),artworkIds=new Set(old.filter(isDiagramImageAnnotationVisible).map(annotation=>annotation.id));
-      const drawing=next.map(annotation=>annotation.kind==='line'&&(!oldIds.has(annotation.id)||artworkIds.has(annotation.id))?{...annotation,foldFaces:[]}:annotation).filter(isDiagramImageAnnotationVisible);
-      try{commit(updateDiagramAnnotations(current,step.id,[...physical,...drawing]));return true;}catch(error){message(errorText(error));return false;}
-    }
-    if(paperPulled&&!linesUnchanged){message('请切回平整状态或立体状态后再添加、修改或删除折痕。');return false;}
-    if(!convertedSources&&annotations.filter(isExistingCrease).some(a=>{
-      const changed=next.find(item=>item.id===a.id);
-      return !changed||changed.kind!=='line'||JSON.stringify([a.a,a.b,a.style,a.foldFaces])!==JSON.stringify([changed.a,changed.b,changed.style,changed.foldFaces]);
-    })){message('已有折痕来自操作前 CP；选中后可沿此痕谷折或峰折。修改原折痕请编辑 CP。');return false;}
     try{
-      if(!scopeAlreadyIsolated)next=isolateDiagramLineEdits(annotations,next,selectedLineFaces);
-      const current=projectRef.current,s=current.steps.find(item=>item.id===step.id)!,settings=s.foldLink??defaultDiagramFoldLink(),oldIds=new Set((s.annotations??[]).map(item=>item.id));
-      const addedFold=next.some(a=>a.kind==='line'&&(a.style==='valley'||a.style==='mountain')&&!oldIds.has(a.id));
-      const addedSinks=next.filter((a):a is DiagramLineAnnotation=>a.kind==='line'&&!!a.sinkFold&&!oldIds.has(a.id));
-      if(addedSinks.length&&(!settings.enabled||addedSinks.some(line=>!line.foldFaces?.length)))throw Error('请先在 CP 中选择参与沉折的纸面。');
-      const config=addedFold&&!addedSinks.length&&settings.layers==='selected'&&!settings.selectedFaces.length?{...settings,layers:'top' as const}:undefined;
-      const previousF=annotations.filter(isExistingCrease),nextF=next.filter(isExistingCrease);
-      const linked=(values:DiagramAnnotation[])=>values.filter(a=>a.kind==='line'&&(a.style==='valley'||a.style==='mountain'));
-      const styleOnly=!convertedSources&&JSON.stringify(linked(annotations))===JSON.stringify(linked(next))&&JSON.stringify(previousF)!==JSON.stringify(nextF);
-      const withoutWindows=(values:DiagramAnnotation[])=>values.filter(a=>a.kind!=='symbol'||a.symbol!=='tearWindow');
-      const windowOnly=JSON.stringify(withoutWindows(annotations))===JSON.stringify(withoutWindows(next));
-      commit(styleOnly||windowOnly?updateDiagramAnnotations(current,step.id,next):reconcileDiagramFoldAnnotations(current,step.id,next,config,convertedSources));
-      if(addedSinks.length)message(addedSinks.some(line=>line.sinkCreases?.length)?'已生成闭合沉折，所选闭合线段已保留。':'已生成开放沉折边界，区域内的峰谷线已互换。');
+      const edit=prepareDiagramAnnotations(projectRef.current,step.id,annotations,next,{selectedLineFaces,convertedSources,scopeAlreadyIsolated,paperPulled});
+      commit(edit.project);
+      if(!learningPractice&&!edit.sink&&projectRef.current.states.find(item=>item.id===after.id)?.revision===after.revision){
+        const arrow=next.length===annotations.length+1?next[next.length-1]:undefined;
+        if(arrow?.kind==='symbol'&&['fold','foldSmall','mountainFold','unfold','unfoldDouble','swivel','swivelDouble'].includes(arrow.symbol)&&
+          !annotations.some(item=>item.id===arrow.id)&&projectRef.current.steps.find(item=>item.id===step.id)?.annotations?.some(item=>item.id===arrow.id)){
+          setPlacedArrow(arrow.id);message('');
+        }
+      }
+      if(edit.sink)message(edit.sink==='closed'?'已生成闭合沉折，所选闭合线段已保留。':'已生成开放沉折边界，区域内的峰谷线已互换。');
       return true;
     }catch(e){message(errorText(e));return false;}
   }
@@ -2664,18 +2686,19 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
       faces.findIndex((_,id)=>materialFaceInside(source,id,material));
     if(face>=0)selectCP(originState.id,{kind:'face',index:face},material,true);
   }
-  function pickFixed(point:Point,face?:number){
+  function pickFixed(point:Point,face?:number,clearance=0){
     if(!pose||busy)return;
     try{
       if(pose.sourceStateId!==before.id)throw new Error('请先计算操作前 CP 再选择固定侧。');
       const faces=face===undefined?diagramFoldFacesAtPoint(pose,point,before):[];
       let fixed:NonNullable<DiagramFoldLinkSettings['fixed']>;
-      try{fixed=pickDiagramFoldAnchor(pose,point,face,before);}catch(e){if(face===undefined&&faces.length>1){setFoldFaceCandidates(faces);setFoldPickPoint(point);setFoldPickKind('fixed');setTab('drawing');message('此处有重合纸层，请在右侧明确选择固定纸面。');return;}throw e;}
+      try{fixed=pickDiagramFoldAnchor(pose,point,face,before,!!fixedGuide);}catch(e){if(face===undefined&&faces.length>1){setFoldFaceCandidates(faces);setFoldPickPoint(point);foldPickClearance.current=clearance;setFoldPickKind('fixed');setTab('drawing');message('此处有重合纸层，请明确选择固定纸面。');return;}throw e;}
       const current=projectRef.current,s=current.steps.find(s=>s.id===current.activeStepId)!,target=current.states.find(st=>st.id===s.afterId)!;
+      if(fixedProbe&&clearance>0)fixedProbe(point,clearance,face);
       const config={...(s.foldLink??defaultDiagramFoldLink()),fixed};
       const doc=setStartingFace(target.doc,diagramFoldStartingFace(target.doc,fixed));
       let next=updateDiagramFoldLink(current,s.id,config);if(JSON.stringify(doc)!==JSON.stringify(target.doc))next=updateDiagramCP(next,target.id,doc);
-      commit(next);setFixedHighlightShown(true);setTool('select');setFoldFaceCandidates([]);setFoldPickPoint(null);message('已固定这部分纸面，下一步沿用它的位置、正背和观察方向。');
+      commit(next);finishFixedPick();message('已固定这部分纸面，下一步沿用它的位置、正背和观察方向。');
     }catch(e){message(errorText(e));}
   }
   function pickFoldLayer(point:Point){
@@ -2704,6 +2727,12 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     }catch(e){message(errorText(e));}
   }
   function chooseTool(next:DiagramDrawingTool){setOrbitMode(false);if(next==='vertex'&&!restoreDepthForDrag())return;const currentStep=projectRef.current.steps.find(item=>item.id===projectRef.current.activeStepId)!;if(next==='vertex'&&currentStep.paperStates?.spatial&&currentStep.paperStates.active==='flat'){try{commit(switchDiagramPaperState(projectRef.current,currentStep.id,'spatial'));}catch(error){message(errorText(error));return;}}setSelectedCalloutId(null);if(paperPulled&&['line','polyline','erase','perpendicular','parallel','bisector','trim','fixed','ratio-point','special-point'].includes(next)){message('请切回平整状态或立体状态后再编辑折痕。');return;}if(['line','polyline','perpendicular','parallel','bisector','trim'].includes(next)){const appearance=lineDefaults[lineStyle];setDrawingColor(appearance.color);setDrawingWidth(appearance.width);setDrawingPattern(appearance.strokePattern);}setLayerScopeEditing(next==='layer');setFixedHighlightShown(next==='fixed');setTool(next);setOverview(false);setSelection(emptySelection());if(!['select','pan','layer','mirror-copy'].includes(next))setSelectedAnnotationIds([]);setTab(next==='vertex'?'model':'drawing');if(next==='vertex')setPropertiesOpen(true);if(propertyScroll.current)propertyScroll.current.scrollTop=0;}
+  function drawFromArrow(){
+    if(!arrowTip||busy||paperPulled||!foldLink.enabled||stale||!paperVisible||pose?.sourceStateId!==before.id)return;
+    setPreDraw(false);clearPreDraw();setSinkStep(null);setPlacedArrow(null);setPropertiesOpen(false);setTabletPanel('');
+    setFoldAction(arrowTip.symbol==='unfold'||arrowTip.symbol==='unfoldDouble'?'precrease':'fold');
+    chooseLine(arrowTip.symbol==='mountainFold'?'mountain':'valley');
+  }
   function chooseLine(next:DiagramLineStyle){
     chooseTool('line');const appearance=lineDefaults[next];setLineStyle(next);setDrawingColor(appearance.color);setDrawingWidth(appearance.width);setDrawingPattern(appearance.strokePattern);
   }
@@ -2951,10 +2980,6 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     };
     window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
   },[active,libraryOpen,editCP,confirmReplace,fileOpening,pdfOpen,busy,annotations,selectedAnnotationIds,selectedCalloutId,step.callouts,tool,directCommands]);
-  function changesCP(stack:DiagramProject[],state:DiagramCPState){
-    const previous=stack.at(-1)?.states.find(item=>item.id===state.id);
-    return !!previous&&previous.revision!==state.revision;
-  }
   function detachedScopeReason(stepId:string){
     if(stepId!==projectRef.current.activeStepId||!active||libraryOpen)return '请回到对应步骤选面。';
     if(busy||fileOpening||confirmReplace||editCP)return '请先完成主窗口操作。';
@@ -3036,22 +3061,16 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     const access=getDiagramCPEditAccess(project,stepId,state.id);
     const reason=busy||fileOpening||confirmReplace||editCP?'请先完成主窗口中的当前操作。':access.reason;
     return {tutorialScope:learningPractice&&!learningPractice.tutorial?undefined:{documentRef:guideDocumentId,businessStepId:stepId,branchId:numbering.ownerForks.get(stepId),stateId:state.id,phase,viewportId:'detached-'+phase,revision:String(state.revision)},stepId,stateId:state.id,revision:state.revision,documentVersion:diagramCPDocumentVersion(state.doc),generation:fileGeneration.current,reason:access.editable?reason:access.reason,cpLabel:numbering.cpLabels.get(state.id)!,title:(phase==='before'?'操作前 ':'操作后 ')+numbering.cpLabels.get(state.id),doc:state.doc,junctions:junctionsEnabled?checkedJunctions(state.doc,!!(target.pose?.spatial||target.paperStates?.spatial||target.simulationSurface),previous?.stateId===state.id&&previous.generation===fileGeneration.current?previous.doc:before.doc):emptyJunctionWarnings,adaptive:adaptiveLines,spatial:!!(target.pose?.spatial||target.paperStates?.spatial||target.simulationSurface),canvasStyle:diagramCanvasStyle,
-      canUndo:changesCP(past.current,state),canRedo:changesCP(future.current,state),historyVersion,
+      canUndo:changesDiagramCP(historyRef.current.past,state),canRedo:changesDiagramCP(historyRef.current.future,state),historyVersion,
       drawingFaceRegions:stepId===step.id?drawingFaceRegions:undefined,scopeReason:detachedScopeReason(stepId),sinkDrawing:stepId===step.id&&drawingSink,sinkCreases:stepId===step.id?sinkCreases:undefined,preDrawing:stepId===step.id&&preDraw,preDrawPending:stepId===step.id&&preDrawPending,preDrawCount:stepId===step.id?preDrawFaces.length:0,scopeFaces:stepId===step.id&&preDraw?preDrawSelected:target.foldLink?.layers==='selected'?target.foldLink.selectedFaces:[],sourceRevision:before.revision,
       afterDoc:project.states.find(item=>item.id===target.afterId)?.doc,
       presentation:{before,phase,pose:target.paperStates?.spatial??target.paperStates?.flat??target.pose,precreases:target.foldLink?.precreases}};
   }
   function editDetachedCP(stepId:string,phase:'before'|'after',edit:CPPreviewEdit){
-    const current=projectRef.current,target=current.steps.find(item=>item.id===stepId);
-    if(phase==='after'&&current.activeStepId!==stepId)throw Error('来源步骤已变化。');
-    const state=current.states.find(item=>item.id===(phase==='before'?target?.beforeId:target?.afterId));
-    if(!state||state.id!==edit.stateId||edit.generation!==fileGeneration.current||state.revision!==edit.revision||diagramCPDocumentVersion(state.doc)!==edit.documentVersion)
-      throw Error('来源 CP 已变化，请在最新图上重试。');
-    if(busy||fileOpening||confirmReplace||editCP)throw Error('请先完成主窗口中的当前操作。');
-    if(edit.type==='scope'||edit.type==='sink'||edit.type==='sinkCrease'||edit.type==='preDraw'||edit.type==='applyPreDraw'||edit.type==='selectAllPreDraw'){
-      const reason=detachedScopeReason(stepId);
-      const source=current.states.find(item=>item.id===target?.beforeId);
-      if(reason||!target?.pose||!source||source.revision!==edit.sourceRevision)throw Error(reason||'来源纸面已变化，请重新选面。');
+    const current=projectRef.current,blocked=!!(busy||fileOpening||confirmReplace||editCP);
+    const decision=resolveDiagramCPPreview(current,historyRef.current,fileGeneration.current,stepId,phase,edit,blocked,()=>detachedScopeReason(stepId));
+    if(decision.kind==='scope'){
+      const {state,operation:edit}=decision;
       if(edit.type==='scope')changeCPDrawScope(state,'faces' in edit?edit:edit.face);
       else if(edit.type==='sinkCrease')pickSinkEdge(state,edit.edge,edit.connected);
       else if(edit.type==='preDraw')choosePreDraw(edit.checked);
@@ -3061,21 +3080,12 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
         if(edit.checked&&sinkReason)throw Error(sinkReason);
         chooseSinkDrawing(edit.checked,edit.closed);
       }
-    }else if(edit.type==='edit'||edit.type==='drawLine'){
-      const doc=edit.type==='drawLine'?drawDiagramCPStroke(state.doc,edit.stroke):edit.doc;
-      // A linked after-CP is normalized by the adoption transaction itself.
-      const prepared=phase==='after'&&target?.foldLink?.enabled?doc:normalizeDiagramCP(doc).doc;
-      commit(applyDiagramCPEdit(current,stepId,state.id,prepared));
+    }else if(decision.kind==='commit'){
+      commit(decision.project);
       if(current.activeStepId===stepId)clearDrawingSelection();
-    }else{
-      const access=getDiagramCPEditAccess(current,stepId,state.id);
-      if(!access.editable)throw Error(access.reason);
-      if(edit.historyVersion!==currentHistoryVersion.current||!changesCP(edit.type==='undo'?past.current:future.current,state))
-        throw Error('此 CP 的编辑历史已变化。');
-      if(edit.type==='undo')undo();else redo();
-    }
-    const committed=projectRef.current.states.find(item=>item.id===state.id)!;
-    return {revision:committed.revision,documentVersion:diagramCPDocumentVersion(committed.doc),historyVersion:currentHistoryVersion.current};
+    }else navigateHistory(decision.direction);
+    const committed=projectRef.current.states.find(item=>item.id===edit.stateId)!;
+    return {revision:committed.revision,documentVersion:diagramCPDocumentVersion(committed.doc),historyVersion:historyRef.current.version};
   }
   function hoverDetachedCP(stateId:string,hit:DiagramCPHit|null,selected=false){
     if(selected){
@@ -3097,7 +3107,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     if((which==='before'?beforeDetached:afterDetached)===step.id)return null;
     const index=project.states.indexOf(state),label=numbering.cpLabels.get(state.id)!,isBefore=which==='before',exchanged=centralCP?.id===state.id,access=getDiagramCPEditAccess(project,step.id,state.id);
     const picking=(scopeCard===state.id||!isBefore&&preDraw)&&!scopeReason;
-    return <section className={'diagram-cp-card'+(exchanged?' is-exchanged':'')} data-teach={isBefore?'cp-before':'cp-after'} aria-label={isBefore?'本步骤操作前 CP':'本步骤操作后 CP'} key={state.id}><header><div><span>{exchanged?'原主图':isBefore?'操作前':'操作后'}</span><strong>{exchanged?'步骤折图':label}</strong></div><small>{exchanged?`${label} 已在主画布`:index===0?'教程起始状态':index===project.steps.length?'教程最终状态':`步骤 ${numbering.stepLabels.get(project.steps[index-1].id)} → ${numbering.stepLabels.get(project.steps[index].id)} 共享`}</small><DiagramCPPopout title={(isBefore?'操作前 ':'操作后 ')+label} open={()=>openPracticeCPWindow(isBefore)}/></header>
+    return <section className={'diagram-cp-card'+(exchanged?' is-exchanged':'')} data-teach={isBefore?'cp-before':'cp-after'} aria-label={isBefore?'本步骤操作前 CP':'本步骤操作后 CP'} key={state.id}><header><div><span>{exchanged?'原主图':isBefore?'操作前':'操作后'}</span><strong>{exchanged?'步骤折图':label}</strong></div><small>{exchanged?`${label} 已在主画布`:index===0?(learningPractice?'教程起始状态':'绘图起始状态'):index===project.steps.length?(learningPractice?'教程最终状态':'当前绘图末尾'):`步骤 ${numbering.stepLabels.get(project.steps[index-1].id)} → ${numbering.stepLabels.get(project.steps[index].id)} 共享`}</small><DiagramCPPopout title={(isBefore?'操作前 ':'操作后 ')+label} open={()=>openPracticeCPWindow(isBefore)}/></header>
       {exchanged?<div className="diagram-cp-workspace-placeholder"><DiagramThumbnail symbolStyles={symbolStyles} paperPatterns={project.basicSettings?.paperPatterns} step={step} states={project.states} lineDefaults={lineDefaults} adaptiveLines={adaptiveLines} zoom={effectiveZoom?.region}/><small>点击“返回折图”交换回来</small></div>:<DiagramCPInteractive tutorialScope={learningPractice&&!learningPractice.tutorial?undefined:{documentRef:guideDocumentId,businessStepId:step.id,branchId:numbering.ownerForks.get(step.id),stateId:state.id,phase:which,viewportId:(expanded?'compare-':'card-')+which,revision:String(state.revision)}} scopePicking={picking} sinkCreases={sinkCreases} pickSinkCrease={sinkCreases&&!picking?(index,connected)=>{try{pickSinkEdge(state,index,connected);}catch(error){message(errorText(error));}}:undefined} scopeFaces={preDraw?preDrawSelected:picking||drawingSink?foldLink.selectedFaces:undefined} drawingFaceRegions={drawingFaceRegions} junctions={isBefore?beforeWarnings:afterWarnings} onDetach={()=>openPracticeCPWindow(isBefore)} adaptiveLineStyle={adaptiveLines} expanded={expanded} doc={state.doc} presentation={{before,pose:step.paperStates?.spatial??step.paperStates?.flat??pose,phase:isBefore?'before':'after',precreases:foldLink.precreases}} hovered={cpHovered?.stateId===state.id?cpHovered.hit:null} selected={cpSelected?.stateId===state.id?cpSelected.hit:null} highlightedEdges={isBefore?selectedCreaseEdges.before:selectedCreaseEdges.after} fixed={showFixedHighlight&&foldLink.enabled&&fixedTargetState?.id===state.id?fixedCPHit:null} disabled={!!busy||!active||!!centralCP||!!(confirmReplace||fileOpening)} localHover={!pose&&!sinkCreases} onHover={(hit,point)=>hoverCP(state.id,hit,point)} onSelect={(hit,point)=>{
         if(!picking){selectCP(state.id,hit,point);return;}
         if(hit.kind==='face'){try{changeCPDrawScope(state,hit.index);}catch(error){message(errorText(error));}}
@@ -3120,8 +3130,9 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
   const creaseActionEditable=creaseEditable&&(cpEdgeChosen?selectedCPEdgeProperties?.assignment==='M'||selectedCPEdgeProperties?.assignment==='V':selectedFoldLines.length>0);
   const selectedFoldAngle=cpEdgeChosen?selectedCPEdgeAngle:
     selectedFoldLines.length&&selectedFoldLines.every(line=>(line.foldAngle===undefined?180:line.foldAngle)===(selectedFoldLines[0].foldAngle===undefined?180:selectedFoldLines[0].foldAngle))?(selectedFoldLines[0].foldAngle===undefined?180:selectedFoldLines[0].foldAngle):'mixed';
+  const pinEdgeType=cpEdgeChosen&&!learningPractice&&!fixedGuide&&selectedCPEdge?.assignment!=='B'&&selectedCPEdge?.assignment!=='A';
   const creaseActions=(selectedLines.length>0||cpEdgeChosen)?<>
-    <div className="diagram-crease-action-row diagram-selected-type"><label><span>类型</span><select aria-label="选中折痕类型" value={creaseType??''} disabled={!creaseEditable} onChange={event=>changeSelectedCreaseType(event.target.value as DiagramLineStyle)}>
+    <div className="diagram-crease-action-row diagram-selected-type"><label><span>{pinEdgeType?'选中折痕':'类型'}</span><select aria-label="选中折痕类型" value={creaseType??''} disabled={!creaseEditable} onChange={event=>changeSelectedCreaseType(event.target.value as DiagramLineStyle)}>
       <option value="" disabled>多种类型</option>{([['valley','谷折'],['mountain','峰折'],['crease','已有折痕'],['auxiliary','辅助线'],['boundary','边界线']] as const).filter(([style])=>!cpEdgeChosen||style!=='auxiliary'&&style!=='boundary').map(([style,label])=><option key={style} value={style} disabled={(style==='auxiliary'||style==='boundary')&&selectedExisting.length>0}>{label}</option>)}</select></label>
       <button type="button" aria-label="取消折痕选择" title="取消选择，也可右击画布" onClick={()=>clearDrawingSelection()}>×</button>
     </div>
@@ -3165,7 +3176,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
   const layerContextControls=<div className="diagram-context-content" data-diagram-context="layers">
     {foldControls}
     {cpSelectionControls}
-    {(selectedLines.length>0||cpEdgeChosen)&&<section className="diagram-line-selection" aria-label="选中线段设置"><header><h3>{cpEdgeChosen?'CP 折痕':`已选 ${selectedLines.length} 条线段`}</h3>{selectedLines.length>0&&<button className="diagram-selection-properties" onClick={()=>{setTab('drawing');setPropertiesOpen(true);}}>外观与坐标</button>}</header>{creaseActions}{!cpEdgeChosen&&selectedSourceFoldLines.length>0&&<DiagramCreaseTimingControls annotations={annotations} selectedIds={selectedSourceFoldLines.map(line=>line.id)} disabled={!!busy||paperPulled||stale} onChange={changeSelectedAnimationTiming} onSelect={id=>{selectDrawingAnnotations([id]);setTool('select');}}/>}</section>}
+    {!pinEdgeType&&(selectedLines.length>0||cpEdgeChosen)&&<section className="diagram-line-selection" aria-label="选中线段设置"><header><h3>{cpEdgeChosen?'CP 折痕':`已选 ${selectedLines.length} 条线段`}</h3>{selectedLines.length>0&&<button className="diagram-selection-properties" onClick={()=>{setTab('drawing');setPropertiesOpen(true);}}>外观与坐标</button>}</header>{creaseActions}{!cpEdgeChosen&&selectedSourceFoldLines.length>0&&<DiagramCreaseTimingControls annotations={annotations} selectedIds={selectedSourceFoldLines.map(line=>line.id)} disabled={!!busy||paperPulled||stale} onChange={changeSelectedAnimationTiming} onSelect={id=>{selectDrawingAnnotations([id]);setTool('select');}}/>}</section>}
   </div>;
   const layerSelectionHint=selectedTearWindow?'选中撕纸透视：点眼睛或纸层行隐藏圆内纸层，圆外保持原样。右击退出设置。':!foldLink.enabled?'启用 CP 联动后，可在叠片或列表选作用纸层。':selectedSourceFoldLines.length?`当前修改已选的 ${selectedSourceFoldLines.length} 条折线；点纸层切换其范围。`:selectedLines.length||cpEdgeChosen?'选择谷折或峰折，设置参与纸层。':tool==='fixed'?'点叠片或列表固定纸面。':layerScopeActive?'点叠片或列表，选择之后画线的作用纸层；右击结束选择。':'未选择折痕。此处设置只影响之后画线；选中折线后可修改其作用纸层。';
   const layerFaceActions=(face:number)=>{
@@ -3192,10 +3203,12 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
   </div>;
   const showPaperView=!centralCP&&paperVisible&&!!(pose||simulationSurface);
   const compactProjectActions=headingWidth<(showPaperView?(pose?.spatial?1380:1210):940);
-  const compactPaperView=headingWidth<720||!!learningPractice&&compactProjectActions;
+  const compactPaperView=headingWidth<720||!!learningPractice&&compactProjectActions||
+    !learningPractice&&!compactProjectActions&&headingWidth<(pose?.spatial?1550:1410);
+  const guideAction=onLearning&&<button disabled={!!busy} onClick={onLearning}>学习与引导</button>;
   const projectActions=<>
     <button className="diagram-basic-trigger" data-teach="basic-info" disabled={!!busy} onClick={()=>{flushFields();setBasicDialog({mode:'edit',name:projectRef.current.name,initial:readDiagramBasicSettings(projectRef.current,lineDefaults,adaptiveLines),project:projectRef.current});}}>基本信息</button>
-    {onLearning&&<button disabled={!!busy} onClick={onLearning}>学习与引导</button>}{currentDiagnostic&&<button className="diagram-diagnostic-trigger" disabled={!!busy} onClick={()=>setDiagnosticOpen(true)} title="查看本次计算涉及的纸面与冲突区域">查看问题</button>}
+    {(!compactProjectActions||learningPractice)&&guideAction}{currentDiagnostic&&<button className="diagram-diagnostic-trigger" disabled={!!busy} onClick={()=>setDiagnosticOpen(true)} title="查看本次计算涉及的纸面与冲突区域">查看问题</button>}
     <button disabled={!!busy||imageBusy} onClick={()=>imageInput.current?.click()}>{imageBusy?'正在导入…':'插入图片'}</button>
     {onOpenPhotoIllustration&&!learningPractice&&<button disabled={!!busy||imageBusy} onClick={onOpenPhotoIllustration} title="将照片转成可调节的矢量折图并插入步骤">照片转折图</button>}
     <button disabled={!!busy||imageBusy} onClick={()=>openSimulationCapture()}>三维模拟</button>
@@ -3203,8 +3216,8 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     <button disabled={!!busy} onClick={openStepAnimation} title="根据操作前后 CP 预览当前步骤的折叠动作">步骤动画</button>
     <button disabled={!!busy} onClick={openFullAnimation} title="按步骤连续播放整个工程的折叠过程">全程演示</button>
     <button onClick={showLibrary} title="返回折序绘图文档库"><Icon name="folder"/>文档库</button>
-    <button title="撤销 Ctrl+Z" disabled={!past.current.length} onClick={undo}><Icon name="undo"/></button>
-    <button title="重做 Ctrl+Y" disabled={!future.current.length} onClick={redo}><Icon name="redo"/></button>
+    <button title="撤销 Ctrl+Z" disabled={!historyRef.current.past.length} onClick={undo}><Icon name="undo"/></button>
+    <button title="重做 Ctrl+Y" disabled={!historyRef.current.future.length} onClick={redo}><Icon name="redo"/></button>
     <TutorialEditTarget compare active={active&&!libraryOpen&&(!learningPractice||!!learningPractice.tutorial)} documentRef={guideDocumentId} windowId={learningPractice?.tutorial?(window.desktop?.documentId??'main'):guideDocumentId} revision={guideDocumentId}>{ref=><Semantic anchor="diagram.view.compare" role="control" label="左右对照"><button ref={ref} data-teach="compare" aria-pressed={comparison&&!overview} onClick={e=>{playbackAt(e.currentTarget)?.uiActivated(e.nativeEvent,'diagram.view.compare');setComparison(v=>!v);if(!comparison)setComparisonCPCollapsed(false);setTabletPanel('');setEditCP(null);setOverview(false);setPropertiesOpen(false);queuePaperHover(null);}}>左右对照</button></Semantic>}</TutorialEditTarget>
     <button onClick={event=>{
       const trigger=event.currentTarget.closest('.header-menu')?.querySelector<HTMLButtonElement>('.header-menu-trigger');
@@ -3220,6 +3233,8 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
   const showToolsHandle=!tablet&&!centralCP&&!overview;
   const showCPHandle=!tablet&&!bothDetached;
   const cpDrawerClosed=showCPHandle&&(comparison&&!overview?comparisonCPCollapsed:cpCollapsed);
+  const guidePick=fixedGuide&&fixedGuide.mode!=='ready'&&cpSelected?.stateId===after.id&&cpSelected.hit.kind!=='edge'&&cpSelectedMap.highlight?.faces.length?
+    {kind:cpSelected.hit.kind,index:cpSelected.hit.index,faces:cpSelectedMap.highlight.faces}:undefined;
   const captionInShelf=showToolsHandle&&!toolsCollapsed;
   const stepCaption=(
     <section className="diagram-step-caption" aria-label="本步骤内容">
@@ -3229,8 +3244,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
           </section>
   );
   return <SemanticWorkspace active={active&&!libraryOpen&&(!learningPractice||!!learningPractice.tutorial)} workspaceId="diagram" documentRef={guideDocumentId} windowId={learningPractice?.tutorial?(window.desktop?.documentId??'main'):guideDocumentId} source={project}><div ref={workspaceElement} className={'diagram-workspace diagram-compact-workspace'+(libraryOpen?' is-library':'')+(propertiesOpen?' has-properties':'')+(centralCP?' is-cp-workspace':'')+(comparison&&!overview?' is-comparison':'')} data-tablet-panel={tablet?tabletPanel:undefined} data-diagram-workspace="true" data-diagram-layout="compact" data-model-history="true" style={{'--diagram-cp-width':cpWidth+'px'} as CSSProperties} onContextMenu={e=>{if(centralCP||!(e.target as Element).closest('.diagram-model-surface,.diagram-cp-card,[data-diagram-layer-stack]'))return;e.preventDefault();e.stopPropagation();clearDrawingSelection(true);}}>
-    {libraryOpen&&onLearning&&<button className="diagram-learning-library-entry" onClick={onLearning}>学习与引导</button>}
-    {libraryOpen?<DiagramLibrary index={libraryIndex} currentId={documentId} currentProject={project} getThumbnail={getLibraryThumbnail} onOpen={id=>{if(launchFile)void launchFile({kind:'stored',id}).catch(e=>setLibraryError(errorText(e)));else void openLibraryDocument(id);}} onNew={newDrawing} onImport={open} onSaveCurrent={browseOnly?undefined:save} onContinueCurrent={documentId?continueLibraryDocument:undefined} onDelete={requestLibraryDeletion} busy={!!busy||deleting||!!deleteTarget} error={libraryError}
+    {libraryOpen?<DiagramLibrary onFirstFold={onFirstFold} onLearning={onLearning} index={libraryIndex} currentId={documentId} currentProject={project} getThumbnail={getLibraryThumbnail} onOpen={openDrawingEntry} onNew={newDrawing} onImport={open} onSaveCurrent={browseOnly?undefined:save} onContinueCurrent={documentId?continueLibraryDocument:undefined} onDelete={requestLibraryDeletion} busy={!!busy||deleting||!!deleteTarget} error={libraryError}
       onCreateFolder={(name,parentId)=>changeLibrary(()=>{library.createFolder(name,parentId);})}
       onMove={(id,folderId)=>changeLibrary(()=>library.moveDocument(id,folderId))}
       onRename={(id,name)=>changeLibrary(()=>{library.renameDocument(id,name);if(id===documentIdRef.current)commit({...projectRef.current,name:name.trim()},false);})}/>:<>
@@ -3240,7 +3254,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
       onFigure={(id,figure)=>{chooseBranchStep(id);openFigure(figure,true);}}
       renderThumbnail={(item,states)=><DiagramThumbnail symbolStyles={symbolStyles} paperPatterns={project.basicSettings?.paperPatterns} deferred="rail" imageCache={thumbnailCache} imageSize={thumbnailImageSizes.get(item.id)} editingSession={item.id===thumbnailEditingId?thumbnailEditingSession:undefined} onVisibility={onThumbnailVisibility} preparation={thumbnailPreparation(item.id)} step={item} states={states} lineDefaults={lineDefaults} adaptiveLines={adaptiveLines} zoom={thumbnailZooms.get(item.id)?.region}/>}/>
 
-    <main className="diagram-main" data-drawing-tool={tool}>
+    <main className="diagram-main" data-drawing-tool={tool} data-fixed-pick={fixedGuide?.mode}>
       {project.insertion&&<section className="diagram-insertion-session" aria-label="插入步骤状态">
         <div><strong>在{insertionTargetLabel}前插入</strong><p>点“下一步”继续添加。接回时核对末步与原步骤起点的 CP 折痕位置和类型，忽略已有折痕及折角数值。</p></div>
         <div className="diagram-insertion-session-actions">
@@ -3257,7 +3271,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
       <div ref={headingElement} className="diagram-document-heading" aria-label="当前绘图">
         <div className="diagram-document-name"><strong title={project.name}>{project.name}</strong><button disabled={!!busy} onClick={()=>{flushFields();setRenameOpen(true);}}>重命名</button><span className="diagram-step-readout">第 {stepNumber} / {project.steps.length} 步{headingWidth>=550&&<> · {beforeLabel} → {afterLabel}</>}</span></div>
         <div className="diagram-toolbar-end" data-scroll-actions={learningPractice&&compactProjectActions?true:undefined}>
-          {compactProjectActions&&!learningPractice?<HeaderMenu label="工程操作" align={compactPaperView||!showPaperView?'right':'left'}>{projectActions}</HeaderMenu>:projectActions}
+          {compactProjectActions&&!learningPractice?<>{guideAction}<HeaderMenu label="工程操作" align={compactPaperView||!showPaperView?'right':'left'}>{projectActions}</HeaderMenu></>:projectActions}
         </div>
         {showPaperView&&(compactPaperView?<div className="diagram-view-menu">
           <button type="button" popoverTarget={paperViewId}>纸面视图 ▾</button>
@@ -3271,7 +3285,36 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
     <div className="diagram-paper-parameters" title="主图新画的谷折和峰折使用此角度。0° 为展开，180° 为平折。">
       <NumberField label="新折痕角度" value={newFoldAngle} min={0} max={180} step="any" suffix="°" preservePrecision disabled={!!busy||paperPulled||overview} onChange={setNewFoldAngle}/>
     </div>
-    {tool==='symbol'&&<div className="diagram-new-symbol-style" role="group" aria-label="新符号样式"><NumberField label="新符号线宽" value={newSymbolPen.width} min={.05} max={1000} step={.1} disabled={!!busy} onChange={width=>changeSymbolPen({width})}/><label><span>符号颜色</span><ColorPicker aria-label="新符号颜色" value={newSymbolPen.color.replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i,'#$1$1$2$2$3$3')} disabled={!!busy} onChange={color=>changeSymbolPen({color})}/></label></div>}{pose&&<div className="diagram-paper-parameters"><NumberField label="观察旋转" value={currentView.rotation} min={0} max={359.999} suffix="°" disabled={!!busy||!!step.orientationLocked} onChange={rotation=>updateView({...currentView,rotation,cameras:{}})}/></div>}<div className="diagram-fixed-controls" role="group" aria-label="固定设置"><button type="button" aria-label="固定纸面朝向" aria-pressed={!!step.orientationLocked} className={step.orientationLocked?'active':''} disabled={!!busy} title={step.orientationLocked?'已固定当前朝向；翻面和旋转符号仍在下一步生效，点击解除':'固定当前整图朝向；翻面和旋转符号仍在下一步生效'} onClick={toggleOrientationLock}>{step.orientationLocked?'朝向已固定':'固定朝向'}</button>{cpSelected&&cpSelected.hit.kind!=='edge'&&cpSelectedMap.highlight?.faces.length?cpSelectedMap.highlight.faces.map(face=><button type="button" key={face} disabled={!!busy||paperPulled||stale} title={cpSelected.hit.kind==='vertex'?`固定所选顶点，参考主图纸面 F${face+1}`:`固定所选纸面，参考主图纸面 F${face+1}；下一步沿用其位置和朝向`} onClick={()=>fixCP(face)}>{cpSelected.hit.kind==='vertex'?`固定顶点 · F${face+1}`:`固定纸面${cpSelectedMap.highlight!.faces.length>1?' · F'+(face+1):''}`}</button>):<button type="button" disabled title="请先在 CP 或主图中选择纸面或顶点">固定纸面</button>}</div><div><button disabled={!selectedAnnotations.length||!!busy} onClick={copySelection} title="复制选中绘图对象 Ctrl+D">复制选中</button><label title="仅控制已有折痕的显示，不删除 CP；本步折叠线仍显示"><input type="checkbox" checked={currentView.showExistingCreases!==false} disabled={!pose||!!busy} onChange={e=>{resetDrawingSelection();updateView({...currentView,showExistingCreases:e.target.checked});}}/>显示已有折痕</label><JunctionWarningSwitch/><button disabled={!pose} aria-pressed={currentView.xray} onClick={()=>updateView({...currentView,xray:!currentView.xray})}>透视</button><Semantic anchor="diagram.view.flip" role="control" label="翻面"><button disabled={!pose||!!step.orientationLocked} title={step.orientationLocked?'请先解除固定朝向':undefined} data-teach="flip" onClick={()=>updateView({...currentView,side:currentView.side==='front'?'back':'front',cameras:{}})}>翻面</button></Semantic></div></div>
+    {tool==='symbol'&&<div className="diagram-new-symbol-style" role="group" aria-label="新符号样式"><NumberField label="新符号线宽" value={newSymbolPen.width} min={.05} max={1000} step={.1} disabled={!!busy} onChange={width=>changeSymbolPen({width})}/><label><span>符号颜色</span><ColorPicker aria-label="新符号颜色" value={newSymbolPen.color.replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i,'#$1$1$2$2$3$3')} disabled={!!busy} onChange={color=>changeSymbolPen({color})}/></label></div>}{pose&&<div className="diagram-paper-parameters"><NumberField label="观察旋转" value={currentView.rotation} min={0} max={359.999} suffix="°" disabled={!!busy||!!step.orientationLocked} onChange={rotation=>updateView({...currentView,rotation,cameras:{}})}/></div>}<div className="diagram-fixed-controls" role="group" aria-label="固定设置"><button type="button" aria-label="固定纸面朝向" aria-pressed={!!step.orientationLocked} className={step.orientationLocked?'active':''} disabled={!!busy} title={step.orientationLocked?'已固定当前朝向；翻面和旋转符号仍在下一步生效，点击解除':'固定当前整图朝向；翻面和旋转符号仍在下一步生效'} onClick={toggleOrientationLock}>{step.orientationLocked?'朝向已固定':'固定朝向'}</button>{cpSelected&&cpSelected.hit.kind!=='edge'&&cpSelectedMap.highlight?.faces.length?cpSelectedMap.highlight.faces.map(face=><button type="button" key={face} disabled={!!busy||paperPulled||stale} title={cpSelected.hit.kind==='vertex'?`固定所选顶点，参考主图纸面 F${face+1}`:`固定所选纸面，参考主图纸面 F${face+1}；下一步沿用其位置和朝向`} data-teach={cpSelected.hit.kind==='vertex'?'fix-cp-vertex':'fix-cp-face'} onClick={()=>fixCP(face)}>{cpSelected.hit.kind==='vertex'?`固定顶点 · F${face+1}`:`固定纸面${cpSelectedMap.highlight!.faces.length>1?' · F'+(face+1):''}`}</button>):<button type="button" disabled title="请先在 CP 或主图中选择纸面或顶点">固定纸面</button>}</div><div><button disabled={!selectedAnnotations.length||!!busy} onClick={copySelection} title="复制选中绘图对象 Ctrl+D">复制选中</button><label title="仅控制已有折痕的显示，不删除 CP；本步折叠线仍显示"><input type="checkbox" checked={currentView.showExistingCreases!==false} disabled={!pose||!!busy} onChange={e=>{resetDrawingSelection();updateView({...currentView,showExistingCreases:e.target.checked});}}/>显示已有折痕</label><JunctionWarningSwitch/><button disabled={!pose} aria-pressed={currentView.xray} onClick={()=>updateView({...currentView,xray:!currentView.xray})}>透视</button><Semantic anchor="diagram.view.flip" role="control" label="翻面"><button disabled={!pose||!!step.orientationLocked} title={step.orientationLocked?'请先解除固定朝向':undefined} data-teach="flip" onClick={()=>updateView({...currentView,side:currentView.side==='front'?'back':'front',cameras:{}})}>翻面</button></Semantic></div></div>
+      {workflowAdvice&&!learningPractice&&!fixedGuide&&!arrowTip&&!libraryOpen&&!overview&&!centralCP&&active&&
+        !busy&&!currentDiagnostic&&<DiagramCalculationNotice
+          key={[step.id,before.revision,after.revision,workflowAdvice.kind].join('/')} step={stepNumber} advice={workflowAdvice} result={pose?.result}
+          onLater={workflowAdvice.kind==='later'&&laterSources[0]?()=>switchStep(laterSources[0].id):undefined}
+          laterLabel={laterSources[0]&&numbering.stepLabels.get(laterSources[0].id)}
+          onUpdate={(workflowAdvice.kind==='source'||workflowAdvice.kind==='geometry')&&!paperPulled&&!foldError?.inherited?()=>void compute(before.id):undefined}
+          stop={layerAnalysing?stopActiveLayerAnalysis:undefined}
+          retry={(workflowAdvice.kind==='layers'||workflowAdvice.kind==='surface')&&layerAnalysisKey&&!layerAnalysisUnavailableReason?retryLayerAnalysis:undefined}
+          previousLabel={stepIndex>0?numbering.stepLabels.get(project.steps[stepIndex-1].id):undefined}
+          onPrevious={stepIndex>0&&project.steps[stepIndex-1].afterId===before.id&&(pose?.sourceStateId===before.id||!!foldError?.inherited)?()=>switchStep(project.steps[stepIndex-1].id):undefined}
+          onLocateFace={pose&&originState&&paperVisible&&!stale&&!!layerAnalysisKey?face=>{
+            if(projectRef.current!==project||pose.sourceStateId!==originState.id||!pose.result.geometry.faces[face])return;
+            setPropertiesOpen(false);setScopeCard(null);setTool('select');setLayerOrderEditing(false);
+            selectCP(originState.id,{kind:'face',index:face});setComparisonPhase(originState.id===before.id?'before':'after');
+            if(!tablet){setCPCollapsed(false);setComparisonCPCollapsed(false);}
+          }:undefined}/>}
+      {arrowTip&&!fixedGuide&&<section className="diagram-workflow-guide" aria-label="图解符号提示">
+        <div className="diagram-workflow-message" role="status"><strong>已添加图解符号，折痕未改变</strong>
+          <span>{!paperVisible?'图片上的箭头只用于说明动作。':!foldLink.enabled?'需要实际折叠时，先启用 CP 联动，再画折线。':paperPulled||stale||pose?.sourceStateId!==before.id?'请先恢复可编辑的操作前折图，再画折线。':'箭头说明动作。需要折出纸面时，请用线段工具画折线。'}</span>
+        </div>
+        {paperVisible&&foldLink.enabled&&!paperPulled&&!stale&&pose?.sourceStateId===before.id&&<button type="button" disabled={!!busy} className="diagram-primary" onClick={drawFromArrow}>去画折线</button>}
+        <button className="diagram-workflow-dismiss" type="button" aria-label="关闭符号提示" onClick={()=>setPlacedArrow(null)}>×</button>
+      </section>}
+      {fixedGuide&&<DiagramFixedGuide mode={fixedGuide.mode} afterLabel={afterLabel}
+        chooseCP={afterDetached!==step.id} chooseMain={paperVisible} pending={!!busy}
+        layers={foldPickKind==='fixed'&&foldPickPoint?foldFaceCandidates:[]}
+        selection={guidePick} selectedWrong={!!cpSelected&&!guidePick}
+        onDismiss={dismissFixedGuide} onPickLayer={face=>{if(foldPickPoint)pickFixed(foldPickPoint,face,foldPickClearance.current);}}
+        onConfirm={face=>fixCP(face)} onMode={startFixedGuide} onNext={()=>void nextStep()} onReset={unfixCP}/>}
       <div className={'diagram-body'+(bothDetached?' cp-shelf-empty':showCPHandle?' has-cp-handle':'')+(cpDrawerClosed?' cp-drawer-closed':'')}><section className="diagram-drawing">{comparison&&!overview&&<header className="diagram-comparison-heading"><strong>主图</strong><span>可直接绘图与选层</span><Semantic anchor="diagram.panel.drawing-toggle" role="control" label="绘图工具"><button data-teach="drawing-tools" aria-pressed={tablet?tabletPanel==='layers':!toolsCollapsed} onClick={()=>tablet?setTabletPanel(v=>v==='layers'?'':'layers'):setToolsCollapsed(v=>!v)}>绘图与纸层</button></Semantic></header>}{overview&&<header className="diagram-drawing-heading"><h2>{project.name}</h2><span>查看各步骤的折图与说明</span></header>}
         {overview?<div className="diagram-overview">{project.steps.map((item,index)=><Fragment key={item.id}>
           <Semantic anchor="diagram.step.overview" role="list-item" itemKey={item.id} label={item.title||diagramPDFStepLabel(item,index)}><button onClick={()=>switchStep(item.id)}><div><DiagramThumbnail symbolStyles={symbolStyles} paperPatterns={project.basicSettings?.paperPatterns} deferred="overview" imageCache={thumbnailCache} imageSize={thumbnailImageSizes.get(item.id)} editingSession={item.id===thumbnailEditingId?thumbnailEditingSession:undefined} onVisibility={onThumbnailVisibility} preparation={thumbnailPreparation(item.id)} step={item} states={project.states} lineDefaults={lineDefaults} adaptiveLines={adaptiveLines} zoom={thumbnailZooms.get(item.id)?.region}/></div><strong>{diagramPDFStepLabel(item,index,undefined,numbering.stepLabels.get(item.id))}</strong><p>{item.description||'尚未填写说明'}</p></button></Semantic>
@@ -3284,8 +3327,13 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
             </button>;
           })}
         </Fragment>)}</div>:<div className="diagram-edit-layout"><div className="diagram-illustration">
-          <div className="diagram-paper-work-area"><aside className="diagram-context-shelf" aria-label="绘图工具与纸层设置" hidden={showToolsHandle&&toolsCollapsed} style={showToolsHandle?{flexBasis:toolsWidth,width:toolsWidth,maxWidth:'55%'}:undefined}>{tablet&&<TabletPanelHeading title={tabletPanel==='symbols'?'折纸符号':'绘图工具'} onClose={()=>setTabletPanel('')}/>}<div className="diagram-shelf-scroll"><section className="diagram-drawing-tools" aria-label="折序绘图工具"><Semantic anchor="diagram.lineType.group" role="container" label="线段类型"><details open>
-              <summary>线段类型</summary>
+          <div className="diagram-paper-work-area"><aside className="diagram-context-shelf" aria-label="绘图工具与纸层设置" hidden={showToolsHandle&&toolsCollapsed} style={showToolsHandle?{flexBasis:toolsWidth,width:toolsWidth,maxWidth:'55%'}:undefined}>{tablet&&<TabletPanelHeading title={tabletPanel==='symbols'?'折纸符号':'绘图工具'} onClose={()=>setTabletPanel('')}/>}
+            {pinEdgeType&&<section className="diagram-pinned-crease" aria-label="选中线段设置">
+              {creaseActions}
+              <small>修改操作后 {afterLabel} 中的这一段。</small>
+            </section>}
+            <div className="diagram-shelf-scroll"><section className="diagram-drawing-tools" aria-label="折序绘图工具"><Semantic anchor="diagram.lineType.group" role="container" label="线段类型"><details open>
+              <summary>{pinEdgeType?'新画线段类型':'线段类型'}</summary>
               <div className="diagram-tool-group diagram-type-squares" role="group" aria-label="线段类型">
                 {([['valley','谷线'],['mountain','峰线'],['crease','折痕'],['boundary','边界']] as const).map(([style,label])=>
                   <Semantic key={style} anchor={'diagram.lineType.'+style} role="control" label={label} currentValue={lineStyle===style?{anchor:'diagram.lineType.current',label:'当前选中线型'}:undefined}>
@@ -3335,7 +3383,7 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
             if(saved?.kind!=='line')return null;
             const [line]=resolveDiagramPaperBindings(pose,[saved],symbolStyles);
             return line.kind==='line'?{a:line.a,b:line.b,style:line.style}:null;
-          }} tutorialProbe={localLayerModel} tutorialScope={!centralCP&&(!learningPractice||learningPractice.tutorial)?{documentRef:guideDocumentId,businessStepId:step.id,branchId:numbering.ownerForks.get(step.id),stateId:before.id,phase:'main',viewportId:'diagram-main',revision:JSON.stringify([step.id,before.id,before.revision])}:undefined} onInkViewport={reportInkViewport} symbolStyles={symbolStyles} newSymbolPens={symbolPens} onImageGestureChange={moving=>thumbnailCache.setPaused(moving)} paperPatterns={project.basicSettings?.paperPatterns} depthPreview={depthPreview?.stepId===step.id&&depthPreview.pose===pose?depthPreview.value:undefined} depthCameraVisible={depthCameraVisible&&!busy&&!stale&&!paperPulled} onDepthPreview={previewDepth} onDepthCommit={changeDepth} onDepthViewport={rememberDepthViewport} key={`drawing:${step.id}`} showCursorHint={showCursorHint} onCursorHintChange={onCursorHintChange} zoomRegion={effectiveZoom?.region} zoomSelectionRegion={selectedZoomRegion} callouts={step.callouts} selectedCalloutId={selectedCalloutId??undefined} onSelectCallout={id=>{resetDrawingSelection();setSelectedCalloutId(id);}} onCalloutsChange={changeCallouts} onCreateCallout={chooseCallout} calloutCPMarkup={calloutCPMarkup} adaptiveLineStyle={adaptiveLines} lineDefaults={lineDefaults} commandToken={commandActivation} pose={pose} simulationSurface={simulationSurface} annotations={annotations} images={images} paperVisible={paperVisible} onImagesChange={changeImages} selectedImageId={selectedImageId??undefined} onSelectImage={selectImage} fitToken={imageFitToken} tool={tool} lineStyle={lineStyle} foldAction={foldAction} sinkDrawing={drawingSink} sinkCreases={sinkCreases} previewLine={preDrawLine} foldAngle={newFoldAngle} symbol={symbol} color={drawingColor} width={drawingWidth} strokePattern={drawingPattern} selection={selection} onSelect={setSelection} onMove={move} onViewChange={updateView} onDrawingRotationChange={drawingRotation=>updateCanvas({drawingRotation},false)} orientationLocked={!!step.orientationLocked} onAnnotationsChange={applyAnnotations} canvas={canvasSettings} gridPaper={before.doc} paperLocked={paperPulled} precision={precision} onPrecisionPoint={addPrecisionPoint} selectedIds={selectedAnnotationIds} selectedLineFaces={selectedLineFaces} onSelectedIds={selectDrawingAnnotations} onQuickSelect={()=>chooseTool('select')} onClearSelection={resetDrawingSelection} onDeleteInBox={deleteInBox} mirrorSource={selectedAnnotations} onMirrorCopy={mirrorSelection} onCancelMirrorCopy={()=>setTool('select')} onSymbolPlaced={()=>{setTool('select');setTab('drawing');}} onCancelSymbolPlacement={()=>setTool('select')} disabled={!!busy||sinkCreases?.length===0} active={active&&!basicDialog&&!orbitMode&&!libraryOpen&&!pdfOpen&&!editCP&&!confirmReplace&&!drawingDialogOpen&&!captureTarget&&!calloutDialog&&!zoomDialog} showSymbolBaseline={showSymbolBaseline} foldLinkEnabled={foldLink.enabled&&foldPreview.valid} foldLinkPreview={foldCanvasPreview} foldLinkCP={foldLink.enabled?{before,after:after.doc,precreases:foldLink.precreases,openingDrawing}:undefined} foldLinkFixed={showFixedHighlight?fixedCanvasPoint:undefined} drawingFoldFaces={foldLink.layers==='selected'?foldLink.selectedFaces:undefined} selectedFoldFaces={showFoldScope?displayedFoldFaces:[]} onPickPaperFace={pickPaperFace} onPickFixed={pickFixed} onPickLayerPoint={pickFoldLayer} onHoverPaper={showPaperLayerHover?point=>{if(point)setCPHovered(null);queuePaperHover(point?{kind:'drawing',point}:null);}:undefined} cpHighlight={cpHovered?.fromScope?cpHoverMap.highlight:localPaperHighlight??cpHoverMap.highlight} scopeHover={!!cpHovered?.fromScope} cpSelectedHighlight={cpSelectedMap.highlight} cpFixedHighlight={showFixedHighlight&&foldLink.enabled?cpFixedMap.highlight:undefined}/>
+          }} tutorialProbe={localLayerModel} tutorialScope={!centralCP&&(!learningPractice||learningPractice.tutorial)?{documentRef:guideDocumentId,businessStepId:step.id,branchId:numbering.ownerForks.get(step.id),stateId:before.id,phase:'main',viewportId:'diagram-main',revision:JSON.stringify([step.id,before.id,before.revision])}:undefined} onInkViewport={reportInkViewport} symbolStyles={symbolStyles} newSymbolPens={symbolPens} onImageGestureChange={moving=>thumbnailCache.setPaused(moving)} paperPatterns={project.basicSettings?.paperPatterns} depthPreview={depthPreview?.stepId===step.id&&depthPreview.pose===pose?depthPreview.value:undefined} depthCameraVisible={depthCameraVisible&&!busy&&!stale&&!paperPulled} onDepthPreview={previewDepth} onDepthCommit={changeDepth} onDepthViewport={rememberDepthViewport} key={`drawing:${step.id}`} showCursorHint={showCursorHint} onCursorHintChange={onCursorHintChange} zoomRegion={effectiveZoom?.region} zoomSelectionRegion={selectedZoomRegion} callouts={step.callouts} selectedCalloutId={selectedCalloutId??undefined} onSelectCallout={id=>{resetDrawingSelection();setSelectedCalloutId(id);}} onCalloutsChange={changeCallouts} onCreateCallout={chooseCallout} calloutCPMarkup={calloutCPMarkup} adaptiveLineStyle={adaptiveLines} lineDefaults={lineDefaults} commandToken={commandActivation} pose={pose} simulationSurface={simulationSurface} annotations={annotations} images={images} paperVisible={paperVisible} onImagesChange={changeImages} selectedImageId={selectedImageId??undefined} onSelectImage={selectImage} fitToken={imageFitToken} tool={tool} lineStyle={lineStyle} foldAction={foldAction} sinkDrawing={drawingSink} sinkCreases={sinkCreases} previewLine={preDrawLine} foldAngle={newFoldAngle} symbol={symbol} color={drawingColor} width={drawingWidth} strokePattern={drawingPattern} selection={selection} onSelect={setSelection} onMove={move} onViewChange={updateView} onDrawingRotationChange={drawingRotation=>updateCanvas({drawingRotation},false)} orientationLocked={!!step.orientationLocked} onAnnotationsChange={applyAnnotations} canvas={canvasSettings} gridPaper={before.doc} paperLocked={paperPulled} precision={precision} onPrecisionPoint={addPrecisionPoint} selectedIds={selectedAnnotationIds} selectedLineFaces={selectedLineFaces} onSelectedIds={selectDrawingAnnotations} onQuickSelect={()=>chooseTool('select')} onClearSelection={resetDrawingSelection} onDeleteInBox={deleteInBox} mirrorSource={selectedAnnotations} onMirrorCopy={mirrorSelection} onCancelMirrorCopy={()=>setTool('select')} onSymbolPlaced={()=>{setTool('select');setTab('drawing');}} onCancelSymbolPlacement={()=>setTool('select')} disabled={!!busy||sinkCreases?.length===0} active={active&&!basicDialog&&!orbitMode&&!libraryOpen&&!pdfOpen&&!editCP&&!confirmReplace&&!drawingDialogOpen&&!captureTarget&&!calloutDialog&&!zoomDialog} showSymbolBaseline={showSymbolBaseline} foldLinkEnabled={foldLink.enabled&&foldPreview.valid} foldLinkPreview={foldCanvasPreview} foldLinkCP={foldLink.enabled?{before,after:after.doc,precreases:foldLink.precreases,openingDrawing}:undefined} foldLinkFixed={showFixedHighlight?fixedCanvasPoint:undefined} drawingFoldFaces={foldLink.layers==='selected'?foldLink.selectedFaces:undefined} selectedFoldFaces={showFoldScope?displayedFoldFaces:[]} onPickPaperFace={pickPaperFace} onPickFixed={(point,clearance)=>pickFixed(point,undefined,clearance)} onPickLayerPoint={pickFoldLayer} onHoverPaper={showPaperLayerHover?(point,clearance)=>{if(point)setCPHovered(null);queuePaperHover(point?{kind:'drawing',point,clearance}:null);}:undefined} cpHighlight={fixedGuide?.mode==='paper'&&paperHover?.kind==='drawing'?fixedPreview:cpHovered?.fromScope?cpHoverMap.highlight:localPaperHighlight??cpHoverMap.highlight} scopeHover={!!cpHovered?.fromScope} cpSelectedHighlight={cpSelectedMap.highlight} cpFixedHighlight={showFixedHighlight&&foldLink.enabled?cpFixedMap.highlight:undefined}/>
             {orbitMode&&simulationSurface&&<DiagramSimulationSurfaceOrbit patterns={project.basicSettings?.paperPatterns} key={`surface-orbit:${step.id}`} surface={simulationSurface} drawingRotation={canvasSettings.drawingRotation??0} onCommit={changeSimulationView} onExit={()=>setOrbitMode(false)}/>}
             {active&&fixedViewStep===step.id&&pose?.spatial&&!paperPulled&&!stale&&<DiagramFixedViewPicker pose={pose} face={fixedSourceFaces[0]??pose.result.geometry.startingFace??0} fixedMatrix={fixedSourceFaces.length?foldLink.fixed?.matrix:undefined} drawingRotation={(canvasSettings.drawingRotation??0)+(pose.view?.rotation??0)} disabled={!!busy} onClose={()=>setFixedViewStep(null)} onApply={changeSpatialCamera}/>}
             <DiagramLocalLayers probe={localLayerProbe} hidden={pose?.hiddenFaces}/>{preloadOrbit&&pose&&<DiagramSpatialOrbit key={`orbit:${step.id}`} interactive={orbitMode} pose={pose} history={orbitHistory} drawingRotation={canvasSettings.drawingRotation??0} disabled={!!busy} onCommit={changeSpatialCamera} onExit={()=>{if(busy?.kind==='camera')cancelTask();setOrbitMode(false);}}/>}
@@ -3445,7 +3493,11 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
       onCaptureFigure={(capture,name,signal)=>insertSimulationImage(capture,name,captureTarget.stepId,captureTarget.generation,signal,true)}
       onCaptureFigures={(figures,signal)=>insertCaptureFigures(figures,project,captureTarget.stepId,captureTarget.generation,signal)}/>}
     {seamAppearance&&<DiagramSeamAssembly doc={after.doc} beforeDoc={before.doc} previousPose={seamPreviousPose} fixed={seamFixed} appearance={seamAppearance} stepLabel={`第 ${stepNumber} 步${step.title?' · '+step.title:''}`} onApply={applySeamAssembly} onClose={()=>setSeamTarget(null)}/>}
-    {fullAnimation&&active&&!libraryOpen&&fullAnimation===project&&<DiagramFullAnimation project={fullAnimation} initialIndex={stepIndex} onClose={closeFullAnimation}/>}
+    {fullAnimation&&active&&!libraryOpen&&fullAnimation===project&&<DiagramFullAnimation project={fullAnimation} initialIndex={stepIndex} onClose={closeFullAnimation}
+      onLocateStep={id=>{
+        if(!active||busy||projectRef.current!==fullAnimation||!diagramBranchNumbering(fullAnimation).stepLabels.has(id))return;
+        closeFullAnimation();chooseBranchStep(id);
+      }}/>}
     {stepAnimation&&active&&!libraryOpen&&animationOwner===project&&<DiagramStepAnimation
       key={stepAnimation.revision} project={stepAnimation.source} blenderDocumentId={documentId??`draft:${window.desktop?.documentId??project.states[0].id}`} stepId={stepAnimation.stepId}
       onPlayPrevious={id=>{switchStep(id);openStepAnimation();}}
@@ -3462,6 +3514,3 @@ const DiagramWorkspace=forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(
 });
 export {DiagramWorkspace as DiagramEditor};
 export default forwardRef<DiagramWorkspaceHandle,DiagramWorkspaceProps>(function DiagramWorkspaceWithLearning(props,ref){return <TutorialTargetLibrary><DiagramLearningHost {...props} Editor={DiagramWorkspace} ref={ref}/></TutorialTargetLibrary>;});
-
-
-

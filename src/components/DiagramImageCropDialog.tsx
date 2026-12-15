@@ -1,3 +1,4 @@
+import {captureGesture} from '../ui/gestures';
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
 import {cropDiagramImage} from '../app/diagramImageCrop';
 import {markDiagramImageCropped,type DiagramImage} from '../app/diagramImages';
@@ -35,7 +36,12 @@ export default function DiagramImageCropDialog({image,onApply,onClose}:{
   }
   function startSelection(event:PointerEvent<HTMLDivElement>){
     if(event.button!==0||!event.isPrimary||busy)return;
-    event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    captureGesture(event,panning&&zoom>1?'pan':'precise',()=>{
+      const before=panStart.current;
+      if(before)viewport.current?.scrollTo(before.left,before.top);
+      gesture.current=null;panStart.current=null;setDrag(null);
+    });
     if(panning&&zoom>1&&viewport.current){
       panStart.current={id:event.pointerId,x:event.clientX,y:event.clientY,left:viewport.current.scrollLeft,top:viewport.current.scrollTop};
       return;

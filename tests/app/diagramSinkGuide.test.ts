@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {blankDoc} from '../../src/app/state';
 import {createAutomaticSinkGuide,diagramSinkGuide,diagramSinkPattern,findAutomaticSinkPattern} from '../../src/app/diagramSinkGuide';
 import {createDiagramSpatialPose} from '../../src/app/diagramSpatialPose';
+import {diagramAnimationPreparation} from '../../src/app/diagramAnimationPreparation';
+import {discoverDiagramSink} from '../../src/app/diagramAutomaticSinkPlayback';
 import type {DiagramProject} from '../../src/app/diagramProject';
 import type {Doc,Point,Segment} from '../../src/core/types';
 
@@ -88,10 +90,15 @@ test('只从同一路径的操作前、已存空间中间图和无动作的终�
   const captured=createDiagramSpatialPose(guide);
   project.steps[2].pose={...captured,sourceStateId:states[2].id,sourceRevision:1,sourceDoc:guide};
   assert.deepEqual(project.steps.map(s=>diagramSinkGuide(project,s.id)?.guideIndex),[undefined,2,2,2]);
+  const fromWorker=()=>project.steps.map(s=>discoverDiagramSink(structuredClone(diagramAnimationPreparation(project,s.id,true).sinkProbe()!)));
+  const route={kind:'guide',first:1,last:2};
+  assert.deepEqual(fromWorker(),[undefined,route,route,route]);
   project.states[4]={...states[4],doc:start};
   assert.equal(diagramSinkGuide(project,'step-3'),undefined);
+  assert.equal(fromWorker()[3],undefined);
   project.states[2]={...states[2],revision:2};
   assert.equal(diagramSinkGuide(project,'step-1'),undefined);
+  assert.notEqual(fromWorker()[1]?.kind,'guide');
   const broken=structuredClone(project);
   broken.states[2].revision=1;broken.states[2].doc.segments.push(fold('invalid',[NaN,0],[0,0],-90));
   broken.steps[2].pose!.sourceDoc=broken.states[2].doc;

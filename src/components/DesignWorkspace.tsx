@@ -1,3 +1,4 @@
+import {rememberLibrarySave,rememberNativeSave} from '../app/nativeSaveReceipt';
 import {selectProjectFile,projectFileBinding,saveProjectFile} from '../app/selectProjectFile';
 import {useLibraryFileIdentity,type LaunchWorkspaceFile,type WorkspaceFile} from '../app/workspaceFileWindow';
 import {forwardRef,useEffect,useImperativeHandle,useMemo,useRef,useState} from 'react';
@@ -16,9 +17,11 @@ import {blankBaseDesign,addDesignNode,moveTreeNodes,splitTreeEdge,deleteTreeSele
 import './design-workspace.css';
 
 export interface DesignWorkspaceHandle {
+ saveOwner?():string|undefined;
+ saveTarget?():import('../app/saveContext').WorkspaceFileTarget|undefined;
  currentCP:()=>Doc|null;
  startFile:(file:WorkspaceFile)=>Promise<void>;
- open:()=>void;save:(asCopy?:boolean)=>void;export:()=>void;capture:()=>BaseDesignProject|null;
+ open:()=>void;save:(asCopy?:boolean)=>Promise<void>;export:()=>void;capture:()=>BaseDesignProject|null;
  checkpoint:()=>boolean;settle:()=>Promise<boolean>;ready:()=>Promise<void>;prepareRestore:(project:BaseDesignProject|null)=>(()=>void)|null;storageChanged:()=>void;
  undo:()=>void;redo:()=>void;library:()=>void;status:()=>{name:string|null;dirty:boolean;busy:boolean;present:boolean};
 }
@@ -156,26 +159,29 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
    if(!p)return;
    const id=entry.current?.id,text=serializeBaseDesign(p),binding=id?fileBindings.current.get(id):undefined;
    if(!asCopy&&!binding){
-    if(checkpoint(true)){setSavedText(text);setFailure('');onMessage('基础形设计工程已保存到设计文档库。');}
+    if(checkpoint(true)){rememberLibrarySave('design-library',entry.current?.id);setSavedText(text);setFailure('');onMessage('基础形设计工程已保存到设计文档库。');}
     return;
    }
    const response=await saveProjectFile(text,safeName(p.name)+'.design.json',asCopy?undefined:binding);
    if(response.status==='cancelled')return;
    if(response.status==='saved'){
     if(id&&response.binding)fileBindings.current.set(id,response.binding);
-    if(current.current===p){setSavedText(text);checkpoint(true);}
+    if(current.current===p){rememberNativeSave(response,'design-file',response.binding);setSavedText(text);checkpoint(true);}
     onMessage('基础形设计工程已保存。');
    }else onMessage('已发起设计工程下载；请确认浏览器下载结果。');
   }catch(e){setFailure(message(e));}finally{savingFile.current=false;}
  }
  async function exportNative(){const p=current.current;if(!p||busyRef.current)return;try{let text:string,extension:string;if(p.kind==='tree'){const answer=await compute('export');if(!answer||answer.kind!=='tree'||!answer.nativeFile)return;text=answer.nativeFile;extension='.tmd5';}else{text=JSON.stringify(p.model);extension='.bps';}const response=await saveDownload(new Blob([text],{type:'text/plain'}),safeName(p.name)+extension);if(response.status!=='cancelled')onMessage(response.status==='saved'?'设计源文件已保存。':'已发起源文件下载，请确认下载结果。');}catch(e){setFailure(message(e));}}
  async function exportCp(){if(!cp)return;try{const response=await saveDownload(new Blob([JSON.stringify(cp)],{type:'application/json'}),safeName(cp.name)+'.zhezhi.json');if(response.status!=='cancelled')onMessage(response.status==='saved'?'折痕工程副本已保存。':'已发起折痕工程下载，请确认下载结果。');}catch(e){setFailure(message(e));}}
- useImperativeHandle(ref,()=>({currentCP:()=>cp,startFile:async(file)=>{
+ useImperativeHandle(ref,()=>({
+  saveOwner:()=>{const id=entry.current?.id;return id?fileBindings.current.get(id)??id:undefined;},
+  saveTarget:()=>!current.current?undefined:entry.current?.id&&fileBindings.current.has(entry.current.id)?'file':'library',
+  currentCP:()=>cp,startFile:async(file)=>{
   await readyWorkspace();
   if(file.kind==='design-new')await create(file.design,file.example,true);
   else if(file.kind==='design-stored'){openEntry(file.item,true);if(entry.current?.id!==file.item.id)await window.desktop?.documents?.setLibraryIdentity(null);}
   else if(file.kind==='file')await readFile(file.file,true);
- },open:()=>void open(),save:asCopy=>void save(asCopy),export:()=>void exportNative(),capture:()=>current.current,checkpoint:()=>checkpoint(),settle:settleFields,ready:()=>readyWorkspace(),prepareRestore,storageChanged:()=>{void readyWorkspace(true).catch(()=>{});},undo:()=>history('undo'),redo:()=>history('redo'),library:()=>{if(!busyRef.current&&checkpoint())activate(null);},status:()=>({name:current.current?.name??null,present:!!current.current,dirty:dirty||[...tabCache.current.values()].some(item=>item.entry.id!==entry.current?.id&&item.dirty),busy:!!busyRef.current||savingFile.current||gestureActive})}));
+ },open:()=>void open(),save,export:()=>void exportNative(),capture:()=>current.current,checkpoint:()=>checkpoint(),settle:settleFields,ready:()=>readyWorkspace(),prepareRestore,storageChanged:()=>{void readyWorkspace(true).catch(()=>{});},undo:()=>history('undo'),redo:()=>history('redo'),library:()=>{if(!busyRef.current&&checkpoint())activate(null);},status:()=>({name:current.current?.name??null,present:!!current.current,dirty:dirty||[...tabCache.current.values()].some(item=>item.entry.id!==entry.current?.id&&item.dirty),busy:!!busyRef.current||savingFile.current||gestureActive})}));
  useEffect(()=>{if(!active)return;const key=(e:KeyboardEvent)=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=e.key.toLowerCase();if(!['s','o','z','y'].includes(k))return;if(['z','y'].includes(k)&&(e.target instanceof HTMLElement&&e.target.closest('input,textarea')))return;e.preventDefault();e.stopPropagation();if(k==='o')void open();else if(k==='s')void save(e.shiftKey);else history(k==='y'||e.shiftKey?'redo':'undo');};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[active,project,past,future,busy]);
  function treeEdit(update:(m:TreeDesign)=>TreeDesign){const p=current.current;if(!p||p.kind!=='tree'||busyRef.current)return;try{publish({...p,model:update(p.model)});}catch(e){setFailure(message(e));}}
  function boxEdit(command:Record<string,unknown>){const task=compute('edit',{command});pendingEdit.current=task;void task.finally(()=>{if(pendingEdit.current===task)pendingEdit.current=null;});}

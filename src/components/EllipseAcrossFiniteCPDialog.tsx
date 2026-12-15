@@ -48,7 +48,7 @@ function PaperPlot({doc,kind,sourceKey}:{doc:Doc;kind:EllipseAcrossCPKind;source
  {doc&&<DocumentJunctionMarks doc={doc} spatial/>}</svg><figcaption>{kind==='ellipse'?'黑：原 cL/cR 纸边 · 蓝虚线：谷 · 红实线：山 · 紫：焦点参考':'黑：实际纸边 · 蓝虚线：未赋型 U · 紫：单源圆心'}<span>原坐标 × {label(unit)} mm；视图不改变纸面。</span></figcaption></figure>;
 }
 
-export default function EllipseAcrossFiniteCPDialog({kind,initial,onAdoptCP,onClose,projectName}:{kind:EllipseAcrossCPKind;initial?:Recipe;onAdoptCP:(doc:Doc)=>boolean;onClose:()=>void;projectName?:string}){
+export default function EllipseAcrossFiniteCPDialog({kind,initial,onAdoptCP,onClose,projectName}:{kind:EllipseAcrossCPKind;initial?:Recipe;onAdoptCP:(doc:Doc)=>boolean|Promise<boolean>;onClose:()=>void;projectName?:string}){
  const preset=kind==='ellipse'?ELLIPSE_OPTICAL_CP_4034_EXAMPLE:ACROSS_DESCENDING_CP_3988_EXAMPLE,[draft,setDraft]=useState(()=>draftOf(initial??preset)),[candidate,setCandidate]=useState<{key:string;doc:Doc;milliseconds:number}|null>(null),
   [state,setState]=useState<'checking'|'ready'|'error'>('checking'),[error,setError]=useState(''),key=JSON.stringify({kind,draft}),fields=kind==='ellipse'?ellipseFields:acrossFields;
  useEffect(()=>{setState('checking');setError('');const raf=requestAnimationFrame(()=>{const start=performance.now();try{const r=parsed(draft),doc=kind==='ellipse'?ellipseOpticalCP4034Document(r):acrossDescendingCP3988Document(r);if(projectName)doc.name=projectName;setCandidate({key,doc,milliseconds:performance.now()-start});setState('ready');}catch(e){setState('error');setError((e as Error).message);}});return()=>cancelAnimationFrame(raf);},[key,projectName]);
@@ -65,6 +65,6 @@ export default function EllipseAcrossFiniteCPDialog({kind,initial,onAdoptCP,onCl
    {!current&&candidate&&<p>图中为上次有效参数，未写入工程。</p>}{error&&<p role="alert">{error}</p>}
   </div><div className="ea-plot-slot" data-testid="ellipse-across-plot-slot" data-current={!!current}>{candidate?<PaperPlot doc={candidate.doc} kind={kind} sourceKey={candidate.key}/>:<div className="ea-placeholder">等待原纸域；非法输入不会重建或补点。</div>}</div>
   <p className="ea-result-scope">{kind==='ellipse'?'左右原第二截线为纸边；只输出原半格母线，验证分区不会变成加工缝。':'圆心为一个明确源顶点，参数矩形在那里不单射；有限纸面覆盖另作严格验证，未新增径向加工缝。'}</p>
-  </section></div><footer><span>毫米坐标只转换一次 · 仅采用二维 CP</span><button onClick={onClose}>取消</button><button className="primary" disabled={!current} onClick={()=>{if(!current||!candidate)return;const doc=structuredClone(candidate.doc),ok=kind==='ellipse'?ellipseOpticalCP4034SourceMatches(doc):acrossDescendingCP3988SourceMatches(doc);if(ok&&onAdoptCP(doc))onClose();}}>仅采用 CP →</button></footer>
+  </section></div><footer><span>毫米坐标只转换一次 · 仅采用二维 CP</span><button onClick={onClose}>取消</button><button className="primary" disabled={!current} onClick={async ()=>{if(!current||!candidate)return;const doc=structuredClone(candidate.doc),ok=kind==='ellipse'?ellipseOpticalCP4034SourceMatches(doc):acrossDescendingCP3988SourceMatches(doc);if(ok&&await onAdoptCP(doc))onClose();}}>仅采用 CP →</button></footer>
  </div></TessDialog>;
 }

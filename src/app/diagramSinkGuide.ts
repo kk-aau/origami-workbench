@@ -69,6 +69,12 @@ export function findAutomaticSinkPattern(before:Doc,after:Doc):AutomaticSinkPatt
   if(!cached){cached=new WeakMap();automaticPatterns.set(before,cached);}
   let result:AutomaticSinkPattern|undefined;
   try{
+    // Saved display steps frequently have equal but independently deserialized
+    // CPs. Without any new segment there can be no new closed sink rim.
+    if(before.segments.length===after.segments.length&&after.segments.every((s,i)=>{
+      const old=before.segments[i];
+      return old===s||old.assignment===s.assignment&&old.a[0]===s.a[0]&&old.a[1]===s.a[1]&&old.b[0]===s.b[0]&&old.b[1]===s.b[1];
+    })){cached.set(after,null);return;}
     const eps=Math.max(epsilonFor(before),epsilonFor(after));
     if(!sameBoundary(before,after,eps)){cached.set(after,null);return;}
     result=openSinkTransitions(before,after)[0];

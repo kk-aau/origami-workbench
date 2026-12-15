@@ -5,9 +5,17 @@ import type {DiagramProject} from '../app/diagramProject';
 let session:DiagramFullAnimationSession|DiagramPlaybackSequence|null=null;
 let sink:{first:number;last:number}|undefined;
 let display:ReturnType<typeof diagramSinkDisplay>|undefined;
-self.onmessage=(event:MessageEvent<{type:'init';project:DiagramProject;sink?:typeof sink}|{type:'prepare';id:number;index:number;start:number;position?:number}>)=>{
+type Request={type:'init';project:DiagramProject;sink?:typeof sink}
+  |{type:'append';index:number;step:DiagramProject['steps'][number];after:DiagramProject['states'][number]}
+  |{type:'prepare';id:number;index:number;start:number;position?:number};
+self.onmessage=(event:MessageEvent<Request>)=>{
   const message=event.data;
   if(message.type==='init'){sink=message.sink;session=sink?new DiagramFullAnimationSession(message.project):new DiagramPlaybackSequence(message.project);display=undefined;return;}
+  if(message.type==='append'){
+    if(!(session instanceof DiagramPlaybackSequence))throw Error('全程演示无法追加步骤。');
+    session.append(message.index,message.step,message.after);
+    return;
+  }
   try{
     if(!session)throw Error('全程演示尚未初始化。');
     const progress=(index:number,text:string)=>self.postMessage({id:message.id,type:'progress',index,message:text});

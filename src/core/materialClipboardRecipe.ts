@@ -1,7 +1,7 @@
 import type {Doc} from './types';
 import {validateDoc} from './types';
 import {createMaterialTopology,inspectMaterialTopology} from './materialTopology';
-import {buildMaterialClipboardPaste,buildMaterialClipboardCut,type MaterialPasteIntent,type MaterialClipboardCutIntent,type MaterialClipboard} from '../app/materialClipboard';
+import {buildMaterialClipboardPaste,buildMaterialClipboardCut,type MaterialPasteIntent,type MaterialClipboardCutIntent,type MaterialClipboard} from './materialOperations/clipboard';
 import type {MaterialFaceEditResult} from './materialFaceCommon';
 export type MaterialClipboardRecipe=MaterialPasteIntent|MaterialClipboardCutIntent;
 export function freezeMaterialClipboard(clipboard:MaterialClipboard):MaterialClipboard{

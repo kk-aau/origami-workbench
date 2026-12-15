@@ -1,7 +1,8 @@
 import {useId,useEffect,useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {LocalPlayback} from '../tutorial/localPlayback';
-import {screenShapes,shapeAnchor,type ScreenShape} from '../tutorial/overlayGeometry';
+import type {Point} from '../core/types';
+import {guideLayout,guideRoute,screenShapes,shapeAnchor,type Box,type ScreenShape} from '../tutorial/overlayGeometry';
 import {bounds} from '../tutorial/targets/cp';
 import {Marker,Guide,TextCards} from './TutorialOverlayItems';
 import './TutorialPlayback.css';
@@ -32,6 +33,27 @@ export function TutorialPlaybackOverlay({port}:{port:LocalPlayback}){
     return r+pad>=left&&x-pad<=right&&b+pad>=top&&y-pad<=bottom;
   }));
   const mask=visibleHole?holes.filter(r=>r.spec.mask!=='off'&&r.shapes.length).sort((a,b)=>Number(b.spec.priority)-Number(a.spec.priority))[0]:undefined;
+  const view={x:left,y:top,width,height},control=owner.querySelector('[data-play-status]')?.getBoundingClientRect();
+  const emphasis=highlights.flatMap(row=>row.shapes.map(shape=>{
+    const [x,y,r,b]=bounds(shape.flat());return {x:x-5,y:y-5,width:r-x+10,height:b-y+10};
+  }));
+  const blocked:Box[]=control?[control]:[];
+  if(rows.some(r=>r.spec.kind==='text'||r.spec.gesture==='drag')){
+    for(const el of owner.querySelectorAll('.diagram-canvas-actions,.diagram-cp-zoom,.canvas-view-controls')){
+      const rect=el.getBoundingClientRect();
+      if(!rect.width||!rect.height||rect.right<left||rect.left>right||rect.bottom<top||rect.top>bottom)continue;
+      const box={x:rect.left-6,y:rect.top-6,width:rect.width+12,height:rect.height+12};
+      blocked.push(box);
+      emphasis.push(box);
+    }
+  }
+  const guides=rows.filter(r=>r.spec.kind==='mouseGuide').map(row=>{
+    const points=guideRoute(row.targets,row.spec.path as Point[],row.guideOrigin);
+    const layout=guideLayout(points,row.spec.gesture==='drag',view,blocked);
+    emphasis.push(...layout.occupied);
+    blocked.push(...layout.occupied);
+    return {approach:!!row.guideOrigin,node:<Guide key={row.binding.moduleId} spec={row.spec} points={points} layout={layout} motion={motion}/>};
+  });
   return createPortal(<><div data-tutorial-overlay="" className="tutorial-playback-overlay" style={{left,top,width,height}} aria-hidden={undefined}>
     <svg width={width} height={height} viewBox={`${left} ${top} ${width} ${height}`} aria-hidden="true">
     {mask&&<><defs><mask id={id} maskUnits="userSpaceOnUse" x={left} y={top} width={width} height={height}>
@@ -42,11 +64,11 @@ export function TutorialPlaybackOverlay({port}:{port:LocalPlayback}){
       {shapes.map((shape,i)=><g key={i}>{shape[0].length===2&&s.fill===true&&<path d={path(shape)} stroke={String(s.fillColor)} opacity={Number(s.fillOpacity)} fill="none" strokeWidth={Number(s.width)+5} strokeLinecap="round"/>}{paint(shape,s.fill?String(s.fillColor):'none',s.outline?String(s.color):'none',Number(s.width),s.dash||s.animation==='marching-dash'?'7 5':undefined,Number(s.fillOpacity))}</g>)}</g>)}
     {rows.filter(r=>r.spec.kind==='marker'||r.spec.kind==='foldGuide').map(row=><Marker key={row.binding.moduleId} row={row}/>)}
     {mask?.spec.mask==='spotlight'&&holes.flatMap(row=>row.shapes.map((s,i)=><g key={row.binding.moduleId+i} opacity=".5">{paint(s,'none','#ffffff',1)}</g>))}
-    {rows.filter(r=>r.spec.kind==='mouseGuide'&&!r.guideOrigin).map(row=><Guide key={row.binding.moduleId} row={row} motion={motion}/>)}
+    {guides.map(g=>!g.approach&&g.node)}
     </svg>
-    <TextCards emphasis={highlights.flatMap(row=>row.shapes.map(shape=>{const [x,y,r,b]=bounds(shape.flat());return {x,y,width:r-x,height:b-y};}))} rows={rows.filter(r=>r.spec.kind==='text')} view={{x:left,y:top,width,height}} control={owner.querySelector('[data-play-status]')?.getBoundingClientRect()}/>
+    <TextCards emphasis={emphasis} rows={rows.filter(r=>r.spec.kind==='text')} view={view} control={control}/>
     </div>
-    {rows.some(r=>r.guideOrigin)&&<svg aria-hidden="true" width={win.innerWidth} height={win.innerHeight} style={{position:'fixed',inset:0,pointerEvents:'none',zIndex:1100}}>
-      {rows.filter(r=>r.guideOrigin).map(row=><Guide key={row.binding.moduleId} row={row} motion={motion}/>)}
+    {guides.some(g=>g.approach)&&<svg aria-hidden="true" width={win.innerWidth} height={win.innerHeight} style={{position:'fixed',inset:0,pointerEvents:'none',zIndex:1100}}>
+      {guides.map(g=>g.approach&&g.node)}
     </svg>}</>,owner.body);
 }

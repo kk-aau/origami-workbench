@@ -3,6 +3,8 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {newPrecreaseProject,precreaseRequest,precreaseInputKey,precreaseIsCurrent,validatePrecreaseResult,validatePrecreaseProject,precreaseSpans,precreasePoint,precreaseDependencies,selectedPrecreaseWitness,precreaseStepKey} from '../../src/app/precrease';
 import {precreaseToDiagram} from '../../src/app/precreaseDiagram';
+import {reviewPrecreaseResult,preservePrecreaseOriginal} from '../../src/app/precreaseReplan';
+import {PrecreaseLibrary} from '../../src/app/precreaseLibrary';
 import {exportDiagramProject,importDiagramProject} from '../../src/app/diagramProject';
 import {projectFileKind,projectFileWorkspace} from '../../src/app/projectFileRouting';
 import {documentWorkspaceCommand,artworkDocumentStatus} from '../../src/app/documentRuntime';
@@ -64,6 +66,69 @@ test('changed inputs cannot publish an obsolete diagram and malformed geometry i
  const plan=fixture('quarters');plan.options.approximate=true;assert.equal(precreaseIsCurrent(plan),false);assert.throws(()=>precreaseToDiagram(plan,0),/重新规划/);
  const broken=fixture('quarters');(broken.result!.data.sheets[0].sequence!.steps[0].segment[0] as any)[0]=Infinity;assert.throws(()=>validatePrecreaseProject(broken),/几何无效/);
  const badWay=fixture('quarters');badWay.edits['0:1']={way:999};assert.throws(()=>validatePrecreaseProject(badWay),/折法/);
+});
+test('replanning preserves verified edits and follows a reordered candidate, including after file roundtrip',()=>{
+ const old=fixture('quarters');
+ old.edits={'0:1':{notes:'对齐两端',title:'第一折',way:1},'0:2':{way:1},'0:3':{way:1}};
+ const data=structuredClone(old.result!.data);
+ data.sheets[0].sequence!.steps[0].ways!.reverse();
+ old.options.referenceRank=4;
+ const before=JSON.stringify(old),review=reviewPrecreaseResult(old,data);
+ assert.deepEqual(review.conflicts,[]);
+ assert.equal(review.next.edits['0:1'].way,2);
+ assert.equal(review.next.edits['0:2'].way,1);
+ assert.equal(review.next.edits['0:3'].way,1);
+ const reopened=validatePrecreaseProject(JSON.parse(JSON.stringify(review.next)));
+ assert.ok(precreaseIsCurrent(reopened));assert.equal(JSON.stringify(old),before);
+ assert.equal(precreaseToDiagram(reopened,0).steps[0].title,'第一折');
+ assert.match(precreaseToDiagram(reopened,0).steps[0].description,/对齐两端/);
+ assert.throws(()=>precreaseToDiagram(old,0),/重新规划/);
+});
+test('same numbers do not identify changed geometry, dependencies, methods or a symmetric partner',()=>{
+ const old=fixture('quarters');
+ old.edits={'0:1':{title:'轻压'},'0:2':{way:1,notes:'两侧一致'},'0:3':{way:1}};
+ for(const change of ['move','reference','way','duplicate','frame','source','order'] as const){
+  const plan=structuredClone(old),data=structuredClone(plan.result!.data),s=data.sheets[0].sequence!;
+  if(change==='move')s.steps[2].segment[0][0]+=.000001;
+  if(change==='reference')s.points[0].p[0]+=.01;
+  if(change==='way')s.steps[2].ways![1].witness.root++;
+  if(change==='duplicate')s.steps[2].ways!.push(structuredClone(s.steps[2].ways![1]));
+  if(change==='frame')data.sheets[0].frame!.origin[0]+=1;
+  if(change==='source')plan.result!.inputKey='无法校验';
+  if(change==='order')s.steps.reverse();
+  const review=reviewPrecreaseResult(plan,data);
+  assert.equal(review.next.edits['0:2'],undefined,change);
+  assert.equal(review.next.edits['0:3'],undefined,change);
+  const unchangedFirst=['move','way','duplicate'].includes(change);
+  assert.equal(review.next.edits['0:1']?.title,unchangedFirst?'轻压':undefined,change);
+  assert.equal(review.conflicts.length,unchangedFirst?2:3,change);
+  assert.deepEqual(review.source.edits,old.edits);
+ }
+});
+test('changed sheets keep their original settings and annotations in a separate recoverable plan',async()=>{
+ const old=fixture('two-sheets'),data=structuredClone(old.result!.data);
+ old.edits={'0:1':{title:'第一张'},'1:1':{notes:'第二张'}};
+ old.options.grid=!old.options.grid;
+ data.sheets.pop();
+ const review=reviewPrecreaseResult(old,data);
+ assert.deepEqual(review.next.edits,{'0:1':{title:'第一张'}});
+ assert.deepEqual(review.conflicts.map(v=>v.key),['1:1']);
+ const before=JSON.stringify(old);
+ await assert.rejects(preservePrecreaseOriginal(review,{write:async()=>{throw Error('磁盘空间不足');}}),/磁盘空间不足/);
+ assert.equal(JSON.stringify(old),before);
+ let text:string|null=null;
+ const storage={getItem:()=>text,setItem:()=>{},compareAndSet:(_key:string,expected:string|null,next:string)=>{if(expected!==text)return false;text=next;return true;}};
+ const library=new PrecreaseLibrary(storage);
+ await library.write(old);
+ const backup=await preservePrecreaseOriginal(review,library);
+ await library.write(review.next);
+ const reopened=new PrecreaseLibrary(storage);
+ assert.notEqual(backup.id,old.id);
+ const restored=await reopened.read(backup.id);
+ assert.ok(precreaseIsCurrent(restored));
+ assert.deepEqual(restored.edits,old.edits);
+ assert.match(precreaseToDiagram(restored,1).steps[0].description,/第二张/);
+ assert.deepEqual((await reopened.read(old.id)).edits,review.next.edits);
 });
 test('new plan format routes into its workspace and native close status includes its unsaved work',()=>{
  assert.equal(projectFileKind('any.json',{format:'zhezhi-precrease'}),'precrease');assert.equal(projectFileWorkspace('precrease'),'precrease');assert.equal(documentWorkspaceCommand('workspace:precrease'),'precrease');

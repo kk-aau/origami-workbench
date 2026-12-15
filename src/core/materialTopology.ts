@@ -147,13 +147,10 @@ export function validateMaterialFaceRings(points:Point[],rings:number[][],eps:nu
  return ringGeometry(points,rings,eps,new Budget(),'层序原面',allowContacts);
 }
 
-function inspect(doc:Doc):Extract<MaterialTopologyInspection,{ok:true}> {
-  if(!hasMaterialTopology(doc))fail('没有独立材料拓扑合同。');
-  const saved=doc.metadata!.materialTopology;
-  if(!record(saved)||!['zhezhi-material-topology-v1','zhezhi-material-topology-v2','zhezhi-material-topology-v3','zhezhi-material-topology-v4'].includes(saved.schema as string)||Object.keys(saved).some(k=>!['schema','graph','edgeSegmentIds','foldedVertices','startingFace'].includes(k)))fail('材料拓扑合同版本或字段无效。');
-  if(!record(saved.graph))fail('缺少 indexed 材料图。');
-  const allowBanks=saved.schema==='zhezhi-material-topology-v4',weak=allowBanks||saved.schema==='zhezhi-material-topology-v3';
-  const raw=saved.graph,coords=readPoints(raw.vertices_coords),n=coords.length,eps=tolerance(coords),budget=new Budget();
+/** Check the CP itself before binding it to document segments and a saved pose. */
+function inspectIndexedGraph(raw:Row,schema:unknown){
+  const allowBanks=schema==='zhezhi-material-topology-v4',weak=allowBanks||schema==='zhezhi-material-topology-v3';
+  const coords=readPoints(raw.vertices_coords),n=coords.length,eps=tolerance(coords),budget=new Budget();
   const index=(v:unknown):v is number=>Number.isInteger(v)&&typeof v==='number'&&v>=0&&v<n;
   if(!Array.isArray(raw.edges_vertices)||!raw.edges_vertices.length||raw.edges_vertices.length>MAX_EDGES||raw.edges_vertices.some(e=>!Array.isArray(e)||e.length!==2||e[0]===e[1]||e.some(v=>!index(v))))fail('材料边索引无效或超过容量。');
   const edges=(raw.edges_vertices as [number,number][]).map(e=>[...e] as [number,number]);
@@ -174,7 +171,7 @@ function inspect(doc:Doc):Extract<MaterialTopologyInspection,{ok:true}> {
   const holes=hasHoles?(raw.faces_holes as number[][][]).map(row=>row.map(r=>[...r])):faces.map(()=>[] as number[][]),rings=faces.map((r,f)=>[r,...holes[f]]);
   if(weak&&!hasWeakMaterialRings(raw as unknown as FoldGraph))fail('弱简单版本仅用于真实重复边界绕行，不能伪造标志。');
   if(weak&&hasWeakMaterialBanks(raw as unknown as FoldGraph)!==allowBanks)fail('同面独立切口边界必须使用v4；v3只允许同indexed折痕双向绕行。');
-  if(!weak&&holes.some(rs=>rs.length)!==(saved.schema==='zhezhi-material-topology-v2'))fail('多环材料面必须使用 v2 合同；v1 只表示简单面。');
+  if(!weak&&holes.some(rs=>rs.length)!==(schema==='zhezhi-material-topology-v2'))fail('多环材料面必须使用 v2 合同；v1 只表示简单面。');
   if(!weak&&rings.some(rs=>new Set(rs.flat()).size!==rs.flat().length))fail('同一材料面的内外边界不能重复或共享顶点。');
   const corners=rings.reduce((sum,rs)=>sum+rs.flat().length,0);if(corners>MAX_CORNERS)fail('材料面角数超过验证预算。');
   if(!Array.isArray(raw.faces_edges)||raw.faces_edges.length!==faces.length||raw.faces_edges.some((row,f)=>!Array.isArray(row)||row.length!==faces[f].length||row.some(e=>!Number.isInteger(e)||e<0||e>=edges.length)||!weak&&new Set(row).size!==row.length))fail('必须提供完整逐角 faces_edges，不能按端点猜测切口边。');
@@ -202,6 +199,37 @@ function inspect(doc:Doc):Extract<MaterialTopologyInspection,{ok:true}> {
   validateVertexFans(coords,kinds,rings,edgeRings,owners);
   const components=makeComponents(edges,rings,edgeRings,owners,faceNeighbors.map((r,f)=>[r,...holeNeighbors[f]].flat()),corners);
   validateEmbedding(coords,edges,kinds,owners,uses,components,eps,budget);
+  const graph={vertices_coords:coords,edges_vertices:edges,edges_assignment:[...kinds],edges_foldAngle:[...angles],
+    faces_vertices:faces,faces_edges:faceEdges,edges_faces:owners,
+    // FOLD uses null for absent neighbors; canonicalize undefined for JSON.
+    faces_faces:faceNeighbors as unknown as number[][],...(holes.some(r=>r.length)?{faces_holes:holes,faces_holeEdges:holeEdges,faces_holeFaces:holeNeighbors}:{})} satisfies FoldGraph;
+  return {graph,components,eps,budget,weak,allowBanks,rings,edgeRings};
+}
+
+/** Only a bare, fully indexed CP can establish independent components here.
+ * Neither missing incidence nor a broken boundary is evidence of a cut. */
+export function hasUnplacedMaterialComponents(graph:FoldGraph):boolean {
+  const faces=graph.faces_vertices?.length??0;
+  if(faces<2||!graph.faces_edges||!graph.faces_faces||!Array.isArray(graph.edges_faces)||
+    Object.hasOwn(graph,'faces_holes')||graph.zhezhi_flatCreases||
+    Object.hasOwn(graph,'file_frames')||Object.hasOwn(graph,'foldedVertices')||
+    graph.frame_classes!==undefined&&(!Array.isArray(graph.frame_classes)||graph.frame_classes.includes('foldedForm')))return false;
+  // Reject impossible owner references before allocating the indexed rings.
+  if(graph.edges_faces.length!==graph.edges_vertices.length||graph.edges_faces.length>MAX_EDGES||
+    graph.edges_faces.some(row=>!Array.isArray(row)||row.length<1||row.length>2||
+      row.some(f=>!Number.isInteger(f)||f<0||f>=faces)))return false;
+  try{return inspectIndexedGraph(graph,'zhezhi-material-topology-v1').components.length>1;}
+  catch{return false;}
+}
+
+function inspect(doc:Doc):Extract<MaterialTopologyInspection,{ok:true}> {
+  if(!hasMaterialTopology(doc))fail('没有独立材料拓扑合同。');
+  const saved=doc.metadata!.materialTopology;
+  if(!record(saved)||!['zhezhi-material-topology-v1','zhezhi-material-topology-v2','zhezhi-material-topology-v3','zhezhi-material-topology-v4'].includes(saved.schema as string)||Object.keys(saved).some(k=>!['schema','graph','edgeSegmentIds','foldedVertices','startingFace'].includes(k)))fail('材料拓扑合同版本或字段无效。');
+  if(!record(saved.graph))fail('缺少 indexed 材料图。');
+  const raw=saved.graph;
+  const {graph,components,eps,budget,weak,allowBanks,rings,edgeRings}=inspectIndexedGraph(raw,saved.schema);
+  const {vertices_coords:coords,edges_vertices:edges,edges_assignment:kinds,edges_foldAngle:angles,faces_vertices:faces,edges_faces:owners}=graph;
   if(!Array.isArray(saved.edgeSegmentIds)||saved.edgeSegmentIds.length!==edges.length||saved.edgeSegmentIds.some(id=>typeof id!=='string'||!id)||new Set(saved.edgeSegmentIds).size!==edges.length)fail('每条材料边需要独立且唯一的当前线段 ID。');
   const edgeSegmentIds=saved.edgeSegmentIds as string[];
   if(!Array.isArray(doc.segments)||doc.segments.length>2*MAX_EDGES)fail('当前工程缺少线段或超过材料绑定预算。');
@@ -221,7 +249,7 @@ function inspect(doc:Doc):Extract<MaterialTopologyInspection,{ok:true}> {
   let foldedVertices:Point[]|undefined;
   if(Object.hasOwn(saved,'foldedVertices')){
     if(weak&&hasUnresolvedMaterialHinge(raw as unknown as FoldGraph))fail('含同面悬空山谷或未指派折痕的弱简单图仅支持CP，不能附带折后位置。');
-    foldedVertices=readPoints(saved.foldedVertices);if(foldedVertices.length!==n)fail('原折后顶点数与材料图不一致。');
+    foldedVertices=readPoints(saved.foldedVertices);if(foldedVertices.length!==coords.length)fail('原折后顶点数与材料图不一致。');
     const ffEps=Math.max(eps,tolerance(foldedVertices)),signs:number[]=[];
     for(let f=0;f<faces.length;f++){
       signs.push(Math.sign(weak?weakRingGeometry(foldedVertices,rings[f],edgeRings[f],edges,ffEps,budget,`FF 材料面 F${f+1}`,kinds,allowBanks,Math.sign(area(foldedVertices,faces[f]))):ringGeometry(foldedVertices,rings[f],ffEps,budget,`FF 材料面 F${f+1}`)));
@@ -242,10 +270,6 @@ function inspect(doc:Doc):Extract<MaterialTopologyInspection,{ok:true}> {
     if(!Number.isInteger(saved.startingFace)||typeof saved.startingFace!=='number'||saved.startingFace<0||saved.startingFace>=faces.length)fail('材料起始面不存在。');
     startingFace=saved.startingFace;
   }
-  const graph:FoldGraph={vertices_coords:coords,edges_vertices:edges,edges_assignment:[...kinds],edges_foldAngle:[...angles],
-    faces_vertices:faces,faces_edges:faceEdges,edges_faces:owners,
-    // FOLD uses null for absent neighbors; canonicalize undefined for JSON.
-    faces_faces:faceNeighbors as unknown as number[][],...(holes.some(r=>r.length)?{faces_holes:holes,faces_holeEdges:holeEdges,faces_holeFaces:holeNeighbors}:{})};
   return {ok:true,graph,edgeSegmentIds:[...edgeSegmentIds],components,tolerance:eps,
     ...(foldedVertices===undefined?{}:{foldedVertices}),...(startingFace===undefined?{}:{startingFace})};
 }

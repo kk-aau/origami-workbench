@@ -25,7 +25,7 @@ export default function CanvasGuidanceOverlay({size,paper,label,tool,instruction
     <span className="canvas-help-measure" aria-hidden="true"><strong>{tool}</strong> · {instruction} · 操作说明</span>
     {label&&!place.compact&&<div className="canvas-workspace-label" title={label}>{label}</div>}
     {enabled&&<details className="canvas-tool-guide" open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
-      <summary className="tool-guide" title={`${tool} · ${instruction} · 操作说明`}>
+      <summary className="tool-guide" style={{pointerEvents:'auto'}} title={`${tool} · ${instruction} · 操作说明`}>
         {place.compact?<span>操作说明</span>:<><strong>{tool}</strong>{' · '}<span aria-live="polite">{instruction}</span>{' · 操作说明'}</>}
       </summary>
       {children}

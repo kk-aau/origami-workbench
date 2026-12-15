@@ -7,9 +7,8 @@ import {decodeDraft,encodeDraft} from '../author/storage';
 import {loadTutorial} from '../schema';
 import type {TutorialDocument} from '../contracts';
 
-export const sha=async(text:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
-export const hashPattern=/^[a-f0-9]{64}$/;
-export const uuidPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+import {sha,hashPattern,uuidPattern} from './identity';
+export {sha,hashPattern,uuidPattern};
 export class Conflict extends Error{constructor(){super('另一窗口已更新此记录，当前修改仍在。可重新载入、导出或另存副本。');}}
 export interface Release{sources?:PracticeSource[];id:string;number:number;digest:string;steps:number;created:string;draft:string;snapshot?:string;restartOnly?:boolean;isolated?:boolean;contentRevision?:string;capabilities?:string[]}
 export interface Entry{authorSources?:string;id:string;rev:number;title:string;tags:string[];archived:boolean;updated:string;draft:string;previous?:string;workspaces:string[];steps:number;releases:Release[];origin?:string;legacyEvidence?:string;compatibility?:string;raw?:string}

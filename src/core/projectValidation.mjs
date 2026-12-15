@@ -2,12 +2,16 @@ import {validateBackground} from './backgroundData.mjs';
 import {validateFlatFoldSettings} from './flatFoldSettings.mjs';
 import {MAX_DRAWING_OBJECTS} from './capacity.mjs';
 
-/** Validate imported and in-memory documents at the same trust boundary. */
-export function validateDoc(value) {
-  const d = value;
+/** Constant-time checks for a live document, without walking its geometry. */
+export function validateDocHeader(d) {
   if (!d || typeof d !== 'object' || typeof d.name !== 'string' || !d.paper || !Array.isArray(d.segments)) throw new Error('工程格式无效：缺少名称、纸张或线段。');
   if (d.schemaVersion !== undefined && d.schemaVersion !== 1 && d.schemaVersion !== 2) throw new Error('工程版本不受支持，不能保证无损读取。');
   if (![d.paper.width, d.paper.height].every(n => Number.isFinite(n) && n > 0 && n <= 1_000_000)) throw new Error('纸张宽高必须是 0 到 1,000,000 之间的有限毫米值。');
+}
+
+/** Validate imported and in-memory documents at the same trust boundary. */
+export function validateDoc(d) {
+  validateDocHeader(d);
   const ids = new Set();
   for (const s of d.segments) {
     if (!s || typeof s.id !== 'string' || !s.id || ids.has(s.id)) throw new Error('线段标识缺失或重复。');

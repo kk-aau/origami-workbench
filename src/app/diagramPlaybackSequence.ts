@@ -8,15 +8,24 @@ import {sinkPhaseAt} from './diagramPlaybackProgress';
  * Only materialize a guide when the selected continuous range reaches it.
  * Previously solved clips retain their positions in the session's cache. */
 export class DiagramPlaybackSequence {
+  private source:DiagramProject;
   private working:DiagramProject;
   private session:DiagramFullAnimationSession;
   private start=0;
   private next=0;
   private firstLeg:number[]=[0];
   private sourceOfLeg:number[]=[];
-  constructor(private source:DiagramProject){
+  constructor(source:DiagramProject){
+    this.source={...source,steps:[...source.steps],states:[...source.states]};
     this.working={...source,steps:[...source.steps],states:[...source.states]};
     this.session=new DiagramFullAnimationSession(this.working);
+  }
+  /** The worker receives the next real step and its new CP only once.
+   * The two arrays may have different lengths after inserting a sink guide. */
+  append(index:number,step:DiagramProject['steps'][number],after:DiagramProject['states'][number]){
+    if(index!==this.source.steps.length)throw Error('演示步骤传输顺序不一致，请重新准备。');
+    this.source.steps.push(step);this.source.states.push(after);
+    this.working.steps.push(step);this.working.states.push(after);
   }
   prepare(index:number,start:number,progress:(index:number,message:string)=>void=()=>{},position=0):DiagramFullAnimationEntry {
     if(!Number.isInteger(index)||!Number.isInteger(start)||start<0||start>index||index>=this.source.steps.length||!Number.isFinite(position)||position<0||position>1)throw Error('演示步骤范围无效。');
@@ -32,16 +41,19 @@ export class DiagramPlaybackSequence {
       try{
         const pattern=!step.insideReverseSpine&&before?.id===step.beforeId&&after?.id===step.afterId?findAutomaticSinkPattern(before.doc,after.doc):undefined;
         if(pattern&&!diagramSinkGuide(this.source,step.id)){
+          const previous=i===start?undefined:this.session.boundary(leg-1,start,(v,t)=>progress(this.sourceOfLeg[v],t));
           progress(i,'正在计算开放沉折撑开姿态…');
-          const {project:legs,opening,closing}=selectAutomaticSinkGuide(this.source,i,pattern,message=>progress(i,message));
+          const context=previous?{working:this.working,leg,previous}:undefined;
+          const {project:legs,opening,closing}=selectAutomaticSinkGuide(this.source,i,pattern,message=>progress(i,message),context);
+          this.session.adoptPreparedSink(start,leg,previous,opening,closing);
           this.working.steps.splice(leg,1,legs.steps[0],legs.steps[1]);
           this.working.states.splice(leg+1,0,legs.states[1]);
-          // With a preceding step, prepare() must register both legs in that
-          // step's world frame. At the range start the selected plans already fit.
-          if(i===start)this.session.startWithPreparedSink(start,opening,closing);
           count=2;
         }
-      }catch(error){throw Object.assign(new Error(error instanceof Error?error.message:'无法生成开放沉折中间态。'),{stepIndex:i});}
+      }catch(error){
+        const v=(error as {stepIndex?:number}).stepIndex;
+        throw Object.assign(new Error(error instanceof Error?error.message:'无法生成开放沉折中间态。'),{stepIndex:v!==undefined?this.sourceOfLeg[v]??i:i});
+      }
       this.sourceOfLeg[leg]=i;if(count===2)this.sourceOfLeg[leg+1]=i;
       this.firstLeg[++this.next]=leg+count;
     }

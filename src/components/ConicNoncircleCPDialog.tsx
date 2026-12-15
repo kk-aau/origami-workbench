@@ -29,7 +29,7 @@ function NativeMillimetrePlot({doc,recipe}:{doc:Doc;recipe:ConicNoncircleRecipe}
  {doc&&<DocumentJunctionMarks doc={doc} spatial/>}</svg><figcaption><span className="conic-native-crease">蓝：原折曲线与起终 t</span><span className="conic-native-left">橙：原左第二截线</span><span className="conic-native-right">绿：原右第二截线</span><span className="conic-native-focus">紫：原焦点{typeof recipe.leftFocus==='object'?'（左−∞为平行母线）':''}</span></figcaption><p className="note">网格间距 {label(step)} mm；X 向右、Y 向下显示。预览仅改变视窗，实际材料坐标保持原值。</p></figure>;
 }
 
-export default function ConicNoncircleCPDialog({onClose,onAdopt,initialRecipe,projectName}:{onClose:()=>void;onAdopt:(doc:Doc)=>boolean;initialRecipe?:ConicNoncircleRecipe;projectName?:string}){
+export default function ConicNoncircleCPDialog({onClose,onAdopt,initialRecipe,projectName}:{onClose:()=>void;onAdopt:(doc:Doc)=>boolean|Promise<boolean>;initialRecipe?:ConicNoncircleRecipe;projectName?:string}){
  const [recipe,setRecipe]=useState<ConicNoncircleRecipe>(()=>structuredClone(initialRecipe??CONIC_NONCIRCLE_PRESETS[0])),
   [candidate,setCandidate]=useState<{key:string;doc:Doc}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const key=JSON.stringify(recipe),parabola=typeof recipe.leftFocus==='object',hyperbola=recipe.rightFocus>0;
@@ -58,6 +58,6 @@ export default function ConicNoncircleCPDialog({onClose,onAdopt,initialRecipe,pr
   <div className="conic-noncircle-plot-slot" data-testid="conic-noncircle-plot-slot">{doc?<NativeMillimetrePlot doc={doc} recipe={recipe}/>:<div className="conic-noncircle-plot-placeholder">{busy?'本次参数正在生成原纸域…':error?'本次参数未通过，未显示候选纸域。':'等待本次有效原参数。'}</div>}</div>
   <p className="note">1 原平面坐标单位按 1 mm 保持，未平移或缩放。尚未认证平折、三维、连续路径或碰撞。采用后可在材料工作区编辑并保存；恢复原参数需要重新构造。</p>
   </section></div>
-  <footer><button onClick={onClose}>关闭</button><button className="primary" disabled={!adoptable} onClick={()=>{if(doc&&adoptable&&onAdopt(doc))onClose();}}>仅采用 CP →</button></footer>
+  <footer><button onClick={onClose}>关闭</button><button className="primary" disabled={!adoptable} onClick={async ()=>{if(doc&&adoptable&&await onAdopt(doc))onClose();}}>仅采用 CP →</button></footer>
  </div></TessDialog>;
 }

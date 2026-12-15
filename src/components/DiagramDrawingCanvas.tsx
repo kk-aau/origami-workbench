@@ -1,7 +1,9 @@
+import {captureGesture} from '../ui/gestures';
 import {recordingGesture} from '../tutorial/author/recording';
 import {fixedEndpoints} from './tutorialAuthor/recordingGeometry';
 import {isTutorialAuthorInput} from '../tutorial/targets/authorInput';
 import {usePaperPixels} from './usePaperPixels';
+import {useSymbolDropArea} from './diagramSymbolDrag';
 import {projectedFoldInkSpans} from '../app/diagramProjectedInk';
 import DiagramDepthCamera from './DiagramDepthCamera';
 import {memo,useCallback,useContext,useEffect,useLayoutEffect,useId,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react';
@@ -170,9 +172,9 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
   selectedIds:string[];selectedLineFaces?:DiagramLineFaceSelection;onSelectedIds:(ids:string[],lineFaces?:DiagramLineFaceSelection)=>void;onClearSelection:()=>void;onSymbolPlaced:()=>void;onCancelSymbolPlacement:()=>void;disabled:boolean;active:boolean;showSymbolBaseline?:boolean;
   foldLinkEnabled?:boolean;foldLinkPreview?:DiagramFoldLinkPreviewSegment[];foldLinkFixed?:Point;drawingFoldFaces?:number[];selectedFoldFaces?:number[];
   foldLinkCP?:{before:DiagramCPState;after:Doc;precreases?:Segment[];openingDrawing?:ReturnType<typeof diagramOpeningDrawing>};
-  onPickPaperFace?:(point:Point)=>void;onPickFixed?:(point:Point)=>void;onPickLayerPoint?:(point:Point)=>void;
+  onPickPaperFace?:(point:Point)=>void;onPickFixed?:(point:Point,clearance:number)=>void;onPickLayerPoint?:(point:Point)=>void;
   scopeHover?:boolean;cpHighlight?:DiagramCPHighlight;cpSelectedHighlight?:DiagramCPHighlight;cpFixedHighlight?:DiagramCPHighlight;
-  onHoverPaper?:(point:Point|null)=>void;
+  onHoverPaper?:(point:Point|null,clearance?:number)=>void;
   creaseActions?:ReactNode;creaseActionPoints?:Point[];
 }) {
   const editLocked=paperVisible&&paperLocked;
@@ -197,6 +199,7 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
   const fitFrame=useMemo(()=>diagramViewportRotatedBounds(frame,viewportAngle),[frame,viewportAngle]),rect=view.cameras[cameraKey(view)]??fitFrame;
   const svg=useRef<SVGSVGElement>(null),scene=useRef<SVGGElement>(null),drag=useRef<Drag|null>(null),line=useRef<{a:Point;pointer:number|null;client:Point;incoming?:DiagramLineAnnotation}|null>(null);
   const [size,setSize]=useState({width:600,height:500}),visible=diagramVisibleRect(rect,size),units=visible.width/Math.max(1,size.width),radius=units*4.4;
+  const fixedClearance=units*1.75;
   useLayoutEffect(()=>{
     const el=svg.current;
     // Skip the initial fallback frame and hidden canvases. ResizeObserver
@@ -217,7 +220,7 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
   const symbolGeometry=canvasSymbols.display;
   const displayGeometry=(item:DiagramAnnotation)=>item.kind==='symbol'?symbolGeometry(item):item;
   const paintAnnotation=(item:DiagramAnnotation)=>item.kind==='line'?applyDiagramLineAppearance(item,lineDefaults):symbolGeometry(item);
-  const lineDisplay={enabled:adaptiveLines,units,symbolStyles,symbolUnits:fitUnits,symbolScale:canvasSymbols.scale};
+  const lineDisplay={enabled:adaptiveLines,units,symbolStyles,symbolUnits:fitUnits,symbolScale:canvasSymbols.scale,showCursorHint};
   const zoomInteraction=useMemo(()=>zoomRegion?prepareDiagramZoomInteraction(zoomRegion,units*.25,lineDisplay):null,[zoomStateKey,units,canvasSymbols]);
   const snapGrid=canvas.grid&&diagramGridVisible(paperGrid,units,gridAppearance.minGridPixelSize)?paperGrid:undefined;
   const viewportCenter:Point=[visible.x+visible.width/2,visible.y+visible.height/2],gridRect=diagramViewportRotatedBounds(visible,-viewportAngle);
@@ -555,6 +558,14 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
     pinView();const next=symbolAt(value,p,crypto.randomUUID());
     callbacks.current.onAnnotationsChange([...annotationsRef.current,next]);callbacks.current.onSelectedIds([next.id]);callbacks.current.onSymbolPlaced();
   }
+  const symbolDrop=useSymbolDropArea(svg,active&&!disabled,(item,e)=>{
+    const p=point(e.clientX,e.clientY);
+    if(!p||!inZoom(p))return null;
+    return item.kind==='callout'?(onCreateCallout?p:null):snap(p,e);
+  },({item,point:p})=>{
+    if(item.kind==='callout')onCreateCallout?.(item.value,p);
+    else placeSymbol(item.value,p);
+  });
   function updateSymbolPointer(pointer:NonNullable<typeof lastPointer.current>){
     if(tool!=='symbol'||!active||disabled||nativePaletteDrag.current){setSymbolPointer(null);return;}
     const target=document.elementFromPoint(pointer.client[0],pointer.client[1]);
@@ -619,7 +630,7 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
     const displayedGrip=annotation.kind==='symbol'?displayedSymbolGrips(annotation).find(g=>g.id===gripId):undefined;
     drag.current={kind:'object',id:e.pointerId,start:p,client:[e.clientX,e.clientY],annotation:structuredClone(annotation),handle,gripId,gripAnchor:displayedGrip?.anchorPoint,moveGrip,clickOnly:displayedGrip?.semantic==='mirror',ids,source:structuredClone(annotationsRef.current),snapTargets:[...diagramMoveSnapTargets(stationarySymbols,ids),...stationary.flatMap(line=>[line.a,line.b]),...(!editLocked?canvas.constructionPoints??[]:[])],snapLines:stationary,moveAnchor};
     setGestureCursor('grabbing');
-    svg.current?.setPointerCapture(e.pointerId);
+    if(svg.current)captureGesture({currentTarget:svg.current,pointerId:e.pointerId},displayedGrip?.semantic==='rotate'?'rotate':handle==='move'||moveGrip?'move':'precise',cancel);
   }
   function construct(p:Point,e:{shiftKey:boolean;altKey:boolean}){
     const hit=pickDiagramAnnotation(tool==='trim'?lines:references,p,radius*2,lineDisplay),ids=constructionRef.current;
@@ -720,7 +731,7 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
     {a.kind==='line'&&<line x1={a.a[0]} y1={a.a[1]} x2={a.b[0]} y2={a.b[1]} stroke="transparent" strokeWidth={Math.max(radius*3,a.width)} fill="none">{showCursorHint&&<title>{`${LINE_LABELS[a.style]} · 放大可查看线型细节`}</title>}</line>}
   </g>);
   return <>
-    <svg ref={svg} className={'diagram-model-svg diagram-tool-'+tool+(dropOver?' is-drop-over':'')} data-diagram-model="true" data-diagram-ink-units={units} data-diagram-depth={JSON.stringify(pose?.view?.depth)} data-depth-preview={depthPreview?JSON.stringify(depthPreview):undefined} data-teach-line-start={lineDraft?lineDraft.a.join(','):undefined} data-diagram-dragging={imageGestureMoving?'grabbing':gestureCursor??(hint?.dragging?'grabbing':undefined)} data-diagram-disabled={disabled||!active?true:undefined} data-diagram-viewport-angle={viewportAngle} data-diagram-paper-visible={paperVisible} data-model-history="true" tabIndex={0} aria-label="折序绘图画布；绘图、框选、右拖删除、拖角；滚轮缩放，中键平移，可旋转整个画布" viewBox={`${visible.x} ${visible.y} ${visible.width} ${visible.height}`} style={{cursor:box?.deleting?'crosshair':tool==='pan'?'grab':['erase','fixed','layer','ratio-point','special-point','line','polyline','mirror-copy'].includes(tool)?'crosshair':undefined}}
+    <svg ref={svg} className={'diagram-model-svg diagram-tool-'+tool+(dropOver||symbolDrop?' is-drop-over':'')} data-diagram-model="true" data-diagram-ink-units={units} data-diagram-depth={JSON.stringify(pose?.view?.depth)} data-depth-preview={depthPreview?JSON.stringify(depthPreview):undefined} data-teach-line-start={lineDraft?lineDraft.a.join(','):undefined} data-diagram-dragging={imageGestureMoving?'grabbing':gestureCursor??(hint?.dragging?'grabbing':undefined)} data-diagram-disabled={disabled||!active?true:undefined} data-diagram-viewport-angle={viewportAngle} data-diagram-paper-visible={paperVisible} data-model-history="true" tabIndex={0} aria-label="折序绘图画布；绘图、框选、右拖删除、拖角；滚轮缩放，中键平移，可旋转整个画布" viewBox={`${visible.x} ${visible.y} ${visible.width} ${visible.height}`} style={{cursor:box?.deleting?'var(--wb-precise,crosshair)':tool==='pan'?'grab':['erase','fixed','layer','ratio-point','special-point','line','polyline','mirror-copy','symbol'].includes(tool)?'var(--wb-precise,crosshair)':undefined}}
       onDoubleClick={e=>{
         if(disabled||!active||tool!=='select'||turnEditorRef.current||divisionEditorRef.current)return;
         const p=point(e.clientX,e.clientY);if(!p)return;
@@ -738,7 +749,7 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
         if(rightClicks.begin(e)){e.preventDefault();cancel();return;}
         if(e.button===1||(e.button===0&&tool==='pan')){
           e.preventDefault();clearGesture(tool==='mirror-copy');const matrix=scene.current?.getScreenCTM();if(!matrix)return;
-          drag.current={kind:'pan',id:e.pointerId,start:[e.clientX,e.clientY],inverse:matrix.inverse(),view:viewRef.current,rect:rectRef.current,button:e.button===1?4:1};setGestureCursor('grabbing');e.currentTarget.setPointerCapture(e.pointerId);return;
+          drag.current={kind:'pan',id:e.pointerId,start:[e.clientX,e.clientY],inverse:matrix.inverse(),view:viewRef.current,rect:rectRef.current,button:e.button===1?4:1};setGestureCursor('grabbing');captureGesture(e,'pan',cancel);return;
         }
         if(e.button===2){
           // Windows may dispatch contextmenu before pointerup. Clear the full
@@ -747,7 +758,7 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
           imageCallbacks.current.onSelectImage?.(null);callbacks.current.onClearSelection();
           if(tool==='mirror-copy'){e.preventDefault();cancelMirrorCopy();rightClicks.end(e.clientX,e.clientY);return;}
           e.preventDefault();clearGesture();drag.current={kind:'delete-box',id:e.pointerId,start:p,end:p,client:[e.clientX,e.clientY],source:structuredClone(annotationsRef.current)};
-          e.currentTarget.setPointerCapture(e.pointerId);return;
+          captureGesture(e,'precise',cancel);return;
         }
         if(e.button!==0)return;
         if(!inZoom(p)&&tool!=='symbol'&&tool!=='select'&&tool!=='erase'){callbacks.current.onClearSelection();return;}
@@ -767,16 +778,16 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
           e.preventDefault();if(!paperVisible)return;
           // Use the paper position itself: snapping can move a pick across a
           // face boundary and change which fixed piece or layer was intended.
-          if(tool==='fixed')callbacks.current.onPickFixed?.(p);else callbacks.current.onPickLayerPoint?.(p);
+          if(tool==='fixed')callbacks.current.onPickFixed?.(p,fixedClearance);else callbacks.current.onPickLayerPoint?.(p);
         }else if(tool==='line'||tool==='polyline'){
-          e.preventDefault();pinView();if(line.current){const b=resolveDrawingLine(p,e,line.current.a).point;completeLine(b,tool==='polyline',e.nativeEvent);if(tool==='polyline'&&line.current){line.current.pointer=e.pointerId;line.current.client=[e.clientX,e.clientY];e.currentTarget.setPointerCapture(e.pointerId);}return;}
-          const a=resolveDrawingLine(p,e).point;drawingPointer.current=null;setLineSnap(null);line.current={a,pointer:e.pointerId,client:[e.clientX,e.clientY]};setLineDraft({id:'draft',kind:'line',a,b:a,style:lineStyle,color,width,strokePattern});e.currentTarget.setPointerCapture(e.pointerId);
+          e.preventDefault();pinView();if(line.current){const b=resolveDrawingLine(p,e,line.current.a).point;completeLine(b,tool==='polyline',e.nativeEvent);if(tool==='polyline'&&line.current){line.current.pointer=e.pointerId;line.current.client=[e.clientX,e.clientY];captureGesture(e,'precise',cancel);}return;}
+          const a=resolveDrawingLine(p,e).point;drawingPointer.current=null;setLineSnap(null);line.current={a,pointer:e.pointerId,client:[e.clientX,e.clientY]};setLineDraft({id:'draft',kind:'line',a,b:a,style:lineStyle,color,width,strokePattern});captureGesture(e,'precise',cancel);
         }else if(tool==='symbol'){e.preventDefault();placeSymbol(symbol,snap(p,e));}
         else if(tool==='erase'){
-          e.preventDefault();const ids=new Set(eraseHits(annotations,p,p));drag.current={kind:'erase',id:e.pointerId,previous:p,ids,source:annotations};setObjectDraft(annotations.filter(a=>!ids.has(a.id)));e.currentTarget.setPointerCapture(e.pointerId);
+          e.preventDefault();const ids=new Set(eraseHits(annotations,p,p));drag.current={kind:'erase',id:e.pointerId,previous:p,ids,source:annotations};setObjectDraft(annotations.filter(a=>!ids.has(a.id)));captureGesture(e,'precise',cancel);
         }else if(tool==='select'){
           const hit=pickVisibleAnnotation(annotations,p);if(hit){startObject(e,hit.annotation);return;}
-          e.preventDefault();callbacks.current.onSelect({group:[],selected:[]});drag.current={kind:'box',id:e.pointerId,start:p,end:p,client:[e.clientX,e.clientY],ids:[...selectedIds],shift:e.shiftKey};setBox({a:p,b:p});e.currentTarget.setPointerCapture(e.pointerId);
+          e.preventDefault();callbacks.current.onSelect({group:[],selected:[]});drag.current={kind:'box',id:e.pointerId,start:p,end:p,client:[e.clientX,e.clientY],ids:[...selectedIds],shift:e.shiftKey};setBox({a:p,b:p});captureGesture(e,'precise',cancel);
         }else if(tool!=='vertex'){e.preventDefault();construct(p,e);}
       }}
       onPointerMove={e=>{
@@ -790,7 +801,7 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
           return;
         }
         const p=point(e.clientX,e.clientY);if(!p)return;setHover(inZoom(p)?p:null);
-        onHoverPaper?.(!d&&!e.buttons&&active&&!disabled&&paperVisible&&inZoom(p)?p:null);
+        onHoverPaper?.(!d&&!e.buttons&&active&&!disabled&&paperVisible&&inZoom(p)?p:null,fixedClearance);
         if(d?.id===e.pointerId){
           if(d.kind==='pan')return;
           if(d.kind==='delete-box'?!(e.buttons&2):(e.buttons&2)||!(e.buttons&1)){cancel();return;}
@@ -911,7 +922,12 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
       {tool==='mirror-copy'&&mirrorPreview.annotations.length>0&&<g data-diagram-mirror-preview="true" opacity=".55" pointerEvents="none" aria-hidden="true">{mirrorPreview.annotations.map(annotation=><g key={annotation.id} clipPath={annotation.kind==='line'?paperClip:undefined} data-diagram-mirror-source={annotation.id} dangerouslySetInnerHTML={{__html:diagramAnnotationMarkup(paintAnnotation(annotation),lineDisplay)}}/>)}</g>}
       {lineDraft&&dist(lineDraft.a,lineDraft.b)>1e-8&&<g clipPath={paperClip} pointerEvents="none" data-diagram-line-draft="true" dangerouslySetInnerHTML={{__html:diagramAnnotationMarkup(paintAnnotation(lineDraft),lineDisplay)}}/>}
       {lineSnap&&lineDraft&&active&&!disabled&&(tool==='line'||tool==='polyline')&&<g clipPath={paperClip}><DiagramLineSnapOverlay snap={lineSnap} anchor={lineDraft.a} units={units} viewportAngle={viewportAngle} showLabel={showCursorHint}/></g>}
-      {tool==='symbol'&&active&&!disabled&&symbolPointer?.point&&<g data-diagram-symbol-placement-preview="true" data-preview-symbol={symbol} opacity=".6" pointerEvents="none" aria-hidden="true" dangerouslySetInnerHTML={{__html:diagramAnnotationMarkup(symbolGeometry(symbolAt(symbol,symbolPointer.point,'symbol-placement-preview')),lineDisplay)}}/>}
+      {symbolDrop&&<g data-diagram-drop-preview={symbolDrop.item.value} pointerEvents="none" aria-hidden="true">
+        {symbolDrop.item.kind==='symbol'&&<g opacity=".6" dangerouslySetInnerHTML={{__html:diagramAnnotationMarkup(symbolGeometry(symbolAt(symbolDrop.item.value,symbolDrop.point,'symbol-placement-preview')),lineDisplay)}}/>}
+        <circle cx={symbolDrop.point[0]} cy={symbolDrop.point[1]} r={radius*1.45} stroke="white" strokeWidth={4} fill="none" vectorEffect="non-scaling-stroke"/>
+        <circle cx={symbolDrop.point[0]} cy={symbolDrop.point[1]} r={radius*1.45} stroke="#086756" strokeWidth={2} fill="none" vectorEffect="non-scaling-stroke"/>
+      </g>}
+      {!symbolDrop&&tool==='symbol'&&active&&!disabled&&symbolPointer?.point&&<g data-diagram-symbol-placement-preview="true" data-preview-symbol={symbol} opacity=".6" pointerEvents="none" aria-hidden="true" dangerouslySetInnerHTML={{__html:diagramAnnotationMarkup(symbolGeometry(symbolAt(symbol,symbolPointer.point,'symbol-placement-preview')),lineDisplay)}}/>}
       {tool==='select'&&chosen.length>0&&<g data-diagram-selection="true">
         {chosen.filter(paperAnnotationVisible).map(annotation=>{
           if(isDiagramCPExistingLine(annotation))return <line key={annotation.id} clipPath={paperClip} data-diagram-existing-crease-selected={annotation.id} data-diagram-line-selected-faces={selectedFaceLabel(annotation.id)} x1={annotation.a[0]} y1={annotation.a[1]} x2={annotation.b[0]} y2={annotation.b[1]} stroke="#218bc1" strokeOpacity=".65" strokeWidth={units*2} pointerEvents="none"/>;

@@ -2,8 +2,10 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState,type MouseEvent,ty
 import type {DesktopDocumentBounds,DesktopDocumentCommand,DesktopDocumentMenuItem,DesktopDocumentSnapshot} from '../desktop';
 import {activateLayoutDocument,createDocumentWindowLayout,documentGroups,documentViewBounds,moveLayoutDocument,reconcileDocumentWindowLayout,tabInsertionIndex,type DocumentGroup,type DocumentWindowLayout} from '../app/documentWindowLayout';
 import {readTheme,THEME_KEY} from '../app/theme';
+import {describeSaveContext} from '../app/saveContext';
+import {onThemeChange} from '../ui/appearance';
 import {workspaceStyleKey} from '../app/workspaceStyle';
-import {preferenceStorage} from '../app/preferenceStorage';
+import {workspaceThemeSync} from '../app/workspaceThemeSync';
 import WindowControls,{handleDesktopTitlebarMouseDown} from './WindowControls';
 import {ChromeIcon} from './HeaderMenu';
 import './DocumentWindowShell.css';
@@ -17,6 +19,23 @@ type MenuKind='file'|'edit'|'workspace';
 interface TabDrag {id:string;pointerId:number;x:number;y:number;button:HTMLButtonElement;moving:boolean}
 const message=(cause:unknown)=>cause instanceof Error?cause.message:String(cause);
 const workspaceFiles={precrease:'预折',edit:'折痕',design:'设计',tess:'折痕',sim:'折痕',diagram:'折序'};
+// The destination for Save As is always chosen independently of Ctrl+S.
+function saveAsTitle(value?:string){
+ const keys='（Ctrl+Shift+S）';
+ switch(value){
+  case 'crease-library':case 'crease-file':return '选择位置，另存当前折痕工程'+keys;
+  case 'diagram-library':case 'diagram-file':return '选择位置，另存当前折序工程'+keys;
+  case 'design-library':case 'design-file':return '选择位置，另存当前基础形设计工程'+keys;
+  case 'precrease-library':case 'precrease-file':return '选择位置，另存独立预折方案 .precrease.json'+keys;
+  case 'artwork-library':case 'artwork-file':return '选择位置，另存当前完整作品 .oriw'+keys;
+  case 'artwork-json':return '选择位置，另存当前完整作品 JSON'+keys;
+  case 'practice':return '练习期间不另存原工程'+keys;
+  default:return '另存当前工程'+keys;
+ }
+}
+function saveMenuLabel(label:string){return label?'保存工程 · '+label:'保存工程';}
+const saveClock=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+
 function TabGlyph({kind}:{kind:'close'|'plus'|'more'}){
  const paths={close:'m5 5 10 10M15 5 5 15',plus:'M10 4v12M4 10h12',more:'m5 8 5 5 5-5'};
  return <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={paths[kind]}/></svg>;
@@ -67,16 +86,19 @@ export default function DocumentWindowShell(){
  const ownViews=snapshot?.documents.filter(item=>item.windowId===snapshot.windowId)??[];
  const home=ownViews.find(item=>item.home),ownDocuments=ownViews.filter(item=>!item.home),documents=new Map((snapshot?.documents??[]).map(item=>[item.id,item]));
  const active=documents.get(layout.activeId??'');
+ const saveHint=describeSaveContext(active?.saveContext);
+ const savedAt=active?.savedAt&&saveHint.label&&active.saveContext!=='practice'?new Date(active.savedAt):undefined;
+ const savedTitle=savedAt?`上次保存于 ${savedAt.toLocaleString('zh-CN',{hour12:false})}。${active?.dirty?'仍有未保存的修改。':''}点击打开工作区选项查看保存位置。`:undefined;
  const workspace=active?.workspace??home?.workspace??'edit';
  useLayoutEffect(()=>{
-  let present=true;
   const key=workspaceStyleKey(THEME_KEY,workspace);
-  const apply=()=>{if(present)document.documentElement.dataset.theme=readTheme(undefined,workspace);};
-  const refreshTheme=()=>{void preferenceStorage.getItemAsync(key).then(apply).catch(()=>{});};
+  const subscription=workspaceThemeSync.subscribe((_,theme)=>{document.documentElement.dataset.theme=theme;});
+  const refreshTheme=()=>subscription.refresh(workspace);
   const storage=(event:StorageEvent)=>{if(event.key===key)refreshTheme();};
-  apply();refreshTheme();
+  const unsubscribe=onThemeChange(scope=>{if(scope===workspace)refreshTheme();});
+  document.documentElement.dataset.theme=readTheme(undefined,workspace);refreshTheme();
   window.addEventListener('focus',refreshTheme);window.addEventListener('storage',storage);
-  return ()=>{present=false;window.removeEventListener('focus',refreshTheme);window.removeEventListener('storage',storage);};
+  return ()=>{subscription.dispose();unsubscribe();window.removeEventListener('focus',refreshTheme);window.removeEventListener('storage',storage);};
  },[workspace]);
  const checkUpdate=useCallback(async(manual:boolean)=>{
   if(!service)return;
@@ -152,7 +174,7 @@ export default function DocumentWindowShell(){
  }
  function menuItems(kind:MenuKind):DesktopDocumentMenuItem[]{
   const enabled=!!active?.ready,editable=enabled&&!active?.busy&&!active?.saving;
-  if(kind==='file')return[{id:'new',label:'新建作品\tCtrl+N'},{id:'open',label:'打开作品…\tCtrl+O',enabled:!!service},{id:'save-file',label:'保存工程\tCtrl+S',enabled:editable},{id:'save-file-as',label:'另存为…\tCtrl+Shift+S',enabled:editable},{id:'file-workspace-separator',label:'',separator:true},{id:'workspace-open',label:`打开${workspaceFiles[active?.workspace??'edit']}工程…`,enabled:editable},{id:'export',label:'导出当前工作区…',enabled:editable},{id:'print',label:(active?.workspace==='diagram'?'打印折序…':'打印折痕图…')+'\tCtrl+P',enabled:editable&&active?.workspace!=='design'&&active?.workspace!=='precrease'},{id:'file-separator',label:'',separator:true},{id:'library',label:'打开文档库',enabled:editable},{id:'artwork-overview',label:'作品总览与恢复副本',enabled},{id:'settings',label:'工作区选项…',enabled:!!(active??home)?.ready},{id:'check-update',label:'检查更新…',enabled:!!service},{id:'file-close-separator',label:'',separator:true},{id:'close',label:'关闭当前作品\tCtrl+W',enabled:!!active},{id:'close-window',label:'关闭窗口'}];
+  if(kind==='file')return[{id:'new',label:'新建作品\tCtrl+N'},{id:'open',label:'打开作品…\tCtrl+O',enabled:!!service},{id:'save-file',label:saveMenuLabel(saveHint.label)+'\tCtrl+S',enabled:editable},{id:'save-file-as',label:'另存为…\tCtrl+Shift+S',enabled:editable},{id:'file-workspace-separator',label:'',separator:true},{id:'workspace-open',label:`打开${workspaceFiles[active?.workspace??'edit']}工程…`,enabled:editable},{id:'export',label:'导出当前工作区…',enabled:editable},{id:'print',label:(active?.workspace==='diagram'?'打印折序…':'打印折痕图…')+'\tCtrl+P',enabled:editable&&active?.workspace!=='design'&&active?.workspace!=='precrease'},{id:'file-separator',label:'',separator:true},{id:'library',label:'打开文档库',enabled:editable},{id:'artwork-overview',label:'作品总览与恢复副本',enabled},{id:'settings',label:'工作区选项…',enabled:!!(active??home)?.ready},{id:'check-update',label:'检查更新…',enabled:!!service},{id:'file-close-separator',label:'',separator:true},{id:'close',label:'关闭当前作品\tCtrl+W',enabled:!!active},{id:'close-window',label:'关闭窗口'}];
   if(kind==='edit')return[{id:'undo',label:'撤销\tCtrl+Z',enabled:editable},{id:'redo',label:'重做\tCtrl+Shift+Z',enabled:editable}];
   if(kind==='workspace')return (Object.keys(workspaceNames) as (keyof typeof workspaceNames)[]).map(value=>({id:'workspace:'+value,label:workspaceNames[value],checked:active?.workspace===value,enabled:!!(active??home)?.ready}));
   return [];
@@ -238,7 +260,7 @@ export default function DocumentWindowShell(){
   event.preventDefault();event.stopPropagation();if(!service||working)return;
   const current=snapshotRef.current,item=current?.documents.find(item=>item.id===id);if(!item)return;
   const group=documentGroups(layoutRef.current.root).find(group=>group.documentIds.includes(id));
-  const items:DesktopDocumentMenuItem[]=[{id:'tab-save',label:'保存工程',enabled:item.ready&&!item.busy&&!item.saving},{id:'tab-options',label:'工作区选项…',enabled:item.ready},
+  const items:DesktopDocumentMenuItem[]=[{id:'tab-save',label:saveMenuLabel(describeSaveContext(item.saveContext).label),enabled:item.ready&&!item.busy&&!item.saving},{id:'tab-options',label:'工作区选项…',enabled:item.ready},
    {id:'tab-detach',label:'移到独立窗口'},...(!mainShell&&current?.windows.some(owner=>owner.id==='main')?[{id:'tab-attach-main',label:'移回主窗口'}]:[]),
    {id:'tab-close-separator',label:'',separator:true},{id:'tab-close',label:'关闭作品'},{id:'tab-close-others',label:'关闭其他作品',enabled:ownDocuments.length>1},{id:'tab-close-right',label:'关闭右侧作品',enabled:!!group&&group.documentIds.indexOf(id)<group.documentIds.length-1}];
   const box=event.currentTarget.getBoundingClientRect();await run(async()=>{const selected=await service.popupMenu(items,{x:event.clientX||box.left+8,y:event.clientY||box.bottom});if(selected)await tabAction(selected,id);});
@@ -255,7 +277,7 @@ export default function DocumentWindowShell(){
     <div className="document-pane-tabs" role="tablist" aria-label="作品标签" onWheel={event=>{if(Math.abs(event.deltaY)>Math.abs(event.deltaX))event.currentTarget.scrollLeft+=event.deltaY;}}>
      {group.documentIds.map((id,index)=>{const item=documents.get(id);if(!item)return null;return <div className="document-window-tab" key={id} onContextMenu={event=>void tabContext(event,id)} onAuxClick={event=>{if(event.button===1){event.preventDefault();void run(()=>closeTab(id));}}} onPointerDown={event=>{if(event.button===1)event.preventDefault();}} data-selected={group.selectedId===id} data-active={layout.activeId===id} data-document-tab={id} data-dragging={draggedId===id} data-drop={dropSlot?.id===id?(dropSlot.after?'after':'before'):undefined}>
       <button type="button" role="tab" tabIndex={group.selectedId===id?0:-1} aria-selected={group.selectedId===id} ref={element=>{if(element)tabButtons.current.set(id,element);else tabButtons.current.delete(id);}}
-       title={`${item.title}${item.dirty?' · 未保存':''} · 拖出标签栏可移到独立窗口，双击打开工作区选项`}
+       title={[`${item.title||'未命名作品'}${item.dirty?' · 未保存':''}`,describeSaveContext(item.saveContext).label,'拖出标签栏可移到独立窗口，双击打开工作区选项'].filter(Boolean).join(' · ')}
        onPointerDown={event=>startTabDrag(event,id)} onPointerMove={event=>trackTabDrag(event,group,false)} onPointerUp={event=>trackTabDrag(event,group,true)}
        onPointerCancel={event=>{if(dragged.current?.pointerId===event.pointerId)endDrag();}} onLostPointerCapture={event=>{if(dragged.current?.pointerId===event.pointerId)endDrag();}}
        onClick={event=>{if(event.detail&&suppressClick.current===id){suppressClick.current=null;return;}void activate(id);}} onDoubleClick={()=>void run(()=>tabAction('tab-options',id))} onKeyDown={event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();event.stopPropagation();const next=event.key==='Home'?0:event.key==='End'?group.documentIds.length-1:(index+(event.key==='ArrowRight'?1:-1)+group.documentIds.length)%group.documentIds.length;void focusTab(group.documentIds[next]);}}><ChromeIcon name={item.workspace}/><span className="document-tab-title">{item.title||'未命名作品'}</span><span className="document-tab-mark" data-dirty={item.dirty} data-busy={item.busy||item.saving} aria-label={item.saving?'保存中':item.busy?'正在处理':item.dirty?'未保存':undefined}/></button>
@@ -279,8 +301,8 @@ export default function DocumentWindowShell(){
    <div className="document-window-actions" data-has-document={!!active} data-no-window-drag>
     <button type="button" title="打开作品（Ctrl+O）" aria-label="打开作品" onClick={()=>void run(()=>act('open'))} disabled={!service||working}>打开</button>
     {active&&<>
-     <button type="button" className="primary" title={`将「${active.title}」保存到已有位置（Ctrl+S）`} onClick={()=>void run(()=>command('save-file'))} disabled={!active.ready||active.saving||active.busy||working}>{active.saving?'保存中…':'保存工程'}</button>
-     <button type="button" title="将当前工程另存为文件（Ctrl+Shift+S）" onClick={()=>void run(()=>command('save-file-as'))} disabled={!active.ready||active.saving||active.busy||working}>另存为</button>
+     <button type="button" className="primary" title={saveHint.detail} aria-keyshortcuts="Control+S" onClick={()=>void run(()=>command('save-file'))} disabled={!active.ready||active.saving||active.busy||working}>{active.saving?'保存中…':'保存工程'}</button>
+     <button type="button" title={saveAsTitle(active.saveContext)} aria-keyshortcuts="Control+Shift+S" onClick={()=>void run(()=>command('save-file-as'))} disabled={!active.ready||active.saving||active.busy||working}>另存为</button>
     </>}
     <button type="button" className="document-options-button" aria-label="工作区选项" title="工作区选项" disabled={!(active??home)?.ready||working} onClick={()=>void run(()=>command('settings'))}><ChromeIcon name="settings"/></button>
    </div>
@@ -290,7 +312,13 @@ export default function DocumentWindowShell(){
    {service?groupView(documentGroups(layout.root)[0]):<div className="document-window-empty">请从桌面版打开作品窗口</div>}
   </main>
   <footer className="document-window-status">
-   <span>{active?`${active.title||'未命名作品'} · ${workspaceNames[active.workspace]}${active.dirty?' · 尚未保存':''}`:'文档区'}</span>
+   {active?<div className="document-window-current">
+    <span className="document-window-current-title" title={active.title}>{active.title||'未命名作品'} · {workspaceNames[active.workspace]}</span>
+    {active.dirty&&<span className="document-window-dirty">尚未保存</span>}
+    {saveHint.label&&<span className="document-window-save-context" title={saveHint.detail}>{active.saveContext==='practice'?'':'Ctrl+S · '}{saveHint.label}</span>}
+    {savedAt&&<button type="button" className="document-window-last-save" title={savedTitle} aria-label={savedTitle}
+      disabled={!active.ready||active.busy||working} onClick={()=>void run(()=>command('settings',active.id))}>上次保存 <time dateTime={savedAt.toISOString()}>{saveClock.format(savedAt)}</time></button>}
+   </div>:<span>文档区</span>}
    <span className="document-window-status-spacer"/>
    {updateMessage&&<span role="status" title={updateMessage}>{updateMessage}</span>}
    {updateVersion&&<button className="document-window-update" title="打开发行页，查看版本说明并下载" onClick={()=>void run(()=>service!.openReleasePage())}>发现新版 {updateVersion} · 查看更新</button>}

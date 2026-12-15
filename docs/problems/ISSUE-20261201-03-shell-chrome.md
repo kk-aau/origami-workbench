@@ -14,3 +14,5 @@
 WebView2 为受影响的控件报告主帧渲染进程退出，并支持由宿主重载该控件。[微软 WebView2 进程故障处理说明](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/process-related-events)
 
 2026-12-03 的[拖出作品标签](ISSUE-20261203-02-tab-detach.md)涉及将已经打开的作品移动到另一窗口，复核时也需检查工具栏和文档槽的可见区域。
+
+2026-12-13 关联复核见[20261213-34 连续收到外窗主题变化时，工作区与标题栏仍可能停在旧主题](ISSUE-20261213-34-workspace-theme-sync.md)。

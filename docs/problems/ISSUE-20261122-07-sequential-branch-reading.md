@@ -111,3 +111,5 @@
 本轮布局源码改前 SHA256：`7e90557a8282bb2ec622535e45a1939d3cf58cb55fdc398d3e6df05a05e59dcd`；顺序规划器：`ed35c3816e4e51d386322d088d0f6debdc32b0aad58e6e98f177b89af1ef02a2`。前一轮 [10 边界线宽](ISSUE-20261122-10-model-boundary-width.md) 源码修复仍保留；本轮不修改其绘制行为。
 
 2026-11-23 更正：用户明确同一 56 的两个分支首步均为 57，各自递增。tauri.94 的全篇唯一编号属于错误理解，已改按树深度显示；详见 [后续修复](ISSUE-20261123-01-branch-numbers-process-width.md)。
+
+2026-12-13 关联复核见[20261213-19 前端运行依赖与架构检查](ISSUE-20261213-19-architecture-check.md)。

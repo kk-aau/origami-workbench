@@ -2,40 +2,35 @@
 import {materialOuterContour} from './materialWeak';
 import type {Doc,Segment} from './types';
 import {validateDoc} from './types';
-import {inspectMaterialTopology,materialTopologySchema,type MaterialTopologyData} from './materialTopology';
+import {inspectMaterialTopology,createMaterialTopology,materialTopologySchema,type MaterialTopologyData} from './materialTopology';
 import {materialFaceInside} from './materialRings';
-import {buildMaterialCurveGeometry,materialCurveIdentities,materialCurveNodeIdentities,materialCurvesWithNodeIdentities,type MaterialCurveIntent} from './materialCurves';
-import {buildMaterialNetworkGeometry,type MaterialFaceNetworkIntent} from './materialNetwork';
-import {materialRoot} from './materialFaceCommon';
-import {traceMaterialFaces,traceMaterialRay,type MaterialFaceTraceIntent,type MaterialFaceRayIntent} from './materialTrace';
-import {traceMaterialBatch,type MaterialTraceBatchIntent} from './materialTraceBatch';
-import {buildMaterialTopologyGeometry,bindMaterialTopologyRecipe,resolveMaterialTopologyRecipe,type MaterialTopologyRecipe,type MaterialTopologyBinding} from './materialTopologyRecipe';
-import {buildMaterialComponentTransform,bindMaterialSelection,resolveMaterialSelection,type MaterialComponentTransformIntent} from './materialComponentTransform';
-import {buildMaterialCopyGeometry,bindMaterialCopySelection,resolveMaterialCopySelection} from './materialCopyRecipe';
-import type {MaterialCopyIntent} from './materialCopy';
+import {buildMaterialCurveGeometry,materialCurveIdentities,materialCurveNodeIdentities,materialCurvesWithNodeIdentities,type MaterialCurveIntent} from './materialOperations/curves';
+import {buildMaterialNetworkGeometry,type MaterialFaceNetworkIntent} from './materialOperations/network';
+import {materialRoot,type MaterialFaceEditResult} from './materialFaceCommon';
+import {bindMaterialTopologyRecipe,resolveMaterialTopologyRecipe,type MaterialTopologyRecipe,type MaterialTopologyBinding} from './materialTopologyRecipe';
+import {bindMaterialSelection,resolveMaterialSelection,type MaterialComponentTransformIntent} from './materialOperations/componentTransform';
+import {bindMaterialCopySources,bindMaterialCopySelection,resolveMaterialCopySelection} from './materialCopyRecipe';
+import type {MaterialCopyIntent} from './materialOperations/copy';
 import {bindMaterialAnchor,resolveMaterialAnchor,materialCurveSideProofs,type MaterialAnchorBinding,type MaterialAnchorStage} from './materialRecipeAnchors';
-import type {MaterialFaceEditResult} from './materialFaceCommon';
-import {buildMaterialFaceInsert,buildMaterialFaceRemove,type MaterialFaceInsertIntent,type MaterialFaceRemoveIntent} from './materialFaceEdit';
 import {bindMaterialFaceRegion,resolveMaterialFaceRegion,type MaterialFaceRegion} from './materialFaceRegion';
-import type {MaterialConstructionCopyIntent} from '../app/materialConstructionCopy';
-import {buildMaterialConstructionCopyGeometry} from './materialConstructionCopyRecipe';
-import {bindMaterialCopySources} from './materialCopyRecipe';
-import {buildMaterialClipboardGeometry,freezeMaterialClipboard,type MaterialClipboardRecipe} from './materialClipboardRecipe';
-import {prepareMaterialClipboardTarget} from '../app/materialClipboard';
-import {createMaterialTopology} from './materialTopology';
-import {buildMaterialEdgeReflect,type MaterialEdgeReflectIntent} from './materialReflect';
+import type {MaterialConstructionCopyIntent} from './materialOperations/constructionCopy';
+import {freezeMaterialClipboard,type MaterialClipboardRecipe} from './materialClipboardRecipe';
+import {prepareMaterialClipboardTarget} from './materialOperations/clipboard';
+import type {MaterialEdgeReflectIntent} from './materialOperations/reflect';
 import {bindMaterialReflectRecipe,resolveMaterialReflectRecipe,type MaterialReflectBinding} from './materialReflectRecipe';
-import type {MaterialConstructionMoveIntent} from '../app/materialConstructionMove';
-import {buildMaterialConstructionMoveGeometry} from './materialConstructionMoveRecipe';
-import {buildMaterialLineProperties,type MaterialLinePropertiesIntent} from './materialLineProperties';
-import {buildMaterialReferenceFace,type MaterialReferenceFaceIntent} from './materialReferenceFace';
-import {resolveStartingFace} from '../app/flatFoldSettings';
-import {buildMaterialAuxiliary,bindMaterialAuxiliaryRecipe,resolveMaterialAuxiliaryRecipe,type MaterialAuxiliaryIntent,type MaterialAuxiliaryBinding} from './materialAuxiliary';
+import type {MaterialConstructionMoveIntent} from './materialOperations/constructionMove';
+import type {MaterialLinePropertiesIntent} from './materialOperations/lineProperties';
+import type {MaterialReferenceFaceIntent} from './materialOperations/referenceFace';
+import {resolveStartingFace} from './startingFace';
+import {bindMaterialAuxiliaryRecipe,resolveMaterialAuxiliaryRecipe,type MaterialAuxiliaryIntent,type MaterialAuxiliaryBinding} from './materialOperations/auxiliary';
+import {
+  executeMaterialRecipe as build,requireRecipeMaterial as material,
+  type MaterialTraceRecipe,type MaterialFaceOperationRecipe,type MaterialGroupRecipe,
+} from './materialRecipeExecution';
+export type {MaterialTraceRecipe,MaterialFaceOperationRecipe,MaterialGroupRecipe} from './materialRecipeExecution';
+
 const versionOf=(model:MaterialCurveModel)=>Number(model.schema.split('-v').at(-1));
 type Snapshot={topology:MaterialTopologyData|null;segments:Segment[];auxiliarySegments?:Segment[];flatFold?:Doc['flatFold']};
-export type MaterialTraceRecipe=MaterialFaceTraceIntent|MaterialFaceRayIntent|MaterialTraceBatchIntent;
-export type MaterialFaceOperationRecipe=MaterialFaceInsertIntent|MaterialFaceRemoveIntent;
-export type MaterialGroupRecipe=MaterialAuxiliaryIntent|MaterialReferenceFaceIntent|MaterialLinePropertiesIntent|MaterialConstructionMoveIntent|MaterialEdgeReflectIntent|MaterialClipboardRecipe|MaterialConstructionCopyIntent|MaterialFaceOperationRecipe|MaterialCopyIntent|MaterialCurveIntent|MaterialFaceNetworkIntent|MaterialTraceRecipe|MaterialTopologyRecipe|MaterialComponentTransformIntent;
 const isTopology=(r:MaterialGroupRecipe):r is MaterialTopologyRecipe=>r.kind==='material-cut'||r.kind==='material-join';
 const isTrace=(r:MaterialGroupRecipe):r is MaterialTraceRecipe=>['material-face-trace','material-face-ray','material-face-traces'].includes(r.kind);
 const isClipboard=(r:MaterialGroupRecipe):r is MaterialClipboardRecipe=>r.kind==='material-clipboard-paste'||r.kind==='material-clipboard-cut';
@@ -45,13 +40,11 @@ export type MaterialCurveGroup={id:string;recipe:MaterialGroupRecipe;baseFace:nu
 export type MaterialCurveModel={schema:'zhezhi-material-curve-model-v1'|'zhezhi-material-curve-model-v2'|'zhezhi-material-curve-model-v3'|'zhezhi-material-curve-model-v4'|'zhezhi-material-curve-model-v5'|'zhezhi-material-curve-model-v6'|'zhezhi-material-curve-model-v7'|'zhezhi-material-curve-model-v8'|'zhezhi-material-curve-model-v9'|'zhezhi-material-curve-model-v10'|'zhezhi-material-curve-model-v11'|'zhezhi-material-curve-model-v12'|'zhezhi-material-curve-model-v13'|'zhezhi-material-curve-model-v14'|'zhezhi-material-curve-model-v15'|'zhezhi-material-curve-model-v16';base:Snapshot;baseConstruction?:unknown;groups:MaterialCurveGroup[];nextId:number;applied:Snapshot};
 export type MaterialCurveModelIntent={kind:'material-curve-group-edit';group:string;recipe:MaterialGroupRecipe}|{kind:'material-curve-group-remove';group:string}|{kind:'material-curves-rebase'};
 type Geometry=MaterialFaceEditResult;
-const build=(doc:Doc,recipe:MaterialGroupRecipe):Geometry=>recipe.kind==='material-auxiliary'?buildMaterialAuxiliary(doc,recipe):recipe.kind==='material-reference-face'?buildMaterialReferenceFace(doc,recipe):recipe.kind==='material-line-properties'?buildMaterialLineProperties(doc,recipe):recipe.kind==='material-construction-move'?buildMaterialConstructionMoveGeometry(doc,recipe):recipe.kind==='material-edge-reflect'?buildMaterialEdgeReflect(doc,recipe):isClipboard(recipe)?buildMaterialClipboardGeometry(doc,recipe):recipe.kind==='material-construction-copy'?buildMaterialConstructionCopyGeometry(doc,recipe):recipe.kind==='material-face-insert'?buildMaterialFaceInsert(doc,recipe):recipe.kind==='material-face-remove'?buildMaterialFaceRemove(doc,recipe):recipe.kind==='material-copy'?buildMaterialCopyGeometry(doc,recipe):recipe.kind==='material-transform'?buildMaterialComponentTransform(doc,recipe):isTopology(recipe)?buildMaterialTopologyGeometry(doc,recipe):recipe.kind==='material-face-curves'?buildMaterialCurveGeometry(doc,recipe):recipe.kind==='material-face-network'?buildMaterialNetworkGeometry(doc,recipe):recipe.kind==='material-face-traces'?traceMaterialBatch(doc,recipe):recipe.kind==='material-face-ray'?traceMaterialRay(doc,material(doc),recipe):traceMaterialFaces(doc,material(doc),recipe);
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const keys=(v:object,k:string)=>Object.keys(v).sort().join(',')===k;
 const canonical=(v:unknown):unknown=>Array.isArray(v)?v.map(canonical):record(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
 const equal=(a:unknown,b:unknown)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
 function bad(message:string):never{throw Error(message);}
-function material(doc:Doc){validateDoc(doc);const m=inspectMaterialTopology(doc);if(!m.ok)bad(m.reason);return m;}
 const shape=(s:Segment)=>{const {displayColor:_,...value}=s;return structuredClone(value);};
 function snapshot(doc:Doc,auxiliary=false,ordinary=false):Snapshot{
  if(ordinary&&!Object.hasOwn(doc.metadata??{},'materialTopology')){validateDoc(doc);return {topology:null,segments:doc.segments.filter(s=>s.assignment!=='A').map(shape),...(auxiliary?{auxiliarySegments:doc.segments.filter(s=>s.assignment==='A').map(shape)}:{}),...(doc.flatFold?{flatFold:structuredClone(doc.flatFold)}:{})};}
@@ -138,7 +131,7 @@ function replay(doc:Doc,model:MaterialCurveModel,refreshReferences=false,migrate
   }
   const result=namespaceResult(build(stage,structuredClone(group.recipe)),stage,group.id,anchorStages);
   const sources=result.faceSources??result.faceParents?.map(f=>[f]);if(!sources||sources.some(row=>!row.length&&!result.paste||row.some(f=>!Number.isInteger(f)||!origins[f])))bad('构造未提供完整原面来源，不能保存重放。');
-  baseIds=new Set([...baseIds].flatMap(id=>result.descendants.get(id)??[id]));origins=sources.map((row,f)=>row.length?[...new Set(row.flatMap(f=>origins[f]))].sort((a,b)=>a-b):[originTag(group.id)+f-(sources.length-material((group.recipe as import('../app/materialClipboard').MaterialPasteIntent).clipboard.doc).graph.faces_vertices!.length)]);parents=origins.map(row=>row[0]);stage=result.doc;results.push(result);anchorStages.push({id:group.id,doc:stage,result});
+  baseIds=new Set([...baseIds].flatMap(id=>result.descendants.get(id)??[id]));origins=sources.map((row,f)=>row.length?[...new Set(row.flatMap(f=>origins[f]))].sort((a,b)=>a-b):[originTag(group.id)+f-(sources.length-material((group.recipe as import('./materialOperations/clipboard').MaterialPasteIntent).clipboard.doc).graph.faces_vertices!.length)]);parents=origins.map(row=>row[0]);stage=result.doc;results.push(result);anchorStages.push({id:group.id,doc:stage,result});
  }
  return {doc:stage,stages,results,parents,origins,baseIds,anchorStages};
 }
@@ -243,14 +236,14 @@ export function appendMaterialFaceOperationGroup(doc:Doc,intent:MaterialFaceOper
  if(!Object.hasOwn(model.base,'auxiliarySegments'))model.base.auxiliarySegments=current.segments.filter(s=>s.assignment==='A').map(shape);if(versionOf(model)<7)model.schema='zhezhi-material-curve-model-v7';
  const computed=replay(current,model),m=material(current),source=structuredClone(current);delete source.metadata!.materialCurveModel;
  const bindings=raw.kind==='material-face-insert'?{anchors:[raw.from,raw.to].map(a=>bindMaterialAnchor(a,computed.anchorStages)),region:bindMaterialFaceRegion(current,raw.face,computed.anchorStages)}:{edges:bindMaterialTopologyRecipe({kind:'material-cut',segmentIds:raw.segmentIds},computed.anchorStages)};
- const resolved=raw.kind==='material-face-insert'?{...raw,face:resolveMaterialFaceRegion(current,bindings.region!,computed.anchorStages),from:resolveMaterialAnchor(bindings.anchors![0],computed.anchorStages),to:resolveMaterialAnchor(bindings.anchors![1],computed.anchorStages)}:{...raw,segmentIds:(resolveMaterialTopologyRecipe({kind:'material-cut',segmentIds:raw.segmentIds},bindings.edges!,computed.anchorStages) as import('./materialCut').MaterialCutIntent).segmentIds};
+ const resolved=raw.kind==='material-face-insert'?{...raw,face:resolveMaterialFaceRegion(current,bindings.region!,computed.anchorStages),from:resolveMaterialAnchor(bindings.anchors![0],computed.anchorStages),to:resolveMaterialAnchor(bindings.anchors![1],computed.anchorStages)}:{...raw,segmentIds:(resolveMaterialTopologyRecipe({kind:'material-cut',segmentIds:raw.segmentIds},bindings.edges!,computed.anchorStages) as import('./materialOperations/cut').MaterialCutIntent).segmentIds};
  const face=resolved.kind==='material-face-insert'?resolved.face:m.graph.edges_faces![m.edgeSegmentIds.indexOf(resolved.segmentIds[0])][0],baseFace=computed.parents[face],baseComponent=originComponent(current,model,baseFace),id=`curve-group-${model.nextId++}`,result=namespaceResult(build(source,resolved),source,id);model.groups.push({id,recipe:resolved,baseFace,baseComponent,...bindings});result.doc=store(result.doc,model,current);return result;
 }
 export function appendMaterialLinePropertiesGroup(doc:Doc,intent:MaterialLinePropertiesIntent):Geometry{
  if(Object.hasOwn(intent??{},'parametric')&&typeof intent.parametric!=='boolean')bad('保存参数设置必须为布尔值。');const {parametric:_,...raw}=structuredClone(intent),initial=build(doc,raw);if(!initial.properties!.changedIds.length&&!(raw.cpOnly&&material(doc).foldedVertices))bad('所选属性没有变化，未添加参数组。');
  const checked=Object.hasOwn(doc.metadata??{},'materialCurveModel')?inspectMaterialCurveModel(doc):null,current=checked&&!checked.ok?editMaterialCurveModel(doc,{kind:'material-curves-rebase'}).doc:doc,model=checked?.ok?checked.model:newModel(current);
  if(model.groups.length>=8)bad('参数模型最多8个构造组，未丢弃旧组。');if(model.nextId>=1_000_000)bad('参数构造组编号已达到容量。');if(!Object.hasOwn(model.base,'auxiliarySegments'))model.base.auxiliarySegments=current.segments.filter(s=>s.assignment==='A').map(shape);if(versionOf(model)<12)model.schema='zhezhi-material-curve-model-v12';
- const computed=replay(current,model),edges=bindMaterialTopologyRecipe({kind:'material-cut',segmentIds:raw.segmentIds},computed.anchorStages),ids=(resolveMaterialTopologyRecipe({kind:'material-cut',segmentIds:raw.segmentIds},edges,computed.anchorStages) as import('./materialCut').MaterialCutIntent).segmentIds,recipe={...raw,segmentIds:ids},m=material(current),face=m.graph.edges_faces![m.edgeSegmentIds.indexOf(ids[0])][0],baseFace=computed.parents[face],baseComponent=originComponent(current,model,baseFace),id=`curve-group-${model.nextId++}`,source=structuredClone(current);delete source.metadata!.materialCurveModel;const result=namespaceResult(build(source,recipe),source,id);model.groups.push({id,recipe,edges,baseFace,baseComponent});result.doc=store(result.doc,model,current);return result;
+ const computed=replay(current,model),edges=bindMaterialTopologyRecipe({kind:'material-cut',segmentIds:raw.segmentIds},computed.anchorStages),ids=(resolveMaterialTopologyRecipe({kind:'material-cut',segmentIds:raw.segmentIds},edges,computed.anchorStages) as import('./materialOperations/cut').MaterialCutIntent).segmentIds,recipe={...raw,segmentIds:ids},m=material(current),face=m.graph.edges_faces![m.edgeSegmentIds.indexOf(ids[0])][0],baseFace=computed.parents[face],baseComponent=originComponent(current,model,baseFace),id=`curve-group-${model.nextId++}`,source=structuredClone(current);delete source.metadata!.materialCurveModel;const result=namespaceResult(build(source,recipe),source,id);model.groups.push({id,recipe,edges,baseFace,baseComponent});result.doc=store(result.doc,model,current);return result;
 }
 export function appendMaterialAuxiliaryGroup(doc:Doc,intent:MaterialAuxiliaryIntent):Geometry{
  const {parametric:_,...raw}=structuredClone(intent),pure=build(doc,raw);if(!pure.auxiliary!.createdIds.length&&!pure.auxiliary!.changedIds.length&&!pure.auxiliary!.removedIds.length)bad('辅助线没有变化。');
@@ -334,7 +327,7 @@ export function editMaterialCurveModel(doc:Doc,intent:MaterialCurveModelIntent):
   }else if(recipe.kind==='material-reference-face'){
    const stage=checked.stages[index];build(stage,recipe);const face=recipe.face??source!.startingFace??0,baseFace=sourceParents[face],group={id:model.groups[index].id,recipe,baseFace,baseComponent:originComponent(doc,model,baseFace)};model.groups[index]=recipe.face===null?group:{...group,region:bindMaterialFaceRegion(stage,face,prior.anchorStages)};
   }else if(recipe.kind==='material-line-properties'){
-   const stage=checked.stages[index];build(stage,recipe);const edges=bindMaterialTopologyRecipe({kind:'material-cut',segmentIds:recipe.segmentIds},prior.anchorStages),ids=(resolveMaterialTopologyRecipe({kind:'material-cut',segmentIds:recipe.segmentIds},edges,prior.anchorStages) as import('./materialCut').MaterialCutIntent).segmentIds,face=source!.graph.edges_faces![source!.edgeSegmentIds.indexOf(ids[0])][0],baseFace=sourceParents[face];model.groups[index]={...model.groups[index],recipe:{...recipe,segmentIds:ids},edges,baseFace,baseComponent:originComponent(doc,model,baseFace)};
+   const stage=checked.stages[index];build(stage,recipe);const edges=bindMaterialTopologyRecipe({kind:'material-cut',segmentIds:recipe.segmentIds},prior.anchorStages),ids=(resolveMaterialTopologyRecipe({kind:'material-cut',segmentIds:recipe.segmentIds},edges,prior.anchorStages) as import('./materialOperations/cut').MaterialCutIntent).segmentIds,face=source!.graph.edges_faces![source!.edgeSegmentIds.indexOf(ids[0])][0],baseFace=sourceParents[face];model.groups[index]={...model.groups[index],recipe:{...recipe,segmentIds:ids},edges,baseFace,baseComponent:originComponent(doc,model,baseFace)};
   }else if(recipe.kind==='material-edge-reflect'){
    const stage=checked.stages[index];build(stage,recipe);const reflection=bindMaterialReflectRecipe(stage,recipe,prior.anchorStages),resolved=resolveMaterialReflectRecipe(stage,recipe,reflection,prior.anchorStages),face=source!.graph.edges_faces![source!.edgeSegmentIds.indexOf(resolved.sourceId)][0],baseFace=sourceParents[face];model.groups[index]={...model.groups[index],recipe:resolved,reflection,baseFace,baseComponent:originComponent(doc,model,baseFace)};
   }else if(recipe.kind==='material-clipboard-paste'){
@@ -342,7 +335,7 @@ export function editMaterialCurveModel(doc:Doc,intent:MaterialCurveModelIntent):
   }else if(recipe.kind==='material-face-insert'){
    const stage=checked.stages[index];build(stage,recipe);const refs=[recipe.from,recipe.to].map(a=>bindMaterialAnchor(a,prior.anchorStages)),region=bindMaterialFaceRegion(stage,recipe.face,prior.anchorStages),face=resolveMaterialFaceRegion(stage,region,prior.anchorStages),baseFace=sourceParents[face];model.groups[index]={...model.groups[index],recipe:{...recipe,face,from:resolveMaterialAnchor(refs[0],prior.anchorStages),to:resolveMaterialAnchor(refs[1],prior.anchorStages)},anchors:refs,region,baseFace,baseComponent:originComponent(doc,model,baseFace)};
   }else if(recipe.kind==='material-face-remove'){
-   const stage=checked.stages[index];build(stage,recipe);const edges=bindMaterialTopologyRecipe({kind:'material-cut',segmentIds:recipe.segmentIds},prior.anchorStages),segmentIds=(resolveMaterialTopologyRecipe({kind:'material-cut',segmentIds:recipe.segmentIds},edges,prior.anchorStages) as import('./materialCut').MaterialCutIntent).segmentIds,face=source!.graph.edges_faces![source!.edgeSegmentIds.indexOf(segmentIds[0])][0],baseFace=sourceParents[face];model.groups[index]={...model.groups[index],recipe:{...recipe,segmentIds},edges,baseFace,baseComponent:originComponent(doc,model,baseFace)};
+   const stage=checked.stages[index];build(stage,recipe);const edges=bindMaterialTopologyRecipe({kind:'material-cut',segmentIds:recipe.segmentIds},prior.anchorStages),segmentIds=(resolveMaterialTopologyRecipe({kind:'material-cut',segmentIds:recipe.segmentIds},edges,prior.anchorStages) as import('./materialOperations/cut').MaterialCutIntent).segmentIds,face=source!.graph.edges_faces![source!.edgeSegmentIds.indexOf(segmentIds[0])][0],baseFace=sourceParents[face];model.groups[index]={...model.groups[index],recipe:{...recipe,segmentIds},edges,baseFace,baseComponent:originComponent(doc,model,baseFace)};
   }else if(isCopy(recipe)||recipe.kind==='material-clipboard-cut'||recipe.kind==='material-construction-move'){
    const stage=checked.stages[index];build(stage,recipe);const bindings=recipe.kind==='material-copy'?bindMaterialCopySelection(stage,recipe,prior.anchorStages):bindMaterialCopySources(stage,recipe.segmentIds,prior.anchorStages),segmentIds=resolveMaterialCopySelection(stage,bindings.selection,bindings.auxiliaryIds,prior.anchorStages),chosen=new Set(segmentIds),component=source!.components.find(c=>c.edges.every(e=>chosen.has(source!.edgeSegmentIds[e])))!,baseFace=sourceParents[component.faces[0]];model.groups[index]={...model.groups[index],recipe:{...recipe,segmentIds},baseFace,baseComponent:originComponent(doc,model,baseFace),...bindings};
   }else if(recipe.kind==='material-transform'){

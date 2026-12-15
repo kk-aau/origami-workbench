@@ -27,7 +27,7 @@ import DiagramGalleryAlignControls from './DiagramGalleryAlignControls';
 import {arrangeDiagramGallery,type GalleryArrangement,type GalleryArrangementAxis} from '../app/diagramPDFGalleryArrange';
 import {galleryItems,type DiagramGalleryBox,type DiagramGalleryPlace,type DiagramGalleryPlacement,type DiagramGalleryView} from '../app/diagramPDFGallery';
 import {diagramStepImagePanels,diagramStepImagePanelSVG,prepareDiagramImageProject,exportDiagramImagesZIP} from '../app/diagramImageExport';
-import {readAdaptiveLineStyle} from '../app/adaptiveLineStyle';
+import {diagramDeliverySummary,diagramExportAdaptiveLines,DiagramPDFPageError} from '../app/diagramPDFDelivery';
 import {downloadBlob} from '../app/api';
 import {readDiagramLineDefaults,type DiagramLineDefaults} from '../app/diagramLineStyles';
 import './DiagramPDFExport.css';
@@ -196,7 +196,7 @@ export default function DiagramPDFExport({editorDoc,project,onClose,onMessage,li
       patch={...patch,branchPagination:{...saved,[mode]:'lanes'}};
     }
     if(Object.entries(patch).some(([key,value])=>options[key as keyof DiagramPDFOptions]!==value))onSettingsChange({pdf:patch});
-    setExportError('');
+    setProgress('');setExportError('');
   }
   function update<K extends keyof DiagramPDFOptions>(key:K,value:DiagramPDFOptions[K]) {patchOptions({[key]:value});}
   function ribbonNodes(nodes:import('../core/types').Point[],key:string){
@@ -241,7 +241,16 @@ export default function DiagramPDFExport({editorDoc,project,onClose,onMessage,li
       const description=format==='images'?`${imagePanels.length} 张步骤图片的 ZIP 包`:`${planned.plan.pages.length} 页 PDF 文件`;
       const message=result.status==='saved'?`${description}保存完成。`:`已发起${description}浏览器下载，请确认下载结果。`;
       setProgress(message);onMessage?.(message);
-    } catch(error){if(current()){setExportError(error instanceof Error?error.message:'导出失败，请重试。');setProgress('');}} finally {if(current())setBusy(false);if(exportController.current===controller)exportController.current=null;}
+    } catch(error){
+      if(current()){
+        if(error instanceof DiagramPDFPageError){
+          setPage(error.index);setPane('preview');
+          if(emptyResult)setSettingsPanel('layout');
+          setExportError(error.detail);
+        }else setExportError(error instanceof Error?error.message:'导出失败，请重试。');
+        setProgress('');
+      }
+    } finally {if(current())setBusy(false);if(exportController.current===controller)exportController.current=null;}
   }
   function changeFormat(next:'pdf'|'images') {
     if(next===format)return;
@@ -265,7 +274,7 @@ export default function DiagramPDFExport({editorDoc,project,onClose,onMessage,li
   const layoutChoices=DIAGRAM_PDF_LAYOUTS.map(layout=><option key={layout.id} value={layout.id}>{layout.label}</option>);
   const stepRangeFields=<>
     <label>导出步骤<select aria-label="导出步骤" value={options.scope} onChange={e=>update('scope',e.target.value as DiagramPDFOptions['scope'])}>
-      <option value="all">{project.branchSteps?.length?'全部分支 · 同页分叉':'全部步骤'}</option>
+      <option value="all">{project.branchSteps?.length?'全部分支':'全部步骤'}</option>
       {(!!project.branchSteps?.length||options.scope==='route')&&<option value="route">当前路线</option>}
       <option value="current">当前步骤</option><option value="range">{project.branchSteps?.length?'当前路线的指定范围':'指定范围'}</option>
     </select></label>
@@ -283,9 +292,9 @@ export default function DiagramPDFExport({editorDoc,project,onClose,onMessage,li
     <label>作品标题<textarea aria-label="作品标题" rows={2} maxLength={120} value={options.title} onChange={e=>update('title',e.target.value)}/></label>
     {alignmentControl('titleAlignment','作品标题对齐','left')}
   </>;
-  const summary=planned.plan
-    ?format==='images'?`${imagePanels.length} 张 PNG · 300 DPI`:`${options.paper} ${options.orientation==='portrait'?'纵向':'横向'} · ${planned.plan.pages.length} 页 · ${planned.plan.selected.length} 个步骤`
-    :'';
+  const {scope,paper,orientation}=options;
+  const summary=useMemo(()=>geometry&&preparedProject?diagramDeliverySummary(preparedProject,{scope,paper,orientation},geometry,format):null,
+    [geometry,preparedProject,scope,paper,orientation,format]);
   const preparing=!!planned.plan&&!preparedProject&&!currentPreparation?.error;
   function previewSheet(index:number,visiblePages:readonly number[]){
     if(!preparedProject||!planned.plan)return null;
@@ -527,7 +536,9 @@ export default function DiagramPDFExport({editorDoc,project,onClose,onMessage,li
       </section>
     </div>
     <footer>
-      <div aria-live="polite">{invalidRasterDpi?<span role="alert" id="diagram-export-dpi-error" className="diagram-pdf-error">请在排版设置中输入至少 1 DPI 的折图分辨率。</span>:exportError?<span role="alert" className="diagram-pdf-error">{exportError}</span>:progress||(preparing?currentPreparation?.progress:summary)}</div>
+      <div aria-live="polite">{invalidRasterDpi?<span role="alert" id="diagram-export-dpi-error" className="diagram-pdf-error">请在排版设置中输入至少 1 DPI 的折图分辨率。</span>:exportError?<span role="alert" className="diagram-pdf-error">{exportError}</span>:progress||(preparing?currentPreparation?.progress:summary&&<>
+        {summary.text}{summary.warning&&<div className="diagram-pdf-error">{summary.warning}</div>}
+      </>)}</div>
       <button type="button" onClick={close}>{busy?'取消导出':'关闭'}</button>
       <button type="button" className="diagram-pdf-primary" disabled={busy||cpLoading||invalidScalePercent||invalidRasterDpi||!planned.plan||!preparedProject} onClick={()=>void exportFile()}>{busy?'正在导出…':format==='images'?'导出图片包':'导出 PDF'}</button>
     </footer>
@@ -535,7 +546,7 @@ export default function DiagramPDFExport({editorDoc,project,onClose,onMessage,li
 }
 
 function DiagramStepImagePreview({project,panel,palette}:{project:DiagramProject;panel:ReturnType<typeof diagramStepImagePanels>[number];palette:DiagramLineDefaults}) {
-  const svg=useMemo(()=>diagramPDFPreviewInk(diagramStepImagePanelSVG(project,panel,palette,project.basicSettings?.adaptiveLines??readAdaptiveLineStyle())),[project,panel,palette]);
+  const svg=useMemo(()=>diagramPDFPreviewInk(diagramStepImagePanelSVG(project,panel,palette,diagramExportAdaptiveLines(project))),[project,panel,palette]);
   const viewBox=svg.match(/viewBox="([^"]+)"/)![1],dimensions=viewBox.split(/\s+/).map(Number);
   return <svg className="diagram-pdf-page" viewBox={viewBox} role="img" aria-label={'第 '+diagramPanelNumber(panel)+' 步图片预览'} style={{aspectRatio:dimensions[2]+'/'+dimensions[3],'--diagram-page-ratio':dimensions[2]/dimensions[3]} as CSSProperties} dangerouslySetInnerHTML={{__html:svg.slice(svg.indexOf('>')+1,svg.lastIndexOf('</svg>'))}}/>;
 }
@@ -549,7 +560,7 @@ export function DiagramPDFPagePreview({project,options,plan,pageIndex,palette,vi
   paintOverlay?:ReactNode;
   coverTarget?:'image'|'cp';onCoverSelect?:(target:'image'|'cp')=>void;onCoverMove?:(target:'image'|'cp',offset:{x:number;y:number})=>void;coverEditable?:boolean;editingRibbon?:boolean;onRibbonChange?:(nodes:import('../core/types').Point[],key:string)=>void;
 }) {
-  const page=useMemo(()=>previewPageBody(project,options,plan,pageIndex,palette,project.basicSettings?.adaptiveLines??readAdaptiveLineStyle(),visiblePages),[project,options,plan,pageIndex,palette,visiblePages]);
+  const page=useMemo(()=>previewPageBody(project,options,plan,pageIndex,palette,diagramExportAdaptiveLines(project),visiblePages),[project,options,plan,pageIndex,palette,visiblePages]);
   const [preview,setPreview]=useState<{page:typeof page;svg?:string;error?:string}|null>(null);
   const staticSVG=useMemo(()=>typeof window==='undefined'?diagramPDFPreviewBodySVG(...page.args):undefined,[page]);
   const previousSheet=preview?.page.args;

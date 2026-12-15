@@ -1,4 +1,5 @@
 import {DiagramWorkCounter} from './diagramWork';
+import {distanceToSegment} from './state';
 import {buildDiagramFold,distance,epsilonFor,interpolateMaterialPoint as lerp,polygonArea} from '../core/geometry';
 import {buildDiagramPoseDocFold} from './diagramFoldGeometry';
 import {coincidentFoldMotion} from './diagramCoincidentFoldMotion';
@@ -7,6 +8,7 @@ import {diagramDepthActive} from './diagramDepth';
 import {diagramPiecesStrictlyCoverPoint} from './diagramFoldOcclusion';
 import {diagramLocalSurface} from './diagramLocalSurface';
 import {flatLayerEdges} from '../core/flatLayerOrder';
+import {fitPlanarIsometry} from '../core/planarIsometry';
 import {hasMaterialTopology} from '../core/materialTopology';
 import {defaultAngle,validateDoc,type Assignment,type Doc,type FlatFoldResult,type FoldGraph,type Point,type Segment} from '../core/types';
 import type {DiagramCPState,DiagramPose} from './diagramProject';
@@ -225,6 +227,12 @@ function order(prepared:Prepared,cover:number[]):number[] {
   const remaining=new Set(cover),bottom:number[]=[];
   while(remaining.size){budget.tick(remaining.size);const options=[...remaining].filter(f=>degrees.get(f)===0);if(options.length!==1)return displayOrder();const f=options[0];bottom.push(f);remaining.delete(f);for(const g of next.get(f)!)degrees.set(g,degrees.get(g)!-1);}
   return pose.view?.side==='back'?bottom:bottom.reverse();
+}
+function strokeOrderWarnings(prepared:Prepared,preview:DiagramFoldPreviewSegment[]){
+  if(prepared.displayFallback)return [prepared.pose.result.layers.status==='solved'
+    ?'部分折线处有多张纸面并列，这些位置按当前绘图顺序显示。'
+    :'按当前绘图顺序确定上层，实际层序尚未确认。'];
+  return preview.some(p=>p.visibility==='unknown')?['部分折线的遮挡层序尚未确认。']:[];
 }
 function screenAssignment(assignment:Assignment,matrix:DiagramFoldMatrix):Assignment{return det(matrix)<0?(assignment==='V'?'M':assignment==='M'?'V':assignment):assignment;}
 function strokePartMatrix(prepared:Prepared,face:number,midpoint:Point):DiagramFoldMatrix {
@@ -508,7 +516,7 @@ export function mapDiagramFoldLines(pose:DiagramPose,lines:DiagramLineAnnotation
       }
     }
   }
-  const warnings=prepared.displayFallback?['按当前绘图顺序确定上层，实际层序尚未确认。']:preview.some(p=>p.visibility==='unknown')?['部分折线的遮挡层序尚未确认。']:[];
+  const warnings=strokeOrderWarnings(prepared,preview);
   if(skippedCompleted)warnings.push('已跳过与操作前已完成折叠的折痕重合的部分，原有折叠保持不变。');
   if(skippedBoundary)warnings.push('已跳过与纸张边界重合的部分，原有纸边保持不变。');
   return {segments:uniqueIds(segments,pose.sourceDoc.segments.map(s=>s.id)),precreases:uniqueIds(precreases),openings:uniqueIds(openings),sinkRim,preview,warnings};
@@ -662,18 +670,44 @@ export function projectDiagramFoldCP(pose:DiagramPose,before:Doc,after:Doc,sourc
     }
     preview.splice(0,preview.length,...result);
   }
-  return {preview,warnings:prepared.displayFallback?['按当前绘图顺序确定上层，实际层序尚未确认。']:preview.some(p=>p.visibility==='unknown')?['部分折线的遮挡层序尚未确认。']:[]};
+  return {preview,warnings:strokeOrderWarnings(prepared,preview)};
 }
 /** Face IDs identify source CP paper; fallback numbering is never an occlusion certificate. */
 export function diagramFoldFacesAtPoint(pose:DiagramPose,point:Point,source?:DiagramCPState):number[]{
   pointCheck(point);const prepared=prepare(pose,source),hits=prepared.faces.flatMap((_,f)=>diagramFaceVisible(pose,f)&&containsFace(prepared,f,point)?[f]:[]);return order(prepared,hits)??hits;
 }
-export function pickDiagramFoldAnchor(pose:DiagramPose,point:Point,face?:number,source?:DiagramCPState):DiagramFoldAnchor {
-  pointCheck(point);const prepared=prepare(pose,source,'rigid'),hits=prepared.faces.flatMap((_,f)=>diagramFaceVisible(pose,f)&&containsFace(prepared,f,point)?[f]:[]),sorted=order(prepared,hits);
+export function pickDiagramFoldAnchor(pose:DiagramPose,point:Point,face?:number,source?:DiagramCPState,requireOrder=false):DiagramFoldAnchor {
+  pointCheck(point);
+  return pickPreparedAnchor(prepare(pose,source,'rigid'),point,face,requireOrder).anchor;
+}
+
+/** Preview uses exactly the same rigid pick and post-crease material test as
+ * a click. Cache only the two immutable geometries, never a point or decision. */
+export function prepareDiagramFixedPreview(pose:DiagramPose,before:DiagramCPState,after:DiagramCPState){
+  const prepared=prepare(pose,before,'rigid'),graph=buildDiagramFold(after.doc).graph;
+  return (point:Point,clearance=0,face?:number)=>{
+    pointCheck(point);
+    const {anchor,display}=pickPreparedAnchor({...prepared,budget:new DiagramWorkCounter()},point,face,true);
+    const index=diagramFoldStartingFace(after.doc,anchor,graph);
+    // Pointer rounding can put a click on the drawn stroke just inside a face.
+    // Reject only the ambiguous pointer target. Never offset a crease or CP.
+    if(clearance>0){
+      const ring=graph.faces_vertices![index].map(v=>applyDiagramFoldMatrix(display,graph.vertices_coords[v]));
+      if(ring.some((a,i)=>distanceToSegment(point,{a,b:ring[(i+1)%ring.length]})<=clearance))
+        throw Error('点击位置靠近折痕或边界，请向纸面内部移动后再点。');
+    }
+    return index;
+  };
+}
+
+function pickPreparedAnchor(prepared:Prepared,point:Point,face:number|undefined,requireOrder:boolean):{anchor:DiagramFoldAnchor;display:DiagramFoldMatrix} {
+  const {pose}=prepared,hits=prepared.faces.flatMap((_,f)=>diagramFaceVisible(pose,f)&&containsFace(prepared,f,point)?[f]:[]),sorted=order(prepared,hits);
+  if(requireOrder&&face===undefined&&hits.length>1&&prepared.displayFallback)throw Error('重合纸面缺少确定层序，请明确选择固定纸面。');
   const chosen=face??sorted?.[0];if(chosen===undefined||!hits.includes(chosen))throw Error(hits.length?'重合纸面缺少确定层序，请明确选择固定纸面。':'请在要保持不动的纸面内部点击。');
   const display=prepared.displayMatrices[chosen]??prepared.pieces[chosen].find(piece=>contains(point,piece.shown,prepared.eps))?.matrix;
   if(!display||!prepared.matrices[chosen])throw Error('无法对应固定纸面的原始位置。');
-  const cpPoint=applyDiagramFoldMatrix(inverse(display),point);return {point:cpPoint,matrix:[...prepared.matrices[chosen]!],...(pose.spatial?{spatialTransform:structuredClone(pose.spatial.faceTransforms[chosen])}:{})};
+  const cpPoint=applyDiagramFoldMatrix(inverse(display),point);
+  return {display,anchor:{point:cpPoint,matrix:[...prepared.matrices[chosen]!],...(pose.spatial?{spatialTransform:structuredClone(pose.spatial.faceTransforms[chosen])}:{})}};
 }
 export function diagramFoldStartingFace(doc:Doc,fixed:DiagramFoldAnchor,graph:FoldGraph=buildDiagramFold(doc).graph):number {
   ordinary(doc);pointCheck(fixed.point);
@@ -690,8 +724,19 @@ export function alignDiagramFoldResult(doc:Doc,result:FlatFoldResult,fixed:Diagr
   if(fixed.spatialTransform)throw Error('空间固定姿态需要按真实折角计算，不能用二维平折结果替代。');
   const graph=buildDiagramPoseDocFold(doc,{result}).graph,face=diagramFoldStartingFace(doc,fixed,graph),cp=graph.vertices_coords;
   if(result.geometry.status!=='ready'||JSON.stringify(result.geometry.faces)!==JSON.stringify(graph.faces_vertices)||result.geometry.vertices.length!==cp.length)throw Error('新折图与当前 CP 的纸面身份不一致，无法保持固定侧。');
-  result.geometry.vertices.forEach(pointCheck);const old=faceMatrix(cp,result.geometry.vertices,result.geometry.faces[face],epsilonFor(doc),new DiagramWorkCounter()),transform=compose(fixed.matrix,inverse(old)),next=structuredClone(result);
-  next.geometry.vertices=result.geometry.vertices.map(p=>{const q=applyDiagramFoldMatrix(transform,p);pointCheck(q);return q;});
+  const eps=epsilonFor(doc),vertices=result.geometry.vertices,ring=result.geometry.faces[face];
+  vertices.forEach(pointCheck);
+  const old=faceMatrix(cp,vertices,ring,eps,new DiagramWorkCounter()),transform=compose(fixed.matrix,inverse(old)),next=structuredClone(result);
+  // The saved anchor may contain sub-pixel scale/shear from an old placement.
+  // Preserve exact axis permutations. Otherwise fit all fixed corners once
+  // with only rotation, translation and the observed front/back parity.
+  const target:Point[]=[];
+  for(const v of ring)target[v]=applyDiagramFoldMatrix(fixed.matrix,cp[v]);
+  const exact=transform.slice(0,4).every(Number.isInteger)&&Math.abs(det(transform))===1;
+  const register=exact?(p:Point)=>applyDiagramFoldMatrix(transform,p):fitPlanarIsometry(vertices,target,ring,Math.sign(det(transform)));
+  if(!register)throw Error('无法确定固定纸面的等距姿态。');
+  next.geometry.vertices=vertices.map(p=>{const q=register(p);pointCheck(q);return q;});
+  if(ring.some(v=>distance(next.geometry.vertices[v],target[v])>eps*20))throw Error('固定纸面已发生非等距变化，请重新选择固定纸面。');
   next.geometry.graph={...structuredClone(result.geometry.graph??graph),vertices_coords:structuredClone(next.geometry.vertices)};
   delete next.geometry.graph.faces_matrix;delete next.geometry.graph.faces_matrix2;delete next.geometry.graph.faces_normal;delete next.geometry.graph.faceOrders;
   if(det(transform)<0){next.layers={status:'unknown',message:'已保持固定侧的正背姿态，需重新分析反射后的层序。',...(next.layers.constraints?{constraints:structuredClone(next.layers.constraints)}:{}),...(next.layers.relativeConstraints?{relativeConstraints:next.layers.relativeConstraints.map(({below,above})=>({below:above,above:below}))}:{})};}

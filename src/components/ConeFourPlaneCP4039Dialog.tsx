@@ -49,7 +49,7 @@ export function ConeFourPlaneCP4039Plot({recipe,doc,guides=false}:{recipe:ConeFo
  </svg>;
 }
 export default function ConeFourPlaneCP4039Dialog({initial,onClose,onAdoptCP}:{initial?:ConeFourPlaneCP4039Recipe;
- onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean}){
+ onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean|Promise<boolean>}){
  const dialog=useRef<HTMLDialogElement>(null),generation=useRef(0),lastValid=useRef(initial??CONE_FOUR_PLANE_CP_4039_EXAMPLE),
   lastLocalRadius=useRef(initial?.paperBoundaryMode==='local-cut'?initial.innerRadius:.5),
   [draft,setDraft]=useState(()=>draftFor(initial??CONE_FOUR_PLANE_CP_4039_EXAMPLE)),[native,setNative]=useState<NativePlanarSequenceResult|null>(null),
@@ -75,7 +75,7 @@ export default function ConeFourPlaneCP4039Dialog({initial,onClose,onAdoptCP}:{i
    innerRadius:String(value==='original-apex'?0:lastLocalRadius.current)}));},
   field=(key:keyof Draft,label:string,min:number,max:number,step='any',disabled=false)=><label className="c4039-field" key={key}><span>{label}</span>
    <input type="number" aria-label={label} value={draft[key]} min={min} max={max} step={step} disabled={disabled} onChange={e=>edit(key,e.target.value)}/></label>,
-  adopt=()=>{if(!cp||!onAdoptCP)return;try{setAdoptError('');if(onAdoptCP(cp))onClose();}catch(error){setAdoptError((error as Error).message);}};
+  adopt=async ()=>{if(!cp||!onAdoptCP)return;try{setAdoptError('');if(await onAdoptCP(cp))onClose();}catch(error){setAdoptError((error as Error).message);}};
  return <dialog ref={dialog} className="c4039-dialog ui-dialog" aria-labelledby="c4039-title" onCancel={e=>{e.preventDefault();onClose();}}>
   <header><span className="c4039-kicker">ORIGINAL IN[4039] / FOUR-MIRROR CONE</span><button aria-label="关闭原圆锥四带" onClick={onClose}>×</button></header>
   <div className="c4039-layout"><aside className="c4039-controls"><h2 id="c4039-title">三条曲折线，四带纸面</h2>

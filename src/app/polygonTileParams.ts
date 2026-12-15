@@ -1,5 +1,5 @@
-import type {XY} from './tessellation';
-import {tessGeometryError} from './tessellation';
+import type {XY} from './tessellationParameters';
+import {tessGeometryError} from './tessellationGeometry';
 export type PolygonVariant='general'|'centered'|'centered-angle'|'offset';
 
 export type PolygonTileParams={family:'polygon-tile';polygon:XY[];width:number;centralTypes:('M'|'V')[]}&(

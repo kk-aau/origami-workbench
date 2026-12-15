@@ -8,6 +8,7 @@ import './DiagramLibrary.css';
 export interface DiagramLibraryProps {
   index:DiagramLibraryIndex;currentId:string|null;currentProject:DiagramProject;
   getThumbnail:(id:string)=>string|null|Promise<string|null>;
+  onFirstFold?:()=>void;onLearning?:()=>void;
   onOpen:(id:string)=>void;onNew:()=>void;onImport:()=>void;onSaveCurrent?:()=>void;
   onCreateFolder:(name:string,parentId:string|null)=>void;
   onRename:(id:string,name:string)=>void;onMove:(id:string,folderId:string|null)=>void;onDelete:(id:string)=>void;
@@ -34,7 +35,7 @@ function Preview({entry,getThumbnail,large=false}:{entry:DiagramLibraryEntry;get
   </div>;
 }
 
-export default function DiagramLibrary({index,currentId,currentProject,getThumbnail,onOpen,onNew,onImport,onSaveCurrent,onCreateFolder,onRename,onMove,onDelete,onContinueCurrent,busy=false,error=''}:DiagramLibraryProps) {
+export default function DiagramLibrary({onFirstFold,onLearning,index,currentId,currentProject,getThumbnail,onOpen,onNew,onImport,onSaveCurrent,onCreateFolder,onRename,onMove,onDelete,onContinueCurrent,busy=false,error=''}:DiagramLibraryProps) {
   const [location,setLocation]=useState<Location>({kind:'all'}),[search,setSearch]=useState(''),[dialog,setDialog]=useState<Dialog|null>(null);
   const dialogInput=useRef<HTMLInputElement>(null),dialogFormId=useId();
   const last=index.documents.find(entry=>entry.id===index.lastOpenId),folderId=location.kind==='folder'?location.id:null;
@@ -61,6 +62,8 @@ export default function DiagramLibrary({index,currentId,currentProject,getThumbn
       <header className="diagram-library-heading">
         <div><p>折序绘图</p><h1>我的绘图</h1><span>{index.documents.length} 份绘图 · {index.folders.length} 个文件夹</span></div>
         <div className="diagram-library-actions">
+          {onFirstFold&&<button type="button" disabled={busy} onClick={onFirstFold} title="使用独立练习纸，不改动原绘图">完成第一次对折</button>}
+          {onLearning&&<button type="button" disabled={busy} onClick={onLearning}>学习与引导</button>}
           {onContinueCurrent&&<button onClick={onContinueCurrent} disabled={busy}>继续当前绘图</button>}
           {onSaveCurrent&&<button onClick={onSaveCurrent} disabled={busy} title={`保存“${currentProject.name}”到文档库`}><Icon name="save"/>保存当前</button>}
           <button onClick={onImport} disabled={busy}><Icon name="folder"/>导入工程</button>

@@ -61,6 +61,20 @@ test('large grouped canvas preserves every segment in paint order with hidden au
   assert.deepEqual(p.doc,before);
 });
 
+test('双层可见时辅助线置底，单层显示按源序保留隐藏段和选区',()=>{
+  const p=props(),original=structuredClone(p.doc);
+  p.selected=new Set(['main-line']);
+  for(const readOnly of [false,true]){
+    for(const [main,auxiliary] of [[true,true],[true,false],[false,true],[false,false],[true,true]]){
+      const html=renderToStaticMarkup(createElement(CreaseCanvas,{...p,readOnly,displayLayers:{...p.displayLayers!,main,auxiliary}}));
+      const groups=[...html.matchAll(/<g[^>]*data-segment="([^"]+)"[^>]*>/g)];
+      assert.deepEqual(groups.map(m=>m[1]),main&&auxiliary?['aux-line','main-line']:['main-line','aux-line']);
+      for(const [tag,id] of groups)assert.equal(tag.includes('visibility="hidden"'),id==='main-line'?!main:!auxiliary);
+    }
+  }
+  assert.deepEqual(p.doc,original);assert.deepEqual([...p.selected],['main-line']);
+});
+
 test('read-only preview receives the same layer settings and restoring layers restores objects',()=>{
   const p=props();
   const hidden=renderToStaticMarkup(createElement(CreaseCanvas,{...p,readOnly:true,displayLayers:{main:false,auxiliary:false,marks:false,comments:false}}));

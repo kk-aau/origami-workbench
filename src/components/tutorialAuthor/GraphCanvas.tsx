@@ -1,7 +1,11 @@
+import {confirmWorkbench} from '../../ui/decisions';
+import {emptyPresentation} from '../../tutorial/author/presentation';
+import {startGesture} from '../../ui/gestures';
+import {cardWidth,gridSize,headerPosition,crossedThreshold,type PaletteAction} from './graphGesture';
 import {addSlot} from '../../tutorial/author/slots';
 import {runMarks,type RunDisplay} from './RunInspector';
-import {memo,useEffect,useMemo,useRef,useState} from 'react';
-import {Background,Controls,Handle,MarkerType,MiniMap,Position,ReactFlow,ReactFlowProvider,SelectionMode,useReactFlow,type Node,type NodeProps,type XYPosition} from '@xyflow/react';
+import {useImperativeHandle,type RefObject,memo,useEffect,useMemo,useRef,useState} from 'react';
+import {useStoreApi,ViewportPortal,Background,Controls,Handle,MarkerType,MiniMap,Position,ReactFlow,ReactFlowProvider,SelectionMode,useReactFlow,type Node,type NodeProps,type XYPosition} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {nodeKey,project,type ComposerNode,type EdgeKind} from '../../tutorial/author/graph';
 import {connect,disconnect} from '../../tutorial/author/connections';
@@ -15,20 +19,20 @@ const wireNames:Record<EdgeKind,string>={order:'顺序',target:'目标引用',af
 const colors={order:'#c5d4df',target:'#77cdb2',after:'#97baff',condition:'#ffbc74',feedback:'#dfa4d7',member:'#83d3c5'};
 const names:Record<string,string>={'activation.in':'启动','target.in':'接收目标','target.out':'目标','stroke.out':'新增折痕结果','producer.in':'生产来源',completed:'完成',error:'错误',skipped:'跳过','control.in':'进入','default-out':'下一步','named-out':'分支预留','satisfied':'满足后','result':'结果','condition.in':'完成条件','members':'成员','leaf':'检测结果'};
 type Tile=Node<{row:ComposerNode;summary:string;badge?:string},'semantic'>;
-const Card=memo(function Card({data}:NodeProps<Tile>){
+const Card=memo(function Card({data,isConnectable}:NodeProps<Tile>){
   const {row,summary,badge}=data;
   return <div className={'composer-node '+row.family+(row.enabled===false?' disabled':'')} data-run-state={badge} data-family={row.family} data-semantic={row.id} onDoubleClickCapture={e=>{if(row.family==='step'){e.stopPropagation();e.currentTarget.dispatchEvent(new CustomEvent('composer-enter',{bubbles:true,detail:row.stepId}));}}}>
     <small>{family[row.family]}{row.enabled===false?' · 停用，运行时跳过':''}</small><b>{row.label}</b>
     {badge&&<strong className="composer-run-badge">{badge}</strong>}{!row.placement.collapsed&&<span>{summary}</span>}
     <div className="composer-ports">{row.ports.map(p=><div key={p.id} className={'port '+p.direction}>
-      <Handle type={p.direction==='in'?'target':'source'} position={p.direction==='in'?Position.Left:Position.Right} id={p.id} isConnectable={!p.reserved} aria-label={names[p.id]??p.id}/>{names[p.id]??p.id}{p.id==='target.in'&&row.moduleId&&<button className="nodrag" aria-label="从目标端口拾取" onClick={e=>{e.stopPropagation();e.currentTarget.dispatchEvent(new CustomEvent('composer-pick',{bubbles:true,detail:row.moduleId}));}}>拾取</button>}
+      <Handle type={p.direction==='in'?'target':'source'} position={p.direction==='in'?Position.Left:Position.Right} id={p.id} isConnectable={isConnectable&&!p.reserved} title={!isConnectable?'转换为图流程后可连接':p.reserved?'预留端口':p.id==='stroke.out'?'拖到空白处创建本次新折痕结果槽':(p.direction==='in'?'输入 · ':'输出 · ')+(names[p.id]??p.id)} aria-label={names[p.id]??p.id}/>{names[p.id]??p.id}{p.id==='target.in'&&row.moduleId&&<button className="nodrag" aria-label="从目标端口拾取" onClick={e=>{e.stopPropagation();e.currentTarget.dispatchEvent(new CustomEvent('composer-pick',{bubbles:true,detail:row.moduleId}));}}>拾取</button>}
     </div>)}</div></div>;
 });
 const nodeTypes={semantic:Card};
 export interface GraphLocation {scope?:string;node:string;edge?:string}
-interface Props {locate?:GraphLocation;display?:RunDisplay;pick:(id:string)=>void;history:AuthorHistory;scope?:string;targets:string[];caps:ReadonlySet<string>;tell:(s:string)=>void;enter:(s?:string)=>void;choose:(rows:ComposerNode[])=>void;add:(type:string,at?:XYPosition,index?:number)=>void}
+interface Props {palette:RefObject<PaletteAction|null>;locate?:GraphLocation;display?:RunDisplay;pick:(id:string)=>void;history:AuthorHistory;scope?:string;targets:string[];caps:ReadonlySet<string>;tell:(s:string)=>void;enter:(s?:string)=>void;choose:(rows:ComposerNode[])=>void;add:(type:string,at?:XYPosition,index?:number)=>void}
 export function GraphCanvas(props:Props){return <ReactFlowProvider><Canvas key={props.scope??'main'} {...props}/></ReactFlowProvider>;}
-function Canvas({display,locate,history:h,scope,targets,caps,tell,enter,choose,add,pick}:Props){
+function Canvas({palette,display,locate,history:h,scope,targets,caps,tell,enter,choose,add,pick}:Props){
   const d=h.current,revision=h.revision;
   const [hidden,setHidden]=useState<string[]>([]),[edge,setEdge]=useState('');
   const shown=useMemo(()=>targets.filter(id=>!hidden.includes(id)),[targets,hidden]);
@@ -85,45 +89,161 @@ function Canvas({display,locate,history:h,scope,targets,caps,tell,enter,choose,a
   }
   const copy=()=>{clipboard.current=copyNodes(d,scope,selected);};
   const paste=()=>{if(!clipboard.current)throw Error('请先复制当前画布节点');h.change(next=>h.select(pasteNodes(next,clipboard.current!,scope,h.selection.stepId)),revision);};
-  const remove=()=>{if(!selected.length)return;const proxies=selected.filter(n=>n.targetId);if(proxies.length){if(proxies.length!==selected.length)throw Error('请单独选择目标代理');if(proxies.some(n=>graph.edges.some(w=>w.from.node===n.id||w.to.node===n.id)))throw Error('目标仍在本步使用，请先断开引用');setHidden(old=>[...old,...proxies.map(n=>n.targetId!)]);selection([]);return;}if(!window.confirm('删除选中的 '+selected.length+' 个节点？'))return;h.change(next=>deleteNodes(next,scope,selected),revision);selection([]);};
+  const remove=()=>{if(!selected.length)return;const proxies=selected.filter(n=>n.targetId);if(proxies.length){if(proxies.length!==selected.length)throw Error('请单独选择目标代理');if(proxies.some(n=>graph.edges.some(w=>w.from.node===n.id||w.to.node===n.id)))throw Error('目标仍在本步使用，请先断开引用');setHidden(old=>[...old,...proxies.map(n=>n.targetId!)]);selection([]);return;}void confirmWorkbench('已选中 '+selected.length+' 个节点。此操作可撤销。',{title:'删除所选节点？',accept:'删除节点',danger:true}).then(ok=>{if(ok&&anchor.current)protect(()=>{h.change(next=>deleteNodes(next,scope,selected),revision);selection([]);});});};
   function collapse(){h.layout(revision,p=>{const c=canvasLayout(p,scope);const fold=selected.some(n=>!n.placement.collapsed);for(const n of selected)c.nodes[n.id]={...n.placement,collapsed:fold};});}
   const stepMap=useMemo(()=>new Map(d.steps.map((s,i)=>[s.id,{s,i}])),[d.steps]);
   const nodes:Tile[]=useMemo(()=>graph.nodes.map(row=>{
     const info=stepMap.get(row.stepId??''),st=scope?step:info?.s,m=row.moduleId?st?.modules.find(m=>m.id===row.moduleId):undefined;
     const summary=row.family==='step'?'第 '+((info?.i??0)+1)+' 步 · '+viewName(st!.workspaceId,st!.viewportId)+' · '+st!.modules.length+' 个模块 · '+(enumNames[st!.completion.mode]??st!.completion.mode):
       m?m.targetIds.length+' 个目标 · '+(m.after?'依赖启动':m.delayMs?m.delayMs+' ms':'并行启动')+' · '+(m.lifetime==='tutorial'?'跨步保留':'本步有效')+(m.group?' · 已编组':''):row.targetKind??(row.occurrence?'条件位置 '+(row.occurrence.join('.')||'根'):'');
-    return {id:encodeURIComponent(row.id),type:'semantic',initialWidth:202,initialHeight:Math.max(62,53+row.ports.length*16),measured:measured.current.get(row.id),data:{row,summary,badge:marks?.node(row)},position:positions[row.id]??row.placement,selected:ids.includes(row.id),ariaLabel:family[row.family]+' '+row.label};
+    return {id:encodeURIComponent(row.id),type:'semantic',initialWidth:cardWidth,initialHeight:Math.max(62,53+row.ports.length*16),measured:measured.current.get(row.id),data:{row,summary,badge:marks?.node(row)},position:positions[row.id]??row.placement,selected:ids.includes(row.id),ariaLabel:family[row.family]+' '+row.label};
   }),[graph,positions,ids,marks]);
-  const edges=useMemo(()=>graph.edges.filter(w=>!filterEdge||w.kind===filterEdge).map(w=>({id:encodeURIComponent(w.id),source:encodeURIComponent(w.from.node),target:encodeURIComponent(w.to.node),sourceHandle:w.from.port,targetHandle:w.to.port,type:'smoothstep',label:(w.label??wireNames[w.kind])+(marks?.edge(w)?' · 经过 '+marks.edge(w)+' 次':''),labelStyle:{fill:'#ecf4fa',fontSize:10},labelBgStyle:{fill:'#263540'},style:{stroke:marks?.edge(w)?'#63dec0':colors[w.kind],strokeWidth:marks?.edge(w)?3.5:2,strokeDasharray:w.kind==='after'||w.kind==='member'?'5 3':undefined},markerEnd:{type:MarkerType.ArrowClosed,color:colors[w.kind]},deletable:false})),[graph,marks,filterEdge]);
-  useEffect(()=>{const root=anchor.current;if(!root)return;
-    const drop=(event:Event)=>{const {type,x,y}=(event as CustomEvent<{type:string;x:number;y:number}>).detail;
-      const id=(event.target as Element).closest('.react-flow__edge')?.getAttribute('data-id'),edge=graph.edges.find(e=>encodeURIComponent(e.id)===id);let index:number|undefined;
-      if(!scope&&edge){const next=byId.get(edge.to.node);index=next?.stepId?d.steps.findIndex(s=>s.id===next.stepId):d.steps.length;if(!window.confirm('将步骤插入第 '+(index+1)+' 位？'))return;}
-      add(type,flow.screenToFlowPosition({x,y}),index);};
-    root.addEventListener('composer-drop',drop);return ()=>root.removeEventListener('composer-drop',drop);},[graph,add,scope]);
+  const edges=useMemo(()=>graph.edges.filter(w=>!filterEdge||w.kind===filterEdge).map(w=>({id:encodeURIComponent(w.id),source:encodeURIComponent(w.from.node),target:encodeURIComponent(w.to.node),sourceHandle:w.from.port,targetHandle:w.to.port,type:'smoothstep',selected:edge===w.id,interactionWidth:18,label:(w.label??wireNames[w.kind])+(marks?.edge(w)?' · 经过 '+marks.edge(w)+' 次':''),labelStyle:{fill:'#ecf4fa',fontSize:10},labelBgStyle:{fill:'#263540'},style:{stroke:marks?.edge(w)?'#63dec0':colors[w.kind],strokeWidth:marks?.edge(w)?3.5:2,strokeDasharray:w.kind==='after'||w.kind==='member'?'5 3':undefined},markerEnd:{type:MarkerType.ArrowClosed,color:colors[w.kind]},deletable:false})),[graph,marks,filterEdge,edge]);
+  const [ghost,setGhost]=useState<{at:XYPosition;label:string}|null>(null);
+  useImperativeHandle(palette,()=> (point,commit=false)=>{
+    const hit=point&&document.elementFromPoint(point.x,point.y);
+    if(!point||!hit||!anchor.current?.contains(hit)||!hit.closest('.react-flow__pane')||hit.closest('.react-flow__panel')){
+      setGhost(null);return;
+    }
+    const at=headerPosition(flow.screenToFlowPosition(point,{snapToGrid:false}),snap);
+    const id=hit.closest('.react-flow__edge')?.getAttribute('data-id');
+    const wire=!scope&&id&&graph.edges.find(e=>encodeURIComponent(e.id)===id);
+    let index:number|undefined;
+    if(wire){
+      const next=byId.get(wire.to.node);
+      index=next?.stepId?d.steps.findIndex(s=>s.id===next.stepId):d.steps.length;
+    }
+    if(!commit){setGhost({at,label:index===undefined?point.label:'插入第 '+(index+1)+' 位'});return;}
+    setGhost(null);
+    if(index!==undefined){
+      void confirmWorkbench('新步骤将插入第 '+(index+1)+' 位。',{title:'插入步骤？',accept:'插入'}).then(ok=>{
+        if(!ok||!anchor.current)return;
+        if(h.revision!==revision){tell('草稿已改变，请重新选择插入位置。');return;}
+        add(point.type,at,index);
+      });return;
+    }
+    add(point.type,at,index);
+  },[flow,snap,graph,scope,add,byId,d,h,revision,tell]);
   useEffect(()=>{const root=anchor.current;if(!root)return;const go=(event:Event)=>enter((event as CustomEvent<string>).detail);root.addEventListener('composer-enter',go);return ()=>root.removeEventListener('composer-enter',go);},[enter]);
   useEffect(()=>{const root=anchor.current;if(!root)return;const request=(e:Event)=>{const id=(e as CustomEvent<string>).detail;const row=graph.nodes.find(n=>n.moduleId===id);if(row){selection([row.id]);pick(id);}};root.addEventListener('composer-pick',request);return ()=>root.removeEventListener('composer-pick',request);},[graph,pick]);
   const dragRev=useRef(revision),connectionDraft=useRef(d);
   function connectionRevision(){const before=connectionDraft.current,now=h.current;return before.id===now.id&&before.steps===now.steps&&before.flow===now.flow&&before.targets===now.targets&&before.dynamicSlots===now.dynamicSlots?h.revision:dragRev.current;}
-  return <div className="composer-graph" tabIndex={0} ref={anchor} onKeyDown={e=>{
+  const store=useStoreApi();
+  const cancelled=useRef(false);
+  function clearConnection(){
+    store.getState().cancelConnection();
+    if(store.getState().connectionClickStartHandle)store.setState({connectionClickStartHandle:null});
+  }
+  const dragOrigin=useRef<XYPosition|null>(null);
+  const dragView=useRef<ReturnType<typeof flow.getViewport>|null>(null);
+  const [panCancelled,setPanCancelled]=useState(false);
+  // Auto-pan belongs to the same edit as its node drag. Do not record a
+  // sequence of camera-only changes while the pointer is near the edge.
+  function restoreDragView(){
+    const before=dragView.current;if(!before)return;
+    const now=flow.getViewport();
+    if(now.x===before.x&&now.y===before.y&&now.zoom===before.zoom)return;
+    programmaticFocus.current=true;
+    void flow.setViewport(before).finally(()=>{programmaticFocus.current=false;});
+  }
+  // React Flow takes its anchor from the first move over nodeDragThreshold.
+  // Let it capture on press, then apply the screen-space threshold to our preview and commit.
+  function moveNodes(event:Pick<MouseEvent,"clientX"|"clientY">|TouchEvent,node:Tile,group:Tile[],commit=false){
+    const point='changedTouches' in event?event.changedTouches[0]:event;
+    const origin=dragOrigin.current;
+    if(commit)setPositions({});
+    if(!point||!origin||cancelled.current){if(commit&&cancelled.current)restoreDragView();return;}
+    if(!crossedThreshold(origin,{x:point.clientX,y:point.clientY})){
+      if(!commit)setPositions({});
+      return;
+    }
+    if(commit){
+      const hit=document.elementFromPoint(point.clientX,point.clientY);
+      if(!hit?.closest('.react-flow__pane')||!anchor.current?.contains(hit))return;
+    }
+    const moved=group.length?group:[node];
+    if(!commit){
+      setPositions(Object.fromEntries(moved.map(n=>[decodeURIComponent(n.id),n.position])));
+      return;
+    }
+    protect(()=>h.layout(gesture.current,p=>{
+      const c=canvasLayout(p,scope);
+      const before=dragView.current,now=flow.getViewport();
+      if(before&&(now.x!==before.x||now.y!==before.y||now.zoom!==before.zoom))c.viewport=now;
+      for(const n of moved){
+        const id=decodeURIComponent(n.id);
+        c.nodes[id]={...byId.get(id)!.placement,...n.position};
+      }
+    }));
+  }
+  function beginConnection(){dragRev.current=h.revision;connectionDraft.current=h.current;}
+  return <div className="composer-graph" onPointerDownCapture={e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    cancelled.current=false;setPanCancelled(false);
+    const target=e.target as Element;
+    const handle=target.closest('.react-flow__handle.connectable');
+    if(!handle&&store.getState().connectionClickStartHandle)clearConnection();
+    if(!handle&&(!target.closest('.react-flow__node,.react-flow__nodesselection')||target.closest('.nodrag')))return;
+    dragOrigin.current={x:e.clientX,y:e.clientY};
+    dragView.current=flow.getViewport();
+    // React Flow owns its mouse/touch stream. Do not steal capture from the port under the cursor.
+    startGesture(e,handle?'precise':'move',{cancel:()=>{
+      cancelled.current=true;setPanCancelled(true);restoreDragView();
+      if(handle)clearConnection();
+      setPositions({});
+    }});
+  }} tabIndex={0} ref={anchor} onKeyDown={e=>{
     if(e.nativeEvent.isComposing||(e.target as Element).closest('input,textarea,select,[contenteditable=true]'))return;
     const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+    if(k==='escape')clearConnection();
+    if(!ctrl&&(e.target as Element).closest('button,summary'))return;
+    const delta=e.shiftKey?1:gridSize;
     const keyActions:Record<string,()=>unknown>=ctrl?{c:copy,v:paste,z:()=>e.shiftKey?h.redo():h.undo(),y:()=>h.redo(),a:()=>selection(graph.nodes.map(n=>n.id))}:
-      {delete:remove,backspace:remove,enter:()=>{if(selected[0]?.family==='step')enter(selected[0].stepId);},arrowup:()=>shift(0,-16),arrowdown:()=>shift(0,16),arrowleft:()=>shift(-16,0),arrowright:()=>shift(16,0),escape:()=>selection([])};
+      {delete:remove,backspace:remove,enter:()=>{if(selected[0]?.family==='step')enter(selected[0].stepId);},arrowup:()=>shift(0,-delta),arrowdown:()=>shift(0,delta),arrowleft:()=>shift(-delta,0),arrowright:()=>shift(delta,0),escape:()=>selection([])};
     if(keyActions[k]){e.preventDefault();e.stopPropagation();protect(keyActions[k]);}
   }}>
   <div className="graph-tools"><details className="graph-find"><summary>查找与连线</summary><label>查找当前图<input type="search" value={query} onChange={e=>search(e.target.value)}/></label>{query&&graph.nodes.filter(n=>(n.label+' '+family[n.family]).includes(query)).slice(0,30).map(n=><button key={n.id} onClick={()=>{returnView.current??=flow.getViewport();selection([n.id]);programmaticFocus.current=true;void flow.fitView({nodes:[{id:encodeURIComponent(n.id)}],maxZoom:1.15}).finally(()=>{programmaticFocus.current=false;});}}>{family[n.family]} · {n.label}</button>)}<button disabled={!returnView.current} onClick={()=>{const v=returnView.current;if(v){programmaticFocus.current=true;void flow.setViewport(v).finally(()=>{programmaticFocus.current=false;});returnView.current=undefined;search('');}}}>返回浏览位置</button><label>显示连线<select value={filterEdge} onChange={e=>setFilterEdge(e.target.value)}><option value="">全部连线</option>{Object.entries(wireNames).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label></details><button onClick={()=>protect(layout)}>自动排列</button><button onClick={()=>void flow.fitView({padding:.14})}>适应全图</button><button disabled={!selected.length} onClick={()=>void flow.fitView({nodes:ids.map(id=>({id:encodeURIComponent(id)})),maxZoom:1.1})}>定位</button>
-    <button aria-pressed={snap} onClick={()=>setSnap(!snap)}>吸附</button><button disabled={!selected.length} onClick={()=>protect(collapse)}>折叠 / 展开</button><button disabled={!selected.length} onClick={()=>protect(copy)}>复制</button><button onClick={()=>protect(paste)}>粘贴</button><button disabled={!selected.length} onClick={()=>protect(remove)}>删除</button><button disabled={!selected.some(n=>n.group)} onClick={()=>{const groups=selected.map(n=>n.group).filter(Boolean);selection(graph.nodes.filter(n=>n.group&&groups.includes(n.group)).map(n=>n.id));}}>选择整组</button>{hidden.length>0&&<button onClick={()=>setHidden([])}>显示目标代理</button>}{edge&&scope&&<button onClick={()=>protect(()=>{disconnect(h,revision,{stepId:scope,edgeId:edge,targets:shown});setEdge('');})}>断开所选引用</button>}<span>{Math.round(zoom*100)}%</span></div>
-  <ReactFlow<Tile> nodes={nodes} edges={edges} nodeTypes={nodeTypes} deleteKeyCode={null} autoPanOnNodeFocus={false} zoomOnDoubleClick={false} nodesFocusable edgesFocusable={false} nodesConnectable={!!scope||!!d.flow} minZoom={.15} maxZoom={2.5} defaultViewport={viewport??{x:10,y:10,zoom:.8}} onlyRenderVisibleElements={graph.nodes.length>80} snapToGrid={snap} snapGrid={[16,16]} panOnDrag={[1,2]} selectionOnDrag selectionMode={SelectionMode.Partial} multiSelectionKeyCode={['Control','Meta','Shift']} disableKeyboardA11y
-    onNodesChange={changes=>{const sel=new Set(ids),next:Record<string,XYPosition>={};let has=false,chosen=false;for(const ch of changes){if(!('id' in ch))continue;const id=decodeURIComponent(ch.id);if(ch.type==='dimensions'&&ch.dimensions)measured.current.set(id,ch.dimensions);if(ch.type==='position'&&ch.position&&ch.dragging){next[id]=ch.position;has=true;}if(ch.type==='select'){if(ch.selected)sel.add(id);else sel.delete(id);chosen=true;}}if(has)setPositions(old=>({...old,...next}));if(chosen)selection([...sel]);}}
+    <button title="按 16 单位网格对齐。方向键移动一格，Shift + 方向键微调 1 单位。" aria-pressed={snap} onClick={()=>setSnap(!snap)}>吸附</button><button disabled={!selected.length} onClick={()=>protect(collapse)}>折叠 / 展开</button><button disabled={!selected.length} onClick={()=>protect(copy)}>复制</button><button onClick={()=>protect(paste)}>粘贴</button><button disabled={!selected.length} onClick={()=>protect(remove)}>删除</button><button disabled={!selected.some(n=>n.group)} onClick={()=>{const groups=selected.map(n=>n.group).filter(Boolean);selection(graph.nodes.filter(n=>n.group&&groups.includes(n.group)).map(n=>n.id));}}>选择整组</button>{hidden.length>0&&<button onClick={()=>setHidden([])}>显示目标代理</button>}{edge&&scope&&<button onClick={()=>protect(()=>{disconnect(h,revision,{stepId:scope,edgeId:edge,targets:shown});setEdge('');})}>断开所选引用</button>}<span>{Math.round(zoom*100)}%</span></div>
+  <ReactFlow<Tile> nodes={nodes} edges={edges} nodeTypes={nodeTypes} deleteKeyCode={null} autoPanOnNodeFocus={false} zoomOnDoubleClick={false} nodesFocusable edgesFocusable={false} nodesConnectable={!!scope||!!d.flow} minZoom={.15} maxZoom={2.5} defaultViewport={viewport??{x:10,y:10,zoom:.8}} onlyRenderVisibleElements={graph.nodes.length>80} snapToGrid={snap} snapGrid={[gridSize,gridSize]} nodeDragThreshold={0} nodeClickDistance={4} connectionDragThreshold={4} connectionRadius={Math.min(24,12/zoom)} panOnDrag={[1,2]} selectionOnDrag selectionMode={SelectionMode.Partial} multiSelectionKeyCode={['Control','Meta','Shift']} disableKeyboardA11y
+    onNodesChange={changes=>{
+      const sel=new Set(ids);let chosen=false;
+      for(const ch of changes){
+        if(!('id' in ch))continue;
+        const id=decodeURIComponent(ch.id);
+        if(ch.type==='dimensions'&&ch.dimensions)measured.current.set(id,ch.dimensions);
+        if(ch.type==='select'){if(ch.selected)sel.add(id);else sel.delete(id);chosen=true;}
+      }
+      if(chosen)selection([...sel]);
+    }}
     onEdgeClick={(_,w)=>{const id=decodeURIComponent(w.id),t=!scope&&d.flow?.transitions.find(t=>t.id===id);if(t){selection([nodeKey('step',t.fromStepId)]);requestAnimationFrame(()=>window.dispatchEvent(new CustomEvent('tutorial-route-properties',{detail:id})));}else selection([]);setEdge(id);}} onNodeDoubleClick={(_,n)=>{if(n.data.row.family==='step')enter(n.data.row.stepId);}}
-    onNodeDragStart={()=>{gesture.current=h.revision;}} onNodeDragStop={(_,node,group)=>{protect(()=>h.layout(gesture.current,p=>{const c=canvasLayout(p,scope);for(const n of group.length?group:[node]){const id=decodeURIComponent(n.id);c.nodes[id]={...byId.get(id)!.placement,...n.position};}}));setPositions({});}}
-    onMoveEnd={(event,v)=>{setZoom(v.zoom);if(programmaticFocus.current)return;if(event||JSON.stringify(v)!==JSON.stringify(viewport)&&anchor.current?.contains(document.activeElement))protect(()=>h.layout(h.revision,p=>{canvasLayout(p,scope).viewport=v;}));}}
-    onConnectEnd={(_,state)=>{if(scope&&!state.toNode&&state.fromHandle?.id==='stroke.out'){const row=byId.get(decodeURIComponent(state.fromNode!.id));if(row?.moduleId)protect(()=>h.change(v=>{addSlot(v,scope,row.moduleId!);},connectionRevision()));}}}
-    onConnectStart={()=>{dragRev.current=h.revision;connectionDraft.current=h.current;}} onConnect={c=>protect(()=>{if(!scope&&d.flow&&c.sourceHandle&&c.targetHandle==='control.in'){const source=byId.get(decodeURIComponent(c.source)),target=byId.get(decodeURIComponent(c.target)),trigger=c.sourceHandle;
-      if(!source||!target)throw Error('路由端点失效');h.change(v=>{if(!v.flow)throw Error('当前草稿不是图流程');if(!source.stepId&&target.stepId&&source.label==='开始'){v.flow.entryStepId=target.stepId;return;}if(!source.stepId||!['completed','error','skipped'].includes(trigger)||(!target.stepId&&!['结束','退出本次练习'].includes(target.label)))throw Error('路由方向无效');const siblings=v.flow.transitions.filter(t=>t.fromStepId===source.stepId&&t.trigger===trigger);v.flow.transitions.push({id:crypto.randomUUID(),fromStepId:source.stepId,to:target.stepId?{stepId:target.stepId}:{end:target.label==='结束'?'completed':'exited'},trigger:trigger as import('../../tutorial/graphFlow').Trigger,priority:Math.max(0,...siblings.map(t=>t.priority))+1,...trigger==='error'?{errorCode:'wrong-assignment',detectorId:v.steps.find(s=>s.id===source.stepId)?.modules.find(m=>m.type==='core.newCrease')?.id}:{} });},dragRev.current);return;}
+    onNodeDragStart={()=>{gesture.current=h.revision;}}
+    onNodeDrag={moveNodes} onNodeDragStop={(event,node,group)=>moveNodes(event,node,group,true)}
+    autoPanOnNodeDrag={!panCancelled}
+    onMoveEnd={(event,v)=>{setZoom(v.zoom);if(programmaticFocus.current||anchor.current?.hasAttribute('data-active-gesture'))return;if(event||JSON.stringify(v)!==JSON.stringify(viewport)&&anchor.current?.contains(document.activeElement))protect(()=>h.layout(h.revision,p=>{canvasLayout(p,scope).viewport=v;}));}}
+    onConnectEnd={(event,state)=>{if(cancelled.current){restoreDragView();return;}if(scope&&!state.toNode&&state.fromHandle?.id==='stroke.out'){
+      const point='changedTouches' in event?event.changedTouches[0]:event;
+      const hit=point&&document.elementFromPoint(point.clientX,point.clientY);
+      if(!hit?.matches('.react-flow__pane')||!anchor.current?.contains(hit))return;
+      const row=byId.get(decodeURIComponent(state.fromNode!.id));
+      if(row?.moduleId)protect(()=>h.change(v=>{
+        const before=v.dynamicSlots?.length??0;
+        const slot=addSlot(v,scope,row.moduleId!);
+        if(v.dynamicSlots?.length!==before){
+          const at=flow.screenToFlowPosition({x:point.clientX,y:point.clientY},{snapToGrid:false});
+          canvasLayout(v.presentation??=emptyPresentation(),scope).nodes[nodeKey('target',scope,slot.id)]=headerPosition(at,snap);
+        }
+      },connectionRevision()));
+    }}}
+    isValidConnection={c=>{
+      const source=byId.get(decodeURIComponent(c.source))?.ports.find(p=>p.id===c.sourceHandle);
+      const target=byId.get(decodeURIComponent(c.target))?.ports.find(p=>p.id===c.targetHandle);
+      return !!source&&!!target&&!source.reserved&&!target.reserved&&source.signal===target.signal;
+    }}
+    onConnectStart={beginConnection} onClickConnectStart={beginConnection} onConnect={c=>!cancelled.current&&protect(()=>{if(!scope&&d.flow&&c.sourceHandle&&c.targetHandle==='control.in'){const source=byId.get(decodeURIComponent(c.source)),target=byId.get(decodeURIComponent(c.target)),trigger=c.sourceHandle;
+      if(!source||!target)throw Error('路由端点失效');h.change(v=>{if(!v.flow)throw Error('当前草稿不是图流程');if(!source.stepId&&target.stepId&&source.label==='开始'){v.flow.entryStepId=target.stepId;return;}if(!source.stepId||!['completed','error','skipped'].includes(trigger)||(!target.stepId&&!['结束','退出本次练习'].includes(target.label)))throw Error('路由方向无效');const siblings=v.flow.transitions.filter(t=>t.fromStepId===source.stepId&&t.trigger===trigger);v.flow.transitions.push({id:crypto.randomUUID(),fromStepId:source.stepId,to:target.stepId?{stepId:target.stepId}:{end:target.label==='结束'?'completed':'exited'},trigger:trigger as import('../../tutorial/graphFlow').Trigger,priority:Math.max(0,...siblings.map(t=>t.priority))+1,...trigger==='error'?{errorCode:'wrong-assignment',detectorId:v.steps.find(s=>s.id===source.stepId)?.modules.find(m=>m.type==='core.newCrease')?.id}:{} });},connectionRevision());return;}
       if(!scope||!c.sourceHandle||!c.targetHandle)throw Error('请选择步骤内相容的端口');connect(h,connectionRevision(),{stepId:scope,from:{node:decodeURIComponent(c.source),port:c.sourceHandle},to:{node:decodeURIComponent(c.target),port:c.targetHandle},targets},caps);})}
-    onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';}} onDrop={e=>{e.preventDefault();const type=e.dataTransfer.getData('application/x-origami-node');if(!type)return;const hit=(e.target as Element).closest('.react-flow__edge'),edge=edges.find(x=>x.id===hit?.getAttribute('data-id'));let index:number|undefined;if(!scope&&edge){const next=byId.get(decodeURIComponent(edge.target))!;index=next.stepId?d.steps.findIndex(s=>s.id===next.stepId):d.steps.length;if(!window.confirm('将新步骤插入执行顺序第 '+(index+1)+' 位？'))return;}add(type,flow.screenToFlowPosition({x:e.clientX,y:e.clientY}),index);}}>
-    <MiniMap pannable zoomable nodeColor={n=>({step:'#a6b4c4',module:'#73a6dc',condition:'#e5ac70',structure:'#94a1a7',target:'#79c4a4'})[(n as Tile).data.row.family]} maskColor="#15202a99"/><Controls showInteractive={false}/><Background color="#526574" gap={20}/>
+    >
+    {ghost&&<ViewportPortal><div className="composer-ghost" style={{width:cardWidth,transform:'translate('+ghost.at.x+'px,'+ghost.at.y+'px)'}}>{ghost.label}</div></ViewportPortal>}
+    <MiniMap pannable zoomable nodeColor={n=>({step:'#a6b4c4',module:'#73a6dc',condition:'#e5ac70',structure:'#94a1a7',target:'#79c4a4'})[(n as Tile).data.row.family]} maskColor="#15202a99"/><Controls showInteractive={false}/><Background color="#526574" gap={gridSize}/>
   </ReactFlow></div>;
 }

@@ -2,9 +2,9 @@
  * not subdivisions of the original edge. */
 import type {Doc} from './types';
 import {inspectMaterialTopology} from './materialTopology';
-import {buildMaterialCopyComponents,type MaterialCopyIntent,type MaterialCopyResult} from './materialCopy';
+import {buildMaterialCopyComponents,type MaterialCopyIntent,type MaterialCopyResult} from './materialOperations/copy';
 import type {MaterialFaceEditResult} from './materialFaceCommon';
-import {bindMaterialSelection,resolveMaterialSelection} from './materialComponentTransform';
+import {bindMaterialSelection,resolveMaterialSelection} from './materialOperations/componentTransform';
 import type {MaterialAnchorStage,MaterialAnchorBinding} from './materialRecipeAnchors';
 const material=(doc:Doc)=>{const m=inspectMaterialTopology(doc);if(!m.ok)throw Error(m.reason);return m;};
 export function buildMaterialCopyGeometry(doc:Doc,recipe:MaterialCopyIntent):MaterialFaceEditResult{

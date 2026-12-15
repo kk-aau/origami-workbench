@@ -34,3 +34,6 @@ svg.diagram-cp-interactive[data-cp-scope-picking=true] :is(.diagram-cp-edge,.dia
 svg.diagram-cp-interactive[data-cp-sink-picking=true] [aria-disabled=true],svg.diagram-cp-interactive[data-cp-sink-picking=true] [aria-disabled=true] *{pointer-events:none}
 .diagram-cp-interactive .diagram-cp-edge[data-sink-selected=true] .diagram-cp-edge-mark{stroke:#df681b;stroke-width:calc(var(--cp-edge-width)*3.5);stroke-linecap:round;opacity:1}
 .diagram-cp-interactive-error{font-size:10px;line-height:1.7;color:#8b927f;text-align:center}
+.diagram-cp-viewport{position:relative;overflow:clip;flex:1 1 0;min-height:0;width:100%;background:#fffefb;touch-action:none}
+.diagram-cp-viewport>svg.diagram-cp-image.diagram-cp-interactive[data-cp-expanded]{position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0;margin:0;padding:0!important;background:transparent;touch-action:none}
+.diagram-cp-interactive[data-gesture="precise"] :is(.diagram-cp-face,.diagram-cp-edge,.diagram-cp-vertex){cursor:var(--wb-precise,crosshair)}

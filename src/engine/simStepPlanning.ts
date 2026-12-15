@@ -14,9 +14,9 @@ import {combineSimulationStepFlexMotions,inspectSimulationStepFlexCurvature,plan
 import {certifySimulationStepFlexPath} from './simStepFlexCollision';
 import {simulationStepAxisGroups} from './simStepScheduling';
 import {planSimulationStepCone,type SimulationStepConeDescription} from './simStepCone';
-import {adjacentSimulationStepFoldedCandidates,reopenSimulationStepFoldedComponents,switchSimulationStepPrecreaseCandidates} from './simStepRefold';
+import {adjacentSimulationStepFoldedCandidates,reopenReversalJunctions,reopenSimulationStepFoldedComponents,switchSimulationStepPrecreaseCandidates} from './simStepRefold';
 import {retimeSimulationStepFlexMotions} from './simStepFlexTiming';
-import {planSimulationStepDynamic,SimulationStepMaterialStrainError} from './simStepDynamic';
+import {followsSimulationStepTurns,planSimulationStepDynamic,SimulationStepMaterialStrainError} from './simStepDynamic';
 import {refineSimulationStepForBending} from './simStepBending';
 import {insideReverseContactProgress,planInsideReverse} from './simStepInsideReverse';
 
@@ -120,12 +120,11 @@ export function planVerifiedSimulationStepAnimation(fold:FoldGraph,input:Simulat
     }
     if(animation.insideReverseSpine)throw Error('当前纸面姿态无法沿两侧辅助折痕完成闭合内翻。可检查起始纸层，或关闭“中间折痕保持闭合”。');
   }
-  const dynamicResult=():SimulationStepPlanningResult=>{
-    const dynamic=planSimulationStepDynamic(prepared,animation,{onProgress});
-    const layerTimeline=buildSimulationStepDynamicLayerTimeline(prepared,{...animation,dynamic},initialOrder);
+  const dynamicResult=(request=animation,dynamic=planSimulationStepDynamic(prepared,request,{onProgress})):SimulationStepPlanningResult=>{
+    const layerTimeline=buildSimulationStepDynamicLayerTimeline(prepared,{...request,dynamic},initialOrder);
     warn(`本步采用${animation.materialMode==='bendable'?(options.originalMeshOnly?'原始网格的曲面数值':'细分纸面的曲面数值'):'与三维模拟相同的数值'}求解；最大边长变化 ${(dynamic.maxEdgeStrain*100).toFixed(2)}%，终点折角误差 ${dynamic.endAngleError.toFixed(1)}°。${dynamic.settleStart!==undefined?'末段已连续收敛至本步通过几何校验的目标姿态。':'进度表示目标折叠进度，实际姿态未作为精确终态确认。'}${animation.collisionPolicy==='contact'?'已连续检查实际回放的纸面接触；保护不包含摩擦或接触滑动。':'过程尚未认证无穿透。'}`);
     if(dynamic.contactStop)warn(`纸面碰撞保护在 ${(dynamic.contactStop.progress*100).toFixed(1)}% 处停止：${dynamic.contactStop.reason}`);
-    return {animation:{...animation,dynamic,layerTimeline},method:'dynamic',checkedIntervals:animation.collisionPolicy==='contact'?dynamic.keyframes.length-1:0,warnings};
+    return {animation:{...request,dynamic,layerTimeline},method:'dynamic',checkedIntervals:request.collisionPolicy==='contact'?dynamic.keyframes.length-1:0,warnings};
   };
   if(animation.materialMode==='bendable'&&animation.motionPolicy==='allow-dynamic'&&['allow','contact'].includes(animation.collisionPolicy??'')){
     onProgress?.('正在生成允许纸面弯曲的折叠动作…');
@@ -222,6 +221,23 @@ export function planVerifiedSimulationStepAnimation(fold:FoldGraph,input:Simulat
   }catch(error){
     if(animation.motionPolicy!=='allow-dynamic'||!['allow','contact'].includes(animation.collisionPolicy??'')||!(error instanceof SimulationStepPathError)||error.reason!=='geometry'&&!(animation.collisionPolicy==='contact'&&error.reason==='collision'))throw error;
     onProgress?.('刚性路径暂不可用，正在用三维数值求解生成本步动作…');
+    if(options.originalMeshOnly&&options.ignoreCollisions&&!spatialInitial){
+      const candidate=reopenReversalJunctions(prepared,animation);
+      if(candidate){
+        const local=validateSimulationStepAnimationStructure(candidate,prepared,animation.sourceSignature);
+        onProgress?.('正在展开反折交点附近的旧折痕，校验山谷反转…');
+        try{
+          const recording=planSimulationStepDynamic(prepared,local,{onProgress});
+          if(recording.settleStart!==undefined&&recording.endAngleError<.001&&followsSimulationStepTurns(prepared,animation,recording)){
+            warn('本步在山谷反转时暂时打开交点相邻的旧折痕，结束时恢复这些折痕。');
+            return dynamicResult(local,recording);
+          }
+        }catch(rejected){
+          if(!(rejected instanceof SimulationStepMaterialStrainError))throw rejected;
+        }
+        onProgress?.('局部展开未通过验证，正在按原折痕重新求解…');
+      }
+    }
     if(animation.materialMode!=='bendable'&&!options.originalMeshOnly){
       // Preserve the original material panels first. Refinement changes the
       // available bending modes and can trap a previously working step in a

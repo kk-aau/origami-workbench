@@ -18,7 +18,7 @@ function Plot({doc}:{doc:Doc}){const svg=useRef<SVGSVGElement>(null),[label,setL
   <g className="yscp-ruler" fontSize={size}><path d={`M ${minX} ${axisY} H ${maxX} M ${axisX} ${-maxY} V ${-minY}`}/>{xTicks.map(x=><text key={x} x={x} y={axisY+size*1.2} textAnchor="middle">{fmt(x)}</text>)}{yTicks.map(y=><text key={y} x={axisX-size*.25} y={-y+size*.3} textAnchor="end">{fmt(y)}</text>)}<text x={maxX} y={-maxY-size*.7} textAnchor="end">x / mm · y / mm</text><path data-testid="yoshimura-six-mm-scale" data-mm={tick} d={`M ${minX} ${-maxY-size*.6} h ${tick}`}/><text x={minX+tick/2} y={-maxY-size*1.2} textAnchor="middle">{fmt(tick)} mm</text></g>
  {doc&&<DocumentJunctionMarks doc={doc} flipY spatial/>}</svg>;
 }
-export default function YoshimuraSixCP2507Dialog({initial,onClose,onAdoptCP}:{initial?:YoshimuraSixRecipe;onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean}){
+export default function YoshimuraSixCP2507Dialog({initial,onClose,onAdoptCP}:{initial?:YoshimuraSixRecipe;onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean|Promise<boolean>}){
  const dialog=useRef<HTMLDialogElement>(null),last=useRef<Doc|null>(null),[draft,setDraft]=useState(()=>draftFor(initial??yoshimuraSixPreset())),[current,setCurrent]=useState<Doc|null>(null),[state,setState]=useState<'checking'|'ready'|'error'>('checking'),[buildError,setBuildError]=useState(''),[adoptError,setAdoptError]=useState(''),[view,setView]=useState<'cp'|'static-3d'>('cp'),[camera,setCamera]=useState<OriginalArrayCamera>(()=>({...INITIAL_ORIGINAL_ARRAY_CAMERA}));
  const input=useMemo(()=>{try{return {recipe:parse(draft),error:''};}catch(e){return {recipe:null,error:(e as Error).message};}},[draft]);
  useEffect(()=>openAppDialog(dialog.current),[]);
@@ -27,7 +27,7 @@ export default function YoshimuraSixCP2507Dialog({initial,onClose,onAdoptCP}:{in
   edit=(key:keyof Draft,value:string)=>{setCurrent(null);setDraft(d=>({...d,[key]:value}));setState('checking');},
   field=(key:keyof Draft,label:string,min:number,max:number,step='any')=><label className="yscp-field" key={key}><span>{label}</span><input type="number" aria-label={label} min={min} max={max} step={step} value={draft[key]} onChange={e=>edit(key,e.target.value)}/></label>,
   fold=(key:'fold2Deg'|'fold6Deg',label:string)=><div className="yscp-fold-field">{field(key,label,30,60)}<input type="range" aria-label={label+'滑条'} min={30} max={60} step={.1} value={draft[key]} onChange={e=>edit(key,e.target.value)}/></div>,
-  adopt=()=>{if(!current||state!=='ready'||!onAdoptCP)return;try{const doc=structuredClone(current);if(!yoshimuraSixSourceMatches(doc))throw Error('当前原参数与实际材料已变化，未采用。');if(onAdoptCP(doc))onClose();else setAdoptError('主工作区未采用；草稿保留。');}catch(e){setAdoptError((e as Error).message);}};
+  adopt=async ()=>{if(!current||state!=='ready'||!onAdoptCP)return;try{const doc=structuredClone(current);if(!yoshimuraSixSourceMatches(doc))throw Error('当前原参数与实际材料已变化，未采用。');if(await onAdoptCP(doc))onClose();else setAdoptError('主工作区未采用；草稿保留。');}catch(e){setAdoptError((e as Error).message);}};
  return <dialog ref={dialog} className="yscp-dialog ui-dialog" data-testid="yoshimura-six-dialog" aria-labelledby="yscp-title" onCancel={e=>{e.preventDefault();onClose();}}>
   <header><span>ORIGINAL SIX-DEGREE YOSHIMURA / IN[2507]</span><button aria-label="关闭原六度折筒" onClick={onClose}>×</button></header>
   <div className="yscp-workspace"><aside className="yscp-controls"><h2 id="yscp-title">六度 Yoshimura 折筒</h2><p>以原六度种子生成三角纸面，调整行列、长度与两个原控制折角。</p>

@@ -4,9 +4,10 @@ import {certifyRelativeLayerConstraints} from '../core/relativeLayerConstraints'
 import type {FlatFoldResult} from '../core/types';
 import {flatExactProof,releaseFlatExactProof,rememberFlatExactProof} from './flatExactProof';
 import {completeExactSurface} from './completeExactSurface';
-import type {ModelOverlapProgress,ModelOverlapReply} from './modelOverlapTask';
+import type {ModelOverlapProgress} from './modelOverlapTask';
 
-export interface FlatFoldPublication {type:'result';result:FlatFoldResult;surface?:ModelOverlapReply}
+import type {FlatFoldPublication} from '../core/modelSurfaceProtocol';
+export type {FlatFoldPublication} from '../core/modelSurfaceProtocol';
 
 /** Publish a certified large result only after its contours are complete. The
  * working topology/certificate never become part of the persisted result. */

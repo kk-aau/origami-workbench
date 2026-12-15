@@ -3,12 +3,17 @@
 .tutorial-practice-workspace{position:fixed;inset:0 0 var(--tutorial-player-space,0px);z-index:1050;background:var(--panel,#fff);display:flex;flex-direction:column;overflow:hidden}.tutorial-practice-workspace>.diagram-workspace{flex:1;min-height:0}
 .guided-practice>.record-practice-controls{position:relative;z-index:1;display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.45rem .7rem;background:#173d36;color:#fff}
 .record-practice-controls~.guided-surface{isolation:isolate}
+.record-usage{font-variant-numeric:tabular-nums}
+.record-usage strong{display:block;color:#ffdc8b}
 #root[data-covered-by-practice]{display:none}.guided-practice{position:fixed;inset:0 0 var(--tutorial-player-space,0px);z-index:1050;display:flex;flex-direction:column;background:var(--panel,#fff)}.guided-workspaces,.guided-surface>.cp-return-bar{display:flex;flex:none;gap:8px;padding:4px 12px}.guided-workspaces button{display:flex;gap:4px;align-items:center}.guided-workspaces svg{width:18px;height:18px}.guided-surface:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column}.guided-surface[hidden]{display:none!important}.guided-surface>.practice-edit{position:relative;inset:auto;flex:1;min-height:0}.guided-surface>.diagram-workspace{flex:1;min-height:0}.guided-notice{position:fixed;bottom:var(--tutorial-player-space,0px);left:10px;z-index:1200;background:white;padding:4px}
 .practice-edit>.workbench-main{flex:1;display:flex;min-height:0}.practice-edit .editable-cp-pane{display:flex;flex:1;min-height:0;position:relative;padding-bottom:42px}.practice-edit .workspace{display:flex;flex:1;min-width:0}.practice-construction{width:clamp(135px,15vw,236px);overflow:auto}.practice-edit>.practice-coordinates{position:absolute;left:12px;bottom:4px;pointer-events:none;font-size:.75rem}.practice-focus-control{display:flex;justify-content:flex-end;flex:none;padding:0 6px}.practice-edit .canvas-wrap>.crease-canvas{inset:38px 0 0;height:calc(100% - 38px)}
 .practice-edit .canvas-wrap>.canvas-tag.canvas-selection-actions{top:3px;bottom:auto;left:8px}
 .practice-layout-help{margin-right:auto;align-self:center;max-width:32rem}.practice-layout-help summary{cursor:pointer}.practice-layout-help p{margin:4px 0}
 .practice-focus-control .workspace-tab{background:var(--panel,#fff)}.practice-focus>.tool-rail,.practice-focus>.inspector,.practice-focus>aside{display:none}.practice-edit>output{padding:3px 12px}.tutorial-practice-workspace>.canvas-pane{flex:1;min-height:0}.tutorial-practice-workspace>nav{display:flex;gap:.4rem;padding:.5rem;align-items:center;background:var(--paper,white)}
 .tutorial-center ul{padding-inline-start:18px}.tutorial-center li{margin:6px 0}
+.tutorial-center .first-fold-guide{margin:12px 0;padding:12px;border:1px solid var(--line,#9aac9f);border-radius:6px}
+.tutorial-center .first-fold-guide p{margin:4px 0}
+.tutorial-center .first-fold-guide button{margin-top:8px}
 .tutorial-author-panel header,.tutorial-author-panel footer,.author-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .tutorial-author-panel header{border-bottom:1px solid #dde4dc;margin-bottom:8px;padding-bottom:6px}
 .tutorial-author-panel header strong{margin-right:auto}
@@ -17,30 +22,36 @@
 .tutorial-author-panel button{min-height:25px}.tutorial-author-panel [aria-pressed=true]{outline:1px solid #23705c;background:#e5f1e9}
 .tutorial-author-panel ol{margin:5px 0;padding-left:22px}.tutorial-author-panel h3{margin:6px 0}.tutorial-author-panel section{margin:7px 0;border-top:1px solid #d5ded6}
 .tutorial-author-panel footer{margin-top:8px}.tutorial-author-panel [role=alert]{color:#823519;overflow-wrap:anywhere}
-.tutorial-author-panel.author-wide:has(.author-columns):not(.picking):not(.collapsed){width:min(550px,34vw)}
-.author-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:12px}
-.author-columns>section{margin:0;padding-left:10px;border:0;border-left:1px solid #cbd7cd}
-.author-columns :is(fieldset,section,div){min-width:0}
-.author-columns label{flex-wrap:wrap}.author-columns fieldset{margin-inline:0}
 .tutorial-author-panel :is(button,input,textarea,select):focus-visible,.tutorial-play-controls button:focus-visible{outline:2px solid #11634e;outline-offset:2px}
-.tutorial-author-panel.dock-right{left:auto;right:6px}
-.tutorial-author-panel.collapsed{width:max-content}
-.tutorial-author-panel.picking{left:4px;top:auto;bottom:4px;width:max-content;max-width:280px}
-.tutorial-author-panel.picking.dock-right{left:auto;right:4px}
 .tutorial-author-panel fieldset{border:1px solid #d2dcd5;border-radius:4px;padding:6px;margin:7px 0;min-width:0}
 .tutorial-author-panel nav{margin:7px 0;padding:4px 0;border-block:1px solid #d6dfd8}
 .tutorial-author-panel summary{cursor:pointer;padding:4px 0;font-weight:600}
 .tutorial-author-panel small{display:block;color:#51665a}
 .tutorial-author-panel pre{max-height:12em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 .author-tree{border-left:2px solid #b2c9b9;margin:4px 0;padding-left:6px}.author-color{display:flex;align-items:center;gap:4px}.author-color>input{width:6em}.author-color label{flex:1}.author-field input[type=range]{width:100%}
-@media(max-width:850px){.tutorial-author-panel:not(.tutorial-center){left:5px;top:auto;bottom:4px;width:min(410px,91vw);max-height:43dvh}.tutorial-author-panel.picking{max-height:100px}}
-
-.tutorial-author-panel:has(.author-floating-title){box-sizing:border-box}
-.author-floating-title{position:sticky;top:-10px;z-index:2;margin-top:-10px;padding-top:10px;background:var(--paper,#fff);cursor:grab;touch-action:none;user-select:none}
-.author-floating-title:active,.author-floating-title:active .author-move{cursor:grabbing}
-.author-floating-title .author-move{margin-right:auto;border:0;background:transparent;color:inherit;font:inherit;font-weight:650;cursor:grab}
-
-.author-columns ol button{max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
-@media(max-width:850px){.tutorial-author-panel.dock-right:not(.tutorial-center){left:auto;right:5px}}
 .composer-playbar,.author-service-controls{display:flex;gap:6px;flex-wrap:wrap;padding:6px;background:#263642;color:#e8eff3}.composer-playbar details{position:relative;margin:0}.composer-playbar pre{position:absolute;bottom:100%;right:0;max-width:65vw;max-height:45vh;overflow:auto;background:#1b2833;padding:12px}.author-service-controls{position:fixed;right:12px;bottom:34px;z-index:1650;border-radius:6px;font-size:12px}.composer-in-practice>.composer{display:none}
-.semantic-pick-panel{position:fixed;z-index:2147483646;left:50%;bottom:12px;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:min(960px,96vw);width:max-content;padding:10px 14px;background:#f5faf8;color:#173d34;border:1px solid #438876;border-radius:8px;box-shadow:0 3px 16px #0003}.semantic-pick-panel output{color:#8f360b}.semantic-pick-panel button,.semantic-pick-panel select{min-height:28px}.semantic-pick-panel strong{font-size:15px}
+
+/* 同页编排时，工作区在背后保持挂载。拾取、预览、录制仍在前台操作真实工具。 */
+.composer-page{position:fixed;inset:0;z-index:1150;display:flex;flex-direction:column;background:#18212a}
+.composer-page>.composer{position:relative;z-index:auto;flex:1 1 0;min-height:0}
+.composer-page>.author-service-controls{position:static;z-index:auto;flex:none;align-items:center;max-height:20vh;overflow:auto;border-radius:0;border-top:1px solid #425666}
+
+.composer .record-draft-preview{padding:10px 14px;border-left:3px solid var(--accent);background:#1c2d37;overflow-wrap:anywhere}
+.record-draft-count{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px;color:var(--muted)}
+.record-draft-count strong{font-size:18px;color:var(--accent)}
+.record-first-step,.record-skipped{margin-top:8px}
+.record-draft-preview p,.record-source p{margin:3px 0;white-space:pre-wrap}
+.record-first-step p{max-height:6em;overflow:auto}
+.record-skipped{color:var(--muted)}
+.record-skipped b{color:#f4cf99}
+.composer .record-author summary{cursor:pointer}
+.composer .record-author .record-confirm{position:static}
+.composer .record-author section[aria-label="录制候选审阅"]>ol{margin-block:4px;max-height:clamp(10rem,100dvh - 27rem,48dvh)}
+.composer .record-author [data-candidate]>label{display:inline-flex;align-items:center;gap:5px;margin:2px 0}
+.composer .record-author [data-candidate]>details{margin:3px 0}
+.composer .record-author [data-candidate] details:not([open]){padding:3px 6px}
+.composer .record-author .record-source{border:0;padding:4px 0;color:var(--muted)}
+.composer .record-source code{overflow-wrap:anywhere;white-space:normal}
+.composer .record-author .record-confirm:enabled,.composer .composer-playbar .composer-trial:enabled{background:#91e2d1;color:#14272a;border-color:#91e2d1;font-weight:600}
+.composer .record-author .record-confirm:enabled:hover,.composer .composer-playbar .composer-trial:enabled:hover{background:#b6f1e4}
+.composer .composer-playbar>small{flex-basis:100%;font-size:12px;color:#cfdee7}

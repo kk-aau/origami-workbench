@@ -1,6 +1,6 @@
 import {createMaterialTopology,inspectMaterialTopology} from './materialTopology';
 import {defaultAngle,validateDoc,type Assignment,type Doc,type FoldGraph,type ImportResult,type Point} from './types';
-import {resolveStartingFace} from '../app/flatFoldSettings';
+import {resolveStartingFace} from './startingFace';
 import {validateFlatFoldSettings} from './flatFoldSettings.mjs';
 import {foldDescriptions,mergeFoldSourceExtras} from './foldInterchange';
 

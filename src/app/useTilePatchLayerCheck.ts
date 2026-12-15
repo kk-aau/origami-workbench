@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {computeTessFlatGeometry} from './tessellationFlatGeometry';
-import {startFlatLayerReanalysis} from '../core/workerClient';
+import {startFlatLayerReanalysis} from './flatWorkerClient';
 import type {TessResult} from './tessellation';
 import {tessFlatInput} from './tessellationFlat';
 import {primalDualTopFaceConstraints} from './primalDualVisibleFace';
@@ -13,7 +13,8 @@ export type TilePatchLayerCheck={result:TessResult;key:string;status:TilePatchLa
 export function useTilePatchLayerCheck(result:TessResult|null,resultKey:string,currentKey:string,enabled:boolean,budgetSeconds:number,retry:number,visibleTopFace?:number,faceupFace?:number):TilePatchLayerCheck|null{
   const [state,setState]=useState<TilePatchLayerCheck|null>(null);
   useEffect(()=>{
-    if(!enabled||!result||resultKey!==currentKey)return;
+    // Do not retain the previous patch graph after leaving the workspace.
+    if(!enabled||!result||resultKey!==currentKey){setState(null);return;}
     let active=true;
     const update=(status:TilePatchLayerStatus,message:string,solutionCountExact?:string)=>{
       if(active)setState({result,key:currentKey,status,message,solutionCountExact});

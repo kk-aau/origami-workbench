@@ -12,7 +12,8 @@ export function learnerOperation(id:string,event:Event|undefined){
  const send=subscriptions.get(id);if(!send||!event?.isTrusted||!['click','pointerdown','pointerup','mousedown','mouseup','keydown','keyup','change'].includes(event.type)||isTutorialAuthorInput(event))return;
  const action=crypto.randomUUID();return Object.assign((kind:string,payload:Fields={})=>{if(subscriptions.get(id)===send)send(kind,payload,action);},{actionId:action});
 }
-export const segmentState=(segments:readonly Segment[])=>segments.map(s=>({id:s.id,a:s.a,b:s.b,assignment:s.assignment}));
+// A detector receives a snapshot, never a writable reference into document history.
+export const segmentState=(segments:readonly Segment[])=>segments.map(s=>({id:s.id,a:[...s.a] as Segment['a'],b:[...s.b] as Segment['b'],assignment:s.assignment}));
 export function coversStroke(lines:ReturnType<typeof segmentState>,c:Fields){
  const x=Number(c.x1),y=Number(c.y1),dx=Number(c.x2)-x,dy=Number(c.y2)-y,length=Math.hypot(dx,dy),eps=Number(c.tolerance);if(length<=eps)return false;
  const intervals:number[][]=[];

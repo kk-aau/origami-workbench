@@ -3,9 +3,10 @@ import type {ConvexLayerCandidate,ConvexLayerCandidateOptions} from './convexLay
 import {contactComparisonRows,regionComparisonsFromFaceOrders,coveragePairMembership,nonContactRows} from './regionTournament';
 import {checkRegionCoverage} from './regionCoverageChecker';
 import {reportFlatComputationProgress,reportExactTopologyProgress,reportLayerRegionProgress} from './flatComputationProgress';
-import {buildExactModelTopology,walkExactCoverage} from '../app/modelExactTopology';
-import {modelExactFaceNormals} from '../app/modelExactFaceNormals';
-import {flatExactProof,rememberFlatExactProof} from '../app/flatExactProof';
+import {buildExactModelTopology,walkExactCoverage} from './modelExactTopology';
+import {modelExactFaceNormals} from './modelExactFaceNormals';
+import {flatExactProof,rememberFlatExactProof} from './flatExactProof';
+import {makeLayerConflict} from './flatConflictDiagnostics';
 
 /** Complete a selected solution once, in the solver, before publishing it.
  * Exact displayed coverage is the common contract; never shrink epsilon,
@@ -35,7 +36,18 @@ export function diagnoseFlatLayerCoverage(result:FlatFoldResult,complete:(option
   if(!missingPairs){
    const contact=contactComparisonRows(pairs,excluded);
    const checked=checkRegionCoverage(coverage,contact.pairs,contact.values(values),reportLayerRegionProgress);
-   if(!checked.complete||!checked.certificate||checked.triangles.length)return fail('conflict','已有上下关系在实际重叠区域内形成循环，不能靠补关系解决。');
+   if(checked.triangles.length){
+    const rejected=fail('conflict','已有上下关系在实际重叠区域内形成循环，不能靠补关系解决。');
+    // A local cycle refutes this candidate only. Expose the three actual
+    // comparisons in the same +Z convention as the exact coverage check.
+    const faces=checked.triangles[0],relations:{above:number;below:number}[]=[];
+    pairs.forEach(([a,b],i)=>{
+     if(faces.includes(a)&&faces.includes(b))relations.push(values[i]===1?{above:a,below:b}:{above:b,below:a});
+    });
+    rejected.layers.conflicts=[makeLayerConflict('transitivity','branch',faces,{relations})];
+    return rejected;
+   }
+   if(!checked.complete||!checked.certificate)return fail('error','已有上下关系未取得完整区域证书。');
    result.layers.selfDiagnosis={status:'verified',missingPairs:0,stage:'完整区域认证'};
    rememberFlatExactProof(result,{topology,certificate:checked.certificate,nonContactRows:excluded});
    return result;

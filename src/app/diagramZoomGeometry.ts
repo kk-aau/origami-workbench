@@ -216,3 +216,15 @@ export function diagramZoomWavyDivider(a:Point,b:Point,bounds:DiagramZoomBounds)
   }
   throw new Error('波浪分界线无法形成有效选区。');
 }
+
+/** The glyph and the illustrated crop are independent: moving the arrow never
+ * silently chooses another part of the paper. No physical CP identity is added. */
+export interface DiagramZoomArea {region:DiagramZoomRegion;basis:DiagramZoomBounds}
+
+/** Imported selections are data only; neither SVG paths nor cached clipping
+ * results are accepted as saved instructions. */
+export function validateDiagramZoomArea(value:unknown):asserts value is DiagramZoomArea {
+  if(!record(value)||Object.keys(value).length!==2||!Object.hasOwn(value,'region')||!Object.hasOwn(value,'basis'))throw new Error('局部放大区域字段不完整或版本不支持。');
+  validateDiagramZoomBounds(value.basis);
+  validateDiagramZoomRegion(value.region);
+}

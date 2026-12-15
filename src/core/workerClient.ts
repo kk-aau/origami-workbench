@@ -1,15 +1,15 @@
 import { emptyFoldResult,unresolvedDiagramTimeout } from './flatFold';
 import { type Doc, type FlatFoldOptions, type FlatWorkerRequest, type FlatFoldResult, type FoldGraph } from './types';
-import {rememberCompletedModelSurface,type ModelOverlapProgress} from '../app/modelOverlapTask';
-import type {FlatFoldPublication} from '../app/flatFoldPublication';
-import {RegionParallelPoolOwner,type RegionParallelMessage} from './regionParallelProtocol';
-import {recordActivity} from '../app/activityLog';
+import {rememberCompletedModelSurface} from './modelSurfaceCache';
+import type {ModelOverlapProgress,FlatFoldPublication} from './modelSurfaceProtocol';
+import {RegionParallelPoolOwner,terminateCalculationWorker,type RegionParallelMessage} from './regionParallelProtocol';
 import type {FlatComputationProgress} from './flatComputationProgress';
 
 export interface FlatFoldTask { promise: Promise<FlatFoldResult>; cancel(): void }
 // Manual calculations wait for a terminal solver result. Finite deadlines are
 // opt-in for callers such as automatic previews; Infinity explicitly disables them.
-interface TaskOptions { timeoutMs?: number; onProgress?: (result: FlatFoldResult) => void; onComputationProgress?:(progress:FlatComputationProgress)=>void; onSource?: (graph: FoldGraph) => void; timeoutForFaces?: (faceCount: number) => number }
+export type ParallelStatus=Extract<RegionParallelMessage,{type:'region-parallel-status'}>|{type:'region-pool-failure';reason:string};
+interface TaskOptions { onParallelStatus?:(status:ParallelStatus)=>void; timeoutMs?: number; onProgress?: (result: FlatFoldResult) => void; onComputationProgress?:(progress:FlatComputationProgress)=>void; onSource?: (graph: FoldGraph) => void; timeoutForFaces?: (faceCount: number) => number }
 export function startFlatFold(doc: Doc, options: FlatFoldOptions & TaskOptions = {}): FlatFoldTask {
   return startTask({ doc, ...(options.onSource||options.timeoutForFaces?{includeSource:true}:{}), options: { startingFace: options.startingFace, ...(options.flatCreases===undefined?{}:{flatCreases:options.flatCreases}), ...(options.solutionIndex===undefined?{}:{solutionIndex:options.solutionIndex}), ...(options.constraints===undefined?{}:{constraints:options.constraints}), ...(options.layerAdjustment===undefined?{}:{layerAdjustment:options.layerAdjustment}), ...(options.layerPreferences===undefined?{}:{layerPreferences:options.layerPreferences}), ...(options.relativeConstraints===undefined?{}:{relativeConstraints:options.relativeConstraints}) } }, options);
 }
@@ -29,78 +29,145 @@ export function startFlatLayerReanalysis(result: FlatFoldResult, options: TaskOp
   const input=savedFailure?{...pending,layers:{status:result.layers.status,message:result.layers.message,conflicts:result.layers.conflicts}}:pending;
   return startTask({ kind: 'layers', result: input, ...(sourceDoc&&!pending.geometry.modified?{sourceDoc}:{}), ...(options.solutionIndex===undefined&&options.constraints===undefined&&options.layerAdjustment===undefined&&options.layerPreferences===undefined&&options.relativeConstraints===undefined?{}:{options:{...(options.solutionIndex===undefined?{}:{solutionIndex:options.solutionIndex}), ...(options.constraints===undefined?{}:{constraints:options.constraints}), ...(options.layerAdjustment===undefined?{}:{layerAdjustment:options.layerAdjustment}), ...(options.layerPreferences===undefined?{}:{layerPreferences:options.layerPreferences}), ...(options.relativeConstraints===undefined?{}:{relativeConstraints:options.relativeConstraints})}}) }, options, pending);
 }
+// Keep a retained task (or a detached cancel function) independent of the
+// worker, user callbacks and last geometry as soon as a terminal state wins.
+interface StopHandle {stop?:()=>void}
+function taskHandle(promise:Promise<FlatFoldResult>,handle:StopHandle):FlatFoldTask {
+  return {promise,cancel:()=>handle.stop?.()};
+}
+const errorText=(error:unknown)=>error instanceof Error?error.message:String(error);
+type SolverMessage=FlatFoldPublication|RegionParallelMessage
+  | {type:'geometry';result:FlatFoldResult}
+  | {type:'progress';progress:ModelOverlapProgress}
+  | {type:'computation-progress';progress:FlatComputationProgress}
+  | {type:'source';graph:FoldGraph};
+
+function checkResult(result:FlatFoldResult){
+  if(!Array.isArray(result?.geometry?.vertices)||!Array.isArray(result.geometry.faces)
+    ||typeof result.geometry.status!=='string'||typeof result.layers?.status!=='string'
+    ||!Array.isArray(result.warnings))throw Error('计算线程结果格式无效。');
+}
+
 /** Each task gets its own worker; cancellation terminates a blocking solver, not just a UI flag. */
 function startTask(request: FlatWorkerRequest, options: TaskOptions, initial?: FlatFoldResult): FlatFoldTask {
   const started = performance.now();
-  let worker: Worker | undefined, timer: ReturnType<typeof setTimeout> | undefined;
-  let settled = false, latest = initial, resolve!: (result: FlatFoldResult) => void;
-  const promise = new Promise<FlatFoldResult>(r => { resolve = r; });
-  const regionPool=new RegionParallelPoolOwner(()=>new Worker(new URL('../workers/regionTournament.worker.ts',import.meta.url),{type:'module'}),reason=>recordActivity('flat.parallel.failure',{reason},'warning'));
-  const settle = () => { if (settled) return false; settled = true; if (timer) clearTimeout(timer); regionPool.disposeAll();worker?.terminate(); return true; };
-  const finish = (result: FlatFoldResult) => { if (settle()) {result.computationTimeMs=Math.max(0,performance.now()-started);resolve(result);} };
-  const stop = (status: 'timeout' | 'cancelled') => {
-    // Stop the solver before copying a potentially large preview. Completed
-    // tasks must not copy their last preview when a later UI action cancels them.
-    if (!settle()) return;
-    const text = status === 'timeout' ? '计算超时，尚未确定是否存在层序解。' : '计算已取消，尚未确定是否存在层序解。';
-    const result = latest ? structuredClone(latest) : emptyFoldResult(status, text);
-    result.layers = { status, message: text };result.computationTimeMs=Math.max(0,performance.now()-started);resolve(result);
-  };
-  const scheduleTimeout = (budget: number) => {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
-    if (budget === Infinity) return;
-    if (!Number.isFinite(budget) || budget <= 0) throw new Error('计算时限必须为正数，或设为不限时。');
-    const remaining = () => budget - (performance.now() - started);
-    const arm = () => {
-      if (settled) return;
-      const delay = remaining();
-      if (delay <= 0) { stop('timeout'); return; }
-      timer = setTimeout(arm, Math.min(2_147_483_647, delay));
+  let worker:Worker|undefined,timer:ReturnType<typeof setTimeout>|undefined;
+  let settled=false,latest=initial,resolve!:(result:FlatFoldResult)=>void;
+  const promise=new Promise<FlatFoldResult>(r=>{resolve=r;});
+  const handle:StopHandle={};
+  const regionPool=new RegionParallelPoolOwner(
+    ()=>new Worker(new URL('../workers/regionTournament.worker.ts',import.meta.url),{type:'module'}),
+    reason=>notifyParallel({type:'region-pool-failure',reason}),
+  );
+
+  function finish(makeResult:()=>FlatFoldResult){
+    if(settled)return;
+    settled=true;
+    handle.stop=undefined;
+    if(timer!==undefined)clearTimeout(timer);
+    timer=undefined;
+    const solver=worker;
+    worker=undefined;
+    options={};
+    let result:FlatFoldResult;
+    try{
+      // Stop all work before cloning a potentially large cancellation preview.
+      try{regionPool.disposeAll();}finally{if(solver)terminateCalculationWorker(solver);}
+      result=makeResult();
+      result.computationTimeMs=Math.max(0,performance.now()-started);
+    }catch(error){
+      result=emptyFoldResult('error',`计算任务收尾失败：${errorText(error)}`);
+      result.computationTimeMs=Math.max(0,performance.now()-started);
+    }
+    latest=undefined;
+    resolve(result);
+  }
+  function fail(message:string){
+    finish(()=>latest?{...latest,layers:{status:'error',message}}:emptyFoldResult('error',message));
+  }
+  function notify<T>(observer:((value:T)=>unknown)|undefined,value:T){
+    if(settled||!observer)return;
+    try{
+      const returned=observer.call(options,value);
+      if(returned instanceof Promise)returned.catch(callbackFailed);
+    }catch(error){callbackFailed(error);}
+  }
+  function callbackFailed(error:unknown){
+    if(!settled)fail(`计算通知失败：${errorText(error)}`);
+  }
+  function notifyParallel(status:ParallelStatus){
+    notify(options.onParallelStatus,status);
+  }
+  function stop(status:'timeout'|'cancelled'){
+    finish(()=>{
+      const message=status==='timeout'?'计算超时，尚未确定是否存在层序解。':'计算已取消，尚未确定是否存在层序解。';
+      const result=latest?structuredClone(latest):emptyFoldResult(status,message);
+      result.layers={status,message};
+      return result;
+    });
+  }
+  handle.stop=()=>stop('cancelled');
+  function scheduleTimeout(budget:number){
+    if(settled)return;
+    if(timer!==undefined)clearTimeout(timer);
+    timer=undefined;
+    if(budget===Infinity)return;
+    if(!Number.isFinite(budget)||budget<=0)throw Error('计算时限必须为正数，或设为不限时。');
+    const arm=()=>{
+      const delay=budget-(performance.now()-started);
+      if(delay<=0){stop('timeout');return;}
+      const scheduled=setTimeout(()=>{
+        if(!settled&&timer===scheduled)arm();
+      },Math.min(2_147_483_647,delay));
+      timer=scheduled;
     };
     arm();
-  };
-  try {
-    worker = new Worker(new URL('../workers/flatFold.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (event: MessageEvent<FlatFoldPublication|RegionParallelMessage|{type:'geometry';result:FlatFoldResult}|{type:'progress';progress:ModelOverlapProgress}|{type:'computation-progress';progress:FlatComputationProgress}|{ type: 'source'; graph: FoldGraph }>) => {
-      if (settled) return;
-      if(event.data.type==='computation-progress'){options.onComputationProgress?.(event.data.progress);return;}
-      if(event.data.type==='region-pool-init'){regionPool.start(event.data.pool);return;}
-      if(event.data.type==='region-pool-dispose'){regionPool.dispose(event.data.id);return;}
-      if(event.data.type==='region-parallel-status'){recordActivity('flat.parallel.'+event.data.status,{count:event.data.workers,...(event.data.reason?{reason:event.data.reason}:{})},event.data.status==='fallback'?'warning':'info');return;}
-      if(event.data.type==='progress')return;
-      if (event.data.type === 'source') {
-        options.onSource?.(event.data.graph);
-        if (!settled && options.timeoutMs !== Infinity && options.timeoutForFaces) {
-          try { scheduleTimeout(options.timeoutForFaces(event.data.graph.faces_vertices?.length ?? 0)); }
-          catch (error) { finish(emptyFoldResult('error', error instanceof Error ? error.message : String(error))); }
+  }
+  function receive(data:SolverMessage){
+    switch(data?.type){
+      case 'computation-progress':notify(options.onComputationProgress,data.progress);return;
+      case 'region-pool-init':regionPool.start(data.pool);return;
+      case 'region-pool-dispose':regionPool.dispose(data.id);return;
+      case 'region-parallel-status':notifyParallel(data);return;
+      case 'progress':return;
+      case 'source':
+        notify(options.onSource,data.graph);
+        if(!settled&&options.timeoutMs!==Infinity&&options.timeoutForFaces){
+          scheduleTimeout(options.timeoutForFaces(data.graph.faces_vertices?.length??0));
         }
-      }
-      else if (event.data.type === 'geometry') { latest = event.data.result; options.onProgress?.(latest); }
-      else {
-        const {result,surface}=event.data;
+        return;
+      case 'geometry':
+        checkResult(data.result);
+        latest=data.result;
+        notify(options.onProgress,latest);
+        return;
+      case 'result':{
+        const {result,surface}=data;
+        checkResult(result);
         if(surface)try{rememberCompletedModelSurface(result,surface);}catch(error){
-          finish({...result,layers:{status:'error',message:`完整纸面结果校验失败：${error instanceof Error?error.message:String(error)}`}});return;
+          finish(()=>({...result,layers:{status:'error',message:`完整纸面结果校验失败：${errorText(error)}`}}));
+          return;
         }
-        finish(result);
+        finish(()=>result);
+        return;
       }
+      default:fail('计算线程回复格式无效。');
+    }
+  }
+  try {
+    worker=new Worker(new URL('../workers/flatFold.worker.ts',import.meta.url),{type:'module'});
+    worker.onmessage=(event:MessageEvent<SolverMessage>)=>{
+      if(settled)return;
+      try{receive(event.data);}catch(error){fail(`处理计算线程回复失败：${errorText(error)}`);}
     };
-    worker.onerror = event => {
-      const message = `计算线程异常：${event.message || '未知错误'}`;
-      if (latest) finish({ ...latest, layers: { status: 'error', message } });
-      else finish(emptyFoldResult('error', message));
-    };
-    worker.onmessageerror = () => {
-      const message = '无法读取计算线程结果，计算已停止；请导出工作日志以便检查。';
-      finish(latest ? { ...latest, layers: { status: 'error', message } } : emptyFoldResult('error', message));
-    };
+    worker.onerror=event=>fail(`计算线程异常：${event.message||'未知错误'}`);
+    worker.onmessageerror=()=>fail('无法读取计算线程结果，计算已停止；请导出工作日志以便检查。');
     // postMessage synchronously snapshots its data; a preceding clone would
     // duplicate the full document on the UI thread without adding isolation.
     worker.postMessage(request);
-    if (!settled) scheduleTimeout(options.timeoutMs ?? Infinity);
-  } catch (e) {
-    const message = `无法启动独立计算线程：${(e as Error).message}`;
-    finish(latest ? { ...latest, layers: { status: 'error', message } } : emptyFoldResult('error', message));
+    if(!settled)scheduleTimeout(options.timeoutMs??Infinity);
+  }catch(error){
+    fail(`无法启动独立计算线程：${errorText(error)}`);
   }
-  return { promise, cancel: () => stop('cancelled') };
+  return taskHandle(promise,handle);
 }

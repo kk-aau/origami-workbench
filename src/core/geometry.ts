@@ -43,20 +43,7 @@ export function collinearOverlap(a: Segment, b: Segment, eps = 1e-6): boolean {
   const p = [parameter(b.a, a), parameter(b.b, a)].sort((x, y) => x - y);
   return (Math.min(1, p[1]) - Math.max(0, p[0])) * length > eps;
 }
-export function polygonArea(points: Point[]): number {
-  if (!points.length) return 0;
-  // An absolute-coordinate shoelace sum can subtract two ~1e12 products
-  // for a perfectly resolved small face. Keep the signed area local instead.
-  const [x, y] = points[0];
-  let sum = 0, correction = 0;
-  for (let i = 0; i < points.length; i++) {
-    const p = points[i], q = points[(i + 1) % points.length];
-    const term = (p[0] - x) * (q[1] - y) - (q[0] - x) * (p[1] - y);
-    const adjusted = term - correction, next = sum + adjusted;
-    correction = (next - sum) - adjusted; sum = next;
-  }
-  return sum / 2;
-}
+export {polygonArea} from './polygonArea';
 
 export interface PlanarResult { segments: Segment[]; warnings: string[]; sourceIds: string[][] }
 /** Splits geometry without editing source data; handles proper crossings, T joins and collinear overlap. */

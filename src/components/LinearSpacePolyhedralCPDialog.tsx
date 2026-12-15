@@ -31,7 +31,7 @@ function parse(d:Draft):LinearSpacePolyhedralCPRecipe{
 }
 
 /** Drafts remain local; only a validated snapshot for the exact current draft may be adopted. */
-export default function LinearSpacePolyhedralCPDialog({initial,onAdoptCP,onClose}:{initial?:LinearSpacePolyhedralCPRecipe;onAdoptCP:(doc:Doc)=>boolean;onClose:()=>void}){
+export default function LinearSpacePolyhedralCPDialog({initial,onAdoptCP,onClose}:{initial?:LinearSpacePolyhedralCPRecipe;onAdoptCP:(doc:Doc)=>boolean|Promise<boolean>;onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),[model,setModel]=useState<Model>(initial?.model??'linear-chain'),[drafts,setDrafts]=useState<Record<Model,Draft>>(()=>({
   'linear-chain':draftFor(initial?.model==='linear-chain'?initial:linearSpacePolyhedralCPPreset('linear-chain')),
   'space-curve':draftFor(initial?.model==='space-curve'?initial:linearSpacePolyhedralCPPreset('space-curve')),
@@ -89,6 +89,6 @@ export default function LinearSpacePolyhedralCPDialog({initial,onAdoptCP,onClose
   <div className="sgm-state lsp-state" data-state={adoptError||error?'error':current?'ready':'checking'} role={error||adoptError?'alert':'status'}>{adoptError||error||(current?'二维纸面已核验，可以采用。':'正在构造并检查纸面…')}{!current&&shown?' 当前图为上一次有效纸面，不能采用。':''}</div>
   {model==='space-curve'&&<details className="lsp-seam"><summary>共享内部缝：原 B/0 → 本地 F/0{shown?` · ${shown.source.boundaryEncoding.length} 处`:''}</summary><p>原末段内部线标为边界 B/0，但两侧纸面仍共享该线。本地明确将它保存为零角连面缝 F/0，并保留原 B/0 记录，不视为裁切边。请使用 JSON、FOLD 或 DXF；普通 CP／OPX 不支持 F 类型。</p></details>}
   <p className="sgm-scope">采用的是二维 CP 与可重建原参数。{model==='space-curve'?(shown?.summary.poseCertified?'原静态姿态通过校验；':'原三维姿态与目标折角未通过完整认证；'):'原入口未提供认证三维姿态；'}运动、碰撞与平折层序未认证。</p>
-  </main></div><footer><span>{labels[model]} · 1 原单位 = 1 mm</span><button onClick={onClose}>取消</button><button className="primary" disabled={!current||busy} onClick={()=>{if(!current)return;try{setAdoptError('');const doc=current.build(parse(draft));if(!linearSpacePolyhedralCPSourceMatches(doc))throw Error('当前纸面与原参数不一致，请重新构造。');if(onAdoptCP(doc))onClose();}catch(e){setAdoptError((e as Error).message);}}}>采用折链纸带 CP →</button></footer>
+  </main></div><footer><span>{labels[model]} · 1 原单位 = 1 mm</span><button onClick={onClose}>取消</button><button className="primary" disabled={!current||busy} onClick={async ()=>{if(!current)return;try{setAdoptError('');const doc=current.build(parse(draft));if(!linearSpacePolyhedralCPSourceMatches(doc))throw Error('当前纸面与原参数不一致，请重新构造。');if(await onAdoptCP(doc))onClose();}catch(e){setAdoptError((e as Error).message);}}}>采用折链纸带 CP →</button></footer>
  </dialog>;
 }

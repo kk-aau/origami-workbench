@@ -1,3 +1,4 @@
+import {captureGesture} from '../ui/gestures';
 import {memo,useEffect,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react';
 import type {Point} from '../core/types';
 import {frameInkSVG,type DiagramFrameArtwork} from '../app/diagramFrameArtwork';
@@ -50,7 +51,7 @@ export default function DiagramImageLayer({images,lineDefaults,selectedId,intera
     event.currentTarget.ownerSVGElement?.focus({preventScroll:true});
     if(!callbacks.current.onChange)return;
     drag.current={pointer:event.pointerId,element:event.currentTarget,image,source:images,inverse,start,client:[event.clientX,event.clientY],corner,moved:false,draft:image};
-    callbacks.current.onGestureChange(true);event.currentTarget.setPointerCapture(event.pointerId);
+    callbacks.current.onGestureChange(true);captureGesture(event,corner===undefined?'move':corner%2?'resize-nesw':'resize-nwse',()=>finish());
   }
   function update(current:ImageDrag,clientX:number,clientY:number){
     const local=new DOMPoint(clientX,clientY).matrixTransform(current.inverse),pointer:Point=[local.x,local.y];

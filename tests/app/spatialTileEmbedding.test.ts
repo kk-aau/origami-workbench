@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {registerHooks} from 'node:module';
 import test from 'node:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import TessRigidPane from '../../src/components/TessRigidPane';
 import {defaultModelView} from '../../src/app/modelViewState';
 import {spatialMeshScene} from '../../src/app/spatialMeshView';
 import {embedVerifiedSpatialTile,projectEmbeddedSpatialTile} from '../../src/app/spatialTileEmbedding';
@@ -87,11 +87,23 @@ test('the original and placed graph share a camera while visible faces use place
   assert.equal(projection.surfaceOrderReliable,direct.surfaceOrderReliable);
 });
 
-test('only a current verified 3D result exposes the spatial placement entry',()=>{
+test('only a current verified 3D result exposes the spatial placement entry',async()=>{
+  // The real axis control imports one stylesheet as a side effect. Node SSR
+  // must still fail if that file is absent, or a different import cannot load.
+  const sheet=new URL('../../src/components/DiagramRotationGizmo.css',import.meta.url);
+  const hook=registerHooks({load(url,context,nextLoad){
+    if(url!==sheet.href)return nextLoad(url,context);
+    const css=readFileSync(sheet,'utf8');
+    assert.match(css,/\.diagram-rotation-gizmo\s*\{/);
+    return {format:'module',source:'export default '+JSON.stringify(css),shortCircuit:true};
+  }});
+  const {default:TessRigidPane}=await import('../../src/components/TessRigidPane').finally(()=>hook.deregister());
   const view=defaultModelView();
   const render=(result:typeof fixture|null,current:boolean)=>renderToStaticMarkup(createElement(TessRigidPane,
     {result,current,view,fitToken:0,open:true,sceneOverride:spatialMeshScene(result)}));
-  assert.match(render(fixture,true),/空间图放置/);
+  const current=render(fixture,true);
+  assert.match(current,/空间图放置/);
+  for(const axis of ['X','Y','Z'])assert.ok(current.includes(`<title>拖动绕 ${axis} 轴旋转</title>`));
   assert.doesNotMatch(render(fixture,false),/空间图放置/);
   const unverified=structuredClone(fixture);unverified.source.staticGlobalIsometryChecked=false;
   assert.doesNotMatch(render(unverified,true),/空间图放置/);

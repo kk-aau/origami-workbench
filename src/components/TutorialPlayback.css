@@ -109,3 +109,13 @@
   .tutorial-player-actions .tutorial-play-exit:not(:first-child){margin-left:10px}
   .tutorial-player-actions .tutorial-play-exit:not(:first-child)::before{left:-6px}
 }
+
+/* A short correction can reuse the track without resizing the practice canvas. */
+.tutorial-player-feedback:empty,
+.tutorial-player-row:has([data-tutorial-feedback]) .tutorial-player-track{display:none}
+.tutorial-player-feedback{flex:1 1 100px;min-width:0}
+.tutorial-player-feedback p{margin:0;font-size:13px;line-height:1.3}
+@media(max-width:1000px){
+  .tutorial-player-row:has([data-tutorial-feedback]){flex-wrap:wrap;row-gap:5px}
+  .tutorial-player-feedback{order:1;flex-basis:100%}
+}

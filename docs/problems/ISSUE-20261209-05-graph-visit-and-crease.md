@@ -7,3 +7,5 @@
 | 正式学习绕过分支，再重启或回退 | 线性下标无法标识分支访问或循环预算。错把数组前缀当历史会阻止继续学习或虚增完成数 | GraphRoutePolicy 重演已提交的实际入口／出边；学习库按 attempt 和 head 确认固定 mark。真实进程重启、Windows 文件占用、IndexedDB abort 和双标签 CAS 验证 |
  
 复查入口为 `tests/app/tutorialGraphRouting.test.ts` 及阶段 8D 交付包中的 `slot-case.cjs`、`cross-case.cjs`、`resume-c3.cjs`、`idb-check.cjs`。历史整窗拾取见 [上一条记录](ISSUE-20261209-04-semantic-picking.md)。
+
+2026-12-13 追记。[编辑命令的画线事实来源](ISSUE-20261213-22-editor-commands.md)核对了同一笔的原始 ID 及切分后代，排除被切分的旧线新增子段。保留本条的业务和视口修订区分。

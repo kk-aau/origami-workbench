@@ -1,0 +1,157 @@
+{
+  "before": {
+    "ok": false,
+    "files": 1399,
+    "staticEdges": 4995,
+    "dynamicEdges": 25,
+    "workerSites": 46,
+    "cycleFiles": 66,
+    "cycles": [
+      [
+        "app/materialClipboard.ts",
+        "app/materialConstructionCopy.ts",
+        "app/materialConstructionMove.ts",
+        "core/materialAuxiliary.ts",
+        "core/materialClipboardRecipe.ts",
+        "core/materialComponentTransform.ts",
+        "core/materialConstructionCopyRecipe.ts",
+        "core/materialConstructionMoveRecipe.ts",
+        "core/materialCopy.ts",
+        "core/materialCopyRecipe.ts",
+        "core/materialCurveModel.ts",
+        "core/materialCurves.ts",
+        "core/materialCut.ts",
+        "core/materialFaceEdit.ts",
+        "core/materialJoin.ts",
+        "core/materialLineProperties.ts",
+        "core/materialNetwork.ts",
+        "core/materialReferenceFace.ts",
+        "core/materialReflect.ts",
+        "core/materialReflectRecipe.ts",
+        "core/materialTopologyRecipe.ts",
+        "core/materialTrace.ts",
+        "core/materialTraceBatch.ts"
+      ],
+      [
+        "app/flasherSourceBudget.ts",
+        "app/generatedSourceBinding.ts",
+        "app/goreMultipleMaterial.ts",
+        "app/polygonTileParams.ts",
+        "app/reciprocalMinTotalPleat.ts",
+        "app/spatialMeshView.ts",
+        "app/tessellation.ts",
+        "app/tileAssembly.ts",
+        "app/tileSpecs.ts",
+        "app/twoUniformPatchSource.ts"
+      ],
+      [
+        "app/diagramAnnotations.ts",
+        "app/diagramFrameArtwork.ts",
+        "app/diagramImages.ts",
+        "app/diagramLineStyles.ts",
+        "app/diagramStepZoom.ts"
+      ],
+      [
+        "app/diagramExportSettings.ts",
+        "app/diagramPDFBranchPanels.ts",
+        "app/diagramPDFGallery.ts",
+        "app/diagramPDFLayout.ts",
+        "app/diagramProject.ts"
+      ],
+      [
+        "app/diagramDepth.ts",
+        "app/diagramIllustrationMesh.ts",
+        "app/diagramPaperDeformation.ts",
+        "app/diagramPaperPose.ts"
+      ],
+      [
+        "app/diagramExportPanel.ts",
+        "app/diagramPDF.ts",
+        "app/diagramPDFPage.ts"
+      ],
+      [
+        "app/curvedCurve2DSystems.ts",
+        "app/curvedGenericLinked.ts"
+      ],
+      [
+        "app/diagramBranches.ts",
+        "app/diagramReturnReference.ts"
+      ],
+      [
+        "app/diagramPDFBranchCrossings.ts",
+        "app/diagramPDFBranchLayout.ts"
+      ],
+      [
+        "app/diagramSpatialEdgeOnProof.ts",
+        "app/diagramSpatialPose.ts"
+      ],
+      [
+        "app/wovenGraph.ts",
+        "app/wovenMotherRings.ts"
+      ],
+      [
+        "components/CurvedGenericLinkedDialog.tsx",
+        "components/CurvedLinkedCommonParameterDialog.tsx"
+      ],
+      [
+        "components/CurvedGenericMatchedPairDialog.tsx",
+        "components/CurvedMatchedPairDialog.tsx"
+      ],
+      [
+        "core/boundaryRegions.ts",
+        "core/geometry.ts"
+      ]
+    ],
+    "reverseDependencies": [
+      "core/cpProcessingExport.ts → app/paper.ts",
+      "core/flatFold.ts → app/flatExactProof.ts",
+      "core/flatFold.ts → app/modelExactTopology.ts",
+      "core/flatLayerSelfDiagnosis.ts → app/flatExactProof.ts",
+      "core/flatLayerSelfDiagnosis.ts → app/modelExactFaceNormals.ts",
+      "core/flatLayerSelfDiagnosis.ts → app/modelExactTopology.ts",
+      "core/materialClipboardRecipe.ts → app/materialClipboard.ts",
+      "core/materialComponentTransform.ts → app/materialEdit.ts",
+      "core/materialConstructionCopyRecipe.ts → app/materialConstructionCopy.ts",
+      "core/materialConstructionMoveRecipe.ts → app/materialConstructionMove.ts",
+      "core/materialCurveModel.ts → app/flatFoldSettings.ts",
+      "core/materialCurveModel.ts → app/materialClipboard.ts",
+      "core/materialFaceCommon.ts → app/flatFoldSettings.ts",
+      "core/materialFormat.ts → app/flatFoldSettings.ts",
+      "core/materialJoin.ts → app/flatFoldSettings.ts",
+      "core/materialLineProperties.ts → app/materialEdit.ts",
+      "core/materialLineProperties.ts → app/state.ts",
+      "core/materialReferenceFace.ts → app/flatFoldSettings.ts",
+      "core/workerClient.ts → app/activityLog.ts",
+      "core/workerClient.ts → app/modelOverlapTask.ts",
+      "tutorial/targets/cp.ts → components/diagramCPLabels.ts"
+    ],
+    "issues": [],
+    "reachable": {
+      "main.tsx": 279,
+      "App.tsx": 818,
+      "components/DiagramWorkspace.tsx": 724,
+      "app/diagramProject.ts": 218,
+      "tutorial/author/subflows.ts": 2,
+      "tutorial/library/practice.ts": 3
+    }
+  },
+  "after": {
+    "ok": true,
+    "files": 1470,
+    "staticEdges": 5114,
+    "dynamicEdges": 60,
+    "workerSites": 46,
+    "cycleFiles": 0,
+    "cycles": [],
+    "reverseDependencies": [],
+    "issues": [],
+    "reachable": {
+      "main.tsx": 70,
+      "App.tsx": 767,
+      "components/DiagramWorkspace.tsx": 778,
+      "app/diagramProject.ts": 221,
+      "tutorial/author/subflows.ts": 2,
+      "tutorial/library/practice.ts": 3
+    }
+  }
+}

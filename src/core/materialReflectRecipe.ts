@@ -1,6 +1,6 @@
 import type {Doc} from './types';
 import {inspectMaterialTopology} from './materialTopology';
-import {materialReflectSpan,type MaterialEdgeReflectIntent} from './materialReflect';
+import {materialReflectSpan,type MaterialEdgeReflectIntent} from './materialOperations/reflect';
 import {bindMaterialEdge,resolveMaterialEdge,type MaterialEdgeBinding,type MaterialAnchorStage} from './materialRecipeAnchors';
 export type MaterialReflectBinding={source:MaterialEdgeBinding;axis:{kind:'material';edge:MaterialEdgeBinding}|{kind:'auxiliary';id:string;source:string}};
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);

@@ -1,3 +1,6 @@
+import {regularTileContacts,type CheckedTileRays} from './regularTileContacts';
+import {regularTwistContacts} from './regularTwistContacts';
+import type {TwistContacts} from '../core/flatTwistContacts';
 import {polygonArea} from '../core/geometry';
 import type {Doc,FoldGraph,Point,FlatFoldResult} from '../core/types';
 import type {TessGraph,TessResult} from './tessellation';
@@ -6,7 +9,7 @@ import {inspectWovenCutTopology} from './wovenCutTopology';
 import type {FlatSide} from './flatPresentation';
 import type {ModelOverlapReply} from './modelOverlapTask';
 
-export interface TessFlatInput {key:string;graph:FoldGraph;checked:boolean;startingFace?:number;faceupFace?:number;wovenCutFoldedVertices?:Point[]}
+export interface TessFlatInput {key:string;graph:FoldGraph;checked:boolean;verifyTileContinuation?:true;contactRays?:CheckedTileRays;twistContacts?:TwistContacts;startingFace?:number;faceupFace?:number;wovenCutFoldedVertices?:Point[]}
 export interface TessFlatFrame {id:number;input:TessFlatInput;result:FlatFoldResult;surface?:{side:FlatSide;reply:ModelOverlapReply}}
 
 /** Keep the generator's face topology; rebuilding intersections on every frame is unnecessary. */
@@ -76,7 +79,11 @@ export function tessFlatInput(result:TessResult,doc:Doc,key:string,checked:boole
       throw new Error('逐块扭转固定折痕面编号无效。');
     startingFace=face;
   }
-  return {key,checked,graph,...(startingFace===undefined?{}:{startingFace})};
+  const tilePatch=result.source.output==='tile-twists';
+  const contactRays=checked===true&&tilePatch?regularTileContacts(result,doc,key,graph,startingFace):undefined;
+  const twistContacts=checked===true&&family==='circular-twist'&&startingFace!==undefined
+    ?regularTwistContacts(result,doc,key,graph,startingFace):undefined;
+  return {key,checked,graph,...(tilePatch||twistContacts?{verifyTileContinuation:true as const}:{}),...(contactRays?{contactRays}:{}),...(twistContacts?{twistContacts}:{}),...(startingFace===undefined?{}:{startingFace})};
 }
 
 /** Anchor near the paper centre, with a geometric tie-break independent of vertex IDs. */

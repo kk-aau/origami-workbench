@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState,type RefObject} from 'react';
+import {useEffect,useId,useLayoutEffect,useRef,useState,type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import {learningMaskRegions} from '../app/learningMaskRegions';
 import type {DiagramProject} from '../app/diagramProject';
@@ -28,7 +28,7 @@ export default function DiagramLearningSpotlight({host,project,observation,lesso
    const elementGuide=(key:string,label:string,el:Element|undefined):Guide|null=>{
     if(!el)return null;
     const r=el.getBoundingClientRect(),shelf=el.closest('.diagram-context-shelf')?.getBoundingClientRect();
-    if((r.bottom>innerHeight-15||r.top<55||shelf&&(r.top<shelf.top||r.bottom>shelf.bottom))&&revealed!==key){revealed=key;el.scrollIntoView({block:'nearest',inline:'nearest'});}
+    if((r.bottom>innerHeight-15||r.top<55||r.left<0||r.right>innerWidth||shelf&&(r.top<shelf.top||r.bottom>shelf.bottom))&&revealed!==key){revealed=key;el.scrollIntoView({block:'nearest',inline:'nearest'});}
     return {key,label,box:box(el),input:box(el,0)};
    };
    const panel=(name:string)=>find('.tablet-panel-bar')?Array.from(editor.querySelectorAll(' .tablet-panel-bar button')).find(n=>n.textContent?.trim()===name&&visible(n)):undefined;
@@ -44,6 +44,8 @@ export default function DiagramLearningSpotlight({host,project,observation,lesso
     }
     const name=target==='symbols'?'符号':['layers','fixed','line'].includes(target)?'绘图工具':target.startsWith('cp-')?'CP':'';
     if(['绘图工具','符号'].includes(name)&&!panel(name)){
+     const drawer=find('.diagram-tools-drawer-rail button[aria-expanded="false"]');
+     if(drawer)return elementGuide('open-drawing-drawer','点击左侧箭头，展开绘图工具。',drawer);
      const tools=find('[data-teach="drawing-tools"][aria-pressed="false"]');
      if(tools)return elementGuide('open-comparison-tools','展开“绘图与纸层”',tools);
     }
@@ -85,16 +87,27 @@ export default function DiagramLearningSpotlight({host,project,observation,lesso
      }
     }
    }else if(l==='fold'&&t.id==='fixed'||l==='fixed'&&t.id==='anchor'){
-    if(!o.comparison)next=anchor('compare','先打开“左右对照”，在 CP 中选纸面');
+    if(!o.comparison)next=anchor('compare','点击“左右对照”，右侧会显示折痕图（CP）。');
     else{
      const afterTab=find('.diagram-comparison-cp [data-teach="cp-after"]');
-     if(afterTab?.getAttribute('aria-pressed')==='false')next=elementGuide('cp-after-tab','纸张还未折叠，切换到“操作后 CP”选择待折的固定侧',afterTab);
+     if(afterTab?.getAttribute('aria-pressed')==='false')next=elementGuide('cp-after-tab','点击“操作后 CP”，查看刚画好的对角线。',afterTab);
      else{
       const face=learningFixedCPFace(p),chosen=o.cpSelection?.stateId===s.afterId&&o.cpSelection.kind==='face'&&o.cpSelection.index===face;
-      if(chosen){const buttons=Array.from(editor.querySelectorAll('.diagram-cp-pin-actions button')),button=buttons.find(b=>visible(b)&&b.textContent?.includes('固定纸面')),panelButton=Array.from(editor.querySelectorAll('.diagram-comparison-heading button')).find(b=>b.textContent?.trim()==='绘图与纸层'&&visible(b));next=elementGuide('cp-fix-confirm',`点击“固定纸面”，确认右上侧 F${face+1}`,button)??elementGuide('cp-open-actions','展开“绘图与纸层”，查看固定操作',panelButton)??anchor('cp-after','展开 CP 面板，查看“固定纸面”操作');}
+      if(chosen){
+       // This is the action on the selected CP face, not the drawing panel or orientation lock.
+       const button=find('button[data-teach="fix-cp-face"]'),styles=panel('样式');
+       if(button&&!button.matches(':disabled')){
+        next=elementGuide('cp-fix-confirm','点击“固定纸面”，让右上三角形保持原位。',button);
+       }else if(!button&&styles&&styles.getAttribute('aria-pressed')!=='true'){
+        next=elementGuide('cp-open-styles','打开“样式”，找到“固定纸面”。',styles);
+       }else{
+        onStage('当前无法固定纸面。请确认操作后 CP 的右上三角形已选中，等待计算完成。');
+        setGuide(null);return;
+       }
+      }
       else{
        const region=find('.diagram-comparison-cp')??find('[data-teach="cp-after"]'),faceNode=region?.querySelector<SVGGElement>(`[data-cp-face="${face}"]`);
-       if(faceNode&&visible(faceNode)){const x=Number(faceNode.dataset.teachCpX),y=Number(faceNode.dataset.teachCpY),point=screen(faceNode,[x,y]);if(point)next=pointGuide('cp-face-'+face,`在 CP 点击 F${face+1} 的圆点`,point,faceNode.closest('svg')!);}
+       if(faceNode&&visible(faceNode)){const x=Number(faceNode.dataset.teachCpX),y=Number(faceNode.dataset.teachCpY),point=screen(faceNode,[x,y]);if(point)next=pointGuide('cp-face-'+face,`在右侧折痕图中，点击右上三角形内的圆点。`,point,faceNode.closest('svg')!);}
        else next=anchor('cp-after','展开操作后 CP 面板，选择右上侧纸面');
       }
      }
@@ -115,7 +128,7 @@ export default function DiagramLearningSpotlight({host,project,observation,lesso
    }else{
     const el=find(LEARNING_TARGETS[t.target]??'[data-no-learning-target]');
     if(el&&(el.matches('input,textarea,select')&&document.activeElement===el||el instanceof HTMLButtonElement&&el.disabled)){onStage(el.matches('input,textarea,select')?'在当前输入框中完成内容。':'正在处理，请等待。');setGuide(null);return;}
-    next=anchor(t.target,'点击这里：'+t.title);
+    next=anchor(t.target,l==='fold'&&t.id==='next'?'点击“下一步”，把左下三角形折到右上方。':'点击这里：'+t.title);
    }
    if(next?.point&&next.context){const [x,y]=next.point,b=next.context;
     if(x<Math.max(0,b.x)+4||x>Math.min(innerWidth,b.x+b.width)-4||y<Math.max(55,b.y)+4||y>Math.min(innerHeight,b.y+b.height)-4){
@@ -130,15 +143,27 @@ export default function DiagramLearningSpotlight({host,project,observation,lesso
   };
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
   const editor=host.current?.querySelector('[data-learning-editor]'),observer=new MutationObserver(schedule),resize=new ResizeObserver(schedule);
-  if(editor){observer.observe(editor,{subtree:true,childList:true,attributes:true,attributeFilter:['viewBox','transform','style','class','hidden','data-teach-line-start','aria-pressed','aria-expanded','data-teach-cp-x','data-teach-cp-y']});resize.observe(host.current!);}
+  if(editor){observer.observe(editor,{subtree:true,childList:true,attributes:true,attributeFilter:['viewBox','transform','style','class','hidden','data-teach-line-start','aria-pressed','aria-expanded','disabled','data-teach-cp-x','data-teach-cp-y']});resize.observe(host.current!);}
   const cardNode=host.current?.querySelector('.diagram-learning-card');if(cardNode){resize.observe(cardNode);observer.observe(cardNode,{attributes:true,attributeFilter:['style','class']});}
+  const grip=cardNode?.querySelector('.learning-card-grip');if(grip)observer.observe(grip,{attributes:true,attributeFilter:['data-active-gesture']});
   window.addEventListener('resize',schedule);document.addEventListener('scroll',schedule,true);document.addEventListener('focusin',schedule);document.addEventListener('focusout',schedule);schedule();
   return()=>{disposed=true;cancelAnimationFrame(frame);observer.disconnect();resize.disconnect();window.removeEventListener('resize',schedule);document.removeEventListener('scroll',schedule,true);document.removeEventListener('focusin',schedule);document.removeEventListener('focusout',schedule);};
  },[enabled,project,observation,task,ready,lessonId,host,onStage,onAvoid]);
+ // A body :has() selector would recompute styles on every CP hover portal
+ // mount, including outside of learning. Only the actual next step needs room.
+ const liftNotice=enabled&&!ready&&!task.question&&guide?.key==='next';
+ useLayoutEffect(()=>{
+  if(!liftNotice)return;
+  const body=host.current?.ownerDocument.body;
+  body?.setAttribute('data-diagram-guide-next','');
+  return()=>body?.removeAttribute('data-diagram-guide-next');
+ },[host,liftNotice]);
  if(!enabled||!guide||ready||task.question)return null;
  const point=guide.point??[guide.box.x+guide.box.width/2,guide.box.y+guide.box.height/2],allowed=guide.context??guide.box,holes=[allowed,...(card?[card]:[])],inputHoles=[guide.context??guide.input??guide.box,...(card?[card]:[])],blockers=learningMaskRegions(innerWidth,innerHeight,inputHoles);
- const arrowEnd:[number,number]=[guide.box.x+guide.box.width/2,guide.box.y+guide.box.height/2];
- const arrowStart:[number,number]=[arrowEnd[0]+(arrowEnd[0]>innerWidth-100?-45:45),Math.max(65,arrowEnd[1]-45)];
+ // Point targets keep the exact model coordinate. Avoid writing over a button caption.
+ const fromBelow=guide.input&&guide.input.y<64;
+ const arrowEnd:[number,number]=guide.input?[point[0],guide.input.y+(fromBelow?guide.input.height-2:2)]:point;
+ const arrowStart:[number,number]=[arrowEnd[0]+(arrowEnd[0]>innerWidth-100?-45:45),fromBelow?arrowEnd[1]+45:Math.max(0,arrowEnd[1]-45)];
  return createPortal(<div className="learning-spotlight" data-guide-phase={guide.key} data-guide-canvas-clear={!!guide.context}>
   <svg width="100%" height="100%"><defs><mask id={'learning-mask-'+id}><rect width="100%" height="100%" fill="white"/>{holes.map((b,i)=><rect className="learning-spotlight-hole" key={i} {...b} rx={i===0?10:18} fill="black"/>)}</mask><marker id={'learning-arrow-'+id} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#ffd174"/></marker></defs>
    <rect width="100%" height="100%" fill="#152c22" fillOpacity=".56" mask={`url(#learning-mask-${id})`}/>

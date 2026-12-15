@@ -1,3 +1,4 @@
+import {confirmWorkbench} from '../../ui/decisions';
 import {useState} from 'react';
 import {catalog,type Draft,type DraftStep,type DraftModule,makeModule,makeStep} from '../../tutorial/author/draft';
 import {presetAvailable,presetInfo} from '../../tutorial/author/presets';
@@ -32,10 +33,10 @@ export function FlowFields({d,s,m,change,select,module,capabilities}:Props){
       <button onClick={()=>structure({type:'copy-step',stepId:s.id})}>复制步骤</button>
       <button onClick={()=>change(v=>{const next=makeStep({workspaceId:s.workspaceId,documentRef:s.documentRef,viewportId:s.viewportId});v.steps.splice(i,0,next);select(next.id);})}>在此步前插入</button>
       <button disabled={s.enabled&&referenced(d,s.id)} title={referenced(d,s.id)?'请先调整引用此步的路由、模板或动态槽':undefined} onClick={()=>update(v=>{v.enabled=!v.enabled;})}>{s.enabled?'禁用步骤':'启用步骤'}</button>
-      <button onClick={()=>{if(window.confirm('删除「'+s.name+'」及其 '+s.modules.length+' 个模块？目标仍保留在目标库。'))structure({type:'delete-step',stepId:s.id});}}>删除步骤</button>
-      <button disabled={!m||pos<1} onClick={()=>{if(window.confirm('将从「'+m!.label+'」起的 '+(s.modules.length-pos)+' 个模块移至新步骤，新步骤手动完成。'))structure({type:'split',stepId:s.id,moduleId:m!.id});}}>从所选模块拆分</button>
+      <button onClick={async()=>{if(await confirmWorkbench('删除「'+s.name+'」及其 '+s.modules.length+' 个模块？目标仍保留在目标库。',{title:'删除步骤？',accept:'删除步骤',danger:true}))structure({type:'delete-step',stepId:s.id});}}>删除步骤</button>
+      <button disabled={!m||pos<1} onClick={async()=>{if(await confirmWorkbench('将从「'+m!.label+'」起的 '+(s.modules.length-pos)+' 个模块移至新步骤，新步骤手动完成。',{title:'拆分步骤？',accept:'拆分'}))structure({type:'split',stepId:s.id,moduleId:m!.id});}}>从所选模块拆分</button>
       <label>合并后的条件<select aria-label="合并后的条件" value={rule} onChange={e=>setRule(e.target.value as typeof rule)}>{(['manual','all','any','sequence'] as const).map(k=><option key={k} value={k}>{enumNames[k]}</option>)}</select></label>
-      <button disabled={!d.steps[i+1]} onClick={()=>{if(window.confirm('与「'+d.steps[i+1].name+'」合并，原完成方式将改为「'+enumNames[rule]+'」。'))structure({type:'merge',stepId:s.id,rule});}}>合并下一步</button>
+      <button disabled={!d.steps[i+1]} onClick={async()=>{if(await confirmWorkbench('与「'+d.steps[i+1].name+'」合并，原完成方式将改为「'+enumNames[rule]+'」。',{title:'合并步骤？',accept:'合并'}))structure({type:'merge',stepId:s.id,rule});}}>合并下一步</button>
       <label>允许学习者跳步<input type="checkbox" checked={s.allowSkip} onChange={e=>update(v=>{v.allowSkip=e.target.checked;})}/></label>
     </div></details>
     <fieldset><legend>并行模块</legend>
@@ -45,7 +46,7 @@ export function FlowFields({d,s,m,change,select,module,capabilities}:Props){
     {s.completion.mode!=='manual'&&<label>已有条件<select value={completion} onChange={e=>setCompletion(e.target.value as typeof completion)}><option value="keep">保留原完成条件</option><option value="all">与原条件同时满足</option><option value="replace">替换原完成条件</option></select></label>}
     <button disabled={!presetAvailable(preset,s,capabilities)} onClick={()=>update(v=>module(insertPreset(v,preset,completion,visualTargets)))}>添加组合</button>
     {m?.group&&<button onClick={()=>update(v=>{for(const item of v.modules)if(item.group===m.group)delete item.group;})}>拆开模块组</button>}
-    {s.authorIssue&&<p role="alert">{s.authorIssue}<button onClick={()=>update(v=>{if(v.completion.mode==='manual'&&!window.confirm('此步将作为手动观察，确定清除待配置提示？'))return;delete v.authorIssue;})}>确认已处理待配置项</button></p>}
+    {s.authorIssue&&<p role="alert">{s.authorIssue}<button onClick={async()=>{if(s.completion.mode==='manual'&&!await confirmWorkbench('这一步将作为手动观察。',{title:'清除待配置提示？',accept:'清除提示'}))return;update(v=>{delete v.authorIssue;});}}>确认已处理待配置项</button></p>}
     <label>模块分类<select aria-label="模块分类" value={role} onChange={e=>setRole(e.target.value)}><option value="">全部</option>{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     <label>查找模块<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
     <label>模块类型<select aria-label="模块类型" value={selected?.type??''} onChange={e=>setType(e.target.value)}>{defs.map(def=><option value={def.type} key={def.type} disabled={!!missing(def).length}>{labels[def.type]} · {roles[def.role]}{missing(def).length?'（视口缺少 '+missing(def).join('、')+'）':''}</option>)}</select></label>
@@ -57,7 +58,7 @@ export function FlowFields({d,s,m,change,select,module,capabilities}:Props){
     <button onClick={()=>structure({type:'copy-module',stepId:s.id,moduleId:m.id})}>复制模块</button>
     <button onClick={()=>update(v=>{v.modules[pos].enabled=!m.enabled;})}>{m.enabled?'禁用模块':'启用模块'}</button>
     {moduleUses(s,m.id).length>0&&<label>替换对此模块的引用<select aria-label="替换对此模块的引用" value="" onChange={e=>{if(e.target.value)update(v=>replaceDetector(v,m.id,e.target.value));}}><option value="">选择替代检测器</option>{s.modules.filter(x=>x.id!==m.id&&x.enabled&&catalog.registry.get(x.type).role==='detector').map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label>}
-    <button disabled={!!moduleUses(s,m.id).length} title={moduleUses(s,m.id).join('、')} onClick={()=>{if(window.confirm('删除「'+m.label+'」？'))structure({type:'delete-module',stepId:s.id,moduleId:m.id});}}>删除模块</button>
+    <button disabled={!!moduleUses(s,m.id).length} title={moduleUses(s,m.id).join('、')} onClick={async()=>{if(await confirmWorkbench('删除「'+m.label+'」？',{title:'删除模块？',accept:'删除模块',danger:true}))structure({type:'delete-module',stepId:s.id,moduleId:m.id});}}>删除模块</button>
     </div></details>}
     <details><summary>步骤完成与条件</summary><Conditions graph={!!d.flow} step={s} change={update}/></details>
   </>;

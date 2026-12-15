@@ -1,7 +1,7 @@
 /* Actual Release WebView2/CDP acceptance. Does not launch or modify the app. */
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'C:/Users/11312/AppData/Local/npm-cache/_npx/ef40dfadc1438043/node_modules/playwright');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const args={};for(let i=2;i<process.argv.length;i+=2)args[process.argv[i].replace(/^--/,'')]=process.argv[i+1];
 const root=path.resolve(__dirname,'..'),release=JSON.parse(fs.readFileSync(path.join(root,'desktop-tauri/release.json'),'utf8'));
 const stage=args.stage||'all',version=args.version||JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version;
@@ -104,7 +104,8 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
    await dialogs.last().getByRole('button',{name:'关闭窗口',exact:true}).click();
    await page.waitForFunction(count=>document.querySelectorAll('dialog[open]').length<count,before);
   }
-  report.artworkDownload=await download(()=>exact('导出完整作品').click());
+  await exact('导出完整作品').click();
+  report.artworkDownload=await download(()=>exact('导出 ORIW 文件').click());
   const {unzipSync,strFromU8}=require('fflate');
   const files=unzipSync(fs.readFileSync(report.artworkDownload),{filter:entry=>entry.name==='manifest.json'});
   pass(JSON.parse(strFromU8(files['manifest.json'])).format==='oriw','full artwork exported through actual UI before native close');

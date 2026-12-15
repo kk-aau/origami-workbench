@@ -1,4 +1,5 @@
 import {TOOL_NAMES,type Tool} from './tools';
+import {matchesCreaseTerm} from './creaseTermSearch';
 
 export interface ToolCommand<T extends string=Tool> {
   tool:T;
@@ -147,7 +148,8 @@ export function searchToolCommands(input:string,limit=6,commands:readonly ToolCo
     const rank=command===exact?0
       :command.aliases.some(alias=>normalizeToolCommand(alias).startsWith(query))?1
       :normalizeToolCommand(command.tool).startsWith(query)?2
-      :normalizeToolCommand(command.name).includes(query)?3:-1;
+      :normalizeToolCommand(command.name).includes(query)?3
+      :matchesCreaseTerm(command.tool,query)?4:-1;
     return {command,index,rank};
   }).filter(item=>item.rank>=0).sort((a,b)=>a.rank-b.rank||a.index-b.index).slice(0,count).map(item=>item.command);
 }

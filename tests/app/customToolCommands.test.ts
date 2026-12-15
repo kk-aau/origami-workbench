@@ -1,6 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {TOOL_COMMANDS,resolveToolCommand,searchToolCommands,type ToolCommand} from '../../src/app/toolCommands';
+
+test('the original 93 crease tools and later additions retain their own IDs and aliases',()=>{
+  // Independent baseline from tauri.1, checked against the 2026-10-14 CAD catalog.
+  const original=JSON.parse(readFileSync(new URL('../fixtures/crease-command-aliases-20261014.json',import.meta.url),'utf8')) as Record<string,string[]>;
+  assert.equal(Object.keys(original).length,93);
+  assert.equal(Object.values(original).flat().length,142);
+  const additions={
+    rotatecopyselection:['ROTATECOPY','RCOPY','旋转复制','旋转复制选区'], // tauri.37
+    makecrease:['MFL'], // tauri.80
+    localcp:['LCP'], // tauri.113
+  };
+  const expected={...original,...additions};
+  assert.deepEqual(TOOL_COMMANDS.map(c=>c.tool).sort(),Object.keys(expected).sort());
+  for(const [tool,aliases] of Object.entries(expected)){
+    assert.deepEqual(resolveToolCommand(tool)?.aliases,aliases,tool);
+    for(const alias of aliases)assert.equal(resolveToolCommand(alias)?.tool,tool,alias);
+  }
+});
 
 type DiagramTestTool='diagramSelect'|'diagramLine'|'diagramCurve'|'diagramRotate';
 const diagramCommands:readonly ToolCommand<DiagramTestTool>[]=[
@@ -20,7 +39,7 @@ test('custom command catalogs resolve their own aliases, IDs and Chinese names',
 });
 
 test('custom and default command catalogs never leak aliases into each other',()=>{
-  assert.equal(TOOL_COMMANDS.length,93);
+  const defaults=structuredClone(TOOL_COMMANDS);
   assert.equal(resolveToolCommand('C')?.tool,'circle');
   assert.equal(resolveToolCommand('C',diagramCommands)?.tool,'diagramCurve');
   assert.equal(resolveToolCommand('ROTATE'),null);
@@ -31,6 +50,7 @@ test('custom and default command catalogs never leak aliases into each other',()
   assert.equal(searchToolCommands('c',6,diagramCommands)[0].tool,'diagramCurve');
   assert.deepEqual(searchToolCommands('CO',6,diagramCommands),[]);
   assert.deepEqual(searchToolCommands('CURVE'),[]);
+  assert.deepEqual(TOOL_COMMANDS,defaults);
 });
 
 test('custom searches preserve catalog order, ranking, normalization and limits',()=>{

@@ -1,13 +1,13 @@
 import {stepViewTransform,type StepViewTransform} from '../engine/simStepViewFrame';
-import {mapDiagramMaterialOrders,registerDiagramPositions,sampleDiagramMaterialPoint} from './diagramAnimationRegistration';
+import {DiagramMaterialOrderConflict,mapDiagramMaterialOrders,registerDiagramPositions,sampleDiagramMaterialPoint} from './diagramAnimationRegistration';
 import {IDENTITY_MAT3,multiplyMat3,transposeMat3} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/camera';
 import type {DiagramProject} from './diagramProject';
 import {buildDiagramStepAnimation,type DiagramStepAnimationClip} from './diagramStepAnimation';
 import {prepareSimulationDocument} from '../engine/simmodel';
 import {planDiagramStepPlayback} from '../engine/simStepPlanning';
 import {diagramSinkGuide} from './diagramSinkGuide';
-import {createSinkPoseClock,type SinkPoseClock} from './diagramPlaybackProgress';
-import {targetForDiagramSinkLeg} from './diagramSinkTarget';
+import {createSinkPoseClock,diagramTargetIssue,type SinkPoseClock} from './diagramPlaybackProgress';
+import {targetForDiagramSinkLeg,type checkSavedSinkEndpoint} from './diagramSinkTarget';
 import {planDiagramSinkLeg} from './diagramSinkPlayback';
 import type {SimulationStepPlanningResult} from '../engine/simStepPlanningClient';
 import {createSimulationStepPathEvaluator} from '../engine/simStepPath';
@@ -19,6 +19,8 @@ type V=[number,number,number];
 type Row=[number,number,number];
 export interface DiagramAnimationBoundary {
   viewTransform?:StepViewTransform;
+  targetIssue?:string;
+  contactSeams?:Array<{a:[number,number];b:[number,number]}>;
   cp:number[][];indices:Uint32Array;sourceFaces:number[];positions:Float32Array;orders:Row[];
 }
 export interface DiagramFullAnimationEntry {
@@ -53,7 +55,17 @@ export function diagramAnimationBoundary(entry:DiagramFullAnimationEntry):Diagra
   const {prepared,path}=diagramAnimationEvaluator(entry),animation=entry.plan.animation;
   const positions=path.evaluate(1);
   const viewTransform=stepViewTransform(animation,positions);
-  return {...(viewTransform?{viewTransform}:{}),cp:prepared.fold.vertices_coords.map(p=>[p[0],-p[2]]),indices:prepared.indices,sourceFaces:prepared.triangleSourceFaces!,positions,orders:animation.layerTimeline?.at(-1)?.faceOrders??[]};
+  const targetIssue=diagramTargetIssue(animation.dynamic?.endAngleError);
+  const cp=prepared.fold.vertices_coords.map((p):[number,number]=>[p[0],-p[2]]),sourceFaces=prepared.triangleSourceFaces!;
+  // Remember only interior partitions removed by the endpoint CP. Numerical
+  // triangle diagonals and hinges still folded at the end cannot be restored.
+  const contactSeams=animation.targetCreases&&!animation.materialMode?animation.ranges.flatMap(r=>{
+    const faces=prepared.edgesFaces[r.edge];
+    if(r.toAngle!==0||animation.targetCreases![r.edge]!==null||faces.length!==2||sourceFaces[faces[0]]===sourceFaces[faces[1]])return [];
+    const [a,b]=prepared.edgesVertices[r.edge];
+    return [{a:cp[a],b:cp[b]}];
+  }):[];
+  return {...(viewTransform?{viewTransform}:{}),...(targetIssue?{targetIssue}:{}),...(contactSeams.length?{contactSeams}:{}),cp,indices:prepared.indices,sourceFaces,positions,orders:animation.layerTimeline?.at(-1)?.faceOrders??[]};
 }
 
 /** Worker-owned immutable project; bounded heavy plans, compact boundary
@@ -62,13 +74,23 @@ export class DiagramFullAnimationSession {
   private start=-1;
   private cache=new Map<number,DiagramFullAnimationEntry>();
   private endpoints=new Map<number,DiagramAnimationBoundary>();
-  constructor(private project:DiagramProject){}
-  /** A standalone sink was already solved in its own starting world frame.
-   * Retain its closing boundary so later steps use exactly that same frame. */
-  startWithPreparedSink(start:number,opening:DiagramFullAnimationEntry,closing:DiagramFullAnimationEntry){
-    this.start=start;this.cache.clear();this.endpoints.clear();
-    this.remember({...opening,index:start});
-    this.remember({...closing,index:start+1});
+  constructor(private project:DiagramProject,private trial?:{previous?:DiagramAnimationBoundary;checked?:ReturnType<typeof checkSavedSinkEndpoint>}){}
+  /** A seek may reach an automatic sink before preparing its predecessor. */
+  boundary(index:number,start:number,progress:(index:number,message:string)=>void){
+    if(this.start!==start||!this.endpoints.has(index))this.prepare(index,start,progress);
+    return this.continuousBoundary(index);
+  }
+  private continuousBoundary(index:number){
+    const endpoint=this.endpoints.get(index);
+    if(!endpoint||endpoint.targetIssue)throw Object.assign(new Error(endpoint?.targetIssue??'缺少上一步的终态。'),{stepIndex:index});
+    return endpoint;
+  }
+  /** Only adopt legs solved against this exact predecessor and view frame. */
+  adoptPreparedSink(start:number,index:number,previous:DiagramAnimationBoundary|undefined,opening:DiagramFullAnimationEntry,closing:DiagramFullAnimationEntry){
+    if(index===start){this.start=start;this.cache.clear();this.endpoints.clear();}
+    else if(this.start!==start||!previous||this.endpoints.get(index-1)!==previous)throw Error('沉折的上一步终态已变化，请重新准备演示。');
+    this.remember({...opening,index});
+    this.remember({...closing,index:index+1});
   }
   private remember(entry:DiagramFullAnimationEntry){
     this.endpoints.set(entry.index,diagramAnimationBoundary(entry));
@@ -81,17 +103,30 @@ export class DiagramFullAnimationSession {
     for(let i=start;i<=index;i++){
       if(i<index&&this.endpoints.has(i))continue;
       const cached=this.cache.get(i);if(cached){if(i===index)return cached;continue;}
+      // Attribute an unachieved terminal angle to the action that produced
+      // it, even after its full trajectory was evicted from the cache.
+      const previous=i===start?this.trial?.previous:this.continuousBoundary(i-1);
       try{
         onProgress(i,'正在准备步骤与材料衔接…');
         let clip=buildDiagramStepAnimation(this.project,this.project.steps[i].id,{allowStill:true});
-        const {prepared}=prepareSimulationDocument(clip.fold),previous=this.endpoints.get(i-1);
-        if(previous)clip=alignDiagramAnimationStart(prepared,clip,previous);
+        let {prepared}=prepareSimulationDocument(clip.fold);
+        if(previous){
+          try{clip=alignDiagramAnimationStart(prepared,clip,previous);}
+          catch(error){
+            if(!(error instanceof DiagramMaterialOrderConflict)||!previous.contactSeams?.length)throw error;
+            onProgress(i,'正在保留展开前的局部接触分区…');
+            clip=buildDiagramStepAnimation(this.project,this.project.steps[i].id,{allowStill:true,contactSeams:previous.contactSeams});
+            prepared=prepareSimulationDocument(clip.fold).prepared;
+            // A real contradiction on the refined material still fails.
+            clip=alignDiagramAnimationStart(prepared,clip,previous);
+          }
+        }
         const progress=(message:string)=>onProgress(i,message);
         const forward=()=>planDiagramStepPlayback(clip.fold,clip.animation,progress,clip);
         const guide=diagramSinkGuide(this.project,this.project.steps[i].id);
         let plan:SimulationStepPlanningResult;
         if(guide&&(i===guide.startIndex||i===guide.guideIndex)){
-          const target=targetForDiagramSinkLeg(this.project,i,clip,i===guide.startIndex?guide.pose:undefined);
+          const target=targetForDiagramSinkLeg(this.project,i,clip,i===guide.startIndex?guide.pose:undefined,this.trial?.checked);
           if(i===guide.startIndex&&!target)throw Error('沉折中间图缺少已保存的空间姿态。');
           plan=planDiagramSinkLeg(prepared,clip,target,forward,progress);
         }else plan=forward();

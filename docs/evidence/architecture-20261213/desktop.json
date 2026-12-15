@@ -1,0 +1,1223 @@
+{
+  "edition": "arcDesk14 + web21",
+  "summary": "独立 Tauri 调试宿主及 WebView2 隐藏窗口。compose-verify21 为普通浏览器。仅摘录验收步骤和通过标记，原始日志留在本机。",
+  "trace": [
+    {
+      "id": "bench/run-activate-4sL21h",
+      "sha256": "d51b2a3809d338611bd4cecb35bf1154a4edec1da757274e51ee2eba158fcf70",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:30:45.868Z",
+      "ended": "2026-12-13T10:30:52.409Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:30:45.907Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:30:48.453Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:30:48.499Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:30:50.167Z",
+          "name": "tess"
+        },
+        {
+          "at": "2026-12-13T10:30:50.411Z",
+          "name": "first-tool"
+        },
+        {
+          "at": "2026-12-13T10:30:50.564Z",
+          "name": "reopened"
+        },
+        {
+          "at": "2026-12-13T10:30:51.473Z",
+          "name": "桌面参数采用创建独立折痕标签，没有覆盖原构造"
+        },
+        {
+          "at": "2026-12-13T10:30:52.340Z",
+          "name": "参数窗口期间从标题栏发起撤销"
+        },
+        {
+          "at": "2026-12-13T10:30:52.366Z",
+          "name": "从真实折痕作品回读同一工具保存的来源参数，取消不改变线段"
+        },
+        {
+          "at": "2026-12-13T10:30:52.402Z",
+          "name": "关闭后标题栏撤销重做恢复每个源对象"
+        },
+        {
+          "at": "2026-12-13T10:30:52.403Z",
+          "name": "真实参数界面已打开并再次生成"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-author-delay-mOaFBq",
+      "sha256": "44de1a8305f45b75cd5909a1f67b00d72562bf2e631bc6a008e58e1cd72b0a99",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:31:18.369Z",
+      "ended": "2026-12-13T10:31:22.335Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:31:18.411Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:31:20.683Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:31:20.726Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:31:22.329Z",
+          "name": "关闭或进入作者窗口后迟到的正式学习请求已被丢弃"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-cancel-gejwdJ",
+      "sha256": "0e36fb9d97ee095541a023ff86fc19e9503f26b8ffac802ebe0bc51be4c5fa5e",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:31:38.688Z",
+      "ended": "2026-12-13T10:31:44.664Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:31:38.729Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:31:41.208Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:31:41.248Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:31:42.929Z",
+          "name": "tess"
+        },
+        {
+          "at": "2026-12-13T10:31:44.282Z",
+          "name": "取消后迟到导入未重开弹窗"
+        },
+        {
+          "at": "2026-12-13T10:31:44.475Z",
+          "name": "first-tool"
+        },
+        {
+          "at": "2026-12-13T10:31:44.632Z",
+          "name": "reopened"
+        },
+        {
+          "at": "2026-12-13T10:31:44.659Z",
+          "name": "真实参数界面已打开并再次生成"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-directory-kXyoQD",
+      "sha256": "c9b0dc9242fab58d7dd2f0dcdec3d9637ad9c650311dee86825236f4b704f48b",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:31:08.296Z",
+      "ended": "2026-12-13T10:31:12.755Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:31:08.335Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:31:10.604Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:31:10.697Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:31:12.749Z",
+          "name": "主动重新进入后真实教学可用"
+        },
+        {
+          "at": "2026-12-13T10:31:12.750Z",
+          "name": "关闭或进入作者窗口后迟到的正式学习请求已被丢弃"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-failure-xVs8WY",
+      "sha256": "207ee6c577c00666d3d9681a25caddd790394172a74411f742dd5a386a0b6d04",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:30:58.179Z",
+      "ended": "2026-12-13T10:31:02.986Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:30:58.220Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:31:00.338Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:31:00.420Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:31:02.056Z",
+          "name": "tess"
+        },
+        {
+          "at": "2026-12-13T10:31:02.980Z",
+          "name": "非限流错误明确提示，旧候选禁用；主动重算通过后再次开放"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-late-oeU30e",
+      "sha256": "a74fd659a7eb565e23281edb4519e13e0c4aa50e64227b7faf2a6d7d245ec447",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:32:12.384Z",
+      "ended": "2026-12-13T10:32:18.408Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:32:12.424Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:32:15.054Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:32:15.145Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:32:16.763Z",
+          "name": "tess"
+        },
+        {
+          "at": "2026-12-13T10:32:17.745Z",
+          "name": "在限流等待期间手动停止"
+        },
+        {
+          "at": "2026-12-13T10:32:17.854Z",
+          "name": "重算请求"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-limit-bfM825",
+      "sha256": "2042cef0106287c801cf24806df922cfef6bd6e0356c1f6d2917d941742eac0a",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:31:50.825Z",
+      "ended": "2026-12-13T10:31:56.448Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:31:50.873Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:31:53.514Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:31:53.559Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:31:55.230Z",
+          "name": "tess"
+        },
+        {
+          "at": "2026-12-13T10:31:55.893Z",
+          "name": "重算请求"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-migrate-AoEzLG",
+      "sha256": "55cbfbb5a5783e2ae405d1aeddf9c857983db0fc3665b294dde4fc1ab9f6f6d0",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:29:45.794Z",
+      "ended": "2026-12-13T10:29:52.053Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:29:45.835Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:29:48.326Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:29:48.747Z",
+          "name": "一般偏好不载入旧绘图迁移"
+        },
+        {
+          "at": "2026-12-13T10:29:50.127Z",
+          "name": "阻止首次绘图迁移代码载入"
+        },
+        {
+          "at": "2026-12-13T10:29:51.193Z",
+          "name": "重试恢复真实保存的步骤与每条折线"
+        },
+        {
+          "at": "2026-12-13T10:29:52.048Z",
+          "name": "再次启动未重复导入，浏览器原文不变"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-retry-fSngRM",
+      "sha256": "fe6b64ede99e63554ebad5212883fce9365d7f667f94f2b468b986394d4e84cb",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:31:27.151Z",
+      "ended": "2026-12-13T10:31:33.310Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:31:27.195Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:31:30.030Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:31:30.098Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:31:31.819Z",
+          "name": "tess"
+        },
+        {
+          "at": "2026-12-13T10:31:33.060Z",
+          "name": "拦截首次工具脚本请求后点击重试"
+        },
+        {
+          "at": "2026-12-13T10:31:33.122Z",
+          "name": "first-tool"
+        },
+        {
+          "at": "2026-12-13T10:31:33.272Z",
+          "name": "reopened"
+        },
+        {
+          "at": "2026-12-13T10:31:33.305Z",
+          "name": "真实参数界面已打开并再次生成"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-source-cancel-NfCg48",
+      "sha256": "5918f7ef9d25b10c70c9295e1c3e65bc26ee2832d05375255680a7119127267e",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:30:12.962Z",
+      "ended": "2026-12-13T10:30:18.537Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:30:13.005Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:30:15.416Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:30:15.491Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:30:17.202Z",
+          "name": "tess"
+        },
+        {
+          "at": "2026-12-13T10:30:17.447Z",
+          "name": "first-tool"
+        },
+        {
+          "at": "2026-12-13T10:30:17.595Z",
+          "name": "reopened"
+        },
+        {
+          "at": "2026-12-13T10:30:18.530Z",
+          "name": "校验期间关闭构造，迟到的响应不创建作品"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-source-failure-BvoD02",
+      "sha256": "104ca9001518ee5af9dae36fc4245b0d066fb292b13efe91fa0217f1b78f3b68",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:30:23.973Z",
+      "ended": "2026-12-13T10:30:30.073Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:30:24.013Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:30:26.665Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:30:26.709Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:30:28.365Z",
+          "name": "tess"
+        },
+        {
+          "at": "2026-12-13T10:30:28.607Z",
+          "name": "first-tool"
+        },
+        {
+          "at": "2026-12-13T10:30:28.751Z",
+          "name": "reopened"
+        },
+        {
+          "at": "2026-12-13T10:30:28.905Z",
+          "name": "首次来源校验失败后未关闭弹窗或创建副本"
+        },
+        {
+          "at": "2026-12-13T10:30:29.802Z",
+          "name": "桌面参数采用创建独立折痕标签，没有覆盖原构造"
+        },
+        {
+          "at": "2026-12-13T10:30:30.067Z",
+          "name": "从真实折痕作品回读同一工具保存的来源参数，取消不改变线段"
+        },
+        {
+          "at": "2026-12-13T10:30:30.068Z",
+          "name": "真实参数界面已打开并再次生成"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-source-panel-slycRj",
+      "sha256": "8aad0c790f7145235f1901853c795082e6366906afcd7ed9bab8e0a1ae605264",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:29:57.739Z",
+      "ended": "2026-12-13T10:30:05.773Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:29:57.780Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:30:00.091Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:30:00.136Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:30:01.751Z",
+          "name": "tess"
+        },
+        {
+          "at": "2026-12-13T10:30:04.604Z",
+          "name": "面板管理的原圆例在加载来源时取消"
+        },
+        {
+          "at": "2026-12-13T10:30:05.767Z",
+          "name": "原圆例重新打开后只产生一个经验证的副本"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-source-read-VoTeIG",
+      "sha256": "894e40f66a7d1873c1800ac3c68a1f5eeb2e4e29fdb2d60e18dc19c2f1f2681e",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:30:35.062Z",
+      "ended": "2026-12-13T10:30:40.995Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:30:35.103Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:30:37.616Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:30:37.703Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:30:39.331Z",
+          "name": "tess"
+        },
+        {
+          "at": "2026-12-13T10:30:39.590Z",
+          "name": "first-tool"
+        },
+        {
+          "at": "2026-12-13T10:30:39.761Z",
+          "name": "reopened"
+        },
+        {
+          "at": "2026-12-13T10:30:40.628Z",
+          "name": "折痕标签内读取来源失败，点击重试"
+        },
+        {
+          "at": "2026-12-13T10:30:40.721Z",
+          "name": "桌面参数采用创建独立折痕标签，没有覆盖原构造"
+        },
+        {
+          "at": "2026-12-13T10:30:40.990Z",
+          "name": "从真实折痕作品回读同一工具保存的来源参数，取消不改变线段"
+        },
+        {
+          "at": "2026-12-13T10:30:40.991Z",
+          "name": "真实参数界面已打开并再次生成"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-switch-ZDxtmc",
+      "sha256": "4e6eedca47d32e8fa07b6f0ec58bb15a8b47a97dab23727c2964f3b60ffe53c5",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:32:01.891Z",
+      "ended": "2026-12-13T10:32:06.952Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:32:01.932Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:32:04.040Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:32:04.132Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:32:05.840Z",
+          "name": "tess"
+        },
+        {
+          "at": "2026-12-13T10:32:06.415Z",
+          "name": "重算请求"
+        },
+        {
+          "at": "2026-12-13T10:32:06.899Z",
+          "name": "已取消旧参数的限流重试，仅送新角度"
+        }
+      ]
+    },
+    {
+      "id": "bench/run-transfer-SeOhJO",
+      "sha256": "e348333ffc88034e1fd353b697b05c465caa504658b52fc33eedbceb8ff36161",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:29:33.181Z",
+      "ended": "2026-12-13T10:29:40.049Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:29:33.225Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:29:35.440Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:29:35.499Z",
+          "name": "interactive"
+        },
+        {
+          "at": "2026-12-13T10:29:37.107Z",
+          "name": "tess"
+        },
+        {
+          "at": "2026-12-13T10:29:37.359Z",
+          "name": "first-tool"
+        },
+        {
+          "at": "2026-12-13T10:29:37.501Z",
+          "name": "reopened"
+        },
+        {
+          "at": "2026-12-13T10:29:39.192Z",
+          "name": "真实转交记录写入期间关闭参数窗口"
+        },
+        {
+          "at": "2026-12-13T10:29:40.043Z",
+          "name": "取消后原工具可再次采用"
+        }
+      ]
+    },
+    {
+      "id": "transactions/desktop/run-editor-fCBYeL",
+      "sha256": "d694858426541021d0f1f95862f5f0a6e662b132086eeee0faca2a6d56beb7c0",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:32:24.072Z",
+      "ended": "2026-12-13T10:32:33.530Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:32:24.113Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:32:27.406Z",
+          "name": "created"
+        },
+        {
+          "at": "2026-12-13T10:32:28.749Z",
+          "name": "编辑器完成第1次绘线"
+        },
+        {
+          "at": "2026-12-13T10:32:28.773Z",
+          "name": "opened"
+        },
+        {
+          "at": "2026-12-13T10:32:28.971Z",
+          "name": "跨窗口应用"
+        },
+        {
+          "at": "2026-12-13T10:32:29.000Z",
+          "name": "applied"
+        },
+        {
+          "at": "2026-12-13T10:32:29.079Z",
+          "name": "撤销"
+        },
+        {
+          "at": "2026-12-13T10:32:29.176Z",
+          "name": "重做"
+        },
+        {
+          "at": "2026-12-13T10:32:29.563Z",
+          "name": "主动保存的原生文档"
+        },
+        {
+          "at": "2026-12-13T10:32:29.577Z",
+          "name": "saved"
+        },
+        {
+          "at": "2026-12-13T10:32:30.518Z",
+          "name": "二次打开"
+        },
+        {
+          "at": "2026-12-13T10:32:30.873Z",
+          "name": "编辑器完成第2次绘线"
+        },
+        {
+          "at": "2026-12-13T10:32:30.897Z",
+          "name": "撤销"
+        },
+        {
+          "at": "2026-12-13T10:32:32.341Z",
+          "name": "编辑器完成第2次绘线"
+        },
+        {
+          "at": "2026-12-13T10:32:32.487Z",
+          "name": "第二分支 CP"
+        },
+        {
+          "at": "2026-12-13T10:32:32.821Z",
+          "name": "第二分支存档"
+        },
+        {
+          "at": "2026-12-13T10:32:33.374Z",
+          "name": "branch-after"
+        },
+        {
+          "at": "2026-12-13T10:32:33.434Z",
+          "name": "旧副本处理结果"
+        }
+      ]
+    },
+    {
+      "id": "transactions/desktop/run-restored-oL6xl0",
+      "sha256": "aa706e7f2693527802bccd62fc9e13d8ccb60ec6fdcda8b8f16de1b613fbcf18",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:32:39.113Z",
+      "ended": "2026-12-13T10:32:46.464Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:32:39.151Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:32:42.284Z",
+          "name": "created"
+        },
+        {
+          "at": "2026-12-13T10:32:43.620Z",
+          "name": "编辑器完成第1次绘线"
+        },
+        {
+          "at": "2026-12-13T10:32:43.644Z",
+          "name": "opened"
+        },
+        {
+          "at": "2026-12-13T10:32:43.838Z",
+          "name": "跨窗口应用"
+        },
+        {
+          "at": "2026-12-13T10:32:43.854Z",
+          "name": "applied"
+        },
+        {
+          "at": "2026-12-13T10:32:43.939Z",
+          "name": "撤销"
+        },
+        {
+          "at": "2026-12-13T10:32:44.033Z",
+          "name": "重做"
+        },
+        {
+          "at": "2026-12-13T10:32:44.320Z",
+          "name": "主动保存的原生文档"
+        },
+        {
+          "at": "2026-12-13T10:32:44.338Z",
+          "name": "saved"
+        },
+        {
+          "at": "2026-12-13T10:32:45.271Z",
+          "name": "二次打开"
+        },
+        {
+          "at": "2026-12-13T10:32:45.607Z",
+          "name": "编辑器完成第2次绘线"
+        },
+        {
+          "at": "2026-12-13T10:32:45.638Z",
+          "name": "撤销"
+        },
+        {
+          "at": "2026-12-13T10:32:45.790Z",
+          "name": "重做"
+        },
+        {
+          "at": "2026-12-13T10:32:46.181Z",
+          "name": "restored"
+        },
+        {
+          "at": "2026-12-13T10:32:46.234Z",
+          "name": "撤销重做后采纳原编辑器返回"
+        },
+        {
+          "at": "2026-12-13T10:32:46.460Z",
+          "name": "重做后原分支存档"
+        }
+      ]
+    },
+    {
+      "id": "transactions/desktop/run-all-KWBVbj",
+      "sha256": "64b81a25dd5211062d1c744fc547bc34ca621a639dd83f73e3b28592504d3bce",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:32:51.575Z",
+      "ended": "2026-12-13T10:33:00.541Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:32:51.616Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:32:55.087Z",
+          "name": "created"
+        },
+        {
+          "at": "2026-12-13T10:32:56.423Z",
+          "name": "编辑器完成第1次绘线"
+        },
+        {
+          "at": "2026-12-13T10:32:56.449Z",
+          "name": "opened"
+        },
+        {
+          "at": "2026-12-13T10:32:56.645Z",
+          "name": "跨窗口应用"
+        },
+        {
+          "at": "2026-12-13T10:32:56.660Z",
+          "name": "applied"
+        },
+        {
+          "at": "2026-12-13T10:32:56.737Z",
+          "name": "撤销"
+        },
+        {
+          "at": "2026-12-13T10:32:56.828Z",
+          "name": "重做"
+        },
+        {
+          "at": "2026-12-13T10:32:57.340Z",
+          "name": "主动保存的原生文档"
+        },
+        {
+          "at": "2026-12-13T10:32:57.355Z",
+          "name": "saved"
+        },
+        {
+          "at": "2026-12-13T10:32:58.388Z",
+          "name": "二次打开"
+        },
+        {
+          "at": "2026-12-13T10:32:58.726Z",
+          "name": "编辑器完成第2次绘线"
+        },
+        {
+          "at": "2026-12-13T10:32:58.749Z",
+          "name": "撤销"
+        },
+        {
+          "at": "2026-12-13T10:32:59.122Z",
+          "name": "guarded"
+        },
+        {
+          "at": "2026-12-13T10:32:59.146Z",
+          "name": "重做"
+        },
+        {
+          "at": "2026-12-13T10:33:00.466Z",
+          "name": "关闭后重新从文档库打开"
+        }
+      ]
+    },
+    {
+      "id": "commands/ui/run-all-wqDvJZ",
+      "sha256": "b309a5063e48fa4563fa3949f18842cdfa44d47598152d69d179f9681612fbba",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:36:55.415Z",
+      "ended": "2026-12-13T10:37:07.255Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:36:55.459Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:36:57.959Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:36:58.179Z",
+          "name": "editor L / Enter 切换线段并回焦画布"
+        },
+        {
+          "at": "2026-12-13T10:36:58.238Z",
+          "name": "editor 数字 2 / 1 / 2 切换谷折、山折、谷折"
+        },
+        {
+          "at": "2026-12-13T10:36:58.601Z",
+          "name": "editor 快捷键与按钮撤销重做均恢复相同线段 ID、坐标和线型"
+        },
+        {
+          "at": "2026-12-13T10:36:59.525Z",
+          "name": "标记历史拒绝脚本点击，可信撤销和重做仅改变标记"
+        },
+        {
+          "at": "2026-12-13T10:37:00.592Z",
+          "name": "lesson L / Enter 切换线段并回焦画布"
+        },
+        {
+          "at": "2026-12-13T10:37:00.697Z",
+          "name": "lesson 数字 2 / 1 / 2 切换谷折、山折、谷折"
+        },
+        {
+          "at": "2026-12-13T10:37:01.312Z",
+          "name": "lesson 快捷键与按钮撤销重做均恢复相同线段 ID、坐标和线型"
+        },
+        {
+          "at": "2026-12-13T10:37:01.719Z",
+          "name": "教学已完成，伪造点击和错误对角线均未过步，真实谷折通过"
+        },
+        {
+          "at": "2026-12-13T10:37:01.977Z",
+          "name": "lesson 退出后原作品线段和标记逐项一致，原历史可正常撤销与重做"
+        },
+        {
+          "at": "2026-12-13T10:37:03.613Z",
+          "name": "recording L / Enter 切换线段并回焦画布"
+        },
+        {
+          "at": "2026-12-13T10:37:06.742Z",
+          "name": "普通广播与空撤销未产生事实，宿主真实撤销只记录历史并排除已撤销绘线"
+        },
+        {
+          "at": "2026-12-13T10:37:07.249Z",
+          "name": "recording 退出后原作品线段和标记逐项一致，原历史可正常撤销与重做"
+        }
+      ]
+    },
+    {
+      "id": "commands/ui/run-all-74jJNm",
+      "sha256": "a5bc3ecdf327643304ec532b2d94704596269d791a2fd2c5c4ec7e6563a980fe",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:37:13.265Z",
+      "ended": "2026-12-13T10:37:24.737Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:37:13.309Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:37:16.112Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:37:16.317Z",
+          "name": "editor L / Enter 切换线段并回焦画布"
+        },
+        {
+          "at": "2026-12-13T10:37:16.365Z",
+          "name": "editor 数字 2 / 1 / 2 切换谷折、山折、谷折"
+        },
+        {
+          "at": "2026-12-13T10:37:16.714Z",
+          "name": "editor 快捷键与按钮撤销重做均恢复相同线段 ID、坐标和线型"
+        },
+        {
+          "at": "2026-12-13T10:37:17.636Z",
+          "name": "标记历史拒绝脚本点击，可信撤销和重做仅改变标记"
+        },
+        {
+          "at": "2026-12-13T10:37:18.675Z",
+          "name": "lesson L / Enter 切换线段并回焦画布"
+        },
+        {
+          "at": "2026-12-13T10:37:18.942Z",
+          "name": "lesson 数字 2 / 1 / 2 切换谷折、山折、谷折"
+        },
+        {
+          "at": "2026-12-13T10:37:19.516Z",
+          "name": "lesson 快捷键与按钮撤销重做均恢复相同线段 ID、坐标和线型"
+        },
+        {
+          "at": "2026-12-13T10:37:19.907Z",
+          "name": "教学已完成，伪造点击和错误对角线均未过步，真实谷折通过"
+        },
+        {
+          "at": "2026-12-13T10:37:20.090Z",
+          "name": "lesson 退出后原作品线段和标记逐项一致，原历史可正常撤销与重做"
+        },
+        {
+          "at": "2026-12-13T10:37:21.245Z",
+          "name": "recording L / Enter 切换线段并回焦画布"
+        },
+        {
+          "at": "2026-12-13T10:37:24.266Z",
+          "name": "普通广播与空撤销未产生事实，宿主真实撤销只记录历史并排除已撤销绘线"
+        },
+        {
+          "at": "2026-12-13T10:37:24.731Z",
+          "name": "recording 退出后原作品线段和标记逐项一致，原历史可正常撤销与重做"
+        }
+      ]
+    },
+    {
+      "id": "commands/ui/run-all-Wu3iTP",
+      "sha256": "136e3858a676bf811e426d81d925c3b3946a0a444ea8825fd247c6d1fefd5093",
+      "version": "158.0.4370.61",
+      "result": "passed",
+      "started": "2026-12-13T10:37:30.062Z",
+      "ended": "2026-12-13T10:37:39.490Z",
+      "steps": [
+        {
+          "at": "2026-12-13T10:37:30.105Z",
+          "name": "启动独立桌面宿主"
+        },
+        {
+          "at": "2026-12-13T10:37:32.279Z",
+          "name": "新建空白作品"
+        },
+        {
+          "at": "2026-12-13T10:37:32.513Z",
+          "name": "editor L / Enter 切换线段并回焦画布"
+        },
+        {
+          "at": "2026-12-13T10:37:32.556Z",
+          "name": "editor 数字 2 / 1 / 2 切换谷折、山折、谷折"
+        },
+        {
+          "at": "2026-12-13T10:37:32.903Z",
+          "name": "editor 快捷键与按钮撤销重做均恢复相同线段 ID、坐标和线型"
+        },
+        {
+          "at": "2026-12-13T10:37:33.815Z",
+          "name": "标记历史拒绝脚本点击，可信撤销和重做仅改变标记"
+        },
+        {
+          "at": "2026-12-13T10:37:34.682Z",
+          "name": "lesson L / Enter 切换线段并回焦画布"
+        },
+        {
+          "at": "2026-12-13T10:37:34.759Z",
+          "name": "lesson 数字 2 / 1 / 2 切换谷折、山折、谷折"
+        },
+        {
+          "at": "2026-12-13T10:37:35.330Z",
+          "name": "lesson 快捷键与按钮撤销重做均恢复相同线段 ID、坐标和线型"
+        },
+        {
+          "at": "2026-12-13T10:37:35.693Z",
+          "name": "教学已完成，伪造点击和错误对角线均未过步，真实谷折通过"
+        },
+        {
+          "at": "2026-12-13T10:37:35.891Z",
+          "name": "lesson 退出后原作品线段和标记逐项一致，原历史可正常撤销与重做"
+        },
+        {
+          "at": "2026-12-13T10:37:37.035Z",
+          "name": "recording L / Enter 切换线段并回焦画布"
+        },
+        {
+          "at": "2026-12-13T10:37:39.036Z",
+          "name": "普通广播与空撤销未产生事实，宿主真实撤销只记录历史并排除已撤销绘线"
+        },
+        {
+          "at": "2026-12-13T10:37:39.485Z",
+          "name": "recording 退出后原作品线段和标记逐项一致，原历史可正常撤销与重做"
+        }
+      ]
+    }
+  ],
+  "others": [
+    {
+      "id": "arcDesk14-nodes",
+      "sha256": "62274e2e333534c577329c05bf9680610f046d8feecdb0727f3338334e7914b9",
+      "checks": [
+        "PASS node gestures",
+        "PASS nodes no page exceptions"
+      ]
+    },
+    {
+      "id": "arcDesk14-guide",
+      "sha256": "4d44e23855338237af09b4e29df0f06ab1c15616d654748bfd25947d30534319",
+      "checks": [
+        "PASS author real picking, single tip, add, cancel, replace, undo, redo, preview, save and reopen",
+        "PASS guide no page exceptions"
+      ]
+    },
+    {
+      "id": "arcDesk14-author",
+      "sha256": "cc28e9f98c6f3201f10266b920e7a86de0fd6c87c5ba6be27d83413b5a7d414b",
+      "checks": [
+        "PASS isolated formal lesson follows boundary and original retains mountain",
+        "PASS real option clicks, four controls, group, geometric filter, preserved line type, persisted selection alias and live highlight"
+      ]
+    },
+    {
+      "id": "arcDesk14-tabs",
+      "sha256": "e3e1008ebedd6feb9556128a1304ff15158d5a266520ee25bd38db4f456033ff",
+      "checks": [
+        "PASS controls no page exceptions"
+      ]
+    },
+    {
+      "id": "arcDesk14-regions",
+      "sha256": "b8f46a3bec59609aa296494061e0a43868a26e50b731a0f3fabb8afd5207579b",
+      "checks": [
+        "PASS geometry selection unchanged; drag rectangle and circle, polygon snap to start, Undo and saved model positions [{\"shape\":\"rectangle\",\"points\":[[19.999",
+        "PASS regions no page exceptions"
+      ]
+    },
+    {
+      "id": "tutorial/first-fold/arcDesk14-escape",
+      "sha256": "d41520c9ed4348a36a4d47153514db87495aac15c047a74d1551e42fdb825340",
+      "checks": [
+        "PASS rollback, keyboard, clamping, double-click and collapse",
+        "PASS first no page exceptions"
+      ]
+    },
+    {
+      "id": "graph/arcDesk14-dialog",
+      "sha256": "03924ab48c736df6cd403db81f9dfec07c286f85b0acbb48a3c49b42ea8b3833",
+      "checks": [
+        "PASS dialog no page exceptions"
+      ]
+    },
+    {
+      "id": "tutorial/first-fold/arcDesk14-wide",
+      "sha256": "535c0df920a9c2bf98674e158c535667f8a3d7e557bbec0dedb60a7d5297daed",
+      "checks": [
+        "PASS first no page exceptions"
+      ]
+    },
+    {
+      "id": "tutorial/first-fold/arcDesk14-small",
+      "sha256": "a9f580cea5cfdc89805032264764e97737aa7978e5fc96108a25b627cc1bce8c",
+      "checks": [
+        "PASS first no page exceptions"
+      ]
+    },
+    {
+      "id": "tutorial/first-fold/arcDesk14-recovery",
+      "sha256": "ce176a612669573f405023af776145b3b7a22934a2ec8ea6b705500f6b90e2f7",
+      "checks": [
+        "PASS wrong face does not advance",
+        "PASS first no page exceptions"
+      ]
+    },
+    {
+      "id": "tutorial/secondary/ag14",
+      "sha256": "67434b1a9f65be1f2ad2dd39c7111b96aebb224cd9d84e744b815e5d4a38ed57",
+      "checks": [
+        "PASS F semantic split, physical face, point, original line, shifted union, model shapes, independent CP confirm/cancel, source selection unchanged, wrong/c",
+        "PASS geometry no page exceptions"
+      ]
+    },
+    {
+      "id": "tutorial/secondary/au14",
+      "sha256": "f0a4c4f077ae2473bca93079411fbde1962ee2ba222d2a4a09fe22612721db09",
+      "checks": [
+        "PASS UI-created real menu, fixed control, parameter, two containers; strict suppresses business; real practice classifies trusted activation and actual too",
+        "PASS ui-case no page exceptions"
+      ]
+    },
+    {
+      "id": "arcDesk14-tone",
+      "sha256": "bb3b47276d5bba8c7ffddbe89a7be201fddeb5daa8de7a6d6a5dbadedc5a4825",
+      "checks": [
+        "PASS other no page exceptions"
+      ]
+    },
+    {
+      "id": "arcDesk14-theme-multi",
+      "sha256": "d335372c396f91ad3328ce6ad517c98c3d6ab27b67ad5081d4ee578355d55e4b",
+      "checks": [
+        "PASS other no page exceptions"
+      ]
+    },
+    {
+      "id": "arcDesk14-prompt",
+      "sha256": "af9d872714c212b4a6b9eceb61d6672b365f532fb5eba388259b9752d7bb7661",
+      "checks": [
+        "PASS other no page exceptions"
+      ]
+    },
+    {
+      "id": "arcDesk14-group",
+      "sha256": "e85568a6f1343698842881f9403095ff5d12942894a946837dfe6a3f117cc93e",
+      "checks": [
+        "PASS other no page exceptions"
+      ]
+    },
+    {
+      "id": "arcDesk14-discard",
+      "sha256": "150102b42c215c547085d45f6266811067925185c537dfd534c5ac63c8970530",
+      "checks": [
+        "PASS other no page exceptions"
+      ]
+    },
+    {
+      "id": "arcDesk14-inactive",
+      "sha256": "38acc54b51e1159d125942cb9e19f1f66d5b7206d7296e19abd5e4677ce96ec8",
+      "checks": [
+        "PASS other no page exceptions"
+      ]
+    },
+    {
+      "id": "arcDesk14-blocked",
+      "sha256": "92669899ecc819b61bf77ebcc9ac2be891bab5f14458fd43a8d4b61d6439bfc1",
+      "checks": [
+        "PASS other no page exceptions"
+      ]
+    },
+    {
+      "id": "arcDesk14-cold",
+      "sha256": "0d7eeaad292fe491f3bea26a04b2be121aac088e5f7900a48abeab6ac1fac8fb",
+      "checks": [
+        "PASS restore skin",
+        "PASS other no page exceptions"
+      ]
+    },
+    {
+      "id": "tutorial/secondary/track14-0",
+      "sha256": "f1254dacdce3e6840f0a573f1d254ec031267a6a36fce81844280037230e1a97",
+      "checks": [
+        "PASS UI-created real menu, fixed control, parameter, two containers; strict suppresses business; real practice classifies trusted activation and actual too",
+        "PASS ui-case no page exceptions"
+      ]
+    },
+    {
+      "id": "tutorial/secondary/track14-1",
+      "sha256": "439c2f777f55f2222a7b46dcc4988b58aabe0f8f895e1e5a86b75c3460603106",
+      "checks": [
+        "PASS UI-created real menu, fixed control, parameter, two containers; strict suppresses business; real practice classifies trusted activation and actual too",
+        "PASS ui-case no page exceptions"
+      ]
+    },
+    {
+      "id": "tutorial/compose-verify21",
+      "sha256": "8a228c0213619267e68dcb9e228522e287ef58d27735e5b043a55de177d593ea",
+      "checks": [
+        "PASS 取消已选控件后已返回编排器，工具未改变",
+        "PASS 预览后返回编排器",
+        "PASS authored through real UI, reload",
+        "PASS tool-to-paper mouse guide M227 226 L481.7509485904715 161.05564426342426",
+        "PASS starting corner; route M481.7509485904715 161.05564426342426 L910.2490514095284 589.5537470824811",
+        "PASS CP rejected conflicting assignment; tutorial still active",
+        "PASS wrong line type kept step active; undo verified",
+        "PASS reverse direction kept step active; undo verified",
+        "PASS wrong endpoint kept step active; undo verified",
+        "PASS committed ordered valley line, finished in isolated diagram"
+      ]
+    },
+    {
+      "id": "sink-report/arcDesk14-persist",
+      "sha256": "08f2646bad5383a2fed38ba35e76e883883e1da17f40973248ae328a18a287a9",
+      "checks": [
+        "PASS other no page exceptions"
+      ]
+    },
+    {
+      "id": "sink-report/arcDesk14-restart",
+      "sha256": "22849086f1682b52ee9fa17ac8b82e546a111f476dff580b511726b3fc3148ff",
+      "checks": [
+        "PASS cold reboot 158.0.4370.61",
+        "PASS other no page exceptions"
+      ]
+    },
+    {
+      "id": "sink-report/arcDesk14-copy",
+      "sha256": "15dcb9ebde48dca9c887da47204aa43e8e5bcfbb9faf1c053e02a94edf8ecc5f",
+      "checks": [
+        "PASS other no page exceptions"
+      ]
+    }
+  ],
+  "priorIssues": [
+    {
+      "id": "arcDesk12-nodes",
+      "result": "一次超时，随后四次记录事件及 arcDesk14 的原脚本均通过。"
+    },
+    {
+      "id": "commands/ui/run-all-6IR0L2",
+      "result": "Playwright 单目标匹配了两个真实分段。改验两段均消失和全量恢复后三次通过。"
+    }
+  ]
+}

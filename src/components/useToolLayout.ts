@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react';
+import {useId,useRef,useState} from 'react';
 import {defaultToolLayoutPreferences,activeToolLayoutTemplate,copyToolLayoutTemplate,createToolLayoutTemplate,deleteToolLayoutTemplate,moveToolLayoutGroup,moveToolLayoutItem,readToolLayoutPreferences,returnToolLayoutGroupToPool,returnToolLayoutItemToPool,saveToolLayoutPreferences,selectToolLayoutTemplate,updateToolLayoutTemplate,type ToolLayoutPreferences,type ToolLayoutSide,type ToolLayoutTemplatePatch} from '../app/toolLayoutPreferences';
 import {mergeToolLayoutPreferences,parseToolLayoutFile,serializeToolLayoutFile} from '../app/toolLayoutFile';
 import {selectToolLayoutFile} from '../app/selectToolLayoutFile';
@@ -7,6 +7,7 @@ import {saveDownload} from '../app/api';
 export type ToolLayoutDrag={kind:'tool';id:string;groupId:string}|{kind:'group';id:string};
 export interface ToolLayoutDrop {groupId?:string;side:ToolLayoutSide|'pool';index:number;itemId?:string;after?:boolean;surface?:'rail'|'canvas'}
 export function useToolLayout(practice=false){
+ const dragOwner=useId(),activeDrag=useRef<ToolLayoutDrag|null>(null);
  const [preferences,setPreferences]=useState(readToolLayoutPreferences),[editing,setEditing]=useState(false),[error,setError]=useState(''),[selectedItem,setSelectedItem]=useState<string|null>(null),[drag,setDrag]=useState<ToolLayoutDrag|null>(null),[drop,setDrop]=useState<ToolLayoutDrop|null>(null);
  const current=useRef(preferences),snapshot=useRef(preferences);
  const [fileBusy,setFileBusy]=useState(false),[fileMessage,setFileMessage]=useState('');
@@ -16,7 +17,8 @@ export function useToolLayout(practice=false){
   try{const next=change(current.current);if(!practice&&!editingRef.current)saveToolLayoutPreferences(next);current.current=next;setPreferences(next);setError('');setFileMessage('');return true;}catch(cause){setError(cause instanceof Error?cause.message:String(cause));return false;}
  }
  function patch(change:ToolLayoutTemplatePatch){return apply(previous=>updateToolLayoutTemplate(previous,previous.activeId,change));}
- function stopDrag(){setDrag(null);setDrop(null);}
+ function beginDrag(source:ToolLayoutDrag){activeDrag.current=source;setDrag(source);}
+ function stopDrag(){activeDrag.current=null;setDrag(null);setDrop(null);}
  function begin(){if(practice)return;if(!editingRef.current)snapshot.current=structuredClone(current.current);editingRef.current=true;setEditing(true);setError('');setFileMessage('');setSelectedItem(null);}
  function cancel(){current.current=snapshot.current;setPreferences(snapshot.current);editingRef.current=false;setEditing(false);setSelectedItem(null);setError('');setFileMessage('');stopDrag();}
  function save(){if(practice)return;try{saveToolLayoutPreferences(current.current);editingRef.current=false;setEditing(false);setSelectedItem(null);setError('');setFileMessage('');stopDrag();}catch(cause){setError(cause instanceof Error?cause.message:String(cause));}}
@@ -59,8 +61,8 @@ export function useToolLayout(practice=false){
   if(target){moveItem(id,target.id);return;}
   patch({groups:[...source.groups.map(group=>({...group,items:group.items.filter(item=>item!==id)})),{id:crypto.randomUUID(),name:'常用工具',side,items:[id]}],unassigned:source.unassigned.filter(item=>item!==id)});
  }
- function finishDrop(target:ToolLayoutDrop){
-  if(!drag)return;
+ function finishDrop(target:ToolLayoutDrop,drag:ToolLayoutDrag){
+  if(!editingRef.current||activeDrag.current!==drag)return;
   if(drag.kind==='tool'&&target.itemId===drag.id||drag.kind==='group'&&target.groupId===drag.id){stopDrag();return;}
   if(target.side==='pool'){
    if(drag.kind==='group')removeGroup(drag.id);else returnItem(drag.id,target.index);
@@ -73,7 +75,7 @@ export function useToolLayout(practice=false){
   }
   stopDrag();
  }
- return {preferences,template,editing,error,fileBusy,fileMessage,importTemplates,exportTemplates,selectedItem,setSelectedItem,drag,setDrag,drop,setDrop,stopDrag,begin,cancel,save,patch,addGroup,renameGroup,removeGroup,moveItem,moveGroup,returnItem,moveItemToSide,finishDrop,
+ return {preferences,template,editing,error,fileBusy,fileMessage,importTemplates,exportTemplates,selectedItem,setSelectedItem,drag,dragOwner,beginDrag,drop,setDrop,stopDrag,begin,cancel,save,patch,addGroup,renameGroup,removeGroup,moveItem,moveGroup,returnItem,moveItemToSide,finishDrop,
   restorePracticeLayout:()=>{if(practice)apply(defaultToolLayoutPreferences);},
   selectTemplate:(id:string)=>{stopDrag();setSelectedItem(null);apply(previous=>selectToolLayoutTemplate(previous,id));},
   copyTemplate:()=>{apply(previous=>copyToolLayoutTemplate(previous,previous.activeId));setSelectedItem(null);},

@@ -27,7 +27,7 @@ function WorldPlot({doc,current}:{doc:Doc;current:boolean}){
   <g stroke="#465c53" fill="#465c53" strokeWidth={line}><line x1={xmin} y1={ymax+margin*.58} x2={xmin+ruler} y2={ymax+margin*.58}/><text x={xmin+ruler/2} y={ymax+margin*.58-font*.65} textAnchor="middle" fontSize={font} stroke="none">{label(ruler)} mm</text></g>
  {doc&&<DocumentJunctionMarks doc={doc} spatial/>}</svg><figcaption><button aria-label="多带视图缩小" onClick={()=>setView(v=>({...v,zoom:Math.min(20,v.zoom*1.3)}))}>−</button><button onClick={()=>setView({zoom:1,x:0,y:0})}>适合纸域</button><button aria-label="多带视图放大" onClick={()=>setView(v=>({...v,zoom:Math.max(.05,v.zoom/1.3)}))}>＋</button><span>{current?'黑 · 纸边　青 · 内部曲线弦 U（山谷、折角未指定）':'黑 · 上一次有效纸域，当前参数尚不可采用'}</span></figcaption></figure>;
 }
-export default function LinkedBandsPlanarCP4086Dialog({initial,onClose,onAdoptCP}:{initial?:LinkedBandsPlanarCP4086Recipe;onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean}){
+export default function LinkedBandsPlanarCP4086Dialog({initial,onClose,onAdoptCP}:{initial?:LinkedBandsPlanarCP4086Recipe;onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean|Promise<boolean>}){
  const [draft,setDraft]=useState<Draft>(()=>draftOf(initial??LINKED_BANDS_PLANAR_CP_4086_EXAMPLE)),[result,setResult]=useState<{key:string;source:LinkedBandsPlanarCP4086Source;doc:Doc}|null>(null),[busy,setBusy]=useState(false),[problem,setProblem]=useState(''),[code,setCode]=useState(''),[adoptError,setAdoptError]=useState('');
  const parsed=useMemo(()=>{try{return {recipe:parse(draft),error:''};}catch(e){return {recipe:null,error:(e as Error).message};}},[draft]),key=JSON.stringify(parsed.recipe??draft),
   cache=useRef<{key:string;preview:ReturnType<typeof prepareLinkedBandsPlanarCP4086Preview>}|null>(null),generation=useRef(0),latestKey=useRef(key);latestKey.current=key;
@@ -40,7 +40,7 @@ export default function LinkedBandsPlanarCP4086Dialog({initial,onClose,onAdoptCP
  },[key]);
  const current=!!result&&result.key===key&&!busy&&!problem&&!!parsed.recipe,own=result?.doc.metadata?.originalLinkedBandsPlanar4086 as any,
   change=(k:keyof Draft,value:string)=>{setDraft(d=>({...d,[k]:value}));},
-  adopt=()=>{if(!current||!result||latestKey.current!==result.key)return;const doc=structuredClone(result.doc);if(!linkedBandsPlanarCP4086SourceMatches(doc)){setAdoptError('当前纸域未通过完整源回读，尚不能采用。');return;}if(onAdoptCP?.(doc))onClose();else setAdoptError(onAdoptCP?'主工程尚未采用当前副本。':'当前预览未连接主工程采用入口。');};
+  adopt=async ()=>{if(!current||!result||latestKey.current!==result.key)return;const doc=structuredClone(result.doc);if(!linkedBandsPlanarCP4086SourceMatches(doc)){setAdoptError('当前纸域未通过完整源回读，尚不能采用。');return;}if(await onAdoptCP?.(doc))onClose();else setAdoptError(onAdoptCP?'主工程尚未采用当前副本。':'当前预览未连接主工程采用入口。');};
  return <TessDialog title="多关联曲折 · 二维多带构造" className="linked4086-dialog" onClose={onClose}>
   <div className="linked4086-workspace"><aside className="linked4086-controls">
    <div className="linked4086-intro"><span>同心曲线 · 2–4 个相邻带</span><button type="button" onClick={()=>{setDraft(draftOf(LINKED_BANDS_PLANAR_CP_4086_EXAMPLE));}}>恢复原保存参数</button><h3>多带纸域，按原坐标创作。</h3><p>调整圆族、扰动与裁域；通过有限材料检查后采用二维 CP。原保存空间链不等距，本构造不附带 3D 证书。</p></div>

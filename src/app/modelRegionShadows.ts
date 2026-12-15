@@ -1,13 +1,8 @@
-import type {Point} from '../core/types';
 import type {ModelLayerRegion} from './modelRegionLayers';
 import type {ModelRegionBoundaries} from './modelRegionBoundaries';
 
-export interface ModelRegionShadow {
- a:Point;b:Point;inward:Point;upperFace:number;lowerFace:number;
- /** Union of visible cells of the receiving face, excluding holes/occluded cells. */
- clipRegions:number[];
-}
-export interface ModelRegionShadows {strips:ModelRegionShadow[];ambiguousEdges:number}
+import type {ModelRegionShadow,ModelRegionShadows} from '../core/modelSurfaceProtocol';
+export type {ModelRegionShadow,ModelRegionShadows} from '../core/modelSurfaceProtocol';
 
 /** Local order only: no global face order or face-number tie breaking.
  * Coordinates stay in model space; renderers project endpoints and normals.

@@ -269,6 +269,22 @@ test('document events preserve stable identity, dispatch whitelisted commands, a
   await docs.sendCommand('id','undo');assert.equal(f.calls.at(-1).command,'desktop_documents');assert.equal(f.calls.at(-1).args.action,'command');assert.equal(f.calls.at(-1).args.input.command,'undo');
 });
 
+test('the existing report and snapshot bridge carries the optional save context independently per document',async()=>{
+  const editor=bridge({context:{role:'document',documentId:'11111111-1111-4111-8111-111111111111'}});
+  const shell=bridge({context:{role:'shell',documentId:null}});
+  await editor.window.desktop.documents.report({workspace:'edit',saveContext:'artwork-file',dirty:true});
+  const {command,args}=editor.calls.at(-1);
+  assert.equal(command,'desktop_documents');
+  assert.equal(args.action,'report');
+  assert.deepEqual({...args.input},{workspace:'edit',saveContext:'artwork-file',dirty:true});
+  const snapshots=[];
+  const off=shell.window.desktop.documents.subscribe(value=>snapshots.push(value));
+  shell.window.__zhezhiDocumentsChanged({windowId:'main',windows:[],documents:[{id:'one',...args.input},{id:'two',workspace:'edit'}]});
+  off();
+  assert.equal(snapshots[0].documents[0].saveContext,'artwork-file');
+  assert.equal(snapshots[0].documents[1].saveContext,undefined);
+});
+
 test('native shell sends actual OS-menu requests without serializing a document or synthesizing a selected result',async()=>{
   const f=bridge({context:{role:'shell',documentId:null}}),docs=f.window.desktop.documents;
   await docs.popupMenu([{id:'layout:grid',label:'平铺',checked:true}],{x:80,y:40});

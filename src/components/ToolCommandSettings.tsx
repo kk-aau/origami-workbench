@@ -1,5 +1,6 @@
 import {useMemo,useRef,useState} from 'react';
 import {DIAGRAM_COMMANDS} from '../app/diagramCommands';
+import {matchesCreaseTerm} from '../app/creaseTermSearch';
 import {TOOL_COMMANDS,normalizeToolCommand,type ToolCommand} from '../app/toolCommands';
 import {applyToolCommandAliases,findToolCommandAliasConflicts,parseToolCommandAliases,readToolCommandPreferences,saveToolCommandPreferences,type ToolCommandPreferences,type ToolCommandScope} from '../app/toolCommandPreferences';
 import {readToolCommandInput,saveToolCommandInput} from '../app/toolCommandInput';
@@ -34,7 +35,8 @@ export default function ToolCommandSettings({initialScope='crease',onClose}:Tool
   const conflicts=useMemo(()=>(['crease','diagram'] as const).flatMap(key=>findToolCommandAliasConflicts(catalogs[key]).map(conflict=>({...conflict,scope:key}))),[catalogs]);
   const invalidPrimaries=(['crease','diagram'] as const).flatMap(key=>CATALOGS[key].filter(command=>/[\s,、;]/u.test(normalizeToolCommand(drafts[key][command.tool].primary))).map(command=>({scope:key,command})));
   const currentConflicts=new Set([...conflicts.filter(conflict=>conflict.scope===scope).flatMap(conflict=>[conflict.first.tool,conflict.second.tool]),...invalidPrimaries.filter(item=>item.scope===scope).map(item=>item.command.tool)]);
-  const search=normalizeToolCommand(query),commands=CATALOGS[scope].filter(command=>!search||[command.name,command.tool,...command.aliases,...draftAliases(drafts[scope][command.tool])].some(token=>normalizeToolCommand(token).includes(search)));
+  const search=normalizeToolCommand(query),commands=CATALOGS[scope].filter(command=>!search||matchesCreaseTerm(command.tool,search)||
+    [command.name,command.tool,...command.aliases,...draftAliases(drafts[scope][command.tool])].some(token=>normalizeToolCommand(token).includes(search)));
   const changed=(['crease','diagram'] as const).reduce((count,key)=>count+CATALOGS[key].filter((command,index)=>!sameAliases(catalogs[key][index].aliases,command.aliases)||normalizeToolCommand(drafts[key][command.tool].primary)!==normalizeToolCommand(command.aliases[0]??'')).length,0);
   function edit(tool:string,patch:Partial<CommandDraft>) {setDrafts(previous=>({...previous,[scope]:{...previous[scope],[tool]:{...previous[scope][tool],...patch}}}));setError('');}
   function focusAliasAction(tool:string) {requestAnimationFrame(()=>{const target=aliasAddButtons.current.get(scope+':'+tool)??document.getElementById('command-primary-'+scope+'-'+tool);target?.focus({preventScroll:true});});}

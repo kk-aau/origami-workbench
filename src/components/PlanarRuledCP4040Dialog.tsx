@@ -46,7 +46,7 @@ export function PlanarRuledCP4040Plot({recipe,doc,guides=false}:{recipe:PlanarRu
  </svg>;
 }
 export default function PlanarRuledCP4040Dialog({initial,onClose,onAdoptCP}:{initial?:PlanarRuledCP4040Recipe;
- onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean}){
+ onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean|Promise<boolean>}){
  const dialog=useRef<HTMLDialogElement>(null),generation=useRef(0),lastValid=useRef(initial??PLANAR_RULED_CP_4040_EXAMPLE),
   [draft,setDraft]=useState(()=>draftFor(initial??PLANAR_RULED_CP_4040_EXAMPLE)),[native,setNative]=useState<NativePlanarSequenceResult|null>(null),
   [status,setStatus]=useState<'checking'|'ready'|'error'>('checking'),[requestError,setRequestError]=useState(''),
@@ -69,7 +69,7 @@ export default function PlanarRuledCP4040Dialog({initial,onClose,onAdoptCP}:{ini
   edit=(key:keyof Draft,value:string)=>{setNative(null);setStatus('checking');setDraft(d=>({...d,[key]:value}));},
   field=(key:keyof Draft,label:string,min:number,max:number,step='any')=><label className="pr4040-field" key={key}><span>{label}</span>
    <input type="number" aria-label={label} value={draft[key]} min={min} max={max} step={step} onChange={e=>edit(key,e.target.value)}/></label>,
-  adopt=()=>{if(!cp||!onAdoptCP)return;try{setAdoptError('');if(onAdoptCP(cp))onClose();}catch(error){setAdoptError((error as Error).message);}};
+  adopt=async ()=>{if(!cp||!onAdoptCP)return;try{setAdoptError('');if(await onAdoptCP(cp))onClose();}catch(error){setAdoptError((error as Error).message);}};
  return <dialog ref={dialog} className="pr4040-dialog ui-dialog" aria-labelledby="pr4040-title" onCancel={e=>{e.preventDefault();onClose();}}>
   <header><span className="pr4040-kicker">ORIGINAL IN[4040] / PLANAR RULED PAPER</span><button aria-label="关闭原二维纸带" onClick={onClose}>×</button></header>
   <div className="pr4040-layout"><aside className="pr4040-controls"><h2 id="pr4040-title">两条曲折线，三面纸带</h2>

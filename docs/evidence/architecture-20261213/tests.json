@@ -1,0 +1,487 @@
+{
+  "files": 941,
+  "distinct": 941,
+  "countBaseline": 27,
+  "excluded": 71,
+  "checkedBefore": {
+    "id": "checked-red-before",
+    "sha256": "9e04be4c7d3ba1822dc71c80426e77f6d9c1563dc2cb2b12ae06ba3031ee99ef",
+    "tests": 173,
+    "suites": 0,
+    "pass": 131,
+    "fail": 42,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "duration_ms": 62624.8322
+  },
+  "matchedFilesInDevelopment": {
+    "id": "checked-red-after",
+    "sha256": "51803b37bf98d402efe4c78428c0050d0744e9327af53450e506571a9c23b629",
+    "tests": 180,
+    "suites": 0,
+    "pass": 152,
+    "fail": 28,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "duration_ms": 67600.1804
+  },
+  "runs": [
+    {
+      "id": "rc14-p0",
+      "sha256": "0f53c396f472861fc06c43b2a5412911fd1152b357be88f2cf167daae2529aed",
+      "tests": 3297,
+      "suites": 0,
+      "pass": 3274,
+      "fail": 23,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 244909.5235
+    },
+    {
+      "id": "rc14-p1",
+      "sha256": "56f83a7c2667db47c48f66fb5eec62c7bfca9ce1db6651b938a913691c35cb74",
+      "tests": 3038,
+      "suites": 0,
+      "pass": 3033,
+      "fail": 5,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 200494.7301
+    },
+    {
+      "id": "rc14-p2",
+      "sha256": "05ed6399a06886096568948ce4e48643398809e34ea0025c99585b19399003db",
+      "tests": 875,
+      "suites": 0,
+      "pass": 874,
+      "fail": 1,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 34602.1407
+    },
+    {
+      "id": "rc14-retest-p1",
+      "sha256": "724ca8f2637207e1613ff22fb8b0e275c52a71b269aedec7d26d560b6d8557b7",
+      "tests": 3038,
+      "suites": 0,
+      "pass": 3034,
+      "fail": 4,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 188166.7353
+    }
+  ],
+  "firstFailureOnly": [
+    {
+      "file": "simulationStepRefold.test.ts",
+      "name": "the screenshot before/after refold reopens old hinges on a certified path while retaining the exact fixed side and CPs"
+    }
+  ],
+  "byFile": {
+    "brocard.test.ts": 1,
+    "circularTwistFlat.test.ts": 1,
+    "creaseAdaptiveLineStyle.test.ts": 2,
+    "creaseGpuRenderer.test.ts": 1,
+    "creasePatternSVG.test.ts": 1,
+    "denseDockLayout.test.ts": 1,
+    "diagramBranchExport.test.ts": 2,
+    "diagramDrawingRotation.test.ts": 1,
+    "diagramGlobalAppearanceIntegration.test.ts": 1,
+    "diagramGlobalLineStyles.test.ts": 1,
+    "diagramImages.test.ts": 1,
+    "diagramLineStyles.test.ts": 5,
+    "diagramPDFPreviewArtwork.test.ts": 1,
+    "diagramSimulationAngles.test.ts": 1,
+    "diagramStepStages1016.test.ts": 3,
+    "simStepFlex.test.ts": 4,
+    "materialCurveModel.test.ts": 1
+  },
+  "unchangedFailures": [
+    {
+      "file": "brocard.test.ts",
+      "name": "all Brocard variants reach consistent flat geometry and a valid layer order in both directions",
+      "inBaseline": true,
+      "oldId": "2",
+      "afterId": "242"
+    },
+    {
+      "file": "circularTwistFlat.test.ts",
+      "name": "saved P32 examples solve layer order and show only verified visible faces",
+      "inBaseline": true,
+      "oldId": "4",
+      "afterId": "383"
+    },
+    {
+      "file": "creaseAdaptiveLineStyle.test.ts",
+      "name": "CP adapter disabled preserves exact original styles, width and auxiliary colour",
+      "inBaseline": true,
+      "oldId": "5",
+      "afterId": "499"
+    },
+    {
+      "file": "creaseAdaptiveLineStyle.test.ts",
+      "name": "CP image export adapts physical short lines, keeps all coordinates and document data",
+      "inBaseline": true,
+      "oldId": "11",
+      "afterId": "505"
+    },
+    {
+      "file": "creaseGpuRenderer.test.ts",
+      "name": "GPU short-line tooltip preserves assignment guidance, visibility and selection movement",
+      "inBaseline": true,
+      "oldId": "17",
+      "afterId": "552"
+    },
+    {
+      "file": "creasePatternSVG.test.ts",
+      "name": "crease image export with adaptation disabled shares exact legacy styles and physical widths, preserving document data",
+      "inBaseline": true,
+      "oldId": "34",
+      "afterId": "597"
+    },
+    {
+      "file": "denseDockLayout.test.ts",
+      "name": "all 66 legacy left tools fit the dock at desktop and narrow viewport sizes",
+      "inBaseline": true,
+      "oldId": "45",
+      "afterId": "1001"
+    },
+    {
+      "file": "diagramBranchExport.test.ts",
+      "name": "branched export visits each real panel once, joins its actual parent and renders both routes on one page",
+      "inBaseline": true,
+      "oldId": "47",
+      "afterId": "1115"
+    },
+    {
+      "file": "diagramBranchExport.test.ts",
+      "name": "a custom name with punctuation survives SVG captions and reading arrows",
+      "inBaseline": true,
+      "oldId": "50",
+      "afterId": "1118"
+    },
+    {
+      "file": "diagramDrawingRotation.test.ts",
+      "name": "adaptive ink in SVG and PDF uses the final rotated output scale rather than the original axes",
+      "inBaseline": true,
+      "oldId": "57",
+      "afterId": "1410"
+    },
+    {
+      "file": "diagramGlobalAppearanceIntegration.test.ts",
+      "name": "ordinary artwork and linked preview resolve the same global fields without changing authored annotations",
+      "inBaseline": true,
+      "oldId": "58",
+      "afterId": "1663"
+    },
+    {
+      "file": "diagramGlobalLineStyles.test.ts",
+      "name": "single-line override metadata is validated strictly and survives project export without CP changes",
+      "inBaseline": true,
+      "oldId": "70",
+      "afterId": "1675"
+    },
+    {
+      "file": "diagramImages.test.ts",
+      "name": "saved captured process figure preserves crease categories and inherits host crease style in PDF output",
+      "inBaseline": true,
+      "oldId": "72",
+      "afterId": "1716"
+    },
+    {
+      "file": "diagramLineStyles.test.ts",
+      "name": "legacy line paint remains unchanged while every category accepts an independent visual pattern",
+      "inBaseline": true,
+      "oldId": "91",
+      "afterId": "1962"
+    },
+    {
+      "file": "diagramLineStyles.test.ts",
+      "name": "boundary appearance roundtrips through drawings and SVG/PDF export without changing paper or CP",
+      "inBaseline": true,
+      "oldId": "92",
+      "afterId": "1963"
+    },
+    {
+      "file": "diagramLineStyles.test.ts",
+      "name": "custom patterns survive linked crease projection, refresh and SVG/PDF export",
+      "inBaseline": true,
+      "oldId": "96",
+      "afterId": "1967"
+    },
+    {
+      "file": "diagramLineStyles.test.ts",
+      "name": "CP-authored existing crease styles survive refresh while retaining their physical identity",
+      "inBaseline": true,
+      "oldId": "97",
+      "afterId": "1968"
+    },
+    {
+      "file": "diagramLineStyles.test.ts",
+      "name": "partially redrawn linked creases retain old paint outside the newer stroke",
+      "inBaseline": true,
+      "oldId": "102",
+      "afterId": "1973"
+    },
+    {
+      "file": "diagramPDFPreviewArtwork.test.ts",
+      "name": "preview retains exact press artwork when page size, palette, cover CP or decoration is edited",
+      "inBaseline": true,
+      "oldId": "104",
+      "afterId": "2217"
+    },
+    {
+      "file": "diagramSimulationAngles.test.ts",
+      "name": "measured angles update target creases while keeping the start paper and fixed animation region",
+      "inBaseline": true,
+      "oldId": "114",
+      "afterId": "2608"
+    },
+    {
+      "file": "diagramStepStages1016.test.ts",
+      "name": "the actual screenshot horizontal–vertical–horizontal action survives native round-trip with explicit new-crease intent",
+      "inBaseline": true,
+      "oldId": "115",
+      "afterId": "2952"
+    },
+    {
+      "file": "diagramStepStages1016.test.ts",
+      "name": "the actual screenshot horizontal–vertical–horizontal action survives native round-trip with inferred new-crease intent",
+      "inBaseline": true,
+      "oldId": "116",
+      "afterId": "2953"
+    },
+    {
+      "file": "diagramStepStages1016.test.ts",
+      "name": "the actual screenshot horizontal–vertical–horizontal action survives native round-trip with recorded old-crease cycle",
+      "inBaseline": true,
+      "oldId": "117",
+      "afterId": "2954"
+    },
+    {
+      "file": "simStepFlex.test.ts",
+      "name": "finite crease candidate has a connected curved excursion, certified metric bounds and exact return",
+      "inBaseline": true,
+      "oldId": "135",
+      "afterId": "1551"
+    },
+    {
+      "file": "simStepFlex.test.ts",
+      "name": "serialized success statistics cannot hide a stretched, unpinned or discontinuous candidate",
+      "inBaseline": true,
+      "oldId": "136",
+      "afterId": "1552"
+    },
+    {
+      "file": "simStepFlex.test.ts",
+      "name": "a metric-preserving high-angle candidate is still refused when its real same-face fan penetrates",
+      "inBaseline": true,
+      "oldId": "137",
+      "afterId": "1553"
+    },
+    {
+      "file": "simStepFlex.test.ts",
+      "name": "runtime copies cannot mutate the validated path and motion bounds contain arbitrary seeks",
+      "inBaseline": true,
+      "oldId": "138",
+      "afterId": "1554"
+    },
+    {
+      "file": "materialCurveModel.test.ts",
+      "name": "parameter replay retains conservative unsupported layers for unprovable thin faces",
+      "inBaseline": true,
+      "oldId": "168",
+      "afterId": "301"
+    }
+  ],
+  "notObservedAgain": [
+    {
+      "file": "customToolCommands.test.ts",
+      "name": "custom and default command catalogs never leak aliases into each other"
+    },
+    {
+      "file": "diagramLayerVisibility.test.ts",
+      "name": "unknown order still shows every face and visibility controls even when every layer is hidden"
+    },
+    {
+      "file": "diagramLayerVisibility.test.ts",
+      "name": "automatic analysis keeps paper controls available and exposes its loading and failure states"
+    },
+    {
+      "file": "diagramLayerVisibility.test.ts",
+      "name": "inactive or busy sidebars disable all visibility mutations while keeping layers listed"
+    },
+    {
+      "file": "foldAngleApply.test.ts",
+      "name": "an existing main-diagram fold updates its physical angle and precrease excursion in one reversible transaction"
+    },
+    {
+      "file": "foldAngleApply.test.ts",
+      "name": "changing the clicked occurrence of a shared main-diagram crease preserves the other paper layer angle"
+    },
+    {
+      "file": "foldAngleApply.test.ts",
+      "name": "before and after CP selections apply angles to the current after CP and restore the whole step on undo"
+    },
+    {
+      "file": "modelOverlapTask.test.ts",
+      "name": "actual overlap worker returns geometric coverage without changing layer data"
+    },
+    {
+      "file": "p36In3081Saved.test.ts",
+      "name": "原版 In[3081] 十三块 JoinTiling 输入构成整片可平折 CP 与唯一层序"
+    },
+    {
+      "file": "p36In3088Boundary.test.ts",
+      "name": "In[3088] 保存的分裂四块构造成功，但当前整片层序门禁未解"
+    },
+    {
+      "file": "spatialTileEmbedding.test.ts",
+      "name": "tests//app//spatialTileEmbedding.test.ts"
+    },
+    {
+      "file": "wovenInternalBoundaryRelease.test.ts",
+      "name": "literal internal B cuts use source placement and split boundaries, with adoption gated by source and layers"
+    },
+    {
+      "file": "concaveLayerQuotientExperiment.test.ts",
+      "name": "existing concave cut-piece placements keep original-face layers without using single-sheet CP reflection"
+    },
+    {
+      "file": "concaveLayers.test.ts",
+      "name": "P37 alternate triangle geometry independently lifts the same original-face assignments"
+    }
+  ],
+  "additionalChecks": [
+    {
+      "id": "refold-before1",
+      "sha256": "9c419c2277d0a2a22e85940932bb46e8471269736a085cde7833b0755361745f",
+      "tests": 6,
+      "suites": 0,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 9315.2253
+    },
+    {
+      "id": "refold-after1",
+      "sha256": "c8da9df912eb360dabb2647e773ef6858575bb4fd0c1cfc3ebe7f3e2590c5ce8",
+      "tests": 6,
+      "suites": 0,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 9096.9241
+    },
+    {
+      "id": "refold-after2",
+      "sha256": "ea3d1ae98c0d114920fc07d031499a821880357e143c3fec48e60a2fa33c109b",
+      "tests": 6,
+      "suites": 0,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 9071.1721
+    },
+    {
+      "id": "refold-before2",
+      "sha256": "95b7bdb11678d08eb0c135579e2d60e22974a895606100a00523f9f13e43bbc0",
+      "tests": 6,
+      "suites": 0,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 8971.5037
+    },
+    {
+      "id": "refold-before3",
+      "sha256": "0c80c0f8999c4f7ed54577dac0a636f666b6b4977a93ada79612ec63fbd9eca1",
+      "tests": 6,
+      "suites": 0,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 8910.5782
+    },
+    {
+      "id": "refold-after3",
+      "sha256": "7e16359cb8dec48b95e366e32610434453155de596240d0e566d4c76c14ccff8",
+      "tests": 6,
+      "suites": 0,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 8873.2175
+    },
+    {
+      "id": "mixed-count-before",
+      "sha256": "1a1ebef3fc208af03d690a7aa3cb18d6c09042cd04e141b1c0fe3525533fe1b0",
+      "tests": 33,
+      "suites": 0,
+      "pass": 32,
+      "fail": 1,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 996.6382
+    },
+    {
+      "id": "mixed-count-after",
+      "sha256": "4042d666f721d37cdbcd0e966f4046ab5d7691d5af62de7a2dd733ded27a4932",
+      "tests": 33,
+      "suites": 0,
+      "pass": 33,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 1125.009
+    },
+    {
+      "id": "surfaces2",
+      "sha256": "0e0a1475895628484dc6054dfe36da2e194d22b18db8e795f7b9f168c1f1dc67",
+      "tests": 207,
+      "suites": 0,
+      "pass": 207,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 9005.9932
+    }
+  ],
+  "first": {
+    "tests": 7210,
+    "pass": 7181,
+    "fail": 29,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0
+  },
+  "afterRerun": {
+    "tests": 7210,
+    "pass": 7182,
+    "fail": 28,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0
+  }
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {blankDoc,line} from '../../src/app/state';
 import {buildDiagramFold} from '../../src/core/geometry';
 import {materialFaceInside} from '../../src/core/materialRings';
-import {buildDiagramCPLabelGeometry,diagramCPFaceLabelPoint,layoutDiagramCPLabels} from '../../src/components/diagramCPLabels';
+import {buildDiagramCPLabelGeometry,diagramCPFaceLabelPoint,layoutDiagramCPLabels} from '../../src/app/diagramCPLabels';
 import type {FoldGraph,Point} from '../../src/core/types';
 
 test('full-size F/E names use sidebar atomic topology, including split edges and F marks',()=>{

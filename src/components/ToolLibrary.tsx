@@ -4,13 +4,15 @@ import catalog from '../app/orieditaCatalog.json';
 import { getToolPurpose, type Tool } from '../app/tools';
 import { TOOL_PANEL_SPECS } from '../app/toolPanelSpecs';
 import {catalogSettings} from '../app/catalogSettings';
+import {matchesCreaseTerm} from '../app/creaseTermSearch';
 const GROUPS=Object.keys(TOOL_PANEL_SPECS);
 export default function ToolLibrary({onClose,onTool,initialId,onSettings,onMergeAll}:{onClose:()=>void;onTool:(tool:Tool)=>void;initialId?:string;onSettings:(kind:'display'|'shortcuts')=>void;onMergeAll:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
   const initial=catalog.find(t=>t.id===initialId)||catalog[0];
   const [query,setQuery]=useState(''),[group,setGroup]=useState(initialId?initial.group:'全部'),[selected,setSelected]=useState(initial);
   useEffect(()=>openAppDialog(dialog.current),[]);
-  const visible=catalog.filter(t=>(group==='全部'||t.group===group)&&(!query||`${t.name} ${t.source} ${t.id} ${t.description}`.toLowerCase().includes(query.toLowerCase())));
+  const visible=catalog.filter(t=>(group==='全部'||t.group===group)&&(!query||matchesCreaseTerm(t.tool??'',query)||
+    `${t.name} ${t.source} ${t.id} ${t.description}`.toLowerCase().includes(query.toLowerCase())));
   const executableEntries=catalog.filter(t=>!!t.tool);
   const executableCount=new Set(executableEntries.map(t=>t.tool)).size;
   const recordCount=catalog.length;

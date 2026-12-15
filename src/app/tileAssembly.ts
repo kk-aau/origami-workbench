@@ -1,5 +1,5 @@
-import type {XY} from './tessellation';
-import {tessGeometryError} from './tessellation';
+import type {XY} from './tessellationParameters';
+import {tessGeometryError} from './tessellationGeometry';
 import {cross,sub,distance,polygonArea} from '../core/geometry';
 import earcut from 'earcut';
 

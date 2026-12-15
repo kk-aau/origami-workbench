@@ -2,6 +2,7 @@ import {lazy,Suspense,useCallback,useLayoutEffect,useRef,useState} from 'react';
 import {AuthorRecording,attachRecording,recordingGesture,type RecordArea} from '../../tutorial/author/recording';
 import {PracticeContext,coverWorkbench} from './PracticeContext';
 import {EditPractice} from './EditPractice';
+import {LiveRecordingUsage} from './RecordingUsage';
 import {awaitSurface,readySurfaces} from './surfaces';
 import {semanticLocator} from '../../tutorial/targets/semantic';
 import {uiReference} from '../../tutorial/targets/ui';
@@ -51,10 +52,11 @@ export function RecordingPractice({session,onCancel}:{session:AuthorRecording;on
  }
  return <PracticeContext.Provider value><div className="guided-practice" onClickCapture={e=>{const event=e.nativeEvent;const source=readySurfaces(area).find(s=>s.view.documentRef===session.documents[area]&&s.view.viewportId===area+'-window');const target=source?.get()?.adapter.semanticReference?.(event);
   if(target?.locator.anchor==='command.search')recordingGesture(session.documents[area],event,source!.view.viewportId)?.({kind:'activation'});}} ref={root} aria-label="作者隔离录制练习" data-tutorial-practice="">
- <nav className="record-practice-controls" data-tutorial-author-input=""><strong>作者录制练习</strong><output>{session.phase==='paused'?'已暂停':session.phase==='preparing'?'准备中':'正在录制'} · {session.facts.length} 条事实</output>
+ <nav className="record-practice-controls" data-tutorial-author-input=""><strong>作者录制练习</strong><output>{session.phase==='paused'?'已暂停':session.phase==='preparing'?'准备中':'正在录制'}</output>
+ <LiveRecordingUsage session={session}/>
  {area==='edit'&&<button disabled={session.phase!=='recording'} onClick={e=>observe(e.nativeEvent)}>记为工具栏观察</button>}<button disabled={session.phase==='preparing'||transfer.current} onClick={()=>session.phase==='paused'?session.resume():session.pause()}>{session.phase==='paused'?'继续录制':'暂停录制'}</button>
  <button disabled={session.phase==='preparing'||transfer.current} onClick={()=>session.stop()}>停止并审阅</button><button onClick={onCancel}>取消录制</button>{notice&&<output>{notice}</output>}</nav>
  {session.diagram&&<div className="guided-surface" hidden={area!=='diagram'} inert={session.phase!=='recording'}><Suspense fallback={<p>正在载入练习…</p>}><Diagram ref={mountDiagram} active={area==='diagram'} doc={session.diagram.states[0].doc} model={null} onMessage={say} onRevealCP={open} learningPractice={{authorRecording:true,initial:session.diagram,tutorial:{documentRef:session.documents.diagram,viewportId:'compare-before'},onChange:()=>{},onExit:()=>say('请从录制条结束练习')}}/></Suspense></div>}
- {edit&&<div className="guided-surface" hidden={area!=='edit'} inert={session.phase!=='recording'}>{target&&<div className="cp-return-bar"><span>{target.label}</span><button onClick={e=>void apply(e.nativeEvent)}>应用并返回</button></div>}<EditPractice record key={target?.session??session.id} id={session.documents.edit} initial={edit} onChange={d=>{if(session.phase==='paused'&&working.current&&working.current!==d)session.interrupt('暂停期间工程已改变，请重新录制');working.current=d;}}/></div>}
+ {edit&&<div className="guided-surface" hidden={area!=='edit'} inert={session.phase!=='recording'}>{target&&<div className="cp-return-bar"><span>{target.label}</span><button onClick={e=>void apply(e.nativeEvent)}>应用并返回</button></div>}<EditPractice recording={session} key={target?.session??session.id} id={session.documents.edit} initial={edit} onChange={d=>{if(session.phase==='paused'&&working.current&&working.current!==d)session.interrupt('暂停期间工程已改变，请重新录制');working.current=d;}}/></div>}
  </div></PracticeContext.Provider>;
 }

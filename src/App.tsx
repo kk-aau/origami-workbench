@@ -1,3 +1,6 @@
+import {useWorkspaceAppearance} from './components/useWorkspaceAppearance';
+import {useConstructionWorkspace} from './app/useConstructionWorkspace';
+import {useParameterTools} from './components/useParameterTools';
 import {SemanticWorkspace} from './components/tutorialAuthor/SemanticWorkspace';
 import {CanvasFocusControl} from './components/CanvasFocusControl';
 import {isTutorialAuthorInput} from './tutorial/targets/authorInput';
@@ -24,9 +27,9 @@ import StorageSettings from './components/StorageSettings';
 import HeaderMenu,{ChromeIcon} from './components/HeaderMenu';
 import WindowControls,{handleDesktopTitlebarMouseDown} from './components/WindowControls';
 import {storageBootstrapStatus,storageBootstrapError,readStorageStatus,pickStorageDirectory,applyStorageDirectories,type StorageStatus,type StorageDirectoryKind} from './app/storageSettings';
-import {confirmAction} from './app/confirmAction';
+import {confirmWorkbench,decide,decisionPending} from './ui/decisions';
 import AppDialog from './components/AppDialog';
-import { useEffect, useMemo, useReducer, useRef, useState, lazy, Suspense } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { flushSync } from 'react-dom';
 import type { Assignment, DiagnosticResult, Doc, DocumentFormat, FlatFoldResult, FoldGraph, Point, FoldingConstraint } from './core/types';
 import { validateDoc } from './core/types';
@@ -44,14 +47,12 @@ import {startProjectImport,startSavedProjectImport,startArtworkImport,type Proje
 import {getArtworkImportPreparation,type ArtworkImportPreparation} from './app/artworkImportPreparation';
 import {getPreparedEditorSignature} from './app/editorImportPreparation';
 import {installRuntimeActivityLogging,recordActivity} from './app/activityLog';
-import ActivityLogPanel from './components/ActivityLogPanel';
 import {projectFileBinding,saveProjectFile,selectProjectFile} from './app/selectProjectFile';
 import {creaseFileFormat} from './app/importFile';
 import {encodeCreaseFile,type CreaseFileTarget} from './app/creaseFileSave';
 import CreaseLibrary from './components/CreaseLibrary';
 import {CREASE_LIBRARY_KEY,emptyCreaseLibraryPreferences,readCreaseLibraryPreferences,saveCreaseLibraryPreferences,createCreaseLibraryFolder,moveCreaseLibraryDocument,markCreaseLibraryDocumentOpen,removeCreaseLibraryDocument,type CreaseLibraryPreferences} from './app/creaseLibraryPreferences';
 import {exportDXF} from './core/dxf';
-import CPProcessingExportDialog from './components/CPProcessingExportDialog';
 import {exportModelSnapshot} from './core/modelSnapshot';
 import {prepareModelSnapshot} from './app/modelSnapshot';
 import {exportModelCollection,prepareModelCollection} from './app/modelCollectionFile';
@@ -64,23 +65,22 @@ import {useArtworkRecovery} from './app/useArtworkRecovery';
 import {createArtworkSerializationClient} from './app/artworkSerializationTask';
 import {artworkSerializationInput} from './app/artworkSerialization';
 import type {ArtworkRecoverySummary} from './app/artworkRecovery';
-import ArtworkOverview,{type ArtworkOverviewRow} from './components/ArtworkOverview';
-import {editableCanvasSelection,deleteCanvasSelection} from './app/canvasSelection';
+import SaveReceipt from './components/SaveReceipt';
+import {rememberLibrarySave,rememberNativeSave,readNativeSave} from './app/nativeSaveReceipt';
+import {describeSaveContext,routeContext,saveRoute,type SaveContext} from './app/saveContext';
+import type {ArtworkOverviewRow} from './components/ArtworkOverview';
+import {editableCanvasSelection} from './app/canvasSelection';
 import type {SimulationPose} from './engine/simPose';
 import {startSimulationGraphPreparation} from './app/simulationGraphPreparation';
 import TessFlatPane from './components/TessFlatPane';
 import TessRigidPane from './components/TessRigidPane';
 import './components/tessRigidPane.css';
-import {spatialMeshScene} from './app/spatialMeshView';
-import {tessFlatInput,tessFlatRoot} from './app/tessellationFlat';
 import {wovenMaterialDocument} from './app/wovenMaterialDocument';
-import {canAdoptWovenCP,wovenCPDocument} from './app/wovenCPDocument';
-import {canAdoptDiscreteCurveCP,discreteCurveCPDocument} from './app/discreteCurveCP';
+import {wovenCPDocument} from './app/wovenCPDocument';
+import {discreteCurveCPDocument} from './app/discreteCurveCP';
 import {hasMaterialTopology,inspectMaterialTopology} from './core/materialTopology';
 import {hasWovenInternalBoundary} from './app/tessellation';
-import {primalDualFaceupRoot} from './app/primalDualFaceup';
-import {useTilePatchLayerCheck} from './app/useTilePatchLayerCheck';
-import { startFlatFold, startFlatLayerReanalysis } from './core/workerClient';
+import { startFlatFold, startFlatLayerReanalysis } from './app/flatWorkerClient';
 import type {FlatComputationProgress} from './core/flatComputationProgress';
 import {firstDrawingHint} from './app/firstDrawingHint';
 import { api, apiText, apiBlob, apiSerialized, connect, runtimeVersion, deleteProject, download, saveDownload, safeName } from './app/api';
@@ -91,7 +91,7 @@ import {completeCreasePatternSVG,cpPrintHTML} from './app/creasePatternExport';
 import {saveRecoveryCopies} from './app/recovery';
 import {startRecoveryInspection,type RecoveryCandidate} from './app/recoveryInspectionTask';
 import { splitEditableSegments } from './app/planarize';
-import {prepareEditorCommit,type EditorMaterialIntent} from './app/editorCommit';
+import {prepareEditorCommit} from './app/editorCommit';
 import MaterialPieceSelector from './components/MaterialPieceSelector';
 import { trimBranches } from './app/branchTrim';
 import {pasteDrawingObjects,cutDrawingSelection} from './app/selectionClipboard';
@@ -107,35 +107,27 @@ import {setSelectedFoldAngle,summarizeFoldAngles} from './app/foldAngles';
 import {inspectMaterialCurveModel} from './core/materialCurveModel';
 import { repairOverlappingSegments, repairTJunctions } from './app/diagnosticRepairs';
 import { checkCamv } from './app/camv';
-import { clampGridDivisions, DEFAULT_GRID_DIVISIONS } from './app/gridControls';
-import { saveDisplayLayers, type DisplayLayers } from './app/displayLayers';
-import {DiagramCanvasStyleContext,GeometryGridStyleContext,geometryGridStyle,readCanvasStyle} from './app/workspaceCanvasStyle';
-import { saveTheme, type Theme } from './app/theme';
-import { readGridAppearance, saveGridAppearance, type GridAppearance } from './app/gridAppearance';
+import {DiagramCanvasStyleContext,GeometryGridStyleContext} from './app/workspaceCanvasStyle';
+import {readGridAppearance} from './app/gridAppearance';
 import { assign, blankDoc, COLORS, exampleDoc, line, NAMES, transformSelection } from './app/state';
 import {applySelectedFoldSwap} from './app/regionalSwap';
-import {emptyEditorHistory,editorHistoryReducer} from './app/editorHistory';
-import {readSelectionPersistence,saveSelectionPersistence,selectionAfterOperation,selectionAfterCommit} from './app/selectionPersistence';
+import {selectionAfterOperation} from './app/selectionPersistence';
 import ToolShortcutSettings from './components/ToolShortcutSettings';
 import CreaseDisplaySettings from './components/CreaseDisplaySettings';
 import CanvasZoomSettings from './components/CanvasZoomSettings';
 import CanvasPickingSettings from './components/CanvasPickingSettings';
 import ThemeSettings from './components/ThemeSettings';
 import GridAppearanceSettings from './components/GridAppearanceSettings';
-import {readCanvasPicking,saveCanvasPicking} from './app/canvasPicking';
-import {readCanvasZoom,saveCanvasZoom} from './app/canvasZoom';
-import {saveCreaseDisplay,type CreaseDisplay} from './app/creaseDisplay';
 import CanvasSettingsPanel from './components/CanvasSettingsPanel';
 import './components/canvasSidebar.css';
-import {readToolShortcuts,saveToolShortcuts,matchToolShortcut} from './app/toolShortcuts';
-import {readToolCommandInput,saveToolCommandInput,toolCommandCharacter,TOOL_COMMAND_INPUT_CHANGED} from './app/toolCommandInput';
+import {readToolShortcuts,saveToolShortcuts} from './app/toolShortcuts';
+import {readToolCommandInput,saveToolCommandInput,TOOL_COMMAND_INPUT_CHANGED} from './app/toolCommandInput';
 import ToolCommandBar,{type ToolCommandBarHandle} from './components/ToolCommandBar';
 import {TOOL_COMMANDS} from './app/toolCommands';
 import {useToolCommands} from './app/toolCommandPreferences';
 import ToolCommandSettings from './components/ToolCommandSettings';
-import {useEditBusiness} from './components/tutorialAuthor/useEditBusiness';
+import {useEditorWorkspace,useEditorCommands,forwardPracticeCommand} from './components/useEditorCommands';
 import CreaseCanvas, { TOOL_NAMES, type Tool } from './components/CreaseCanvas';
-import {canSwapGeneratedLines} from './app/drawingSwap';
 import { Icon, NumberField } from './components/Fields';
 import { SimulatorBridge, type SimulatorStatus } from './engine/simulator';
 import {startSimulationEndpointLayers} from './engine/simEndpointLayersClient';
@@ -149,7 +141,6 @@ import ToolSettingsDialog from './components/ToolSettingsDialog';
 import './components/compactToolbars.css';
 import ConstructionRail from './components/ConstructionRail';
 import './components/softWorkbench.css';
-import ToolLibrary from './components/ToolLibrary';
 import {mergeAllVertices,mergeAllCrossTypeVertices} from './app/mergeAllVertices';
 import MergeCrossVertices from './components/MergeCrossVertices';
 import PanelDivider from './components/PanelDivider';
@@ -179,70 +170,18 @@ import {frameWorldBounds,type OperationFrame} from './app/operationFrame';
 import {cropBackground} from './app/backgroundCrop';
 import { DEFAULT_PANELS, PANEL_KEY, TOOL_PANEL_MAX, panelWidths, readPanels } from './app/panelLayout';
 import './components/workbenchLayout.css';
-import CurvedAcrossRightLinearAngleDialog from './components/CurvedAcrossRightLinearAngleDialog';
-import ConicCircleCPDialog from './components/ConicCircleCPDialog';
-import {conicCircleCPSourceMatches,readConicCircleCPRecipe} from './app/conicCircleCP';
-import ConicNoncircleCPDialog from './components/ConicNoncircleCPDialog';
-import PlanarRuledCP4040Dialog from './components/PlanarRuledCP4040Dialog';
-import ConeFourPlaneCP4039Dialog from './components/ConeFourPlaneCP4039Dialog';
-import NonuniformSpiralCP3968Dialog from './components/NonuniformSpiralCP3968Dialog';
-import {nonuniformSpiralCP3968SourceMatches,readNonuniformSpiralCP3968Recipe} from './app/nonuniformSpiralCP3968';
-import UniformHelixCP3951Dialog from './components/UniformHelixCP3951Dialog';
-import {uniformHelixCP3951SourceMatches,readUniformHelixCP3951Recipe} from './app/uniformHelixCP3951';
-import SpiralRefoldCP3980Dialog from './components/SpiralRefoldCP3980Dialog';
-import {spiralRefoldCP3980SourceMatches,readSpiralRefoldCP3980Recipe} from './app/spiralRefoldCP3980';
-import UniformHelixGeneralCP3951Dialog from './components/UniformHelixGeneralCP3951Dialog';
-import {uniformHelixModeSourceMatches,readUniformHelixModeRecipe} from './app/uniformHelixGeneralCP3951Mode';
-import NonuniformHelixGeneralCP3966Dialog from './components/NonuniformHelixGeneralCP3966Dialog';
-import LinkedBandsPlanarCP4086Dialog from './components/LinkedBandsPlanarCP4086Dialog';
-import HuffmanFiniteCPDialog from './components/HuffmanFiniteCPDialog';
-import {huffmanFiniteCPSourceMatches,readHuffmanFiniteCPRecipe} from './app/huffmanFiniteCP';
-import AltMoselyFiniteCP3556Dialog from './components/AltMoselyFiniteCP3556Dialog';
-import {altMoselyFiniteCPSourceMatches,readAltMoselyFiniteRecipe} from './app/altMoselyFiniteCP3556';
-import EllipseAcrossFiniteCPDialog from './components/EllipseAcrossFiniteCPDialog';
-import {ellipseOpticalCP4034SourceMatches,readEllipseOpticalCP4034Recipe,acrossDescendingCP3988SourceMatches,readAcrossDescendingCP3988Recipe} from './app/ellipseAcrossFiniteCP';
-import {readLinkedBandsPlanarCP4086Recipe,linkedBandsPlanarCP4086SourceMatches} from './app/linkedBandsPlanarCP4086';
-import MiuraHuffmanCPDialog from './components/MiuraHuffmanCPDialog';
-import YoshimuraMiuraCP2534Dialog from './components/YoshimuraMiuraCP2534Dialog';
-import YoshimuraSixCP2507Dialog from './components/YoshimuraSixCP2507Dialog';
-import WaterbombTessellation2604Dialog from './components/WaterbombTessellation2604Dialog';
-import {readOriginalArraySource,originalArraySourceMatches,sameOriginalArrayFamily,type OriginalArrayKind} from './app/originalArraySource';
-import LinearSpacePolyhedralCPDialog from './components/LinearSpacePolyhedralCPDialog';
-import {readLinearSpacePolyhedralCPRecipe,linearSpacePolyhedralCPSourceMatches} from './app/linearSpacePolyhedralCP';
-import GeneralSpacerMiuraCPDialog from './components/GeneralSpacerMiuraCPDialog';
-import {readGeneralSpacerMiuraRecipe,generalSpacerMiuraSourceMatches} from './app/generalSpacerMiuraCP';
-import FlutedMultiSliceConeCPDialog from './components/FlutedMultiSliceConeCPDialog';
-import {readFlutedMultiSliceConeRecipe,flutedMultiSliceConeSourceMatches} from './app/flutedMultiSliceConeCP';
-import GenericSpacePaperBridgeDialog from './components/GenericSpacePaperBridgeDialog';
-import {readGenericSpacePaperRecipe,genericSpacePaperSourceMatches} from './app/genericSpacePaperBridge';
-import BistableTwistTubeCPDialog from './components/BistableTwistTubeCPDialog';
-import {readBistableTwistTubeRecipe,bistableTwistTubeSourceMatches} from './app/bistableTwistTubeCP';
-import FlatTroublewitStripCPDialog from './components/FlatTroublewitStripCPDialog';
-import {readFlatTroublewitStripRecipe,flatTroublewitStripSourceMatches} from './app/flatTroublewitStripCP';
-import StrainTQDesignCPDialog from './components/StrainTQDesignCPDialog';
-import {readStrainTQRecipe,strainTQSourceMatches} from './app/strainTQDesignCP';
-import RotationalPleatsCPDialog from './components/RotationalPleatsCPDialog';
-import {readRotationalPleatsCPRecipe,rotationalPleatsCPSourceMatches} from './app/rotationalPleatsCP';
-import BasicPaperModelsCPDialog from './components/BasicPaperModelsCPDialog';
-import {readBasicPaperModelRecipe,basicPaperModelSourceMatches} from './app/basicPaperModelsCP';
-import SavedDevelopablePaperDialog from './components/SavedDevelopablePaperDialog';
-import {readSavedDevelopablePaperRecipe,savedDevelopablePaperSourceMatches} from './app/savedDevelopablePaper';
-import SemiGeneralMiuraCPDialog from './components/SemiGeneralMiuraCPDialog';
-import {readSemiGeneralMiuraRecipe,semiGeneralMiuraSourceMatches} from './app/semigeneralMiuraCP';
-import {nonuniformHelixGeneralCP3966SourceMatches,readNonuniformHelixGeneralCP3966Recipe} from './app/nonuniformHelixGeneralCP3966';
-import {coneFourPlaneCP4039SourceMatches,readConeFourPlaneCP4039Recipe} from './app/coneFourPlaneCP4039';
-import {planarRuledCP4040SourceMatches,readPlanarRuledCP4040Recipe} from './app/planarRuledCP4040';
-import {conicNoncircleCPSourceMatches,readConicNoncircleRecipe} from './app/conicNoncircleCP';
-import {boundedAcrossSourceMatches,readBoundedAcrossRecipe} from './app/boundedAcross2DCP';
 import CurveDesignPane from './components/CurveDesignPane';
 import {exportCurveDesignSVG,exportCurveDesignOBJ,type CurveDesign} from './app/curveDesign';
 import {curveDesignDocument,curveDesignFromDocument} from './app/curveDesignProject';
-import {readTessParams,tessPreset,prepareTessResult,canAdoptTess,canAdoptTessWithTileLayers,needsTessellationLayerCheck,previewTessDocument,tessConstructionKey,TESS_NAMES,type TessGraph,type TessParams,type TessResponse,type TessResult,type XY} from './app/tessellation';
-import {unitQuadrilateralVertices} from './app/splitParams';
-import {decoratedMotherTiles,reframeTileDecorations,specializedTwistTileDecorations,twistDecoratedMotherTiles,twistTileDecorations,type TileDecorations} from './app/tileDecorations';
+import {readTessParams,tessPreset,TESS_NAMES} from './app/tessellation';
 import type {DiagramWorkspaceHandle} from './components/DiagramWorkspace';
 import type {PrecreaseWorkspaceHandle} from './components/PrecreaseWorkspace';
 import {exportDiagramProject,type DiagramProject as PrecreaseDiagramProject} from './app/diagramProject';
+import {deferredTool} from './components/deferredTool';
+const ActivityLogPanel=deferredTool(()=>import('./components/ActivityLogPanel'),'工作日志');
+const CPProcessingExportDialog=deferredTool(()=>import('./components/CPProcessingExportDialog'),'加工导出');
+const ToolLibrary=deferredTool(()=>import('./components/ToolLibrary'),'工具库');
+const ArtworkOverview=deferredTool(()=>import('./components/ArtworkOverview'),'作品概览');
 const PrecreaseWorkspace=lazy(()=>import('./components/PrecreaseWorkspace'));
 import type {DesignWorkspaceHandle} from './components/DesignWorkspace';
 const TessellationPanel=lazy(()=>import('./components/TessellationPanel'));
@@ -301,7 +240,9 @@ export default function App(){
   function openLibrary(id?:string){setLibraryId(id);setLibraryOpen(true);}
   useEffect(()=>{const resize=()=>setViewport(window.innerWidth);window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
   useEffect(()=>{try{preferenceStorage.setItem(PANEL_KEY,JSON.stringify(panels));}catch{}},[panels]);
-  const [history,dispatchHistory]=useReducer(editorHistoryReducer,null,()=>emptyEditorHistory(splitEditableSegments(exampleDoc())));
+  const editorWorkspace=useEditorWorkspace(()=>splitEditableSegments(exampleDoc()),{scope:'editor',localCP:!!window.desktop?.documents},()=>readGridAppearance().defaultDivisions);
+  const {history,tool,preset,drawingSwap,selected,selectedCircles,gridScope,diagonalGrid,snap,lockBoundary,divisions}=editorWorkspace.state;
+  const grid=gridScope!=='off';
   const returnScope=useRef(0);
   const [returnTarget,setReturnTarget]=useState<CPReturnTarget|null>(null);
   const [localCPEditor,setLocalCPEditor]=useState<{target:LocalCPReturnTarget;baseline:Doc}|null>(null);
@@ -311,55 +252,10 @@ export default function App(){
   const [localCPBusy,setLocalCPBusy]=useState(false);
   const [tutorialWindowSession]=useState(()=>crypto.randomUUID());
   const scope=useRef(0),junctionScope=useRef(0);
-  const dispatch:typeof dispatchHistory=action=>{
-    if(action.type==='replace')junctionScope.current++;
-    if(action.type==='undo'&&history.past.length)recordActivity('edit.undo');
-    if(action.type==='redo'&&history.future.length)recordActivity('edit.redo');
-    dispatchHistory(action);
-  };
   const doc=history.present,docRef=useRef(doc);docRef.current=doc;
   const localCPEdited=useMemo(()=>!!localCPEditor&&localCPHasChanges(localCPEditor.baseline,doc),[localCPEditor,doc]);
   const junctionWarnings=useEditedJunctions(doc,junctionScope.current,!!returnTarget?.spatial&&returnScope.current===scope.current);
   const storedCurveDesign=useMemo(()=>curveDesignFromDocument(doc),[doc]);
-  const acrossCPRecipe=useMemo(()=>readBoundedAcrossRecipe(doc),[doc]),[acrossCPEdit,setAcrossCPEdit]=useState(false);
-  const conicCircleCPRecipe=useMemo(()=>readConicCircleCPRecipe(doc),[doc]),[conicCircleCPEdit,setConicCircleCPEdit]=useState(false);
-  const conicNoncircleRecipe=useMemo(()=>readConicNoncircleRecipe(doc),[doc]),[conicNoncircleEdit,setConicNoncircleEdit]=useState(false);
-  const planarRuled4040Recipe=useMemo(()=>readPlanarRuledCP4040Recipe(doc),[doc]),[planarRuled4040Edit,setPlanarRuled4040Edit]=useState(false);
-  const coneFourPlane4039Recipe=useMemo(()=>readConeFourPlaneCP4039Recipe(doc),[doc]),[coneFourPlane4039Edit,setConeFourPlane4039Edit]=useState(false);
-  const nonuniformSpiral3968Recipe=useMemo(()=>readNonuniformSpiralCP3968Recipe(doc),[doc]),[nonuniformSpiral3968Edit,setNonuniformSpiral3968Edit]=useState(false);
-  const uniformHelix3951Recipe=useMemo(()=>readUniformHelixCP3951Recipe(doc),[doc]),[uniformHelix3951Edit,setUniformHelix3951Edit]=useState(false);
-  const spiralRefold3980Recipe=useMemo(()=>readSpiralRefoldCP3980Recipe(doc),[doc]),[spiralRefold3980Edit,setSpiralRefold3980Edit]=useState(false);
-  const uniformHelixGeneral3951Recipe=useMemo(()=>readUniformHelixModeRecipe(doc),[doc]),[uniformHelixGeneral3951Edit,setUniformHelixGeneral3951Edit]=useState(false);
-  const nonuniformHelixGeneral3966Recipe=useMemo(()=>readNonuniformHelixGeneralCP3966Recipe(doc),[doc]),[nonuniformHelixGeneral3966Edit,setNonuniformHelixGeneral3966Edit]=useState(false);
-  const linkedBands4086Recipe=useMemo(()=>readLinkedBandsPlanarCP4086Recipe(doc),[doc]);
-  const huffmanFiniteRecipe=useMemo(()=>readHuffmanFiniteCPRecipe(doc),[doc]),[huffmanFiniteEdit,setHuffmanFiniteEdit]=useState(false);
-  const altMoselyFiniteRecipe=useMemo(()=>readAltMoselyFiniteRecipe(doc),[doc]),[altMoselyFiniteEdit,setAltMoselyFiniteEdit]=useState(false);
-  const ellipseOpticalRecipe=useMemo(()=>readEllipseOpticalCP4034Recipe(doc),[doc]),acrossDescendingRecipe=useMemo(()=>readAcrossDescendingCP3988Recipe(doc),[doc]),[ellipseAcrossFiniteEdit,setEllipseAcrossFiniteEdit]=useState<'ellipse'|'across'|null>(null);
-  const [linkedBands4086Dialog,setLinkedBands4086Dialog]=useState<{edit:boolean}|null>(null);
-  const originalArraySource=useMemo(()=>readOriginalArraySource(doc),[doc]);
-  const [originalArrayDialog,setOriginalArrayDialog]=useState<{kind:OriginalArrayKind;edit:boolean}|null>(null);
-  const semiGeneralMiuraRecipe=useMemo(()=>readSemiGeneralMiuraRecipe(doc),[doc]);
-  const [semiGeneralMiuraDialog,setSemiGeneralMiuraDialog]=useState<{edit:boolean}|null>(null);
-  const bistableTwistTubeRecipe=useMemo(()=>readBistableTwistTubeRecipe(doc),[doc]);
-  const [bistableTwistTubeDialog,setBistableTwistTubeDialog]=useState<{edit:boolean}|null>(null);
-  const flutedMultiSliceConeRecipe=useMemo(()=>readFlutedMultiSliceConeRecipe(doc),[doc]);
-  const [flutedMultiSliceConeDialog,setFlutedMultiSliceConeDialog]=useState<{edit:boolean}|null>(null);
-  const genericSpacePaperRecipe=useMemo(()=>readGenericSpacePaperRecipe(doc),[doc]);
-  const [genericSpacePaperDialog,setGenericSpacePaperDialog]=useState<{edit:boolean}|null>(null);
-  const flatTroublewitStripRecipe=useMemo(()=>readFlatTroublewitStripRecipe(doc),[doc]);
-  const [flatTroublewitStripDialog,setFlatTroublewitStripDialog]=useState<{edit:boolean}|null>(null);
-  const basicPaperModelRecipe=useMemo(()=>readBasicPaperModelRecipe(doc),[doc]);
-  const [basicPaperModelDialog,setBasicPaperModelDialog]=useState<{edit:boolean}|null>(null);
-  const rotationalPleatsRecipe=useMemo(()=>readRotationalPleatsCPRecipe(doc),[doc]);
-  const [rotationalPleatsDialog,setRotationalPleatsDialog]=useState<{edit:boolean}|null>(null);
-  const strainTQRecipe=useMemo(()=>readStrainTQRecipe(doc),[doc]);
-  const [strainTQDialog,setStrainTQDialog]=useState<{edit:boolean}|null>(null);
-  const savedDevelopablePaperRecipe=useMemo(()=>readSavedDevelopablePaperRecipe(doc),[doc]);
-  const [savedDevelopablePaperDialog,setSavedDevelopablePaperDialog]=useState<{edit:boolean}|null>(null);
-  const linearSpaceRecipe=useMemo(()=>readLinearSpacePolyhedralCPRecipe(doc),[doc]);
-  const [linearSpaceDialog,setLinearSpaceDialog]=useState<{edit:boolean}|null>(null);
-  const generalSpacerRecipe=useMemo(()=>readGeneralSpacerMiuraRecipe(doc),[doc]);
-  const [generalSpacerDialog,setGeneralSpacerDialog]=useState<{edit:boolean}|null>(null);
   const [dockSettings,setDockSettings]=useState<'properties'|'clipboard'|'canvashelp'|null>(null);
   const [showFlat,setShowFlat]=useState(false),[modelToolsOpen,setModelToolsOpen]=useState(false);
   useEffect(()=>{if(toolLayout.editing)setModelToolsOpen(false);},[toolLayout.editing]);
@@ -384,37 +280,11 @@ export default function App(){
   const [localMode,setLocalMode]=useState<Mode>('edit');
   const mode=windowMode??localMode;
   function setMode(next:Mode){if(!windowMode)setLocalMode(next);}
-  const [tool,setTool]=useState<Tool>('select'),[preset,applyPreset]=useState<Assignment>('M');
   const workspaceNavigation=useRef(0),workspaceMode=useRef(mode);workspaceMode.current=mode;
-  const [drawingSwap,setDrawingSwap]=useState(false);
-  useEffect(()=>{if(mode!=='edit'||!canSwapGeneratedLines(tool))setDrawingSwap(false);},[mode,tool]);
   const drawingFoldAngle=180;
   const loggedWorkspace=useRef(mode);
   useEffect(()=>{if(loggedWorkspace.current!==mode){recordActivity('workspace.switch',{previous:loggedWorkspace.current,target:mode,workspace:MODE_NAMES[mode]});loggedWorkspace.current=mode;}},[mode]);
-  const [commandActivation,setCommandActivation]=useState(0);
   const [canvasFocused,setCanvasFocused]=useState(false);
-  function activateDrawingTool(next:Tool){
-    guidance.tool(next);
-    if(next==='localcp'&&!window.desktop?.documents){inform('请在桌面版打开局部 CP 编辑窗口。');return;}
-    selectFlatNavigation('crease');
-    if(next==='regionalswap'&&canSwapGeneratedLines(tool)){
-      setDrawingSwap(!drawingSwap);
-      recordActivity('tool.output-swap',{tool,enabled:!drawingSwap});
-      inform(drawingSwap?'已关闭生成时山谷互换，继续使用当前工具。':'已开启生成时山谷互换，继续使用当前工具；再次点击可关闭。');
-      return;
-    }
-    if(next==='regionalswap'&&chosen.length){
-      const count=chosen.filter(segment=>segment.assignment==='M'||segment.assignment==='V').length;
-      if(!count){inform('选中的线段没有山折或谷折，未修改。');return;}
-      if(modifySwap(selected,true)){
-        setTool('select');recordActivity('tool.apply',{tool:next,count});
-        inform(`已互换选中的 ${count} 条山谷线，选区保留，可一次撤销。`);
-      }
-      return;
-    }
-    if(next!==tool)recordActivity('tool.select',{previous:tool,tool:next});setTool(next);
-  }
-  function runToolCommand(next:Tool){activateDrawingTool(next);if(next!=='regionalswap'||!canSwapGeneratedLines(tool))setCommandActivation(value=>value+1);}
   const [diagramVisited,setDiagramVisited]=useState(windowMode==='diagram'),diagramRef=useRef<DiagramWorkspaceHandle>(null);
   const [precreaseVisited,setPrecreaseVisited]=useState(windowMode==='precrease'),precreaseRef=useRef<PrecreaseWorkspaceHandle>(null);
   const [designVisited,setDesignVisited]=useState(windowMode==='design'),designRef=useRef<DesignWorkspaceHandle>(null);
@@ -463,40 +333,17 @@ export default function App(){
   useEffect(()=>{setOperationFrame(null);setExportFrame(false);},[mode,tool]);
   const workspaceRailWidth=viewport<=1250?66:70;
   const widths=panelWidths(panels.left,panels.right,viewport-workspaceRailWidth,mode==='edit');
-  const [selected,setSelected]=useState<Set<string>>(new Set()),[grid,setGrid]=useState(true),[gridScope,setGridScope]=useState<'paper'|'canvas'|'off'>('paper'),[diagonalGrid,setDiagonalGrid]=useState(false),[snap,setSnap]=useState(true),[lockBoundary,setLockBoundary]=useState(false),[divisions,setDivisions]=useState(()=>readGridAppearance().defaultDivisions||DEFAULT_GRID_DIVISIONS),[fitToken,setFitToken]=useState(0),[coords,setCoords]=useState<Point>([0,0]);
-  const [selectedCircles,setSelectedCircles]=useState<Set<string>>(new Set());
-  function clearDrawingSelection(){setSelected(new Set());setSelectedCircles(new Set());}
+  const [fitToken,setFitToken]=useState(0),[coords,setCoords]=useState<Point>([0,0]);
   function openCircleProperties(){setDockSettings(null);activateDrawingTool('circleedit');}
-  useEffect(()=>{if(!['select','unselect','circleedit','moveselection','copyselection','rotatecopyselection','movefour','copyfour'].includes(tool))setSelectedCircles(ids=>ids.size?new Set():ids);},[tool]);
-  const [canvasStyles,setCanvasStyles]=useState(()=>({
-    edit:readCanvasStyle('edit'),diagram:readCanvasStyle('diagram'),tess:readCanvasStyle('tess'),
-    precrease:readCanvasStyle('precrease'),design:readCanvasStyle('design'),sim:readCanvasStyle('sim'),
-  }));
-  const {displayLayers,gridAppearance,creaseDisplay}=canvasStyles[mode];
-  const geometryGrid=useMemo(()=>geometryGridStyle(gridAppearance),[gridAppearance]);
-  function updateCanvasStyle(workspace:Mode,patch:Partial<ReturnType<typeof readCanvasStyle>>){
-    setCanvasStyles(previous=>({...previous,[workspace]:{...previous[workspace],...patch}}));
-  }
-  function setDisplayLayers(value:DisplayLayers){
-    saveDisplayLayers(value,undefined,mode);
-    updateCanvasStyle(mode,{displayLayers:value});
-  }
-  function setGridAppearance(value:GridAppearance){
-    saveGridAppearance(value,undefined,mode);
-    updateCanvasStyle(mode,{gridAppearance:value});
-  }
-  const [keepSelection,setKeepSelection]=useState(readSelectionPersistence);
-  const theme=canvasStyles[mode].theme;
-  function setTheme(value:Theme){
-    updateCanvasStyle(mode,{theme:value});
-    try{saveTheme(value,undefined,mode);}catch{inform('主题已应用，本次设置未能保存到本机。');}
-  }
-  useEffect(()=>{document.documentElement.dataset.theme=theme;},[theme]);
+  const {
+    canvasStyles,displayLayers,gridAppearance,creaseDisplay,geometryGrid,theme,keepSelection,
+    setDisplayLayers,setGridAppearance,setTheme,changeCanvasDisplay,changeToolGuide,changeCursorHint,
+    canvasZoom,canvasPicking,changeZoom,changePicking,changeSelectionPersistence,
+  }=useWorkspaceAppearance(mode,inform);
 
   const [pasteOffsetX,setPasteOffsetX]=useState(10),[pasteOffsetY,setPasteOffsetY]=useState(10);
   const [materialClipboardCut,setMaterialClipboardCut]=useState<Set<string>|null>(null);
   const [materialPaste,setMaterialPaste]=useState<{clipboard:MaterialClipboard;offset:Point}|null>(null);
-  useEffect(()=>{if(!grid&&gridScope!=='off')setGridScope('off');else if(grid&&gridScope==='off')setGridScope('paper');},[grid,gridScope]);
   const [notice,setNotice]=useState(''),[error,setError]=useState(''),[online,setOnline]=useState(false),[saving,setSaving]=useState(false),[projectId,setProjectId]=useState<string|null>(null),[savedSignature,setSavedSignature]=useState(''),[autosaved,setAutosaved]=useState('');
   const [fileImport,setFileImport]=useState<{request:number;name:string;stage:string}|null>(null);
   const [importFailure,setImportFailure]=useState<{name:string;message:string}|null>(null);
@@ -516,7 +363,6 @@ export default function App(){
   const creaseDraftTask=useRef<Promise<void>|null>(null),lastCreaseDraft=useRef<{id:string;signature:string}|null>(null);
   const creaseOpenTask=useRef<Promise<void>>(Promise.resolve());
   const creaseDeletePending=useRef(false),deletedCreaseIds=useRef(new Set<string>()),recoveryWriteTask=useRef<Promise<void>|null>(null);
-  useEffect(()=>{if(history.error)setError(history.error);},[history.error]);
   const serializedDocument=useRef<{doc:Doc;text:string}|null>(null);
   const creaseFile=useRef<CreaseFileTarget|undefined>(undefined);
   const diskCreaseSnapshot=useRef('');
@@ -534,8 +380,36 @@ export default function App(){
   const recoveryRestoreRequest=useRef<number|null>(null);
   const recoveryUnresolved=useRef(false);
   const guideDocument=projectId??documentId??tutorialWindowSession+'-'+scope.current;
-  function setPreset(next:Assignment){guidance.assignment(next);applyPreset(next);}
-  const guidance=useEditBusiness(guideDocument,doc,tool,preset);
+  const {dispatch,commit,drawLine,activateDrawingTool,runToolCommand,commandActivation,travel,remove,shortcut,gridControls,
+    setTool,setPreset,setSelected,setSelectedCircles,clearDrawingSelection,setLockBoundary,setDrawingSwap}=useEditorCommands(editorWorkspace,{
+    documentRef:guideDocument,layers:displayLayers,keepSelection,inform,error:setError,
+    confirmBoundary:()=>confirmWorkspace('所选线段包含纸张边界。删除后可能无法计算折叠。',{title:'删除纸张边界？',accept:'删除所选',danger:true}),
+    onApplied(command,before,after){
+      if(command.type==='replace')junctionScope.current++;
+      if(command.type==='undo'||command.type==='redo')recordActivity('edit.'+command.type);
+      if(command.type==='draw'||command.type==='commit'||command.type==='delete'||command.type==='adopt'&&command.descendants){
+        const next=after.history.present;
+        recordActivity('edit.commit',{tool:before.tool,segments:next.segments.length,objects:next.objects?.length??0});setError('');
+      }
+      if(command.type==='tool'&&after.tool!==before.tool)recordActivity('tool.select',{previous:before.tool,tool:after.tool});
+    },
+    onTool(next,result){
+      selectFlatNavigation('crease');
+      if(result.status==='swap-selection'){
+        const count=chosen.filter(segment=>segment.assignment==='M'||segment.assignment==='V').length;
+        if(!count){inform('选中的线段没有山折或谷折，未修改。');return;}
+        if(modifySwap(selected,true)){
+          setTool('select');recordActivity('tool.apply',{tool:next,count});
+          inform('已互换选中的 '+count+' 条山谷线，选区保留，可一次撤销。');
+        }
+      }else if(next==='regionalswap'&&result.state.tool!==next){
+        const enabled=result.state.drawingSwap;
+        recordActivity('tool.output-swap',{tool,enabled});
+        inform(enabled?'已开启生成时山谷互换，继续使用当前工具；再次点击可关闭。':'已关闭生成时山谷互换，继续使用当前工具。');
+      }
+    },
+  });
+  useEffect(()=>{if(mode!=='edit'&&drawingSwap)dispatch({type:'drawingSwap',enabled:false});},[mode,drawingSwap]);
   const [toolShortcuts,setToolShortcuts]=useState(readToolShortcuts);
   const [directCommands,setDirectCommands]=useState(readToolCommandInput);
   const commands=useToolCommands('crease',TOOL_COMMANDS);
@@ -543,11 +417,6 @@ export default function App(){
   useEffect(()=>{try{saveToolCommandInput(directCommands);}catch{}},[directCommands]);
   useEffect(()=>{const refresh=()=>setDirectCommands(readToolCommandInput());window.addEventListener(TOOL_COMMAND_INPUT_CHANGED,refresh);return()=>window.removeEventListener(TOOL_COMMAND_INPUT_CHANGED,refresh);},[]);
   const [shortcutTarget,setShortcutTarget]=useState<Tool>('line');
-  function changeCanvasDisplay(next:CreaseDisplay,workspace:Mode=mode){saveCreaseDisplay(next,undefined,workspace);updateCanvasStyle(workspace,{creaseDisplay:next});}
-  function changeToolGuide(showToolGuide:boolean){try{changeCanvasDisplay({...creaseDisplay,showToolGuide});}catch(error){inform(errorText(error));}}
-  function changeCursorHint(showCursorHint:boolean){try{changeCanvasDisplay({...creaseDisplay,showCursorHint});}catch(error){inform(errorText(error));}}
-  const [canvasZoom,setCanvasZoom]=useState(readCanvasZoom);
-  const [canvasPicking,setCanvasPicking]=useState(readCanvasPicking);
   const [dialog,setDialog]=useState<'files'|'export'|'help'|'shortcuts'|'display'|'mergecrossall'|null>(null),[projects,setProjects]=useState<Project[]>([]);
   const [cpCoordinates,setCpCoordinates]=useState<'paper'|'original'>('paper');
   const [issues,setIssues]=useState<DiagnosticResult|null>(null),[issuesOpen,setIssuesOpen]=useState(false),[issuesSignature,setIssuesSignature]=useState('');
@@ -584,7 +453,15 @@ export default function App(){
   }
   const flat=modelHistory.present;
   const unsavedModel=hasUnsavedModelEdits(modelHistory)||collectionHasUnsavedEdits(models);
-  function approveModelDiscard(){return !(modelsRef.current.entries.length||hasUnsavedModelEdits(modelRef.current)||simulationWorkRef.current)||confirmAction('切换工程将清空当前折叠模型、三维姿态及其撤销/重做历史。需要保留时请先保存完整作品。是否继续？');}
+  async function confirmWorkspace(message:string,options:Parameters<typeof confirmWorkbench>[1]){
+    const before=scope.current,request=openRequest.current,editor=docRef.current,bank=modelsRef.current,model=modelRef.current;
+    if(!await confirmWorkbench(message,options))return false;
+    if(scope.current!==before||openRequest.current!==request||docRef.current!==editor||modelsRef.current!==bank||modelRef.current!==model){
+      inform('等待确认期间工程已更新。请核对内容后重新操作。');return false;
+    }
+    return true;
+  }
+  function approveModelDiscard(){return !(modelsRef.current.entries.length||hasUnsavedModelEdits(modelRef.current)||simulationWorkRef.current)||confirmWorkspace('切换后会清空当前折叠模型、三维姿态和撤销历史。需要保留时请先保存完整作品。',{title:'清空模型并切换工程？',accept:'清空并切换',danger:true});}
   const [modelSelection,setModelSelection]=useState<FoldedVertexSelection>({group:[],selected:[]});
   function setFlat(result:FlatFoldResult|null){setModelSelection({group:[],selected:[]});updateModel({type:'replace',result});}
   const [flatSignature,setFlatSignature]=useState(''),[flatBusy,setFlatBusy]=useState(false),[flatBudget,setFlatBudget]=useState(Infinity),[flatFace,setFlatFace]=useState<number|null>(null);
@@ -605,73 +482,25 @@ export default function App(){
   },[signature]);
   const flatJob=useRef<{cancel:()=>void}|null>(null);
   const [flatSource,setFlatSource]=useState<{doc:Doc;graph:FoldGraph}|null>(null);const flatRequest=useRef(0);
-  const [tessCommittedParams,setTessCommittedParams]=useState<TessParams>(()=>tessPreset('twist')),[tessResult,setTessResult]=useState<TessResult|null>(null),[tessBusy,setTessBusy]=useState(false),[tessSignature,setTessSignature]=useState(''),[tessView,setTessView]=useState<'fold'|'mother'|'dual'>('fold');
-  const [tessRetryToken,setTessRetryToken]=useState(0);
-  const [tessDraft,setTessDraft]=useState<TessParams|null>(null),[curveDesign,setCurveDesign]=useState<CurveDesign|null>(null),[curveEditRequest,setCurveEditRequest]=useState(0);
-  const tessParams=tessDraft??tessCommittedParams;
-  const artworkConstruction=useRef({tessellation:tessParams,curve:curveDesign});artworkConstruction.current={tessellation:tessParams,curve:curveDesign};
-  const constructionStateKey=useMemo(()=>JSON.stringify({tessellation:tessParams,curve:curveDesign}),[tessParams,curveDesign]),initialConstructionState=useRef(constructionStateKey);
-  const hasConstructionChanges=constructionStateKey!==initialConstructionState.current;
+  const {
+    tessCommittedParams,tessResult,tessBusy,tessSignature,
+    tessView,setTessView,curveDesign,setCurveDesign,
+    curveEditRequest,setCurveEditRequest,tessParams,artworkConstruction,
+    hasConstructionChanges,constructionVisited,previewCurveDesign,cancelCurvePreview,
+    setTessParams,previewTessParams,cancelTessPreview,tessParamKey,
+    tessTilingOnly,tessTileDecoration,tessPreview,tessCpDecoration,
+    tessFfDecoration,tessFlatView,setTessFlatView,tessFlatFit,
+    setTessFlatFit,tessFlatPaused,setTessFlatPaused,tessFlatBudget,
+    setTessFlatBudget,tessFlatRetry,setTessFlatRetry,tessFlatOpen,
+    setTessFlatOpen,tessRigidOpen,setTessRigidOpen,tessError,
+    tessSpatialFamily,tessHasSpatialView,tessSpatialScene,tileLayerCheck,
+    tileLayerActive,tessCPAdoptable,tessAdoptable,tileLayerLabel,
+    tessFlat,generateTess,resetConstructionDraft,stopConstruction,
+    renameCommittedCurve,
+  }=useConstructionWorkspace({active:mode==='tess',online,fitCanvas:()=>setFitToken(n=>n+1)});
   const [savingArtwork,setSavingArtwork]=useState(false),artworkSaveLock=useRef(false);
-  const [artworkOverviewOpen,setArtworkOverviewOpen]=useState(false),[diagramArtworkRevision,setDiagramArtworkRevision]=useState(0);
-  const [constructionVisited,setConstructionVisited]=useState(false);
-  useEffect(()=>{if(mode==='tess')setConstructionVisited(true);},[mode]);
-  const curvePreviewSession=useRef<{design:CurveDesign|null}|null>(null);
-  function previewCurveDesign(design:CurveDesign){if(!curvePreviewSession.current)curvePreviewSession.current={design:curveDesign};setCurveDesign(design);}
-  function cancelCurvePreview(){const session=curvePreviewSession.current;if(!session)return;curvePreviewSession.current=null;setCurveDesign(session.design);}
-  const tessPreviewSession=useRef<{result:TessResult|null;signature:string;error:string}|null>(null);
-  function setTessParams(next:TessParams){tessPreviewSession.current=null;setTessDraft(null);setTessCommittedParams(next);setCurveEditRequest(0);curvePreviewSession.current=null;setCurveDesign(null);}
-  function previewTessParams(next:TessParams){if(!tessPreviewSession.current)tessPreviewSession.current={result:tessResult,signature:tessSignature,error:tessError};setTessDraft(next);}
-  function cancelTessPreview(){const session=tessPreviewSession.current;if(!session)return;tessPreviewSession.current=null;tessAbort.current?.abort();setTessDraft(null);const key=tessConstructionKey(tessCommittedParams);setTessError(tessSignature===key&&tessSignature!==session.signature?'':session.error);if(tessSignature===key&&tessResult){tessAttempt.current=key;}else{setTessResult(session.result);setTessSignature(session.signature);setTessError(session.error);tessAttempt.current=session.signature;if(session.signature!==key)setTessRetryToken(n=>n+1);}}
-  const tessParamKey=useMemo(()=>tessConstructionKey(tessParams),[tessParams]);const tessAbort=useRef<AbortController|null>(null);
-  const tessTilingOnly=(tessParams.family==='archimedean'&&['cairo','double-cairo'].includes(tessParams.tiling)&&tessParams.cairoOutput!=='twist')||(tessParams.family==='custom'&&tessParams.customOutput==='tiling')||(tessParams.family==='nonperiodic'&&tessParams.kind==='goldberg'&&tessParams.goldbergOutput==='tiling');
-  const tessTileDecoration=useMemo(()=>{
-    if(!tessResult?.mother||!tessResult.motherDoc||tessSignature!==tessParamKey)return null;
-    let options:TileDecorations|null=null,sourceVertices:XY[]|null=null,sourceFaces:number[][]=[],mapArrows=false;
-    if(tessParams.family==='custom'){
-      const automatic=tessParams.customOutput==='tile-twists'&&!tessParams.tileDecorations;
-      options=tessParams.tileDecorations??(automatic&&tessParams.tileTwists?twistTileDecorations(tessParams.faces,tessParams.tileTwists):null);
-      sourceVertices=tessParams.vertices;
-      sourceFaces=tessParams.faces;
-      mapArrows=!!options;
-    }else if(tessParams.family==='split'||tessParams.family==='polygon-tile'||(tessParams.family==='brocard'&&tessParams.kind==='cyclic-offset')){
-      options=specializedTwistTileDecorations(tessParams);
-      if(options){
-        if(tessParams.family==='brocard'){
-          const info=tessResult.source.brocard;
-          const vertices=info&&typeof info==='object'?(info as Record<string,unknown>).vertices:null;
-          if(!Array.isArray(vertices)||vertices.length!==tessParams.centralTypes.length||vertices.some(p=>!Array.isArray(p)||p.length!==2||p.some(v=>typeof v!=='number'||!Number.isFinite(v))))return null;
-          sourceVertices=vertices as XY[];
-        }else sourceVertices=tessParams.family==='split'&&tessParams.variant==='unit-offset'
-          ?unitQuadrilateralVertices(tessParams.angles,tessParams.side,tessParams.sideIndex):tessParams.polygon;
-        if(!sourceVertices)return null;
-        sourceFaces=[sourceVertices.map((_,i)=>i)];mapArrows=true;
-      }
-    }
-    if(!options)return null;
-    const mother=tessResult.mother,coords=mother.vertices_coords,minX=Math.min(...coords.map(p=>p[0])),minY=Math.min(...coords.map(p=>p[1]));
-    const span=Math.max(Math.max(...coords.map(p=>p[0]))-minX,Math.max(...coords.map(p=>p[1]))-minY),scale=200/span;
-    if(!Number.isFinite(scale))return null;
-    const tiles=mapArrows&&sourceVertices?twistDecoratedMotherTiles(mother,options,sourceVertices,sourceFaces):decoratedMotherTiles(mother,options,sourceFaces.length);
-    return {options,tiles:tiles.map(tile=>({...tile,points:tile.points.map(p=>[(p[0]-minX)*scale,(p[1]-minY)*scale] as [number,number])}))};
-  },[tessParams,tessResult,tessSignature,tessParamKey]);
-  const tessPreview=useMemo(()=>previewTessDocument(tessResult,tessSignature,tessParams),[tessResult,tessSignature,tessParams]);
-  const tessCpDecoration=useMemo(()=>{
-    if(tessParams.family!=='custom'||tessParams.customOutput!=='tile-twists'||
-      !tessTileDecoration?.options.overlayCreasePattern||!tessResult?.mother||
-      tessSignature!==tessParamKey||tessPreview)return null;
-    const tiles=reframeTileDecorations(tessTileDecoration.tiles,tessResult.mother,tessResult.fold as TessGraph);
-    return tiles?{...tessTileDecoration,tiles,mode:'cp' as const}:null;
-  },[tessParams,tessResult,tessTileDecoration,tessSignature,tessParamKey,tessPreview]);
-  const tessFfDecoration=useMemo(()=>{
-    if(tessParams.family!=='custom'||tessParams.customOutput!=='tile-twists'||
-      !tessTileDecoration?.options.overlayFoldedForm||!tessResult?.mother||
-      tessSignature!==tessParamKey||tessPreview)return null;
-    const fold=tessResult.fold as TessGraph & {zhezhi_face_tile_instance?:number[]};
-    const tiles=reframeTileDecorations(tessTileDecoration.tiles,tessResult.mother,fold);
-    return tiles&&Array.isArray(fold.zhezhi_face_tile_instance)
-      ?{tiles,options:tessTileDecoration.options,faceTileInstance:fold.zhezhi_face_tile_instance}:null;
-  },[tessParams,tessResult,tessTileDecoration,tessSignature,tessParamKey,tessPreview]);
+  const [artworkPanel,setArtworkPanel]=useState<'overview'|'archive'|'json'|null>(null),[diagramArtworkRevision,setDiagramArtworkRevision]=useState(0);
+  const artworkOverviewOpen=artworkPanel!==null;
   const [flatDefaults]=useState<ModelViewState>(()=>({...defaultModelView(),colors:defaultModelColors()}));
   const flatDefaultsRef=useRef(flatDefaults);flatDefaultsRef.current=flatDefaults;
   const flatDisplayView=activeFoldedModel(models)?.view??flatDefaults;
@@ -696,29 +525,6 @@ export default function App(){
     const entry=activeFoldedModel(modelsRef.current);if(!entry){inform('请先用中键标记一个平折结果。');return;}
     updateModels({type:'view',id:entry.id,view:{...copyModelView(entry.view),...patch}});
   }
-  const [tessFlatView,setTessFlatView]=useState<ModelViewState>(()=>({...defaultModelView(),colors:defaultModelColors()}));
-  const [tessFlatFit,setTessFlatFit]=useState(0),[tessFlatPaused,setTessFlatPaused]=useState(false),[tessFlatBudget,setTessFlatBudget]=useState(10),[tessFlatRetry,setTessFlatRetry]=useState(0);
-  const [tessFlatOpen,setTessFlatOpen]=useState(false),[tessRigidOpen,setTessRigidOpen]=useState(false),[tessError,setTessError]=useState('');
-  const tessSpatialFamily=['radial-pot','gore-paper','rectangular-pot','twisted-pot','flasher','paraboloidal-flasher','curved-circle-polyhedral','linked-first-band-polyhedral','twist-joined-tube','double-joined-tube','closed-twist-topped-tube'].includes(tessParams.family);
-  const tessHasSpatialView=tessParams.family==='rigid-quad'||tessSpatialFamily;
-  const tessSpatialScene=useMemo(()=>tessSpatialFamily?spatialMeshScene(tessResult):null,[tessSpatialFamily,tessResult]);
-  useEffect(()=>{setTessRigidOpen(tessHasSpatialView);},[tessHasSpatialView]);
-  const tileLayerMode=mode==='tess'&&needsTessellationLayerCheck(tessParams,tessTilingOnly);
-  const tileLayerCheck=useTilePatchLayerCheck(tessResult,tessSignature,tessParamKey,tileLayerMode,tessFlatBudget,tessFlatRetry,tessParams.family==='primal-dual'?tessParams.visibleTopFace:undefined,tessParams.family==='primal-dual'?tessParams.faceupFace:undefined);
-  const tileLayerActive=tileLayerMode&&tessSignature===tessParamKey;
-  const tessCPAdoptable=useMemo(()=>!tessDraft&&!curveDesign&&(canAdoptWovenCP(tessResult,tessBusy,tessSignature,tessParams)||canAdoptDiscreteCurveCP(tessResult,tessBusy,tessSignature,tessParams)),[tessDraft,curveDesign,tessResult,tessBusy,tessSignature,tessParams]);
-  const tessAdoptable=!tessDraft&&!curveDesign&&canAdoptTessWithTileLayers(tessResult,tessBusy,tessSignature,tessParams,tileLayerCheck?.status);
-  const tileLayerLabel=tileLayerCheck?.status==='solved'?(tileLayerCheck.solutionCountExact==='1'?'层序已解 · 唯一':'层序已解'):tileLayerCheck?.status==='no-solution'?'山谷无解':tileLayerCheck?.status==='invalid'?'平折几何失败':tileLayerCheck?.status==='unconfirmed'?'层序未确认':'层序检查中';
-  const tessFlat=useMemo(()=>{
-    if(tessHasSpatialView||tessTilingOnly||tessResult?.source.output==='tiling'||!tessFlatOpen||!tessResult||!tessSignature||JSON.parse(tessSignature).family!==tessParams.family)return {input:null,message:''};
-    try{const input=tessFlatInput(tessResult,tessPreview??tessResult.doc,tessPreview?tessParamKey:tessSignature,canAdoptTess(tessResult,false,tessSignature,tessParams));
-      if(tessParams.family==='primal-dual'&&tessParams.faceupFace!==undefined){input.startingFace=primalDualFaceupRoot(input.graph,tessParams.faceupFace);input.faceupFace=tessParams.faceupFace;}
-      else if(tessParams.family==='primal-dual'&&tessParams.visibleTopFace!==undefined)input.startingFace=tessFlatRoot(input.graph);
-      return {input,message:''};}
-    catch(e){return {input:null,message:errorText(e)};}
-  },[tessFlatOpen,tessResult,tessPreview,tessParamKey,tessSignature]);
-  const tessLatest=useRef({key:tessParamKey,mode}),tessAttempt=useRef('');
-  tessLatest.current={key:tessParamKey,mode};
   const [simStatus,setSimStatus]=useState<SimulatorStatus|null>(null),[simProgress,setSimProgress]=useState(0),[simSignature,setSimSignature]=useState('');
   const [simPreparing,setSimPreparing]=useState(false),simGraphPreparation=useRef<ReturnType<typeof startSimulationGraphPreparation>|null>(null);
   const [simVisited,setSimVisited]=useState(false),pendingSimulationPose=useRef<SimulationPose|null>(null);
@@ -773,18 +579,19 @@ export default function App(){
   }});
   const artworkRows=useMemo<ArtworkOverviewRow[]>(()=>{
     if(!artworkOverviewOpen)return [];
-    let diagram;try{diagram=diagramRef.current?.capture({flush:false});}catch{return [{name:'折序',content:'暂不能读取',source:'请先保存折序并检查提示'}];}
+    let diagram;try{diagram=diagramRef.current?.capture({flush:false});}catch{return [{name:'折序',content:'暂不能读取',source:'请先保存折序并检查提示',unavailable:true}];}
     const design=designRef.current?.capture();
     const changedModels=models.entries.filter(entry=>!isFoldSourceCurrent(entry.source.doc,doc)).length;
     return [
-      {name:'折痕',content:doc.name,source:creaseFile.current?(signature===diskCreaseSnapshot.current?'已保存到工程文件':'工程文件有未保存修改'):dirty?'尚未独立保存':'已保存到折痕文档库'},
+      {name:'折痕',content:doc.name,source:!hasCreaseDocument?'初始折痕画布':legacyFile.current?'包含当前折痕，不改写原作品文件':creaseFile.current?(signature===diskCreaseSnapshot.current?'与工程文件一致':'工程文件有未保存修改'):dirty||!projectId?'尚未独立保存':'与折痕文档库一致'},
       {name:'基础形设计',content:design?design.name:'未打开',source:design?'可编辑骨架、分支长度与布局，随完整作品保存':'完整作品中为空'},
       {name:'构造',content:curveDesign?'曲面参数':`${TESS_NAMES[tessParams.family]} · 参数`,source:'随完整作品保存；需采用后才更新编辑区 CP'},
       {name:'平折模型',content:`${models.entries.length} 个模型`,source:changedModels?`${changedModels} 个保留旧版或其他 CP，需重算才能更新`:'保留各自来源 CP 与视图'},
       {name:'折序',content:diagram?`${diagram.name} · ${diagram.steps.length} 步`:'未打开',source:diagram?'含各步骤的独立 CP；编辑区修改不自动覆盖':'完整作品中为空'},
+      ...(precreaseRef.current?.status().present?[{name:'自动预折',content:'独立保存',source:'请在自动预折区另存 .precrease.json 源方案。已转入当前绘图的内容随折序保存。'}]:[]),
       {name:'三维',content:simMounted&&simSignature?'当前姿态、固定点与视角':'尚未载入',source:simStale?'来源 CP 已变化；载入当前折痕才会更新':simMounted&&simSignature?'与当前 CP 对应；恢复后暂停':'完整作品中为空'},
     ];
-  },[artworkOverviewOpen,doc,signature,dirty,models,curveDesign,tessParams.family,diagramArtworkRevision,designArtworkRevision,simMounted,simSignature,simStale]);
+  },[artworkOverviewOpen,doc,signature,dirty,hasCreaseDocument,projectId,models,curveDesign,tessParams.family,diagramArtworkRevision,designArtworkRevision,simMounted,simSignature,simStale]);
 
   function inform(s:string){setNotice(s);}
   function markCreaseConflict(message='工程已在其他窗口修改，当前内容仍保留。请另存当前副本，或重新打开最新版本。'){
@@ -801,7 +608,7 @@ export default function App(){
     return()=>{clearInterval(timer);window.removeEventListener('focus',check);projectChannel.current?.close();projectChannel.current=null;};
   },[]);
   async function reloadConflictedCrease(){
-    const id=creaseIdRef.current;if(!id||creaseLibraryBusyRef.current||saveLock.current||!confirmAction('重新打开将替换当前窗口的内容。尚需保留的修改请先“另存当前副本”。是否继续？'))return;
+    const id=creaseIdRef.current;if(!id||creaseLibraryBusyRef.current||saveLock.current||!await confirmWorkspace('当前窗口的内容会被替换。需要保留修改时，请先选择“另存当前副本”。',{title:'重新打开工程？',accept:'重新打开',danger:true}))return;
     setCreaseBusy(true);
     try{const result=await openSavedCrease(id,false);if(result)inform('已重新打开最新版本。'+(result.upgraded?'已兼容升级，请保存更新后的工程。':''));}catch(cause){setError(errorText(cause));}
     finally{setCreaseBusy(false);}
@@ -869,7 +676,7 @@ export default function App(){
   async function newCreaseDocument(kind='blank'){
     if(creaseLibraryBusyRef.current)return;setCreaseBusy(true);
     try{
-      if(!await checkpointCreaseDraft()||!approveModelDiscard())return;
+      if(!await checkpointCreaseDraft()||!await approveModelDiscard())return;
       const prior=docRef.current,identity=scope.current;
       const prepared=splitEditableSegments(upgradeProject(kind==='blank'?blankDoc():exampleDoc(kind)));
       validateDoc(prepared);
@@ -882,7 +689,7 @@ export default function App(){
         inform('新工程已存入折痕文档库，当前编辑已保留。');
         return;
       }
-      if(!replace(prepared,result.id,true,false,true,true))return;
+      if(!replaceApproved(prepared,result.id,true,false,true))return;
       if(workspace){savedArtworkMode.current=workspace;setMode(workspace);}
       projectRevisionRef.current=result.revision;markCreaseOpen(result.id);notifyProjectChange(result.id,result.revision);
       recordActivity('document.new',{target:kind});
@@ -918,7 +725,7 @@ export default function App(){
       }
       if(result.kind!=='crease'||!result.savedProject)throw new Error('本地工程准备信息不完整，当前工程未替换。');
       const saved=result.savedProject;
-      if(!replace(result.doc,id,!saved.draft,false,true,false,saved))return null;
+      if(!await replace(result.doc,id,!saved.draft,false,true,saved))return null;
       projectRevisionRef.current=saved.revision;
       if(saved.workspaceDraftConflict)markCreaseConflict('共享工程已更新，当前打开最新共享版本。原作品的私有草稿仍保留；请另存当前副本，避免自动暂存覆盖原草稿。');
       return {draft:saved.draft,segments:result.doc.segments.length,upgraded:saved.upgraded};
@@ -953,7 +760,7 @@ export default function App(){
         const current=docRef.current,next={...current,name};
         if(JSON.stringify(current)===savedSignatureRef.current)setSavedSignature(JSON.stringify(next));
         if(lastCreaseDraft.current?.id===id)lastCreaseDraft.current={id,signature:JSON.stringify(next)};
-        dispatch({type:'commit',doc:next});
+        dispatch({type:'adopt',doc:next});
       }
       await refreshCreaseLibrary();
     }catch(cause){setCreaseLibraryError(errorText(cause));}
@@ -961,13 +768,13 @@ export default function App(){
   }
   function organizeCreaseDocuments(change:(value:CreaseLibraryPreferences)=>CreaseLibraryPreferences){try{changeCreaseLibraryMeta(change);setCreaseLibraryError('');}catch(cause){setCreaseLibraryError(errorText(cause));}}
   function discardDeletedCreaseDocument(){
-    const empty=blankDoc();creaseFile.current=undefined;legacyFile.current=null;savedArtworkMode.current=null;scope.current++;setLocalCPEditor(null);openRequest.current++;flatJob.current?.cancel();tessAbort.current?.abort();cancelBackgroundCrop();
+    const empty=blankDoc();creaseFile.current=undefined;legacyFile.current=null;savedArtworkMode.current=null;scope.current++;setLocalCPEditor(null);openRequest.current++;flatJob.current?.cancel();cancelBackgroundCrop();
     hasCreaseDocumentRef.current=false;creaseIdRef.current=null;projectRevisionRef.current=null;creaseConflictRef.current=false;setCreaseConflict(false);lastCreaseDraft.current=null;docRef.current=empty;
     dispatch({type:'replace',doc:empty});setProjectId(null);setHasCreaseDocument(false);setCreaseLibraryOpen(true);setMode('edit');
     setSavedSignature(JSON.stringify(empty));setAutosaved('');clearDrawingSelection();setTool('select');setFitToken(value=>value+1);
     updateModels({type:'clear'});setCpTarget(null);setModelTargetPoints({});setPendingFold(null);setBusyModelId(null);setFlatFitTokens({});flatInputDoc.current=null;setFlatBusy(false);setFlat(null);setFlatSource(null);setIssues(null);setSimSignature('');
     setOperationFrame(null);setExportFrame(false);setShowFlat(false);setModelToolsOpen(false);
-    curvePreviewSession.current=null;setCurveDesign(null);setCurveEditRequest(0);tessPreviewSession.current=null;setTessDraft(null);setError('');
+    resetConstructionDraft(null);setError('');
   }
   async function deleteCreaseDocument(id:string):Promise<boolean>{
     if(creaseLibraryBusyRef.current||saveLock.current||storageBusy||fileImport||creaseDeletePending.current)return false;
@@ -1006,10 +813,12 @@ export default function App(){
     }catch(e){if(request===cropRequest.current)setError(errorText(e));}
     finally{if(request===cropRequest.current){cropAbort.current=null;setCropBusy(false);}}
   }
-  function publishEditorCommit(result:{doc:Doc;descendants:Map<string,string[]>},completedSelection?:Set<string>){dispatch({type:'commit',doc:result.doc});guidance.commit(doc,result.doc,result.descendants);setSelected(ids=>selectionAfterCommit(ids,result.descendants,completedSelection,keepSelection));recordActivity('edit.commit',{tool,segments:result.doc.segments.length,objects:result.doc.objects?.length??0});setError('');return true;}
-  function commit(next:Doc,completedSelection?:Set<string>,transform?:EditorMaterialIntent){try{if(doc.metadata?.curveDesign){if(next.segments.length)throw new Error('当前为曲面设计，请先新建或打开折痕工程，再绘制直线折痕。');curveDesignFromDocument(next);}const result=prepareEditorCommit(doc,next,transform);return publishEditorCommit(result,completedSelection);}catch(e){setError(errorText(e));return false;}}
   function transformChosen(kind:Parameters<typeof transformSelection>[2],a:number,b=0){if(kind==='copy'&&hasMaterialTopology(doc)){const material=inspectMaterialTopology(doc);if(material.ok&&material.edgeSegmentIds.some(id=>selected.has(id))){try{const intent={kind:'material-copy' as const,segmentIds:[...selected],placements:[{dx:a,dy:b,rotation:0,scale:1,mirror:'none' as const}]},result=copyMaterialComponents(doc,intent);return commit(result.doc,new Set(result.copiedIds),intent);}catch(e){setError(errorText(e));return false;}}}return commit(transformSelection(doc,selected,kind,a,b),selected,kind==='copy'?undefined:{kind,segmentIds:[...selected],a,b});}
-  function replace(next:Doc,id:string|null=null,saved=false,preserveCurveView=false,preparedImport=false,modelsApproved=false,preparedSaved?:SavedProjectImportInfo,artworkPreparation?:ArtworkImportPreparation):boolean {
+  async function replace(...args:Parameters<typeof replaceApproved>){
+    if(!await approveModelDiscard())return false;
+    return replaceApproved(...args);
+  }
+  function replaceApproved(next:Doc,id:string|null=null,saved=false,preserveCurveView=false,preparedImport=false,preparedSaved?:SavedProjectImportInfo,artworkPreparation?:ArtworkImportPreparation):boolean {
     let prepared:Doc,native:CurveDesign|null;
     try {
       if(preparedSaved&&!preparedImport)throw new Error('本地工程准备状态无效。');
@@ -1022,7 +831,7 @@ export default function App(){
     catch(e) {setError(errorText(e));return false;}
     // Preparation is atomic: failed migrations must not replace the document,
     // dismiss recovery, or enable autosave over an unread recovery snapshot.
-    if(!modelsApproved&&!approveModelDiscard())return false;
+
     savedProjectRead.current?.abort();savedProjectRead.current=null;importTask.current?.cancel();importTask.current=null;
     if(!preserveCurveView){creaseFile.current=undefined;legacyFile.current=null;savedArtworkMode.current=null;}
     scope.current++;setLocalCPEditor(null);flatJob.current?.cancel();simGraphPreparation.current?.cancel();simGraphPreparation.current=null;setSimPreparing(false);setFlatBusy(false);setOperationFrame(null);setExportFrame(false);
@@ -1035,13 +844,13 @@ export default function App(){
     setCreaseLibraryOpen(false);setHasCreaseDocument(true);hasCreaseDocumentRef.current=true;
     // Compare with the saved, pre-migration document so split upgrades stay dirty.
     setSavedSignature(preserveCurveView?savedSignatureRef.current:saved?(preparedSaved&&getPreparedEditorSignature(prepared)!==undefined?preparedSaved.sourceSignature:preparedSaved?.upgraded?'':documentText(next)):'');
-    clearDrawingSelection();setFitToken(n=>n+1);setMode(native?'tess':'edit');curvePreviewSession.current=null;setCurveDesign(native);setCurveEditRequest(0);if(native&&!preserveCurveView)setTessFlatFit(n=>n+1);tessPreviewSession.current=null;setTessDraft(null);if(native)setExportFormat('json');setTool('select');
+    clearDrawingSelection();setFitToken(n=>n+1);setMode(native?'tess':'edit');resetConstructionDraft(native,preserveCurveView);if(native)setExportFormat('json');setTool('select');
     updateModels({type:'clear'});setCpTarget(null);setModelTargetPoints({});setPendingFold(null);setBusyModelId(null);setFlatFitTokens({});flatInputDoc.current=null;setIssues(null);setFlat(null);setFlatSource(null);setSimSignature('');setSimVisited(false);pendingSimulationPose.current=null;setError('');
     if(preparedSaved?.upgraded||prepared!==next&&documentText(prepared)!==documentText(next))inform('已兼容升级工程并在交点处真实分段；请保存更新后的工程。');
     return true;
   }
-  function approveReplace(){return documentText(docRef.current)===savedSignatureRef.current||confirmAction('当前工程尚未手动保存。是否继续切换？建议先点“取消”并保存；自动恢复只保留最近工作。');}
-  function revealDiagramCP(source:Doc,target?:CPReturnTarget):boolean|Promise<boolean> {
+  function approveReplace(){return documentText(docRef.current)===savedSignatureRef.current||confirmWorkspace('当前工程尚未手动保存，自动恢复仅保留最近的工作。需要保留修改时，请先取消并保存。',{title:'切换未保存的工程？',accept:'继续切换',danger:true});}
+  function revealDiagramCP(source:Doc,target?:CPReturnTarget,adoptionNotice?:string):boolean|Promise<boolean> {
     if(windowMode&&windowMode!=='edit'){
       if(target)cpSessions.current.set(target.session,{target});
       return launchWorkspaceFile('edit',{kind:'cp',doc:prepareDiagramEditorCP(source),returnTarget:target}).then(opened=>{linkedEditor.current=opened.id;return true;},error=>{if(target)cpSessions.current.delete(target.session);setError(errorText(error));return false;});
@@ -1049,11 +858,11 @@ export default function App(){
     if(saveLock.current){setError('当前工程正在保存，请保存完成后再打开 CP。');return false;}
     try{
       const prepared=prepareDiagramEditorCP(source);
-      dispatch({type:'commit',doc:prepared});setProjectId(null);creaseIdRef.current=null;projectRevisionRef.current=null;creaseConflictRef.current=false;setCreaseConflict(false);lastCreaseDraft.current=null;setSavedSignature('');
+      if(dispatch({type:'adopt',doc:prepared}).status==='error')return false;setProjectId(null);creaseIdRef.current=null;projectRevisionRef.current=null;creaseConflictRef.current=false;setCreaseConflict(false);lastCreaseDraft.current=null;setSavedSignature('');
       setCreaseLibraryOpen(false);setHasCreaseDocument(true);hasCreaseDocumentRef.current=true;
       clearDrawingSelection();setTool('select');setMode('edit');setFitToken(n=>n+1);
       setOperationFrame(null);setExportFrame(false);setShowFlat(false);setModelToolsOpen(false);setIssues(null);setError('');
-      inform('已在折痕编辑中打开独立 CP 副本，可撤销恢复之前的折痕；修改后回折序点击“采用编辑区 CP”。');return true;
+      inform(adoptionNotice??(target?'已在折痕编辑中打开独立 CP 副本，可撤销恢复之前的折痕；修改后回折序点击“采用编辑区 CP”。':'已在折痕编辑中打开独立 CP 副本，原工程保留。'));return true;
     }catch(e){setError(errorText(e));return false;}
   }
   useEffect(()=>{
@@ -1071,7 +880,7 @@ export default function App(){
     void init();return()=>{alive=false;recoveryInspectionGeneration.current++;recoveryRead.current?.abort();recoveryInspection.current?.cancel();};
   },[]);
   async function inspectStartupRecovery(){
-    if(documentId){setArtworkOverviewOpen(true);void artworkRecovery.refresh();return;}
+    if(documentId){setArtworkPanel('overview');void artworkRecovery.refresh();return;}
     if(recoveryInspected.current||recoveryLoading||recoveryRead.current||recoveryInspection.current||!recoveryHint)return;
     const generation=++recoveryInspectionGeneration.current,controller=new AbortController();recoveryRead.current=controller;setRecoveryLoading(true);
     try{
@@ -1114,8 +923,8 @@ export default function App(){
       const result=await task.promise;if(request!==openRequest.current||identity!==scope.current||creaseDeletePending.current||candidate.projectId&&deletedCreaseIds.current.has(candidate.projectId))return;
       if(result.kind!=='crease'||!result.savedProject)throw Error('恢复副本准备结果不完整。');
       if(!await checkpointCreaseDraft()||request!==openRequest.current||identity!==scope.current||creaseDeletePending.current||candidate.projectId&&deletedCreaseIds.current.has(candidate.projectId))return;
-      if(documentText(docRef.current)!==startupSignature.current&&!approveReplace())return;
-      if(!replace(result.doc,candidate.projectId??null,false,false,true,false,result.savedProject))return;
+      if(documentText(docRef.current)!==startupSignature.current&&!await approveReplace())return;
+      if(!await replace(result.doc,candidate.projectId??null,false,false,true,result.savedProject))return;
       projectRevisionRef.current=candidate.baseRevision??null;setRecovery(null);if(!recoveryUnresolved.current)setRecoveryHint(null);setRecoveryChecked(!recoveryAlternatives.length&&!recoveryUnresolved.current);inform('已恢复最近工作。请检查后手动保存。'+(recoveryAlternatives.length?'另一份副本仍保留，可在“恢复副本”中查看或导出。':''));
     }catch(error){if(request===openRequest.current&&identity===scope.current)setError('恢复未完成，当前工程仍保留：'+errorText(error));}
     finally{if(importTask.current===task)importTask.current=null;if(recoveryRestoreRequest.current===request)recoveryRestoreRequest.current=null;setFileImport(current=>current?.request===request?null:current);}
@@ -1151,8 +960,6 @@ export default function App(){
     return()=>clearTimeout(timer);
   },[doc,projectId,online,recoveryChecked,hasCreaseDocument,creaseLibraryBusy,creaseConflict]);
   useEffect(()=>{if(documentId)return;const f=(e:BeforeUnloadEvent)=>{if(hasCreaseDocument&&dirty||unsavedModel||models.entries.length||hasSimulationWork||hasConstructionChanges){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',f);return()=>window.removeEventListener('beforeunload',f);},[documentId,dirty,hasCreaseDocument,unsavedModel,models.entries.length,hasSimulationWork,hasConstructionChanges]);
-  useEffect(()=>{setSelected(ids=>new Set([...ids].filter(id=>doc.segments.some(s=>s.id===id&&(!lockBoundary||s.assignment!=='B')))));},[doc,lockBoundary]);
-  useEffect(()=>{setSelectedCircles(ids=>{const remaining=new Set([...ids].filter(id=>doc.objects?.some(object=>object.kind==='circle'&&object.id===id)));return remaining.size===ids.size?ids:remaining;});},[doc]);
   useEffect(()=>{if(!simMounted||!iframe.current)return;const bridge=new SimulatorBridge(iframe.current,status=>{
     const key=JSON.stringify([status.revision,status.progress,status.poseEditRevision,status.solverSettings,status.meshQuality,status.collisionEnabled]);
     if(restoringSimulation.current){
@@ -1193,7 +1000,7 @@ export default function App(){
       simBridge.current?.send({type:'zhezhi-sim-layer-order',revision:source.revision,order,state:order?'ready':'unavailable',message:source.message});
     }else if(source.order)simBridge.current?.send({type:'zhezhi-sim-layer-order',revision:source.revision,order:source.order,state:'ready',message:source.message});
   },[mode,simStale,flatBusy,flatStale,flat,flatSource]);
-  useEffect(()=>{return()=>{flatJob.current?.cancel();tessAbort.current?.abort();};},[]);
+  useEffect(()=>()=>flatJob.current?.cancel(),[]);
   async function saveCreaseFile(asCopy:boolean){
     if(saveLock.current||!hasCreaseDocumentRef.current)return;
     if(!asCopy&&!creaseFile.current){await save();return;}
@@ -1208,10 +1015,11 @@ export default function App(){
       if(unchanged&&!asCopy){inform('当前折痕文件没有未保存的修改。');return;}
       const {bytes,warning}=unchanged?{bytes:target.bytes!,warning:target.acceptedWarning??''}:await encodeCreaseFile(current,format,target?.bytes);
       if(identity!==scope.current)return;
-      if(warning&&warning!==target?.acceptedWarning&&!confirmAction(warning+'\n\n按此格式保存当前折痕？'))return;
+      if(warning&&warning!==target?.acceptedWarning&&!await confirmWorkspace(warning+'\n\n按此格式保存当前折痕？',{title:'按当前格式保存？',accept:'继续保存'}))return;
       const name=safeName(current.name)+(format==='json'?'.zcp':'.'+format);
       const result=await saveProjectFile(bytes,name,asCopy?undefined:target?.binding);
       if(identity!==scope.current||result.status!=='saved')return;
+      rememberNativeSave(result,'crease-file',result.binding);
       creaseFile.current=result.binding?{binding:result.binding,format,bytes:format==='json'?undefined:bytes,acceptedWarning:warning}:undefined;
       if(asCopy&&result.binding)detachCreaseLibraryFile(snapshot);
       diskCreaseSnapshot.current=snapshot;inform('折痕文件已保存到 '+result.path);
@@ -1237,6 +1045,7 @@ export default function App(){
       if(identity===scope.current){
         if(asCopy){creaseFile.current=undefined;legacyFile.current=null;}
         projectRevisionRef.current=r.revision;creaseConflictRef.current=false;setCreaseConflict(false);notifyProjectChange(r.id,r.revision);
+        rememberLibrarySave('crease-library',r.id);
         creaseIdRef.current=r.id;setProjectId(r.id);setSavedSignature(text);setHasCreaseDocument(true);hasCreaseDocumentRef.current=true;markCreaseOpen(r.id);
         if(!documentId&&recoveryChecked&&documentText(docRef.current)===text){const snapshot=documentRequestJson(text,{projectId:r.id,baseRevision:r.revision,updated:new Date().toISOString()});try{localStorage.setItem('zhezhi-recovery',snapshot);}catch{}await apiSerialized('recovery',snapshot).catch(()=>inform('工程已保存，但恢复副本暂未更新。'));}
         if(creaseLibraryOpen)await refreshCreaseLibrary();recordActivity('document.save.success',{format:'json',segments:current.segments.length});inform('工程已保存到折痕文档，可随时重新打开。');
@@ -1284,6 +1093,7 @@ export default function App(){
       const result=await apiSerialized<{id:string;revision:string;warning?:string}>('projects',request);
       if(identity!==scope.current)return;
       projectRevisionRef.current=result.revision;creaseIdRef.current=result.id;setProjectId(result.id);
+      rememberLibrarySave('artwork-library',result.id);
       savedArtworkMode.current=workspace;creaseFile.current=undefined;
       setHasCreaseDocument(true);hasCreaseDocumentRef.current=true;setSavedSignature(signature);
       markCreaseOpen(result.id);notifyProjectChange(result.id,result.revision);
@@ -1295,7 +1105,12 @@ export default function App(){
       setError('完整工程未保存：'+errorText(cause));
     }finally{saveLock.current=false;artworkSaveLock.current=false;setSavingArtwork(false);}
   }
+  function reviewArtworkExport(format:'archive'|'json'){
+    if(readSaveContext()==='practice'){inform(describeSaveContext('practice').detail);return;}
+    if(!artworkSaveLock.current&&!saveLock.current&&!flatBusy&&!fileImport)setArtworkPanel(format);
+  }
   async function saveArtwork(format:'archive'|'json'='archive',legacySave?:{binding?:string}){
+    if(readSaveContext()==='practice'){inform(describeSaveContext('practice').detail);return;}
     if(artworkSaveLock.current||saveLock.current||flatBusy)return;
     artworkSaveLock.current=true;setSavingArtwork(true);
     try{
@@ -1314,11 +1129,12 @@ export default function App(){
       if(identity!==scope.current)return;
       if(legacySave&&result.status==='saved'&&result.binding){
         if(!legacySave.binding){detachCreaseLibraryFile(signature);savedArtworkMode.current=null;creaseFile.current=undefined;}
+        rememberNativeSave(result,format==='archive'?'artwork-file':'artwork-json',result.binding);
         legacyFile.current={binding:result.binding,format};
       }
       if(result.status==='cancelled'){inform('已取消保存完整作品。');return;}
       if(result.status==='saved'&&captured)artworkSaved.current.acknowledge(captured);
-      setError('');inform((result.status==='saved'?`完整作品${format==='archive'?' ORIW':' JSON'}文件保存完成。`:'已发起完整作品浏览器下载，请确认下载结果。')+'包含折痕、基础形设计、构造参数、模型、当前折序及三维姿态；各文档的独立保存状态保持原样。');
+      setError('');inform((result.status==='saved'?`完整作品${format==='archive'?' ORIW':' JSON'}文件保存完成。`:'已发起完整作品浏览器下载，请确认下载结果。')+'包含折痕、基础形、构造、模型、当前折序及三维姿态。独立预折源方案请另存。');
     }catch(error){setError('完整作品未保存：'+errorText(error));}
     finally{if(legacySave&&!legacySave.binding)saveLock.current=false;artworkSaveLock.current=false;setSavingArtwork(false);}
   }
@@ -1342,8 +1158,8 @@ export default function App(){
   async function adoptBaseDesign(source:Doc):Promise<boolean>{
     if(windowMode&&windowMode!=='edit')return openWork('edit',{kind:'cp',doc:source});
     if(!await checkpointCreaseDraft())return false;
-    if(hasCreaseDocumentRef.current&&!approveReplace()||!approveModelDiscard())return false;
-    if(!replace(source,null,false,false,true))return false;
+    if(hasCreaseDocumentRef.current&&!await approveReplace()||!await approveModelDiscard())return false;
+    if(!replaceApproved(source,null,false,false,true))return false;
     inform('已在折痕编辑中打开基础形 CP 副本。原设计保留，可返回继续调整。');return true;
   }
   async function ensureDiagramWorkspace(){
@@ -1357,10 +1173,10 @@ export default function App(){
     const value=await artworkRecovery.load(entry.id);
     if(request!==openRequest.current||identity!==scope.current)return;
     await openArtwork('',request,identity,value.project);
-    if(identity!==scope.current){setArtworkOverviewOpen(false);setRecovery(null);setRecoveryChecked(true);}
+    if(identity!==scope.current){setArtworkPanel(null);setRecovery(null);setRecoveryChecked(true);}
   }
   async function removeArtworkRecovery(entry:ArtworkRecoverySummary){
-    if(!confirmAction(`删除「${entry.name}」的这份完整作品恢复副本？独立保存的工程和其他副本不受影响。`))return;
+    if(!await confirmWorkspace(`删除「${entry.name}」的这份完整作品恢复副本？独立保存的工程和其他副本不受影响。`,{title:'删除恢复副本？',accept:'删除副本',danger:true}))return;
     await artworkRecovery.remove(entry);
   }
   async function openArtwork(text:string,request:number,identity:number,ready?:ArtworkProject,stored?:SavedArtworkInfo&{id:string}){
@@ -1378,13 +1194,13 @@ export default function App(){
     if(request!==openRequest.current||identity!==scope.current)return;
     if(!await checkpointCreaseDraft())throw new Error('当前折痕草稿暂存未完成，完整作品未打开。');
     if(request!==openRequest.current||identity!==scope.current)return;
-    if(hasCreaseDocumentRef.current&&!approveReplace()||!approveModelDiscard()){inform('已取消打开完整作品。');return;}
+    if(hasCreaseDocumentRef.current&&!await approveReplace()||!await approveModelDiscard()){inform('已取消打开完整作品。');return;}
     const restoreDesign=design?design.prepareRestore(prepared.design??null):()=>{};
     if(!restoreDesign)throw new Error('当前设计暂存未完成，或计算尚未停止，完整作品未打开。');
     if(isCurrent())setFileImport(current=>current?{...current,stage:'正在写入工作区并准备显示'}:current);
     if(diagram&&!await diagram.restore(prepared.diagram,{isCurrent})){if(!isCurrent())return;throw new Error('当前折序暂存或新折序写入未完成，完整作品未打开。');}
     if(!isCurrent())return;
-    if(!replace(prepared.editor,stored?.id??null,!!stored&&!stored.draft&&!stored.upgraded,false,true,true,undefined,preparation))return;
+    if(!replaceApproved(prepared.editor,stored?.id??null,!!stored&&!stored.draft&&!stored.upgraded,false,true,undefined,preparation))return;
     if(stored){
       savedArtworkMode.current=stored.workspaceMode;projectRevisionRef.current=stored.revision;
       if(stored.workspaceDraftConflict)markCreaseConflict('共享工程已更新，其他编辑的草稿仍保留。请另存当前副本或重新打开。');
@@ -1404,13 +1220,6 @@ export default function App(){
       if(scope.current!==restoredScope||request!==openRequest.current)return;
     }
     setDialog(null);inform('已恢复完整作品。三维姿态保持暂停；模型层序需重新分析，各工作区撤销历史从此处开始。');return true;
-  }
-  function remove(){
-    const selection=editableCanvasSelection(doc,displayLayers,lockBoundary,{segments:selected,circles:selectedCircles});
-    if(!selection.segments.size&&!selection.circles.size)return;
-    if(doc.segments.some(s=>selection.segments.has(s.id)&&s.assignment==='B')&&!confirmAction('所选包含纸张边界。删除后可能无法计算，确定删除吗？'))return;
-    const next=deleteCanvasSelection(doc,selection);
-    if(commit(next))clearDrawingSelection();
   }
   function publishClipboard(value:WorkbenchClipboard,message:string){
     void writeWorkbenchClipboard(value).then(()=>inform(message),error=>inform(errorText(error)));
@@ -1482,23 +1291,12 @@ export default function App(){
     if(mode==='edit'&&!e.altKey&&(e.ctrlKey||e.metaKey)&&(e.target as Element).closest('[data-model-history]')){if(e.key.toLowerCase()==='z'){e.preventDefault();modelHistoryStep(e.shiftKey?'redo':'undo');}else if(e.key.toLowerCase()==='y'){e.preventDefault();modelHistoryStep('redo');}return;}
     // Model keyboard gestures must not delete or recolor the editable CP beside it.
     if((e.target as Element).closest('[data-fold-result]'))return;
-    if(mode!=='edit')return;
-    const commandCharacter=directCommands&&!libraryOpen?toolCommandCharacter(e):null;
-    // Configured modifier shortcuts keep their action; plain letters become
-    // CAD commands only while direct typing is enabled.
-    if(commandCharacter&&(!e.shiftKey||!matchToolShortcut(e,toolShortcuts))){
-      e.preventDefault();commandBar.current?.begin(commandCharacter);return;
-    }
+    if(mode!=='edit'||!e.isTrusted||isTutorialAuthorInput(e))return;
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='c'){e.preventDefault();copyClipboardSelection();}
     else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='x'){e.preventDefault();cutClipboardSelection();}
     else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='v'){e.preventDefault();pasteClipboardSelection();}
-    else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();dispatch({type:e.shiftKey?'redo':'undo'});}
-    else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();dispatch({type:'redo'});}
-    else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){e.preventDefault();if(e.shiftKey)clearDrawingSelection();else{const selection=editableCanvasSelection(doc,displayLayers,lockBoundary);setSelected(selection.segments);setSelectedCircles(selection.circles);}}
-    else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();remove();}
-    else if(e.key==='Escape'){clearDrawingSelection();}
-    else {const action=matchToolShortcut(e,toolShortcuts);if(action){e.preventDefault();if(action.startsWith('tool:'))activateDrawingTool(action.slice(5) as Tool);else setPreset(action.slice(7) as Assignment);}}
-  };window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[doc,mode,tool,drawingSwap,dialog,selected,selectedCircles,displayLayers,projectId,lockBoundary,flatStale,toolShortcuts,directCommands,toolLayout.editing,libraryOpen,creaseLibraryOpen,storageBusy,pasteOffsetX,pasteOffsetY]);
+    else shortcut(e,toolShortcuts,directCommands&&!libraryOpen?commandBar.current:null);
+  };window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[doc,mode,tool,drawingSwap,keepSelection,guideDocument,dialog,selected,selectedCircles,displayLayers,projectId,lockBoundary,flatStale,toolShortcuts,directCommands,toolLayout.editing,libraryOpen,creaseLibraryOpen,storageBusy,pasteOffsetX,pasteOffsetY]);
   async function chooseProjectFile(_target?:Mode){
     try{const file=await selectProjectFile(inputFile.current,'project');if(file)await openAnyProjectFile(file);}catch(cause){reportImportFailure('所选文件',errorText(cause));}
   }
@@ -1555,7 +1353,7 @@ export default function App(){
       }
       if(request!==openRequest.current)return;
       if(identity!==scope.current){inform('导入期间当前工程已切换，本次文件未打开。请重新选择文件。');return;}
-      if(hasCreaseDocumentRef.current&&!approveReplace()||!replace(prepared,null,false,false,true)){
+      if(hasCreaseDocumentRef.current&&!await approveReplace()||!await replace(prepared,null,false,false,true)){
         recordActivity('document.import.cancel',{fileName:file.name,reason:'未确认替换当前工程'});
         inform('已取消打开“'+file.name+'”，当前工程保持不变。');return;
       }
@@ -1583,7 +1381,7 @@ export default function App(){
       if(docRef.current!==base){inform('导入期间折痕已修改，本次未追加。请重新选择文件。');return;}
       const appended=result;
       if(!appended.appended){inform('导入文件没有可追加的折痕，当前工程未修改。');return;}
-      publishEditorCommit(appended);
+      if(dispatch({type:'adopt',doc:appended.doc,descendants:appended.descendants}).status!=='applied')return;
       setFitToken(n=>n+1);
       recordActivity('document.import.success',{fileName:file.name,segments:appended.doc.segments.length,count:appended.appended,stage:'append'});
       const notes=appended.warnings;inform(`已追加 ${appended.appended} 条折痕。${notes.length?' '+notes.join('；'):''}`);
@@ -1603,7 +1401,7 @@ export default function App(){
     }catch(e){setError(errorText(e));}
   }
   function repair(){try{const result=repairOverlappingSegments(doc,lockBoundary);if(!result.changed){inform('没有发现可整理的交点或重复线，当前工程未修改。');return;}if(!commit(result.doc))return;setSelected(new Set());inform(`已整理交点；删除 ${result.removed} 条重复小段。重叠处保留后绘制线${lockBoundary?'，受保护纸边优先':''}，可使用撤销恢复。`);}catch(e){setError(errorText(e));}}
-  function repairT(){try{if(!confirmAction('将 T 接点和交叉点切分为可独立选择、删除的真实小段；不改变线型和角度。此操作可撤销。是否继续？'))return;const result=repairTJunctions(doc);if(!result.changed){inform('没有发现需要切分的 T 接点或交叉点，当前工程未修改。');return;}if(!commit(result.doc))return;setSelected(new Set());inform(`已修复 T 接点，新增 ${result.split} 条独立小段。可使用撤销恢复。`);}catch(e){setError(errorText(e));}}
+  async function repairT(){try{if(!await confirmWorkspace('切分后可以单独选择或删除每一段，线型和角度不变。此操作可撤销。',{title:'切分 T 接点和交叉点？',accept:'切分'}))return;const result=repairTJunctions(doc);if(!result.changed){inform('没有发现需要切分的 T 接点或交叉点，当前工程未修改。');return;}if(!commit(result.doc))return;setSelected(new Set());inform(`已修复 T 接点，新增 ${result.split} 条独立小段。可使用撤销恢复。`);}catch(e){setError(errorText(e));}}
   async function exportCurrentModel(){
     if(exportLock.current||flatBusy||!flatSource||!modelRef.current.present)return;
     exportLock.current=true;setExportBusy(true);setError('');
@@ -1618,7 +1416,7 @@ export default function App(){
     try{
       const text=await file.text();if(request!==openRequest.current||identity!==scope.current)return;
       const prepared=prepareModelSnapshot(text);
-      if(!approveReplace()||!replace(prepared.doc))return;
+      if(!await approveReplace()||!await replace(prepared.doc))return;
       retainModel(prepared.result,{doc:prepared.doc,graph:prepared.graph});openFlat();setDialog(null);
       inform('模型快照已载入，原始折痕与结果几何已恢复。层序尚未验证，可重新分析当前模型；撤销历史从此处开始。');
     }catch(e){setError(errorText(e));}
@@ -1637,7 +1435,7 @@ export default function App(){
     try{
       const text=await file.text();if(request!==openRequest.current||identity!==scope.current)return;
       const prepared=prepareModelCollection(text);
-      if(!approveReplace()||!replace(prepared.doc))return;
+      if(!await approveReplace()||!await replace(prepared.doc))return;
       // Keep generation local and monotonic; never install file-side asynchronous tickets.
       const restored={...prepared.collection,generation:modelsRef.current.generation+1};modelsRef.current=restored;setModels(restored);showActiveModel();openFlat();setDialog(null);
       inform('模型集合已载入；当前工程、各模型形状与活动项已恢复。层序需重新分析，撤销历史从此处开始。');
@@ -1679,17 +1477,17 @@ export default function App(){
   }
   function selectModel(id:string){modelMarkEpoch.current++;if(id===modelsRef.current.activeId)return;updateModels({type:'select',id});showActiveModel(true);}
   function copyModel(){if(flatBusy||!activeFoldedModel(modelsRef.current))return;try{const id=crypto.randomUUID();updateModels({type:'snapshot-copy',id,name:activeFoldedModel(modelsRef.current)!.name+' 副本'});const entry=activeFoldedModel(modelsRef.current)!;updateModels({type:'view',id,view:{...copyModelView(entry.view),cameras:{},layout:'single'}});showActiveModel();}catch(error){setError(errorText(error));}}
-  function deleteModel(){const entry=activeFoldedModel(modelsRef.current);if(!entry||!confirmAction(`删除“${entry.name}”及其独立撤销历史？此操作不可撤销，请先导出需保留的模型快照。`))return;updateModels({type:'remove',id:entry.id});showActiveModel();setFlatOptionsOpen(false);if(!modelsRef.current.entries.length){setShowFlat(false);setModelToolsOpen(false);}}
+  async function deleteModel(){const entry=activeFoldedModel(modelsRef.current);if(!entry||!await confirmWorkspace(`删除“${entry.name}”及其独立撤销历史？此操作不可撤销，请先导出需保留的模型快照。`,{title:'删除折叠模型？',accept:'删除模型',danger:true}))return;updateModels({type:'remove',id:entry.id});showActiveModel();setFlatOptionsOpen(false);if(!modelsRef.current.entries.length){setShowFlat(false);setModelToolsOpen(false);}}
   function rebuildModelSource(){
     const entry=activeFoldedModel(modelsRef.current);if(flatBusy||!entry?.history.present)return;
     try{const source=prepareModelSnapshot(exportModelSnapshot(entry.source.doc,entry.history.present));calculateModel(source.doc,source.result.geometry.startingFace??0,entry.source.cpKey??foldSourceCpKey(entry.source.doc));}catch(e){setError(errorText(e));}
   }
-  function restoreModelSource(){
+  async function restoreModelSource(){
     const entry=activeFoldedModel(modelsRef.current);if(flatBusy||!entry?.history.present)return;
     try{
       const source=prepareModelSnapshot(exportModelSnapshot(entry.source.doc,entry.history.present));
       if(JSON.stringify(source.doc)===JSON.stringify(docRef.current)){inform('当前工程已经是所选模型的源折痕。');return;}
-      if(!confirmAction(`将“${entry.name}”计算时的源折痕恢复到编辑器？当前折痕会被替换，可用工程撤销恢复；模型列表和模型历史保持不变。`))return;
+      if(!await confirmWorkspace(`将“${entry.name}”计算时的源折痕恢复到编辑器？当前折痕会被替换，可用工程撤销恢复；模型列表和模型历史保持不变。`,{title:'恢复模型的源折痕？',accept:'恢复折痕'}))return;
       if(commit(source.doc)){setSelected(new Set());setOperationFrame(null);setExportFrame(false);setFitToken(n=>n+1);setIssues(null);inform('已恢复模型源折痕；模型列表保持不变，可用工程撤销返回。');}
     }catch(e){setError(errorText(e));}
   }
@@ -1741,202 +1539,11 @@ export default function App(){
       }).catch(error=>{acceptingProgress=false;if(identity===scope.current&&request===flatRequest.current){setError(errorText(error));setFlatBusy(false);setBusyModelId(null);setPendingFold(null);}});
     }catch(error){acceptingProgress=false;setError(errorText(error));setFlatBusy(false);setPendingFold(null);}
   }
-  async function generateTess(){
-    // Serialize backend jobs; a newer parameter snapshot wins when this one ends.
-    if(tessAbort.current)return;
-    const ctrl=new AbortController(),params=structuredClone(tessParams),key=tessConstructionKey(params),request=structuredClone(params);
-    if(request.family==='custom'){
-      delete request.tileDecorations;
-      delete request.tileSpecs;
-      delete request.unitRegularCentered;
-      delete request.unitTriangle;
-      delete request.unitCyclic;
-      delete request.unitQuadrilateralSplit;
-      delete request.archimedeanPatch;
-      delete request.twoColorableArchimedeanPatch;
-      delete request.twoUniformPatch;
-    }
-    tessAttempt.current=key;tessAbort.current=ctrl;setTessBusy(true);setTessError('');
-    const current=()=>tessAbort.current===ctrl&&!ctrl.signal.aborted&&tessLatest.current.mode==='tess'&&tessLatest.current.key===key;
-    try{
-      const r=await api<TessResponse>('tessellate',request,ctrl.signal);
-      // Only the latest parameter snapshot may replace the preview.
-      if(!current())return;
-      setTessResult(prepareTessResult(r,params));setTessSignature(key);
-      if(!tessSignature||JSON.parse(tessSignature).family!==params.family){setTessView('fold');setFitToken(n=>n+1);}
-    }catch(e){if(current()){if((e as {status?:number}).status===429){tessAttempt.current='';await new Promise(resolve=>setTimeout(resolve,300));}else setTessError(errorText(e));}}
-    finally{if(tessAbort.current===ctrl){setTessBusy(false);tessAbort.current=null;}}
+  async function applyCurveDesign(design:CurveDesign):Promise<boolean>{
+    try{const next=curveDesignDocument(design);if(!curveDesignFromDocument(docRef.current)&&!await approveReplace())return false;if(!await replace(next,storedCurveDesign?projectId:null,false,!!storedCurveDesign))return false;setCurveDesign(design);setMode('tess');setTessRigidOpen(false);setExportFormat('json');inform('曲面设计已进入主画布，可修改参数、保存工程或导出尺寸图与采样网格。');return true;}catch(e){setError(errorText(e));return false;}
   }
-  useEffect(()=>{
-    if(mode!=='tess'||curveDesign){tessAttempt.current='';tessAbort.current?.abort();return;}
-    if(!online||tessBusy||tessAttempt.current===tessParamKey||tessResult&&tessSignature===tessParamKey)return;
-    const frame=window.requestAnimationFrame(()=>void generateTess());
-    return()=>window.cancelAnimationFrame(frame);
-  },[mode,online,tessParamKey,tessBusy,curveDesign,tessRetryToken,tessResult,tessSignature]);
-  function applyCurveDesign(design:CurveDesign):boolean{
-    try{const next=curveDesignDocument(design);if(!curveDesignFromDocument(docRef.current)&&!approveReplace())return false;if(!replace(next,storedCurveDesign?projectId:null,false,!!storedCurveDesign))return false;setCurveDesign(design);setMode('tess');setTessRigidOpen(false);setExportFormat('json');inform('曲面设计已进入主画布，可修改参数、保存工程或导出尺寸图与采样网格。');return true;}catch(e){setError(errorText(e));return false;}
-  }
-  function adoptAcrossCP(next:Doc){try{if(!boundedAcrossSourceMatches(next))throw Error('二维纸带源参数与实际 CP 不一致，未采用。');
-    if(!approveReplace())return false;const regenerating=acrossCPEdit&&!!readBoundedAcrossRecipe(docRef.current);
-    if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-    setAcrossCPEdit(false);inform('已仅采用原二维纸带 CP：曲折线 U、纸边 B、母线 A；未载入 FF 或层序。可编辑、保存与普通导出。');return true;}catch(e){setError(errorText(e));return false;}}
-  function adoptConicCircleCP(next:Doc){try{if(!conicCircleCPSourceMatches(next))throw Error('原圆例当前源与二维材料不一致，未采用。');
-    if(!approveReplace())return false;const regenerating=conicCircleCPEdit&&!!readConicCircleCPRecipe(docRef.current);
-    if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-    setConicCircleCPEdit(false);inform('已仅采用原圆例二维 CP：曲折 U、真实纸边 B；原方向及毫米坐标保持，没有 FF 或层序。可编辑、保存和导出。');return true;}catch(e){setError(errorText(e));return false;}}
-  function adoptConicNoncircleCP(next:Doc){try{if(!conicNoncircleCPSourceMatches(next))throw Error('原非圆当前参数、驻定九规则与真实二维材料不一致，未采用。');
-    if(!approveReplace())return false;const regenerating=conicNoncircleEdit&&!!readConicNoncircleRecipe(docRef.current);
-    if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-    setConicNoncircleEdit(false);inform('已仅采用原非圆有限二维 CP：原坐标和未归一母线保持，内部 U、真实纸边 B。可编辑、保存和导出；平折、层序与三维尚未认证。');return true;}catch(e){setError(errorText(e));return false;}}
-  function adoptPlanarRuled4040CP(next:Doc){try{if(!planarRuledCP4040SourceMatches(next))throw Error('原直纹输入、二维材料或来源身份不一致，未采用。');
-    if(!approveReplace())return false;const regenerating=planarRuled4040Edit&&!!readPlanarRuledCP4040Recipe(docRef.current);
-    if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-    setPlanarRuled4040Edit(false);inform('已仅采用原直纹二维三面 CP：未知折痕 U、真实纸边 B。可以编辑、保存和导出。');return true;}catch(e){setError(errorText(e));return false;}}
-  function adoptConeFourPlane4039CP(next:Doc){try{if(!coneFourPlaneCP4039SourceMatches(next))throw Error('原圆锥输入、四阶段来源或二维材料身份不一致，未采用。');
-    if(!approveReplace())return false;const regenerating=coneFourPlane4039Edit&&!!readConeFourPlaneCP4039Recipe(docRef.current);
-    if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-    setConeFourPlane4039Edit(false);inform('已仅采用原圆锥四带 CP：保留所选折痕标记与真实纸边，可以编辑、保存和导出。');return true;}catch(e){setError(errorText(e));return false;}}
-  function adoptNonuniformSpiral3968CP(next:Doc){try{if(!nonuniformSpiralCP3968SourceMatches(next))throw Error('原非均匀螺旋输入、二维纸域或材料身份不一致，未采用。');
-    if(!approveReplace())return false;const regenerating=nonuniformSpiral3968Edit&&!!readNonuniformSpiralCP3968Recipe(docRef.current);
-    if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-    setNonuniformSpiral3968Edit(false);inform('已采用原非均匀螺旋内切 CP：未知折痕 U、真实纸边 B，可编辑、保存和导出。');return true;}catch(e){setError(errorText(e));return false;}}
-  function adoptUniformHelix3951CP(next:Doc){try{if(!uniformHelixCP3951SourceMatches(next))throw Error('原均匀螺旋输入、解析源、二维纸域或材料身份不一致，未采用。');
-    if(!approveReplace())return false;const regenerating=uniformHelix3951Edit&&!!readUniformHelixCP3951Recipe(docRef.current);
-    if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-    setUniformHelix3951Edit(false);inform('已采用原均匀螺旋 CP：未知折痕 U、真实纸边 B，可编辑、保存和导出。');return true;}catch(e){setError(errorText(e));return false;}}
-  function adoptSpiralRefold3980CP(next:Doc){try{if(!spiralRefoldCP3980SourceMatches(next))throw Error('原展开再折回输入、递减折角源、二维纸域或材料身份不一致，未采用。');
-    if(!approveReplace())return false;const regenerating=spiralRefold3980Edit&&!!readSpiralRefoldCP3980Recipe(docRef.current);
-    if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-    setSpiralRefold3980Edit(false);inform('已采用原展开再折回 CP：未知折痕 U、真实纸边 B，可编辑、保存和导出。');return true;}catch(e){setError(errorText(e));return false;}}
-  function adoptUniformHelixGeneral3951CP(next:Doc){try{const nextSource=readUniformHelixModeRecipe(next);if(!nextSource||!uniformHelixModeSourceMatches(nextSource.mode,next))throw Error('原通用均匀螺旋参数、解析源、纸域或材料身份不一致，未采用。');
-    if(!approveReplace())return false;const currentSource=readUniformHelixModeRecipe(docRef.current),regenerating=uniformHelixGeneral3951Edit&&currentSource?.mode===nextSource.mode;
-    if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-    setUniformHelixGeneral3951Edit(false);inform('已采用原通用均匀螺旋 CP：未知折痕 U、真实纸边 B，可编辑、保存和导出。');return true;}catch(e){setError(errorText(e));return false;}}
-  function adoptNonuniformHelixGeneral3966CP(next:Doc){try{if(!nonuniformHelixGeneralCP3966SourceMatches(next))throw Error('原任意折角螺旋参数、解析源、纸域或材料身份不一致，未采用。');
-    if(!approveReplace())return false;const regenerating=nonuniformHelixGeneral3966Edit&&!!readNonuniformHelixGeneralCP3966Recipe(docRef.current);
-    if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-    setNonuniformHelixGeneral3966Edit(false);inform('已采用原任意折角螺旋 CP：未知折痕 U、真实纸边 B，可编辑、保存和导出。');return true;}catch(e){setError(errorText(e));return false;}}
-  function adoptAltMoselyFiniteCP(next:Doc):boolean{
-    try{if(!altMoselyFiniteCPSourceMatches(next))throw Error('交替 Mosely 原剖面、赋型与实际纸面不一致，未采用。');
-      if(!approveReplace())return false;const regenerating=altMoselyFiniteEdit&&!!readAltMoselyFiniteRecipe(docRef.current);
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setAltMoselyFiniteEdit(false);inform('已采用原交替 Mosely 有限 CP，保留源剖面、峰谷及毫米坐标，可继续编辑、保存和导出。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptEllipseAcrossFiniteCP(next:Doc,kind:'ellipse'|'across'):boolean{
-    try{const read=kind==='ellipse'?readEllipseOpticalCP4034Recipe:readAcrossDescendingCP3988Recipe,match=kind==='ellipse'?ellipseOpticalCP4034SourceMatches:acrossDescendingCP3988SourceMatches;
-      if(!read(next)||!match(next))throw Error('当前原曲折参数、峰谷、纸边与有限材料不一致，未采用。');
-      if(!approveReplace())return false;const regenerating=ellipseAcrossFiniteEdit===kind&&!!read(docRef.current);
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setEllipseAcrossFiniteEdit(null);inform('已采用原曲折有限 CP，保留原坐标和纸边。可编辑、保存及明确恢复来源；没有三维或平折层序证书。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptHuffmanFiniteCP(next:Doc):boolean{
-    try{const incoming=readHuffmanFiniteCPRecipe(next);if(!incoming||!huffmanFiniteCPSourceMatches(next))throw Error('Huffman 原二维源、峰谷折痕和实际纸面不一致，未采用。');
-      if(!approveReplace())return false;const previous=readHuffmanFiniteCPRecipe(docRef.current),regenerating=huffmanFiniteEdit&&previous?.model===incoming.model;
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setHuffmanFiniteEdit(false);inform('已采用 Huffman 有限二维 CP，保留原峰谷、纸边和毫米坐标。可编辑、保存及普通导出；三维与平折层序未认证。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptLinkedBands4086CP(next:Doc):boolean{
-    try{if(!linkedBands4086Dialog||!linkedBandsPlanarCP4086SourceMatches(next))throw Error('关联多带参数、有限纸域或材料来源不一致，未采用。');
-      if(!approveReplace())return false;const regenerating=linkedBands4086Dialog.edit&&!!readLinkedBandsPlanarCP4086Recipe(docRef.current);
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setLinkedBands4086Dialog(null);inform('已采用关联多带二维 CP，保留原毫米位置、纸边及未知折痕。可编辑、保存和明确重建参数。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptLinearSpaceCP(next:Doc):boolean{
-    try{const incoming=readLinearSpacePolyhedralCPRecipe(next);if(!linearSpaceDialog||!incoming||!linearSpacePolyhedralCPSourceMatches(next))throw Error('折链与空间折线纸带的原参数、材料和折痕不一致，未采用。');
-      if(!approveReplace())return false;const previous=readLinearSpacePolyhedralCPRecipe(docRef.current),regenerating=linearSpaceDialog.edit&&previous?.model===incoming.model;
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setLinearSpaceDialog(null);inform('已采用折链与空间折线纸带 CP。可保存、重开与修改来源参数。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptGeneralSpacerCP(next:Doc):boolean{
-    try{const incoming=readGeneralSpacerMiuraRecipe(next);if(!generalSpacerDialog||!incoming||!generalSpacerMiuraSourceMatches(next))throw Error('一般与嫁接 Miura的原参数、材料和折痕不一致，未采用。');
-      if(!approveReplace())return false;const previous=readGeneralSpacerMiuraRecipe(docRef.current),regenerating=generalSpacerDialog.edit&&previous?.model===incoming.model;
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setGeneralSpacerDialog(null);inform('已采用一般与嫁接 Miura CP。可保存、重开与修改来源参数。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptFlutedMultiSliceConeCP(next:Doc):boolean{
-    try{const incoming=readFlutedMultiSliceConeRecipe(next);if(!flutedMultiSliceConeDialog||!incoming||!flutedMultiSliceConeSourceMatches(next))throw Error('褶锥与多次切片的原参数、材料和折痕不一致，未采用。');
-      if(!approveReplace())return false;const previous=readFlutedMultiSliceConeRecipe(docRef.current),regenerating=flutedMultiSliceConeDialog.edit&&(previous?.model===incoming.model);
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setFlutedMultiSliceConeDialog(null);inform('已采用褶锥与多次切片 CP。可保存、重开与修改来源参数。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptGenericSpacePaperCP(next:Doc):boolean{
-    try{const incoming=readGenericSpacePaperRecipe(next);if(!genericSpacePaperDialog||!incoming||!genericSpacePaperSourceMatches(next))throw Error('空间曲折有限纸面的原参数、材料和折痕不一致，未采用。');
-      if(!approveReplace())return false;const previous=readGenericSpacePaperRecipe(docRef.current),regenerating=genericSpacePaperDialog.edit&&(previous!==null);
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setGenericSpacePaperDialog(null);inform('已采用空间曲折有限纸面 CP。可保存、重开与修改来源参数。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptStrainTQCP(next:Doc):boolean{
-    try{const incoming=readStrainTQRecipe(next);if(!strainTQDialog||!incoming||!strainTQSourceMatches(next))throw Error('TQ 约束设计的原参数、工程极小值、材料与赋型不一致，未采用。');
-      if(!approveReplace())return false;const previous=readStrainTQRecipe(docRef.current),regenerating=strainTQDialog.edit&&previous?.model===incoming.model;
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setStrainTQDialog(null);inform('已采用原 TQ 约束设计 CP。可保存、重开与修改完整来源参数；工程求解与三维认证范围在构造窗口显示。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptRotationalPleatsCP(next:Doc):boolean{
-    try{const incoming=readRotationalPleatsCPRecipe(next);if(!rotationalPleatsDialog||!incoming||!rotationalPleatsCPSourceMatches(next))throw Error('旋转褶构造的原参数、工程根、材料与赋型不一致，未采用。');
-      if(!approveReplace())return false;const previous=readRotationalPleatsCPRecipe(docRef.current),regenerating=rotationalPleatsDialog.edit&&previous!==null;
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setRotationalPleatsDialog(null);inform('已采用原旋转褶纸带 CP。可保存、重开和修改来源参数；三维认证范围在构造窗口显示。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptBasicPaperModelCP(next:Doc):boolean{
-    try{const incoming=readBasicPaperModelRecipe(next);if(!basicPaperModelDialog||!incoming||!basicPaperModelSourceMatches(next))throw Error('单纸基础模型的当前原参数、材料、峰谷和来源不一致，未采用。');
-      if(!approveReplace())return false;const previous=readBasicPaperModelRecipe(docRef.current),regenerating=basicPaperModelDialog.edit&&previous?.model===incoming.model;
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setBasicPaperModelDialog(null);inform('已采用原单纸基础模型 CP。可保存、重开与修改完整来源参数；三维认证范围在构造窗口中显示。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptSavedDevelopablePaper(next:Doc):boolean{
-    try{const incoming=readSavedDevelopablePaperRecipe(next);if(!savedDevelopablePaperDialog||!incoming||!savedDevelopablePaperSourceMatches(next))throw Error('原展开纸形的当前原参数、B/0 纸边和来源不一致，未采用。');
-      if(!approveReplace())return false;const previous=readSavedDevelopablePaperRecipe(docRef.current),regenerating=savedDevelopablePaperDialog.edit&&previous?.model===incoming.model;
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setSavedDevelopablePaperDialog(null);inform('已采用一张原展开纸形，只有 B/0 纸边，没有新压痕或参考母线。可保存、重开与按源参数重建。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptBistableTwistTubeCP(next:Doc):boolean{
-    try{const incoming=readBistableTwistTubeRecipe(next);if(!bistableTwistTubeDialog||!incoming||!bistableTwistTubeSourceMatches(next))throw Error('双稳态折管的原参数、材料和折痕不一致，未采用。');
-      if(!approveReplace())return false;const previous=readBistableTwistTubeRecipe(docRef.current),regenerating=bistableTwistTubeDialog.edit&&(previous!==null);
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setBistableTwistTubeDialog(null);inform('已采用双稳态折管 CP。可保存、重开与修改来源参数。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptFlatTroublewitStripCP(next:Doc):boolean{
-    try{const incoming=readFlatTroublewitStripRecipe(next);if(!flatTroublewitStripDialog||!incoming||!flatTroublewitStripSourceMatches(next))throw Error('平折路径纸带与 Troublewit的原参数、材料和折痕不一致，未采用。');
-      if(!approveReplace())return false;const previous=readFlatTroublewitStripRecipe(docRef.current),regenerating=flatTroublewitStripDialog.edit&&(previous?.model===incoming.model);
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setFlatTroublewitStripDialog(null);inform('已采用平折路径纸带与 Troublewit CP。可保存、重开与修改来源参数。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptSemiGeneralMiuraCP(next:Doc):boolean{
-    try{const incoming=readSemiGeneralMiuraRecipe(next);if(!semiGeneralMiuraDialog||!incoming||!semiGeneralMiuraSourceMatches(next))throw Error('原路径波纹参数、峰谷、折角和材料不一致，未采用。');
-      if(!approveReplace())return false;const previous=readSemiGeneralMiuraRecipe(docRef.current),regenerating=semiGeneralMiuraDialog.edit&&previous?.mode===incoming.mode;
-      if(regenerating)next={...next,name:docRef.current.name};if(!replace(next,regenerating?projectId:null))return false;
-      setSemiGeneralMiuraDialog(null);inform('已采用原路径波纹 CP，保留原毫米位置、峰谷与目标角。可保存、重开和明确重建来源。');return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptOriginalArrayCP(next:Doc):boolean{
-    try{
-      const source=readOriginalArraySource(next);
-      if(!source||source.kind!==originalArrayDialog?.kind||!originalArraySourceMatches(next))throw Error('原阵列参数、折痕或材料来源不一致，未采用。');
-      if(!approveReplace())return false;
-      const regenerating=originalArrayDialog.edit&&sameOriginalArrayFamily(readOriginalArraySource(docRef.current),source);
-      if(regenerating)next={...next,name:docRef.current.name};
-      if(!replace(next,regenerating?projectId:null))return false;
-      setOriginalArrayDialog(null);
-      inform('已仅采用原阵列 CP，保留原折角和毫米坐标；可以编辑、保存、导出及明确重建来源。未载入平折或层序证书。');
-      return true;
-    }catch(e){setError(errorText(e));return false;}
-  }
-  function adoptWovenCP(){if(!tessCPAdoptable||!tessResult||!approveReplace())return;try{const adopted=tessParams.family==='discrete-curve-cp'?discreteCurveCPDocument(tessResult,tessParams):wovenCPDocument(tessResult,tessParams);if(windowMode==='tess'){void openWork('edit',{kind:'cp',doc:adopted});return;}if(!replace(adopted))return;inform('已仅采用经过几何验证的 CP，未载入折后位置或层序证书。可修改折痕后重新计算平折；镶嵌参数不会覆盖此副本。');}catch(e){setError(errorText(e));}}
-  function adoptTess(){if(!tessAdoptable||!tessResult||!approveReplace())return;try{const cut=hasWovenInternalBoundary(tessResult),adopted=cut?wovenMaterialDocument(tessResult,tessParams):structuredClone(tessResult.doc);adopted.metadata={...adopted.metadata,tessellation:{...(adopted.metadata?.tessellation as Record<string,unknown>),parameters:structuredClone(tessParams)}};if(windowMode==='tess'){void openWork('edit',{kind:'cp',doc:adopted});return;}if(!replace(adopted))return;inform(cut?'已建立切口材料工程。可修改折痕属性，按完整部件变换并重新平折；新增或删除材料折痕仍需专门的拓扑操作。':tessTilingOnly?'已建立母结构工程，内部边为辅助线。':'已建立独立折痕工程。此后修改参数不会覆盖这里的手工修订。');}catch(e){setError(errorText(e));}}
+  async function adoptWovenCP(){if(!tessCPAdoptable||!tessResult||!await approveReplace())return;try{const adopted=tessParams.family==='discrete-curve-cp'?discreteCurveCPDocument(tessResult,tessParams):wovenCPDocument(tessResult,tessParams);if(windowMode==='tess'){void openWork('edit',{kind:'cp',doc:adopted});return;}if(!await replace(adopted))return;inform('已仅采用经过几何验证的 CP，未载入折后位置或层序证书。可修改折痕后重新计算平折；镶嵌参数不会覆盖此副本。');}catch(e){setError(errorText(e));}}
+  async function adoptTess(){if(!tessAdoptable||!tessResult||!await approveReplace())return;try{const cut=hasWovenInternalBoundary(tessResult),adopted=cut?wovenMaterialDocument(tessResult,tessParams):structuredClone(tessResult.doc);adopted.metadata={...adopted.metadata,tessellation:{...(adopted.metadata?.tessellation as Record<string,unknown>),parameters:structuredClone(tessParams)}};if(windowMode==='tess'){void openWork('edit',{kind:'cp',doc:adopted});return;}if(!await replace(adopted))return;inform(cut?'已建立切口材料工程。可修改折痕属性，按完整部件变换并重新平折；新增或删除材料折痕仍需专门的拓扑操作。':tessTilingOnly?'已建立母结构工程，内部边为辅助线。':'已建立独立折痕工程。此后修改参数不会覆盖这里的手工修订。');}catch(e){setError(errorText(e));}}
   async function captureSimulationImage(asFigure:boolean){
     if(simulationImageAbort.current)return;
     const bridge=simBridge.current,source=simLayerSource.current;
@@ -2003,7 +1610,7 @@ export default function App(){
   function progress(value:number){if(!simReady||simStale)return;setSimProgress(value);simBridge.current?.send({type:'zhezhi-sim-progress',value:value/100});}
   function resizePaper(width:number,height:number){try{if(commit(resizeDocument(doc,width,height)))setFitToken(n=>n+1);}catch(e){setError(errorText(e));}}
   function changePaperAppearance(next:Doc){
-    dispatch({type:'commit',doc:next});setError('');return true;
+    if(dispatch({type:'adopt',doc:next}).status==='error')return false;setError('');return true;
   }
   function applyCanvasPaper(next:Doc){if(next===doc)return true;if(next.paper===doc.paper&&next.segments===doc.segments&&next.metadata?.paperPatterns!==doc.metadata?.paperPatterns)return changePaperAppearance(next);if(!commit(next,new Set()))return false;setSelectedCircles(new Set());setFitToken(value=>value+1);return true;}
   function svgText(crop=false,includeGrid=false){const native=storedCurveDesign;if(native)return exportCurveDesignSVG(native);if(crop&&(!operationFrame||!backgroundView||tool!=='operationframe'||mode!=='edit'))throw new Error('操作框已失效，请重新绘制。');return completeCreasePatternSVG(doc,creaseDisplay,crop?frameWorldBounds(operationFrame!,backgroundView!):undefined,displayLayers,undefined,includeGrid?{divisions,diagonal:diagonalGrid,pattern:gridAppearance.pattern??'square',rotation:gridAppearance.squareRotation??0,scope:gridScope==='canvas'?'canvas':'paper',appearance:gridAppearance}:undefined);}
@@ -2015,10 +1622,10 @@ export default function App(){
       const name=safeName(doc.name),native=storedCurveDesign;let blob:Blob,filename:string;
       if(native&&!['json','svg','obj','png','jpg'].includes(exportFormat))throw new Error('曲面设计请导出完整工程、尺寸 SVG 或采样 OBJ。');
       if(exportFormat==='obj'){if(!native)throw new Error('采样 OBJ 用于曲面设计。');blob=new Blob([exportCurveDesignOBJ(native)],{type:'text/plain'});filename=name+'.obj';}
-      else if(exportFormat==='dxf'){const result=exportDXF(doc);if(!confirmAction('DXF 导出注意事项：\n'+result.warnings.join('\n')+'\n\n继续导出？'))return;blob=new Blob([result.text],{type:'application/dxf'});filename=name+'.dxf';}
+      else if(exportFormat==='dxf'){const result=exportDXF(doc);if(!await confirmWorkspace('DXF 导出注意事项：\n'+result.warnings.join('\n')+'\n\n继续导出？',{title:'导出 DXF？',accept:'继续导出'}))return;blob=new Blob([result.text],{type:'application/dxf'});filename=name+'.dxf';}
       else if(exportFormat==='svg'){blob=new Blob([svgText(exportFrame,exportGrid)],{type:'image/svg+xml'});filename=name+'.svg';}
       else if(exportFormat==='png'||exportFormat==='jpg'){blob=await rasterizeSVG(svgText(exportFrame,exportGrid),exportFormat);filename=name+'.'+exportFormat;}
-      else{const result=exportDocument(doc,exportFormat,{cpCoordinates});if(result.warnings.length&&!confirmAction('导出注意事项：\n'+result.warnings.join('\n')+'\n\n继续导出？'))return;blob=new Blob([result.text],{type:exportFormat==='opx'?'application/xml':(exportFormat==='cp'||exportFormat==='orh')?'text/plain':'application/json'});filename=name+(exportFormat==='json'?'.zhezhi.json':'.'+exportFormat);}
+      else{const result=exportDocument(doc,exportFormat,{cpCoordinates});if(result.warnings.length&&!await confirmWorkspace('导出注意事项：\n'+result.warnings.join('\n')+'\n\n继续导出？',{title:'确认导出？',accept:'继续导出'}))return;blob=new Blob([result.text],{type:exportFormat==='opx'?'application/xml':(exportFormat==='cp'||exportFormat==='orh')?'text/plain':'application/json'});filename=name+(exportFormat==='json'?'.zhezhi.json':'.'+exportFormat);}
       const result=await saveDownload(blob,filename);
       if(result.status==='cancelled'){inform('已取消导出，未保存文件。');return;}
       inform((result.status==='saved'?'文件已保存到你选择的位置。':'已发起浏览器下载，请确认下载结果。')+'导出副本不会替代本机工程库的保存。');
@@ -2051,7 +1658,7 @@ export default function App(){
       inform('已从当前折痕提取母结构。');
     }catch(cause){if(docRef.current===source)setError(errorText(cause));}
   }
-  async function selectWorkspace(next:Mode){
+  async function selectWorkspace(next:Mode,guideCurrent?:()=>boolean){
     if(windowMode){
       if(!window.dispatchEvent(new CustomEvent('tutorial-author-workspace',{detail:next,cancelable:true})))return;
       if(toolLayout.editing)return;
@@ -2069,9 +1676,10 @@ export default function App(){
         }finally{directNavigation.current=false;}
         return;
       }
+      ++workspaceNavigation.current;
       setBrowserMode(next===windowMode&&(browserMode||documentHome)?null:next);
       setTabletPanel('');
-      return;
+      return true;
     }
     if(WEB_APP&&(next==='design'||next==='tess'||next==='precrease')||toolLayout.editing||!!docRef.current.metadata?.curveDesign&&next!=='tess')return;
     setTabletPanel('');const request=++workspaceNavigation.current;
@@ -2080,11 +1688,43 @@ export default function App(){
     if(request!==workspaceNavigation.current)return;
     if(next==='edit'){if(documentId&&hasCreaseDocumentRef.current){setCreaseLibraryOpen(false);setMode('edit');}else await showCreaseLibrary(request);return;}
     if(workspaceMode.current==='precrease'&&next!=='precrease'&&precreaseRef.current&&!await precreaseRef.current.checkpoint())return;
+    if(request!==workspaceNavigation.current||guideCurrent&&!guideCurrent())return;
     if(next==='precrease')setPrecreaseVisited(true);
     if(next==='design')setDesignVisited(true);
-    if(next==='diagram'){setDiagramVisited(true);diagramRef.current?.enter();}
+    if(next==='diagram'){setDiagramVisited(true);if(!guideCurrent)diagramRef.current?.enter();}
     setMode(next);
+    return true;
   }
+  // A native document may expose the diagram library in its embedded browser.
+  // Its own document must stay mounted, including unsaved edits and history.
+  const guideViewport=useRef({mode,browserMode,visible:documentPresentation.visible});
+  useLayoutEffect(()=>{guideViewport.current={mode,browserMode,visible:documentPresentation.visible};},
+    [mode,browserMode,documentPresentation.visible]);
+  async function openDiagramGuide(target:'fold'|'catalog',stillCurrent:()=>boolean){
+    if(!stillCurrent())return;
+    if(!online||toolLayout.editing||decisionPending()||fileImport||storageBusy||!documentPresentation.visible)
+      throw Error('请先完成当前操作，再进入折序练习。');
+    if((browserMode??mode)!=='diagram'){
+      const switched=await selectWorkspace('diagram',stillCurrent);
+      if(!stillCurrent())return;
+      if(!switched)throw Error('无法切换到折序绘图。请先处理当前工作区的提示。');
+    }
+    const nav=workspaceNavigation.current;
+    const deadline=performance.now()+15000;
+    while(stillCurrent()){
+      const view=guideViewport.current;
+      if(!view.visible||nav!==workspaceNavigation.current)throw Error('当前工作区已切换，请重新进入教学。');
+      const owner=view.browserMode==='diagram'?browserDiagram.current:
+        !view.browserMode&&view.mode==='diagram'?diagramRef.current:null;
+      if(owner?.openDiagramGuide){
+        owner.openDiagramGuide(target);
+        return;
+      }
+      if(performance.now()>deadline)throw Error('折序绘图尚未就绪，请重试。');
+      await new Promise(resolve=>window.setTimeout(resolve,40));
+    }
+  }
+
   useEffect(()=>{
     if(!online||!documentPresentation.visible||!windowMode||!(browserMode==='edit'||!browserMode&&windowMode==='edit'&&creaseLibraryOpen))return;
     const refresh=()=>{void refreshCreaseLibrary();};
@@ -2107,7 +1747,7 @@ export default function App(){
       if(merged===original)return;
       const result=prepareEditorCommit(original,merged);
       if(documentText(result.doc)===documentText(original))return;
-      flushSync(()=>publishEditorCommit(result));
+      flushSync(()=>dispatch({type:'adopt',doc:result.doc,descendants:result.descendants}));
       if(docRef.current!==result.doc)throw Error('局部修改未写入原图，请检查原图的编辑提示。');
       inform('已应用局部 CP，可撤销本次修改。');
     };
@@ -2137,7 +1777,14 @@ export default function App(){
   const returnLock=useRef(false),returnAttempt=useRef<{doc:Doc;id:string;session:string;applied:boolean}|null>(null);
   useEffect(()=>{
     const fileOpened=()=>{if(!documentHome)setBrowserMode(null);};
-    const alreadyOpen=()=>inform('该文件已打开。');
+    const alreadyOpen=()=>{
+      if(!documentHome)setBrowserMode(null);
+      if(windowMode==='diagram'&&diagramRef.current?.resumeCurrent())return;
+      if((windowMode==='edit'||windowMode==='sim'||windowMode==='tess')&&hasCreaseDocumentRef.current){
+        continueCreaseDocument();return;
+      }
+      inform('该文件已打开。');
+    };
     window.addEventListener('zhezhi-workspace-file-opened',fileOpened);
     const identityError=(event:Event)=>setError((event as CustomEvent<string>).detail);
     window.addEventListener('zhezhi-file-already-open',alreadyOpen);
@@ -2249,7 +1896,8 @@ export default function App(){
       if(file.kind==='workspace-source'){
         const source=file.doc??blankDoc();
         let applied=false;
-        flushSync(()=>{applied=replace(source,null,true);});
+        if(!await approveModelDiscard())return;
+        flushSync(()=>{applied=replaceApproved(source,null,true);});
         if(!applied)return;
         if(windowMode==='tess'&&file.doc&&!curveDesignFromDocument(source)){
           const params=readTessParams((source.metadata?.tessellation as {parameters?:unknown}|undefined)?.parameters);
@@ -2260,26 +1908,77 @@ export default function App(){
       else if(file.kind==='file')await openFile(file.file,true);
       else if(file.kind==='local-cp'){
         let opened=false;
-        flushSync(()=>{opened=replace(file.doc,null,true);});
+        if(!await approveModelDiscard())return;
+        flushSync(()=>{opened=replaceApproved(file.doc,null,true);});
         if(opened){
           localCPScope.current=scope.current;
           setSavedSignature(documentText(docRef.current));
           setLocalCPEditor({target:file.returnTarget,baseline:docRef.current});
         }
       }
-      else if(file.kind==='cp'){if(await revealDiagramCP(file.doc)){returnScope.current=scope.current;setReturnTarget(file.returnTarget??null);}}
+      else if(file.kind==='cp'){if(await revealDiagramCP(file.doc,file.returnTarget,file.returnTarget?undefined:file.adoptionNotice)){returnScope.current=scope.current;setReturnTarget(file.returnTarget??null);}}
       else if(file.kind==='blank')await newCreaseDocument(file.example);
       if(windowMode==='sim'&&!(file.kind==='stored'&&savedArtworkMode.current))await loadSimulation();
     })().catch(error=>setError(errorText(error)));
   },[windowMode,online,storageInitial]);
+  function activeSaveRoute(){return saveRoute(mode,legacyFile.current?.format,savedArtworkMode.current);}
+  function diagramPractice(){
+    return (browserMode==='diagram'?browserDiagram.current:mode==='diagram'?diagramRef.current:null)?.saveTarget?.()==='practice';
+  }
+  function readSaveContext():SaveContext|undefined{
+    if(diagramPractice()||document.querySelector('[data-tutorial-practice]'))return 'practice';
+    if(documentHome)return;
+    const route=activeSaveRoute();
+    switch(route.kind){
+      case 'diagram':return routeContext(route,diagramRef.current?.saveTarget?.());
+      case 'design':return routeContext(route,designRef.current?.saveTarget?.());
+      case 'precrease':return routeContext(route,precreaseRef.current?.saveTarget?.());
+      case 'crease':return routeContext(route,!hasCreaseDocumentRef.current?undefined:creaseFile.current?'file':'library');
+      default:return routeContext(route);
+    }
+  }
+  function activeSaveReceipt(context:SaveContext|undefined){
+    switch(context){
+      case 'crease-file':return readNativeSave(context,creaseFile.current?.binding);
+      case 'crease-library':case 'artwork-library':return readNativeSave(context,creaseIdRef.current);
+      case 'artwork-file':case 'artwork-json':return readNativeSave(context,legacyFile.current?.binding);
+      case 'diagram-library':case 'diagram-file':return readNativeSave(context,diagramRef.current?.saveOwner?.());
+      case 'design-library':case 'design-file':return readNativeSave(context,designRef.current?.saveOwner?.());
+      case 'precrease-file':return readNativeSave(context,precreaseRef.current?.saveOwner?.());
+      default:return undefined;
+    }
+  }
+  const saveContextReader=useRef(readSaveContext);saveContextReader.current=readSaveContext;
+  const [webSaveContext,setWebSaveContext]=useState<SaveContext>();
+  const updateWebSaveContext=()=>setWebSaveContext(saveContextReader.current());
+  useLayoutEffect(()=>{if(!documentId)updateWebSaveContext();});
+  const webSaveHint=describeSaveContext(webSaveContext);
+  async function saveActiveFile(asCopy:boolean){
+    flushSync(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();});
+    const route=activeSaveRoute();
+    if(route.kind==='precrease')return precreaseRef.current?.save(asCopy);
+    if(route.kind==='artwork')return saveArtwork(route.format,{binding:asCopy?undefined:legacyFile.current?.binding});
+    if(route.kind==='diagram')return diagramRef.current?.saveFile(asCopy);
+    if(route.kind==='design')return designRef.current?.save(asCopy);
+    if(route.kind==='collection')return asCopy?saveArtwork('archive',{}):saveLibraryArtwork(route.workspace);
+    return saveCreaseFile(asCopy);
+  }
   const documentCommand=useRef<(command:string)=>void>(()=>{});
   documentCommand.current=command=>{
+    if(decisionPending())return;
     if(document.querySelector('[data-tutorial-practice]')){
       const target=documentWorkspaceCommand(command);
       if(target&&!window.dispatchEvent(new CustomEvent('tutorial-author-workspace',{detail:target,cancelable:true})))return;
-      window.dispatchEvent(new CustomEvent('tutorial-practice-command',{detail:command}));return;
+      forwardPracticeCommand(command);return;
     }
+    // The native title bar has its own WebView. Its shortcuts must respect
+    // the same modal owner as keyboard input inside the editor.
+    if(parameterTools.open)return;
+    if((command==='undo'||command==='redo')&&document.querySelector('dialog[open],[role="dialog"][aria-modal="true"]'))return;
     if(command==='save')command='save-file';
+    if(['save-file','save-file-as','save-artwork','save-crease','artwork-overview'].includes(command)&&diagramPractice()){
+      inform(describeSaveContext('practice').detail);return;
+    }
     if(command==='open'){if(mode==='precrease')precreaseRef.current?.open();else void chooseProjectFile();return;}
     const next=documentWorkspaceCommand(command);if(next){void selectWorkspace(next).catch(error=>setError(errorText(error)));return;}
     if(command==='settings'){if(documentId)setWorkspaceOptionsOpen(true);else void openStorageSettings();return;}
@@ -2298,18 +1997,11 @@ export default function App(){
     if(documentHome&&command!=='library')return;
     if(command==='new'){void newCreaseDocument().catch(error=>setError(errorText(error)));return;}
     if(command==='save-file'||command==='save-file-as'){
-      const asCopy=command==='save-file-as';
-      flushSync(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();});
-      if(legacyFile.current){void saveArtwork(legacyFile.current.format,{binding:asCopy?undefined:legacyFile.current.binding});return;}
-      if(mode==='diagram'){void diagramRef.current?.saveFile(asCopy);return;}
-      if(mode==='design'){designRef.current?.save(asCopy);return;}
-      const artworkMode=mode==='sim'||mode==='tess'?mode:savedArtworkMode.current;
-      if(artworkMode){if(asCopy)void saveArtwork('archive',{});else void saveLibraryArtwork(artworkMode);return;}
-      void saveCreaseFile(asCopy);return;
+      void saveActiveFile(command==='save-file-as');return;
     }
-    if(command==='save-artwork'){void saveArtwork();return;}
+    if(command==='save-artwork'){reviewArtworkExport('archive');return;}
     if(command==='save-crease'){if(hasCreaseDocumentRef.current)void save();else inform('此作品尚未打开折痕工程。');return;}
-    if(command==='artwork-overview'){setArtworkOverviewOpen(true);void artworkRecovery.refresh();return;}
+    if(command==='artwork-overview'){setArtworkPanel('overview');void artworkRecovery.refresh();return;}
     if(command==='undo'||command==='redo'){
       if(mode==='diagram'){diagramRef.current?.[command]();return;}
       if(mode==='design'){designRef.current?.[command]();return;}
@@ -2333,7 +2025,7 @@ export default function App(){
   useEffect(()=>{
     const documents=window.desktop?.documents;if(!documentId||!documents)return;
     const key=(event:KeyboardEvent)=>{
-      if(document.querySelector('[data-tutorial-practice]')||isTutorialAuthorInput(event)||event.defaultPrevented||event.isComposing||event.repeat||event.altKey||!(event.ctrlKey||event.metaKey))return;
+      if(decisionPending()||document.querySelector('[data-tutorial-practice]')||isTutorialAuthorInput(event)||event.defaultPrevented||event.isComposing||event.repeat||event.altKey||!(event.ctrlKey||event.metaKey))return;
       if(event.key.toLowerCase()==='s'){event.preventDefault();event.stopImmediatePropagation();documentCommand.current(event.shiftKey?'save-file-as':'save-file');return;}
       if(event.shiftKey)return;
       if(event.key.toLowerCase()==='n'){event.preventDefault();event.stopImmediatePropagation();documentCommand.current('new');}
@@ -2361,18 +2053,56 @@ export default function App(){
       flushSync(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();});
       const value=documentReport.current();
       if(localCPClosing.current===docRef.current&&localCPScope.current===scope.current&&!value.busy&&!value.saving)return;
-      if(invalid||document.querySelector('[aria-invalid="true"]')||value.dirty||value.busy||value.saving){event.preventDefault();event.returnValue='';}
+      if(invalid||decisionPending()||document.querySelector('[aria-invalid="true"]')||value.dirty||value.busy||value.saving){event.preventDefault();event.returnValue='';}
     };
     window.addEventListener('beforeunload',protect);return()=>window.removeEventListener('beforeunload',protect);
+  },[documentId]);
+  const saveForClose=useRef(saveActiveFile);saveForClose.current=saveActiveFile;
+  useEffect(()=>{
+    if(!documentId)return;
+    return window.desktop?.documents?.onCloseDecision?.(async({busy,title,signal})=>{
+      const report=documentReport.current();
+      const working=busy||report.busy||report.saving;
+      const canSave=report.dirty&&!working&&!document.querySelector('[aria-invalid="true"],[data-tutorial-practice]');
+      const name='「'+(report.title||title||'未命名作品')+'」';
+      const selection=await decide(working?name+'正在处理。现在关闭会中止操作，未保存的修改可能丢失。':
+          name+(canSave?'有未保存的修改。':'尚有未完成的操作。关闭后这些内容可能丢失。'),{
+        title:canSave?'关闭前保存作品？':'关闭作品？',cancel:'继续编辑',accept:working?'停止并关闭':'不保存并关闭',
+        save:canSave?'保存并关闭':undefined,danger:true,signal,
+      });
+      if(signal.aborted||selection==='cancel')return 'cancel';
+      if(selection==='accept')return 'discard';
+      try{
+        await saveForClose.current(false);
+        // The normal save path publishes the acknowledged signature on render.
+        // Keep the document open on failure, cancellation or later changes.
+        for(let tick=0;tick<12&&!signal.aborted;tick++){
+          await new Promise(resolve=>setTimeout(resolve,20));
+          const value=documentReport.current();
+          if(!value.dirty&&!value.saving&&!value.busy){
+            await window.desktop?.documents?.report(value);
+            return 'saved';
+          }
+        }
+        if(!signal.aborted)inform('仍有未保存的内容，已保留当前作品。请检查保存结果。');
+      }catch(error){setError(errorText(error));}
+      return 'cancel';
+    });
   },[documentId]);
   useEffect(()=>{
     const documents=window.desktop?.documents;if(!documentId||!documents)return;
     let last='',live=true;
-    const publish=()=>{const value={...documentReport.current(),hasEditorCP:hasCreaseDocumentRef.current},key=JSON.stringify(value);if(key===last)return;last=key;void documents.report(value).catch(()=>{if(live&&last===key)last='';});};
+    const publish=()=>{const saveContext=saveContextReader.current(),value={...documentReport.current(),hasEditorCP:hasCreaseDocumentRef.current,saveContext,savedAt:activeSaveReceipt(saveContext)?.savedAt},key=JSON.stringify(value);if(key===last)return;last=key;void documents.report(value).catch(()=>{if(live&&last===key)last='';});};
     publish();const timer=setInterval(publish,200);return()=>{live=false;clearInterval(timer);};
   },[documentId]);
   async function toggleFullscreen(){try{if(window.desktop?.window){await window.desktop.window.toggleFullscreen();return;}if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(error){setError(errorText(error));}}
   function runWorkspaceOption(action:()=>void){setWorkspaceOptionsOpen(false);action();}
+  const parameterTools=useParameterTools({
+    doc,docRef,projectId,approveReplace,approveModelDiscard,replaceApproved,inform,
+    openCopy:windowMode==='tess'?async(doc,adoptionNotice,signal)=>{
+      await launchWorkspaceFile('edit',{kind:'cp',doc,adoptionNotice},signal);
+    }:undefined,
+  });
   const statusCounts=useMemo(()=>{const counts={M:0,V:0,U:0};for(const segment of doc.segments)if(segment.assignment==='M'||segment.assignment==='V'||segment.assignment==='U')counts[segment.assignment]++;return counts;},[doc.segments]);
   const instructions=TOOL_GUIDES[tool].usage;
 
@@ -2384,13 +2114,15 @@ export default function App(){
     'action:fold-conflicts':()=>setDialog('mergecrossall'),
     'action:empty-branches':()=>{try{const result=trimBranches(doc);if(!result.removed){inform('未发现悬空分枝，工程未修改。');return;}if(commit(result.doc)){setSelected(new Set());inform(`已清除 ${result.removed} 条悬空分枝，可按 Ctrl+Z 撤销。`);}}catch(error){inform(`悬空分枝整理失败：${errorText(error)}`);}},
   };
-  const dockSettingsContent={properties:<><MaterialPieceSelector doc={doc} selected={selected} lockBoundary={lockBoundary} onClipboardCut={applyMaterialClipboardCut} onSelect={ids=>{setSelected(ids);setTool('select');}} onCut={(next,intent,ids)=>{if(!commit(next,ids,intent))return false;inform(`已切开 ${intent.segmentIds.length} 条材料内边，可撤销；平折层序需要重新计算。`);return true;}} onJoin={(next,intent,ids)=>{if(!commit(next,ids,intent))return false;inform(`已粘合 ${intent.pairs.length} 对材料边界，可撤销；平折层序需要重新计算。`);return true;}} onCopy={(next,intent,ids)=>{if(!commit(next,ids,intent))return false;inform('已复制完整材料部件，可撤销；平折层序需要重新计算。');return true;}} onFaceEdit={(next,intent,ids)=>{if(!commit(next,ids,intent))return false;if(intent.kind==='material-auxiliary'){inform('已更新材料辅助线，可撤销。');return true;}if(intent.kind==='material-reference-face'){inform('已更新材料参考面，可撤销；平折层序需要重新计算。');return true;}if(intent.kind==='material-line-properties'){inform('已更新材料折痕属性，可撤销；平折层序需要重新计算。');return true;}if(intent.kind==='material-construction-move'){inform('已定位移动材料，可撤销；平折层序需要重新计算。');return true;}if(intent.kind==='material-curve-group-edit'||intent.kind==='material-curve-group-remove'){inform('已更新参数构造，可撤销；平折层序需要重新计算。');return true;}inform(`已${intent.kind==='material-face-remove'?'删除材料折痕并合并面':intent.kind==='material-face-trace'?'跨面构造材料折痕':intent.kind==='material-face-traces'?'批量构造材料折痕':'添加材料折痕'}，可撤销；平折层序需要重新计算。`);return true;}}/>{chosen.length?<><section><h2>修改选中线型</h2>{!selectedType&&<p className="muted small">所选包含多种类型</p>}<TypeButtons value={selectedType} onChange={modifyType}/><button className="text-button" onClick={()=>modifySwap()}>仅互换所选山谷</button><p className="note">点击立即应用，可撤销。不会改变上方新绘制线型。</p></section><section><h2>几何与折叠属性</h2>{one&&<><div className="readout"><span>长度</span><strong className="mono">{fmt(Math.hypot(one.b[0]-one.a[0],one.b[1]-one.a[1]))} mm</strong></div>{(['a','b'] as const).flatMap((end,i)=>([0,1] as const).map(axis=><NumberField key={one.id+end+axis} label={`${i?'终点':'起点'} ${axis?'Y':'X'}`} value={one[end][axis]} step={.1} onChange={n=>commit({...doc,segments:doc.segments.map(s=>s.id===one.id?{...s,[end]:s[end].map((v,j)=>j===axis?n:v) as Point}:s)})} suffix="mm"/>))}</>}</section><section><h2>线段移动与变换</h2><p className="note">本区仅处理所选 {chosen.length} 条线段。{chosenCircles.length>0?'另选的 '+chosenCircles.length+' 个圆保持不变；需要一起移动时，请在画布中拖动。':''}</p><div className="two-fields"><NumberField label="ΔX" value={dx} onChange={setDx}/><NumberField label="ΔY" value={dy} onChange={setDy}/></div><div className="button-pair"><button className="outline" onClick={()=>transformChosen('move',dx,dy)}>移动所选线段</button><button className="outline" onClick={()=>transformChosen('copy',dx,dy)}>复制所选线段</button></div><NumberField label="旋转角度" value={rotation} min={-360} max={360} suffix="°" onChange={setRotation}/><button className="outline full" onClick={()=>transformChosen('rotate',rotation)}>绕所选线段中心旋转</button><button className="outline full" onClick={()=>{setTool('rotatecopyselection');inform('请在画布点击旋转中心，移动鼠标预览旋转副本，再点击落位。');}}>旋转复制选区 · 指定中心</button><NumberField label="缩放比例" value={factor} min={.01} max={100} step={.1} onChange={setFactor}/><button className="outline full" onClick={()=>transformChosen('scale',factor)}>缩放所选线段</button><div className="button-pair"><button onClick={()=>transformChosen('mirrorX',0)}>左右镜像</button><button onClick={()=>transformChosen('mirrorY',0)}>上下镜像</button></div><p className="note">几何镜像保持原山谷赋型；如需反转折向，请单独互换山谷。</p></section></>:chosenCircles.length?<section><h2>圆属性</h2><p className="note">已选 {chosenCircles.length} 个辅助圆。定位构造适用于各入口生成的辅助圆。</p><div className="button-pair"><button onClick={()=>{setDockSettings(null);setTool("moveselection");}}>定位移动</button><button onClick={()=>{setDockSettings(null);setTool("copyselection");}}>定位复制</button></div><button className="outline full" onClick={()=>{setDockSettings(null);setTool("rotatecopyselection");}}>旋转复制 · 指定中心</button><button className="outline full" onClick={openCircleProperties}>编辑圆属性</button></section>:<section><h2>纸张与单位</h2><NumberField label="宽度" value={doc.paper.width} min={1} max={10000} suffix="mm" onChange={w=>resizePaper(w,doc.paper.height)}/><NumberField label="高度" value={doc.paper.height} min={1} max={10000} suffix="mm" onChange={h=>resizePaper(doc.paper.width,h)}/><p className="note">修改尺寸会同比例缩放该方向的全部几何，可撤销。边界以实际黑色边界线为准。</p><div className="readout"><span>山折 / 谷折</span><span className="mono">{statusCounts.M} / {statusCounts.V}</span></div>{statusCounts.U>0&&<div className="readout"><span>旧文件未指派</span><span className="mono">{statusCounts.U}</span></div>}<button className="outline full" onClick={()=>{setSelected(new Set(doc.segments.filter(s=>s.assignment!=='B').map(s=>s.id)));setTool('select');}}>选择全部非边界线</button><button className="text-button" onClick={()=>{if(confirmAction('互换全图山谷？边界、辅助和未指派线保持不变，此操作可撤销。'))modifySwap(new Set(doc.segments.map(s=>s.id)));}}>互换全图山谷</button></section>}</>,clipboard:<SelectionClipboardPanel selected={!!(selected.size||selectedCircles.size)} offset={[pasteOffsetX,pasteOffsetY]} onOffset={p=>{setPasteOffsetX(p[0]);setPasteOffsetY(p[1]);}} onCopy={copyClipboardSelection} onCut={cutClipboardSelection} onPaste={pasteClipboardSelection}/>,canvashelp:<>
+  const constructionRail=<ConstructionRail layout={toolLayout} actions={toolLayoutActions} tool={tool} drawingSwap={drawingSwap} onTool={activateDrawingTool} bindings={toolShortcuts} onShortcut={target=>{setShortcutTarget(target);setDialog('shortcuts');}}/>;
+  const dockSettingsContent={properties:<><MaterialPieceSelector doc={doc} selected={selected} lockBoundary={lockBoundary} onClipboardCut={applyMaterialClipboardCut} onSelect={ids=>{setSelected(ids);setTool('select');}} onCut={(next,intent,ids)=>{if(!commit(next,ids,intent))return false;inform(`已切开 ${intent.segmentIds.length} 条材料内边，可撤销；平折层序需要重新计算。`);return true;}} onJoin={(next,intent,ids)=>{if(!commit(next,ids,intent))return false;inform(`已粘合 ${intent.pairs.length} 对材料边界，可撤销；平折层序需要重新计算。`);return true;}} onCopy={(next,intent,ids)=>{if(!commit(next,ids,intent))return false;inform('已复制完整材料部件，可撤销；平折层序需要重新计算。');return true;}} onFaceEdit={(next,intent,ids)=>{if(!commit(next,ids,intent))return false;if(intent.kind==='material-auxiliary'){inform('已更新材料辅助线，可撤销。');return true;}if(intent.kind==='material-reference-face'){inform('已更新材料参考面，可撤销；平折层序需要重新计算。');return true;}if(intent.kind==='material-line-properties'){inform('已更新材料折痕属性，可撤销；平折层序需要重新计算。');return true;}if(intent.kind==='material-construction-move'){inform('已定位移动材料，可撤销；平折层序需要重新计算。');return true;}if(intent.kind==='material-curve-group-edit'||intent.kind==='material-curve-group-remove'){inform('已更新参数构造，可撤销；平折层序需要重新计算。');return true;}inform(`已${intent.kind==='material-face-remove'?'删除材料折痕并合并面':intent.kind==='material-face-trace'?'跨面构造材料折痕':intent.kind==='material-face-traces'?'批量构造材料折痕':'添加材料折痕'}，可撤销；平折层序需要重新计算。`);return true;}}/>{chosen.length?<><section><h2>修改选中线型</h2>{!selectedType&&<p className="muted small">所选包含多种类型</p>}<TypeButtons value={selectedType} onChange={modifyType}/><button className="text-button" onClick={()=>modifySwap()}>仅互换所选山谷</button><p className="note">点击立即应用，可撤销。不会改变上方新绘制线型。</p></section><section><h2>几何与折叠属性</h2>{one&&<><div className="readout"><span>长度</span><strong className="mono">{fmt(Math.hypot(one.b[0]-one.a[0],one.b[1]-one.a[1]))} mm</strong></div>{(['a','b'] as const).flatMap((end,i)=>([0,1] as const).map(axis=><NumberField key={one.id+end+axis} label={`${i?'终点':'起点'} ${axis?'Y':'X'}`} value={one[end][axis]} step={.1} onChange={n=>commit({...doc,segments:doc.segments.map(s=>s.id===one.id?{...s,[end]:s[end].map((v,j)=>j===axis?n:v) as Point}:s)})} suffix="mm"/>))}</>}</section><section><h2>线段移动与变换</h2><p className="note">本区仅处理所选 {chosen.length} 条线段。{chosenCircles.length>0?'另选的 '+chosenCircles.length+' 个圆保持不变；需要一起移动时，请在画布中拖动。':''}</p><div className="two-fields"><NumberField label="ΔX" value={dx} onChange={setDx}/><NumberField label="ΔY" value={dy} onChange={setDy}/></div><div className="button-pair"><button className="outline" onClick={()=>transformChosen('move',dx,dy)}>移动所选线段</button><button className="outline" onClick={()=>transformChosen('copy',dx,dy)}>复制所选线段</button></div><NumberField label="旋转角度" value={rotation} min={-360} max={360} suffix="°" onChange={setRotation}/><button className="outline full" onClick={()=>transformChosen('rotate',rotation)}>绕所选线段中心旋转</button><button className="outline full" onClick={()=>{setTool('rotatecopyselection');inform('请在画布点击旋转中心，移动鼠标预览旋转副本，再点击落位。');}}>旋转复制选区 · 指定中心</button><NumberField label="缩放比例" value={factor} min={.01} max={100} step={.1} onChange={setFactor}/><button className="outline full" onClick={()=>transformChosen('scale',factor)}>缩放所选线段</button><div className="button-pair"><button onClick={()=>transformChosen('mirrorX',0)}>左右镜像</button><button onClick={()=>transformChosen('mirrorY',0)}>上下镜像</button></div><p className="note">几何镜像保持原山谷赋型；如需反转折向，请单独互换山谷。</p></section></>:chosenCircles.length?<section><h2>圆属性</h2><p className="note">已选 {chosenCircles.length} 个辅助圆。定位构造适用于各入口生成的辅助圆。</p><div className="button-pair"><button onClick={()=>{setDockSettings(null);setTool("moveselection");}}>定位移动</button><button onClick={()=>{setDockSettings(null);setTool("copyselection");}}>定位复制</button></div><button className="outline full" onClick={()=>{setDockSettings(null);setTool("rotatecopyselection");}}>旋转复制 · 指定中心</button><button className="outline full" onClick={openCircleProperties}>编辑圆属性</button></section>:<section><h2>纸张与单位</h2><NumberField label="宽度" value={doc.paper.width} min={1} max={10000} suffix="mm" onChange={w=>resizePaper(w,doc.paper.height)}/><NumberField label="高度" value={doc.paper.height} min={1} max={10000} suffix="mm" onChange={h=>resizePaper(doc.paper.width,h)}/><p className="note">修改尺寸会同比例缩放该方向的全部几何，可撤销。边界以实际黑色边界线为准。</p><div className="readout"><span>山折 / 谷折</span><span className="mono">{statusCounts.M} / {statusCounts.V}</span></div>{statusCounts.U>0&&<div className="readout"><span>旧文件未指派</span><span className="mono">{statusCounts.U}</span></div>}<button className="outline full" onClick={()=>{setSelected(new Set(doc.segments.filter(s=>s.assignment!=='B').map(s=>s.id)));setTool('select');}}>选择全部非边界线</button><button className="text-button" onClick={async()=>{if(await confirmWorkspace('所有山线和谷线将互换。边界、辅助线和未指派线保持不变。此操作可撤销。',{title:'互换全图山谷？',accept:'互换山谷'}))modifySwap(new Set(doc.segments.map(s=>s.id)));}}>互换全图山谷</button></section>}</>,clipboard:<SelectionClipboardPanel selected={!!(selected.size||selectedCircles.size)} offset={[pasteOffsetX,pasteOffsetY]} onOffset={p=>{setPasteOffsetX(p[0]);setPasteOffsetY(p[1]);}} onCopy={copyClipboardSelection} onCut={cutClipboardSelection} onPaste={pasteClipboardSelection}/>,canvashelp:<>
     <section><h2>网格与吸附</h2><p>可选择方格、方格＋对角或正三角网格。新建纸张默认 300 × 300 mm。网格按工程固定的纸张基准等分，删除或重画边界不改变网格间距、原点和旋转中心。方格使用横纵相同的格距，可通过“网格旋转”绕基准中心旋转；对角参考线随方格一起转动。正三角网格由等边三角形密铺，六个三角形围成一个正六边形；等分控制网格边长。纸内网格跟随纸面，全画布网格延伸到视口，开启吸附后可选网格节点及线与网格的交点。</p></section>
     <section><h2>选择与边界</h2><p>交点会自动分割成独立小段，选择和删除仅作用于所选小段。纸边默认可选、可改型、可删除；开启保护后禁止选择和删除，仍可作为构造参考。边界需要闭合才能计算纸面。</p></section>
     <section><h2>保持选区</h2><p>用于平折启动、移动、复制与镜像。移动保留结果选区，复制与镜像保留原选区；关闭则完成后清空。交点分割后保留对应小段。切换工作区不清空，Esc 和主动取消仍有效。</p></section>
     <section><h2>辅助对象</h2><p>圆、文字与独立标记随工程保存，不参与折叠计算。可用右侧的圆编辑、文字注释和标记工具修改；撤标记／重标记仅影响独立标记。</p></section>
   </>};
   function creaseDocuments(target:Mode){return <CreaseLibrary workspaceName={target==='sim'||target==='tess'?MODE_NAMES[target]:undefined} documents={projects.map(project=>({...project,draft:project.draft??false,thumbnail:project.thumbnail??'',folderId:creaseLibraryMeta.documents[project.id]?.folderId??null,openedAt:creaseLibraryMeta.documents[project.id]?.openedAt??0}))} folders={creaseLibraryMeta.folders} lastOpenId={creaseLibraryMeta.lastOpenId} currentId={target===mode&&hasCreaseDocument?projectId:null} currentName={doc.name} canSaveCurrent={target===mode&&hasCreaseDocument&&(target!=='edit'||!!creaseFile.current||!!legacyFile.current)} onOpen={id=>windowMode?void openWork(projects.find(project=>project.id===id)?.workspaceMode??target,{kind:'stored',id}):void openCreaseDocument(id)} onNew={()=>windowMode?void openWork(target,{kind:'blank'}):void newCreaseDocument()} onNewExample={example=>windowMode?void openWork(target,{kind:'blank',example}):void newCreaseDocument(example)} onImport={()=>void chooseProjectFile(target)} onSaveCurrent={()=>{if(target==='sim'||target==='tess')void saveLibraryArtwork(target);else void save();}} onContinueCurrent={target===mode&&hasCreaseDocument?()=>{setBrowserMode(null);continueCreaseDocument();}:undefined} onCreateFolder={(name,parentId)=>organizeCreaseDocuments(value=>createCreaseLibraryFolder(value,name,parentId))} onRename={(id,name)=>void renameCreaseDocument(id,name)} onMove={(id,folderId)=>organizeCreaseDocuments(value=>moveCreaseLibraryDocument(value,id,folderId))} onDelete={deleteCreaseDocument} busy={creaseLibraryBusy||saving||storageBusy||!!fileImport} loading={creaseLibraryLoading} error={creaseLibraryError} onRefresh={()=>void refreshCreaseLibrary()}/>;}
+  const optionsContext=documentId&&workspaceOptionsOpen?readSaveContext():undefined;
   return <EditToolScope.Provider value={{active:mode==='edit'&&!creaseLibraryOpen&&hasCreaseDocument,documentRef:guideDocument,windowId:documentId?'document-'+documentId:'main'}}><GeometryGridStyleContext.Provider value={geometryGrid}><DiagramCanvasStyleContext.Provider value={canvasStyles.diagram}><SemanticWorkspace active={mode==='edit'&&!creaseLibraryOpen&&hasCreaseDocument} workspaceId="edit" documentRef={guideDocument} windowId={documentId?'document-'+documentId:'main'} source={doc}><div className={"app soft-workbench chrome-workbench"+(tablet?" web-tablet":"")+(documentId?' native-document':'')} data-document-id={documentId??undefined} data-document-active={documentPresentation.active} data-tablet-panel={tabletPanel} data-workspace={mode} onPointerDownCapture={documentId?activateDocument:undefined} onFocusCapture={documentId?activateDocument:undefined}>
     <ProjectFileDrop onOpen={openAnyProjectFile} onError={message=>reportImportFailure('拖入文件',message)}/>
     <a className="skip-link" href={mode==='design'?'#design-workspace':mode==='diagram'?'#diagram-workspace':mode==='edit'&&creaseLibraryOpen?'#crease-library':'#workspace'}>{mode==='edit'&&creaseLibraryOpen?'跳到折痕文档':'跳到作品画布'}</a>
@@ -2400,17 +2132,17 @@ export default function App(){
         {mode!=='diagram'&&mode!=='design'&&<button onClick={()=>mode==='precrease'?precreaseRef.current?.library():void files()}><Icon name="folder"/>{mode==='precrease'?'预折方案库':mode==='edit'?'折痕文档':'工程库'}</button>}
         <button onClick={()=>mode==='precrease'?precreaseRef.current?.open():void chooseProjectFile()}>打开文件<kbd>Ctrl+O</kbd></button>
         {mode==='edit'&&!creaseLibraryOpen&&<button disabled={!!fileImport||flatBusy||!!doc.metadata?.curveDesign} onClick={()=>inputAppendFile.current?.click()} title="将另一张 CP 放到当前图案右侧，保持原尺寸">追加 CP</button>}
-        {mode!=='precrease'&&<><hr/>{tablet&&<button disabled={savingArtwork||flatBusy||!!fileImport} onClick={()=>void saveArtwork()}>导出完整作品</button>}<button disabled={savingArtwork||flatBusy||!!fileImport} onClick={()=>void saveArtwork('json')}>导出完整作品 JSON</button><button onClick={()=>{setArtworkOverviewOpen(true);void artworkRecovery.refresh();}}>作品总览与恢复副本</button></>}
+        {mode!=='precrease'&&<><hr/>{tablet&&<button disabled={savingArtwork||flatBusy||!!fileImport} onClick={()=>reviewArtworkExport('archive')}>导出完整作品</button>}<button disabled={savingArtwork||flatBusy||!!fileImport} onClick={()=>reviewArtworkExport('json')}>导出完整作品 JSON</button><button onClick={()=>{setArtworkPanel('overview');void artworkRecovery.refresh();}}>作品总览与恢复副本</button></>}
       </HeaderMenu>
     {(recovery||recoveryHint||!!recoveryAlternatives.length)&&<div className="header-recovery"><HeaderMenu label="恢复副本" align="left" onOpen={()=>void inspectStartupRecovery()}><div className="header-recovery-info">{recovery?<><span>最近恢复副本（{recovery.source==='browser'?'浏览器':'本机磁盘'}）：</span><strong>{recovery.name}</strong>{recovery.updated?' · '+new Date(recovery.updated).toLocaleString('zh-CN'):''}</>:recoveryLoading?'正在检查恢复副本…':recoveryAlternatives.length?'另一恢复副本仍保留':'有尚未恢复的折痕副本'}{hasCreaseDocument&&<small> · 旧副本保留，当前文档草稿仍会自动暂存</small>}</div><button disabled={!recovery||!!fileImport||recoveryLoading} onClick={()=>void restoreStartupRecovery()}>恢复工作</button>{!recovery&&recoveryAlternatives.length>0&&<button onClick={()=>{setRecovery(recoveryAlternatives[0]);setRecoveryAlternatives(recoveryAlternatives.slice(1));setRecoveryChecked(false);}}>查看另一副本</button>}{recoveryAlternatives.length>0&&<button disabled={exportBusy} onClick={()=>void exportRecoveryBackup()}>导出另一副本</button>}<button onClick={dismissStartupRecovery}>保留当前工程</button></HeaderMenu></div>}
-      <div className="document-name" hidden={mode==='precrease'}><input aria-label={mode==='design'?'当前工作区':mode==='diagram'?'来源折痕工程名称':'工程名称'} readOnly={mode==='design'||mode==='diagram'||mode==='edit'&&creaseLibraryOpen} value={mode==='design'?'基础形设计':mode==='edit'&&creaseLibraryOpen&&!hasCreaseDocument?'我的折痕':doc.name} maxLength={80} onChange={e=>{if(commit({...doc,name:e.target.value})&&curveDesign&&!curvePreviewSession.current)setCurveDesign({...curveDesign,name:e.target.value});}}/><span hidden={mode==='design'||mode==='edit'&&creaseLibraryOpen&&!hasCreaseDocument} className={'save-dot '+(!creaseSaveDirty?'saved':'')} title={mode==='diagram'?(creaseSaveDirty?'来源折痕工程尚未手动保存':'来源折痕工程已保存'):(creaseSaveDirty?'尚未手动保存':'已保存')}/><small>{mode==='design'?'独立设计工程':mode==='edit'&&creaseLibraryOpen&&!hasCreaseDocument?'选择或新建工程':mode==='diagram'?'来源折痕工程':creaseSaveDirty?'折痕未保存':'折痕已保存'}{autosaved?' · 恢复副本 '+autosaved:''}{unsavedModel&&<span className="warning" data-unsaved-model="true"> · 模型修改未保存</span>}</small></div>
+      <div className="document-name" hidden={mode==='precrease'}><input aria-label={mode==='design'?'当前工作区':mode==='diagram'?'来源折痕工程名称':'工程名称'} readOnly={mode==='design'||mode==='diagram'||mode==='edit'&&creaseLibraryOpen} value={mode==='design'?'基础形设计':mode==='edit'&&creaseLibraryOpen&&!hasCreaseDocument?'我的折痕':doc.name} maxLength={80} onChange={e=>{if(commit({...doc,name:e.target.value}))renameCommittedCurve(e.target.value);}}/><span hidden={mode==='design'||mode==='edit'&&creaseLibraryOpen&&!hasCreaseDocument} className={'save-dot '+(!creaseSaveDirty?'saved':'')} title={mode==='diagram'?(creaseSaveDirty?'来源折痕工程尚未手动保存':'来源折痕工程已保存'):(creaseSaveDirty?'尚未手动保存':'已保存')}/><small>{mode==='design'?'独立设计工程':mode==='edit'&&creaseLibraryOpen&&!hasCreaseDocument?'选择或新建工程':mode==='diagram'?'来源折痕工程':creaseSaveDirty?'折痕未保存':'折痕已保存'}{autosaved?' · 恢复副本 '+autosaved:''}{unsavedModel&&<span className="warning" data-unsaved-model="true"> · 模型修改未保存</span>}</small></div>
       <div className="header-drag-space" aria-hidden="true"/>
       <div className="header-actions">
         <button className="header-open" onClick={()=>mode==='precrease'?precreaseRef.current?.open():void chooseProjectFile()}><Icon name="folder"/>打开文件</button>
-        {(mode!=='edit'||!creaseLibraryOpen||hasCreaseDocument)&&<><button className="primary" title="将当前工程保存到已有位置（Ctrl+S）" onClick={()=>documentCommand.current('save-file')} disabled={mode==='design'?!designRef.current?.capture():mode!=='diagram'&&(saving||!online||creaseLibraryBusy||storageBusy||mode==='edit'&&creaseLibraryOpen&&!hasCreaseDocument)}><Icon name="save"/>{saving?'保存中…':'保存工程'}</button>
+        {(mode!=='edit'||!creaseLibraryOpen||hasCreaseDocument)&&<><button className="primary" title={webSaveHint.detail} onPointerEnter={updateWebSaveContext} onFocus={updateWebSaveContext} aria-keyshortcuts="Control+S" onClick={()=>documentCommand.current('save-file')} disabled={mode==='design'?!designRef.current?.capture():mode!=='diagram'&&(saving||!online||creaseLibraryBusy||storageBusy||mode==='edit'&&creaseLibraryOpen&&!hasCreaseDocument)}><Icon name="save"/>{saving?'保存中…':'保存工程'}</button>
         <button title="另存为（Ctrl+Shift+S）" onClick={()=>documentCommand.current('save-file-as')} disabled={mode==='design'?!designRef.current?.capture():mode!=='diagram'&&(saving||!online||creaseLibraryBusy||storageBusy||mode==='edit'&&creaseLibraryOpen&&!hasCreaseDocument)}>另存为</button></>}
-        {mode!=='precrease'&&<><button className="header-save-artwork" onClick={()=>void saveArtwork()} disabled={savingArtwork||flatBusy||!!fileImport} title="导出 ORIW 备份（.oriw），包含各工作区当前内容">{savingArtwork?'导出中…':'导出完整作品'}</button></>}
-        {mode!=='precrease'&&<><button className={'header-overview'+(artworkRecovery.error?' warning':'')} onClick={()=>{setArtworkOverviewOpen(true);void artworkRecovery.refresh();}} title={artworkRecovery.error?'完整作品暂存失败，请查看详情':'查看各工作区内容、保存范围与恢复副本'}>作品总览{artworkRecovery.entries.some(entry=>entry.id!==artworkRecovery.currentId)?' · 可恢复':''}</button></>}
+        {mode!=='precrease'&&<><button className="header-save-artwork" onClick={()=>reviewArtworkExport('archive')} disabled={savingArtwork||flatBusy||!!fileImport} title="导出当前作品（.oriw）。自动预折的独立源方案请在预折区另存">{savingArtwork?'导出中…':'导出完整作品'}</button></>}
+        {mode!=='precrease'&&<><button className={'header-overview'+(artworkRecovery.error?' warning':'')} onClick={()=>{setArtworkPanel('overview');void artworkRecovery.refresh();}} title={artworkRecovery.error?'完整作品暂存失败，请查看详情':'查看各工作区内容、保存范围与恢复副本'}>作品总览{artworkRecovery.entries.some(entry=>entry.id!==artworkRecovery.currentId)?' · 可恢复':''}</button></>}
         <HeaderMenu label="导出">
           <button disabled={mode==='edit'&&creaseLibraryOpen} onClick={()=>mode==='design'?designRef.current?.export():mode==='diagram'?diagramRef.current?.export():mode==='precrease'?precreaseRef.current?.save(true):setDialog('export')}><Icon name="export"/>导出作品</button>
           {mode!=='diagram'&&mode!=='design'&&mode!=='precrease'&&<button disabled={mode==='edit'&&creaseLibraryOpen||!!storedCurveDesign} onClick={()=>setProcessingExportOpen(true)}>优化加工导出</button>}
@@ -2434,7 +2166,7 @@ export default function App(){
     <nav className="workspaces" aria-label="工作区">
       {(['edit','design','precrease','tess','sim','diagram'] as Mode[]).map(m=><button className="workspace-tab" key={m} aria-pressed={(browserMode??mode)===m} title={WEB_APP&&(m==='design'||m==='tess'||m==='precrease')?'此工作区需要桌面版':undefined} disabled={WEB_APP&&(m==='design'||m==='tess'||m==='precrease')||toolLayout.editing||!windowMode&&!!doc.metadata?.curveDesign&&m!=='tess'} onClick={()=>void selectWorkspace(m)}><ChromeIcon name={m}/><span>{MODE_NAMES[m]}</span></button>)}
       <button className="workspace-tab" aria-pressed={photoOpen} disabled={WEB_APP||toolLayout.editing} title={WEB_APP?'照片转换使用桌面离线引擎':undefined} onClick={openPhotoIllustration}><ChromeIcon name="photo"/><span>照片转折图</span></button>
-      <span className="nav-spacer"/><AuthorEditor captureCP={phase=>(browserMode==='diagram'?browserDiagram.current:diagramRef.current)?.tutorialCP(phase)??null} workspace={browserMode??mode} captureDiagram={()=>(browserMode==='diagram'?browserDiagram.current:diagramRef.current)?.capture({flush:false})??null} captureEdit={()=>docRef.current}/>
+      <span className="nav-spacer"/><AuthorEditor onOpenDiagramGuide={openDiagramGuide} captureCP={phase=>(browserMode==='diagram'?browserDiagram.current:diagramRef.current)?.tutorialCP(phase)??null} workspace={browserMode??mode} captureDiagram={()=>(browserMode==='diagram'?browserDiagram.current:diagramRef.current)?.capture({flush:false})??null} captureEdit={()=>docRef.current}/>
       
       <CanvasFocusControl visible={mode==='edit'&&!creaseLibraryOpen} active={mode==='edit'&&!creaseLibraryOpen&&hasCreaseDocument} documentRef={projectId??documentId??tutorialWindowSession+'-'+scope.current} windowId={documentId?'document-'+documentId:'main'} revision={String(projectRevisionRef.current??scope.current)} focused={canvasFocused} disabled={toolLayout.editing} toggle={()=>setCanvasFocused(value=>!value)}/>
       <span className="local-badge" data-online={online} title={WEB_APP?'计算与保存均在当前浏览器':online?'本机运行 · 离线优先':'本地服务未连接'} role="status"><i/>{WEB_APP?'浏览器运行':online?'本机运行':'服务未连接'}</span>
@@ -2464,7 +2196,7 @@ export default function App(){
     </section>}
     {mode==='edit'&&creaseLibraryOpen&&<div id="crease-library" style={{display:'flex',flex:1,minHeight:0,minWidth:0}}>{creaseDocuments('edit')}</div>}
     <div className="workbench-main" inert={creaseLibraryBusy} style={mode==='precrease'||mode==='design'||mode==='diagram'||mode==='edit'&&creaseLibraryOpen?{display:'none'}:undefined}>
-      {mode==='edit'&&!canvasFocused&&<><div className="tablet-tool-sheet">{tablet&&<TabletPanelHeading title="绘图工具" onClose={()=>setTabletPanel('')}/>}<ToolRail layout={toolLayout} actions={toolLayoutActions} leading={<div className="dock-line-presets" title="新绘制线型，不改变已选线段"><div className="button-pair"><button disabled={!history.past.length} onClick={()=>dispatch({type:'undo'})}><Icon name="undo"/>撤销</button><button disabled={!history.future.length} onClick={()=>dispatch({type:'redo'})}><Icon name="redo"/>重做</button></div></div>} typeControls={<><TypeButtons compact value={preset} onChange={assignment=>{setPreset(assignment);selectFlatNavigation('crease');}}/></>} onShortcut={target=>{setShortcutTarget(target);setDialog('shortcuts');}} bindings={toolShortcuts} tool={tool} drawingSwap={drawingSwap} onTool={value=>{activateDrawingTool(value);if(tablet)setTabletPanel('');}} width={widths.left} onRemove={remove} canRemove={!!chosen.length||!!chosenCircles.length} onLibrary={openLibrary}/></div>
+      {mode==='edit'&&!canvasFocused&&<><div className="tablet-tool-sheet">{tablet&&<TabletPanelHeading title="绘图工具" onClose={()=>setTabletPanel('')}/>}<ToolRail layout={toolLayout} actions={toolLayoutActions} leading={<div className="dock-line-presets" title="新绘制线型，不改变已选线段"><div className="button-pair"><button disabled={!history.past.length} onClick={()=>travel('undo')}><Icon name="undo"/>撤销</button><button disabled={!history.future.length} onClick={()=>travel('redo')}><Icon name="redo"/>重做</button></div></div>} typeControls={<><TypeButtons compact value={preset} onChange={assignment=>{setPreset(assignment);selectFlatNavigation('crease');}}/></>} onShortcut={target=>{setShortcutTarget(target);setDialog('shortcuts');}} bindings={toolShortcuts} tool={tool} drawingSwap={drawingSwap} onTool={value=>{activateDrawingTool(value);if(tablet)setTabletPanel('');}} width={widths.left} onRemove={remove} canRemove={!!chosen.length||!!chosenCircles.length} onLibrary={openLibrary}/></div>
         <PanelDivider side="left" value={widths.left} min={192} max={Math.min(TOOL_PANEL_MAX,Math.max(800,viewport-workspaceRailWidth)-widths.right-368)} onChange={left=>setPanels(p=>({...p,left}))} onReset={()=>setPanels(p=>({...p,left:DEFAULT_PANELS.left}))}/></>}
       <main className="workspace" id="workspace">
         {mode==='edit'&&toolLayout.editing&&<ToolLayoutEditor layout={toolLayout} actions={toolLayoutActions} tool={tool} drawingSwap={drawingSwap} onTool={activateDrawingTool} bindings={toolShortcuts} onShortcut={target=>{setShortcutTarget(target);setDialog('shortcuts');}}/>}
@@ -2484,7 +2216,7 @@ export default function App(){
               vertexControls={{selection:entry.id===models.activeId?modelSelection:{group:[],selected:[]},onSelect:setModelSelection,onMove:editModelVertices,disabled:flatBusy||modelSources.get(entry.id)?.current===false||entry.id!==models.activeId}}/>)}
             {pendingFold&&<div className="canvas-fold-job-status"><FlatComputationStatus status={flatComputationStatus({result:pendingFold.result,busy:flatBusy,stale:false,stage:pendingFold.result?.geometry.status==='ready'?'layers':pendingFold.source?'geometry':'preparing'})} progress={flatComputationProgress} startedAt={flatStartedAt} elapsedMs={pendingFold.result?.computationTimeMs} onCancel={flatBusy?()=>flatJob.current?.cancel():undefined}/>{!flatBusy&&<button onClick={()=>setPendingFold(null)}>关闭计算提示</button>}</div>}
 
-          </section>)} workspaceLabel={`折痕编辑 · 正面基准 · ${fmt(doc.paper.width)} × ${fmt(doc.paper.height)} mm · ${doc.segments.length} 条线`} pickingSettings={canvasPicking} zoomSettings={canvasZoom} display={creaseDisplay} onToolGuideChange={changeToolGuide} onCursorHintChange={changeCursorHint} gridAppearance={gridAppearance} displayLayers={displayLayers} onDisplayLayersChange={setDisplayLayers} cropBusy={cropBusy} onBackgroundCrop={()=>void trimBackground()} onCancelBackgroundCrop={cancelBackgroundCrop} operationFrame={operationFrame} onOperationFrameChange={setOperationFrame} onFrameExport={()=>{setExportFrame(true);setExportFormat('svg');setDialog('export');}} onBackgroundViewChange={setBackgroundView} measurements={measurements} lengthDetails={lengthDetails} onMeasurement={storeMeasurement} doc={doc} selected={selected} onSelect={setSelected} selectedCircles={selectedCircles} onSelectCircles={setSelectedCircles} onChange={commit} tool={tool} preset={preset} drawingAngle={drawingFoldAngle} drawingSwap={drawingSwap} onDrawingSwapChange={setDrawingSwap} grid={grid} gridScope={gridScope} diagonalGrid={diagonalGrid} gridPattern={gridAppearance.pattern??'square'} gridRotation={gridAppearance.squareRotation??0} divisions={divisions} snap={snap} lockBoundary={lockBoundary} onPoint={setCoords} onMessage={inform} fitToken={fitToken}/><FoldAnglePanel value={selectedFoldAngles.value} selectionKey={selected} selectedCount={selectedFoldAngles.editableCount} ignoredCount={selectedFoldAngles.ignoredCount} onApply={modifyTargetAngle}/><ToolCommandBar floating help={instructions} ref={commandBar} commands={commands} tool={tool} onTool={runToolCommand} disabled={!!dialog||libraryOpen||!!dockSettings||storageSettingsOpen}/></div>
+          </section>)} workspaceLabel={`折痕编辑 · 正面基准 · ${fmt(doc.paper.width)} × ${fmt(doc.paper.height)} mm · ${doc.segments.length} 条线`} pickingSettings={canvasPicking} zoomSettings={canvasZoom} display={creaseDisplay} onToolGuideChange={changeToolGuide} onCursorHintChange={changeCursorHint} gridAppearance={gridAppearance} displayLayers={displayLayers} onDisplayLayersChange={setDisplayLayers} cropBusy={cropBusy} onBackgroundCrop={()=>void trimBackground()} onCancelBackgroundCrop={cancelBackgroundCrop} operationFrame={operationFrame} onOperationFrameChange={setOperationFrame} onFrameExport={()=>{setExportFrame(true);setExportFormat('svg');setDialog('export');}} onBackgroundViewChange={setBackgroundView} measurements={measurements} lengthDetails={lengthDetails} onMeasurement={storeMeasurement} doc={doc} selected={selected} onSelect={setSelected} selectedCircles={selectedCircles} onSelectCircles={setSelectedCircles} onChange={commit} onDrawLine={drawLine} allowLocalDrawing={false} tool={tool} preset={preset} drawingAngle={drawingFoldAngle} drawingSwap={drawingSwap} onDrawingSwapChange={setDrawingSwap} grid={grid} gridScope={gridScope} diagonalGrid={diagonalGrid} gridPattern={gridAppearance.pattern??'square'} gridRotation={gridAppearance.squareRotation??0} divisions={divisions} snap={snap} lockBoundary={lockBoundary} onPoint={setCoords} onMessage={inform} fitToken={fitToken}/><FoldAnglePanel value={selectedFoldAngles.value} selectionKey={selected} selectedCount={selectedFoldAngles.editableCount} ignoredCount={selectedFoldAngles.ignoredCount} onApply={modifyTargetAngle}/><ToolCommandBar floating help={instructions} ref={commandBar} commands={commands} tool={tool} onTool={runToolCommand} disabled={!!dialog||libraryOpen||!!dockSettings||storageSettingsOpen}/></div>
 
         </div>}
         {mode==='tess'&&(curveDesign?<CurveDesignPane design={curveDesign} view={tessFlatView} fitToken={tessFlatFit} onEdit={()=>setCurveEditRequest(n=>n+1)}/>:tessResult?<div className="tess-preview-workspace"><div className="tess-cp-pane"><CreaseCanvas overlay={tessHasSpatialView?<TessRigidPane result={tessResult} current={tessSignature===tessParamKey} view={tessFlatView} fitToken={tessFlatFit} open={tessRigidOpen} sceneOverride={tessSpatialFamily?tessSpatialScene:undefined} spatialLabel={tessSpatialFamily?'三维 · 静态等距':undefined}/>:(!tessTilingOnly&&tessFlatOpen&&<TessFlatPane view={tessFlatView} fitToken={tessFlatFit} paused={tessFlatPaused} retry={tessFlatRetry} flagstone={tessParams.family==='flagstone'} visibleTopFace={tessParams.family==='primal-dual'?tessParams.visibleTopFace:undefined} faceupFace={tessParams.family==='primal-dual'?tessParams.faceupFace:undefined} tileDecoration={tessFfDecoration??undefined} key={tessParams.family} input={tessFlat.input} parameterKey={tessParamKey} message={tessError||tessFlat.message}/>)} tileDecoration={(tessView==='mother'||tessTilingOnly)?tessTileDecoration??undefined:tessView==='fold'?tessCpDecoration??undefined:undefined} pickingSettings={canvasPicking} zoomSettings={canvasZoom} display={creaseDisplay} displayLayers={displayLayers} onDisplayLayersChange={setDisplayLayers} measurements={measurements} lengthDetails={lengthDetails} onMeasurement={storeMeasurement} key="tess" doc={tessView==='dual'&&tessResult.dualDoc?tessResult.dualDoc:tessView==='mother'&&tessResult.motherDoc?tessResult.motherDoc:tessPreview??tessResult.doc} selected={new Set()} onSelect={()=>{}} onChange={()=>{}} tool="pan" preset="M" grid={false} divisions={8} snap={false} lockBoundary readOnly onPoint={setCoords} onMessage={inform} fitToken={fitToken}/><div className="tess-preview-status" data-pending={tessSignature!==tessParamKey||tileLayerActive&&tileLayerCheck?.status==='checking'} data-layer-state={tileLayerActive?tileLayerCheck?.status??'checking':undefined} title={tessError||(tessSignature!==tessParamKey?'参数已变化，完整检查完成前不可采用。':tileLayerActive?tileLayerCheck?.message??'正在检查整片层序，完成前不可采用。':'调整参数，画面实时更新。')}>{tessError?'参数需调整':tessSignature!==tessParamKey?'预览更新中':tileLayerActive?tileLayerLabel:'实时预览'}</div></div></div>:<div className="empty-workspace"><div className="origami-emblem"><svg viewBox="0 0 180 180" aria-hidden="true"><path d="M90 10 159 50v80l-69 40-69-40V50Z"/><path d="m100 45 42 43-17 53-58 10-35-51 22-48ZM90 10l10 35m59 5-17 38m17 42-34 11m-46-21 11-30M21 50l33 2"/></svg></div><p className="eyebrow">TESSELLATION STUDIO</p><h2>从一个单元，展开一张纸。</h2><p>选择扭转、平铺、非周期、铺石或编织等构造。<br/>本地计算会生成真实山谷折痕，并报告局部约束。</p><button className="primary" disabled={tessBusy||!online} onClick={()=>void generateTess()}>{tessBusy?'正在构造…':'生成第一个镶嵌'}</button><small>独立几何构造 + MIT Pleat · 无需 Mathematica</small></div>)}
@@ -2496,47 +2228,22 @@ export default function App(){
         </div>
       </main>
       {!(mode==='edit'&&canvasFocused)&&<PanelDivider side="right" value={widths.right} min={236} max={Math.min(440,Math.max(800,viewport-workspaceRailWidth)-(mode==='edit'?widths.left:0)-368)} onChange={right=>setPanels(p=>({...p,right}))} onReset={()=>setPanels(p=>({...p,right:DEFAULT_PANELS.right}))}/>}
-      <OverlayScrollArea as="aside" style={{width:widths.right,display:mode==='edit'&&canvasFocused?'none':undefined}} className={"inspector"+(mode==='edit'?' canvas-inspector':'')} label={mode==='edit'?'画布设置':'属性与设置'}>{tablet&&<TabletPanelHeading title={mode==='sim'?'模拟设置':'画布与属性'} onClose={()=>setTabletPanel('')}/>}<div className="inspector-heading"><strong>{mode==='edit'?'画布':mode==='tess'?'构造参数':'模拟状态'}</strong>{mode!=='edit'&&<span className="chip">{mode==='tess'?'实时预览':'独立计算'}</span>}</div>
-        {mode==='edit'&&<div inert={toolLayout.editing}><CanvasSettingsPanel key={scope.current} paper={doc} onPaperChange={applyCanvasPaper} onPaperMessage={inform} grid={grid} onGridChange={setGrid} gridScope={gridScope} onGridScopeChange={setGridScope} divisions={divisions} onDivisionsChange={value=>setDivisions(clampGridDivisions(value))} diagonalGrid={diagonalGrid} onDiagonalGridChange={setDiagonalGrid} gridPattern={gridAppearance.pattern??'square'} onGridPatternChange={pattern=>setGridAppearance({...gridAppearance,pattern})} gridRotation={gridAppearance.squareRotation??0} onGridRotationChange={squareRotation=>setGridAppearance({...gridAppearance,squareRotation})} snap={snap} onSnapChange={setSnap} defaultDivisions={gridAppearance.defaultDivisions} display={creaseDisplay} onDisplayChange={changeCanvasDisplay}/><CanvasBackgroundSettings doc={doc} view={backgroundView} tool={tool} onChange={commit} onTool={activateDrawingTool}/><details className="tool-options" open><summary>工具选项</summary>
+      <OverlayScrollArea as="aside" style={{width:widths.right,display:mode==='edit'&&canvasFocused?'none':undefined}} className={"inspector"+(mode==='edit'?' canvas-inspector':'')} label={mode==='edit'?'画布设置':'属性与设置'}>{tablet&&<TabletPanelHeading title={mode==='sim'?'模拟设置':'画布与属性'} onClose={()=>setTabletPanel('')}/>}<div className="inspector-heading"><strong>{mode==='edit'?(toolLayout.editing?'右侧工具排版':'画布'):mode==='tess'?'构造参数':'模拟状态'}</strong>{mode!=='edit'&&<span className="chip">{mode==='tess'?'实时预览':'独立计算'}</span>}</div>
+        {mode==='edit'&&toolLayout.editing&&constructionRail}
+        {mode==='edit'&&<div inert={toolLayout.editing} hidden={toolLayout.editing}><CanvasSettingsPanel key={scope.current} paper={doc} onPaperChange={applyCanvasPaper} onPaperMessage={inform} {...gridControls} gridPattern={gridAppearance.pattern??'square'} onGridPatternChange={pattern=>setGridAppearance({...gridAppearance,pattern})} gridRotation={gridAppearance.squareRotation??0} onGridRotationChange={squareRotation=>setGridAppearance({...gridAppearance,squareRotation})} defaultDivisions={gridAppearance.defaultDivisions} display={creaseDisplay} onDisplayChange={changeCanvasDisplay}/><CanvasBackgroundSettings doc={doc} view={backgroundView} tool={tool} onChange={commit} onTool={activateDrawingTool}/><details className="tool-options" open><summary>工具选项</summary>
           <div className="tool-selection-options" inert={toolLayout.editing}>
   <label className="checkbox"><input type="checkbox" checked={lockBoundary} onChange={e=>setLockBoundary(e.target.checked)}/>保护边界</label>
-  <label className="checkbox"><input type="checkbox" checked={keepSelection} onChange={e=>{try{saveSelectionPersistence(e.target.checked);setKeepSelection(e.target.checked);}catch(error){setError(errorText(error));}}}/>操作后保持选择</label>
+  <label className="checkbox"><input type="checkbox" checked={keepSelection} onChange={e=>{try{changeSelectionPersistence(e.target.checked);}catch(error){setError(errorText(error));}}}/>操作后保持选择</label>
 </div>
-          <ConstructionRail layout={toolLayout} actions={toolLayoutActions} tool={tool} drawingSwap={drawingSwap} onTool={activateDrawingTool} bindings={toolShortcuts} onShortcut={target=>{setShortcutTarget(target);setDialog('shortcuts');}}/>
+          {!toolLayout.editing&&constructionRail}
           <div className="dock-nonlayout-controls" inert={toolLayout.editing}>
           <div className="dock-settings-actions"><button onClick={()=>chosen.length||!chosenCircles.length?setDockSettings('properties'):openCircleProperties()}>{chosen.length?`选区 (${chosen.length})`:chosenCircles.length?`圆属性 (${chosenCircles.length})`:'纸张属性'}</button>{chosen.length>0&&chosenCircles.length>0&&<button onClick={openCircleProperties}>圆属性 ({chosenCircles.length})</button>}<button onClick={()=>setDockSettings('clipboard')}>剪贴板</button></div>
-          {acrossCPRecipe&&<button onClick={()=>setAcrossCPEdit(true)}>修改二维纸带源参数</button>}
-          {conicCircleCPRecipe&&<button onClick={()=>setConicCircleCPEdit(true)}>修改原圆例纸面参数</button>}
-          {conicNoncircleRecipe&&<button onClick={()=>setConicNoncircleEdit(true)}>修改原非圆纸面参数</button>}
-          {planarRuled4040Recipe&&<button onClick={()=>setPlanarRuled4040Edit(true)}>修改原直纹纸面参数</button>}
-          {coneFourPlane4039Recipe&&<button onClick={()=>setConeFourPlane4039Edit(true)}>修改原圆锥四带参数</button>}
-          {nonuniformSpiral3968Recipe&&<button onClick={()=>setNonuniformSpiral3968Edit(true)}>修改原非均匀螺旋纸面参数</button>}
-          {uniformHelix3951Recipe&&<button onClick={()=>setUniformHelix3951Edit(true)}>修改原均匀螺旋纸面参数</button>}
-          {spiralRefold3980Recipe&&<button onClick={()=>setSpiralRefold3980Edit(true)}>修改原展开再折回纸面参数</button>}
-          {uniformHelixGeneral3951Recipe&&<button onClick={()=>setUniformHelixGeneral3951Edit(true)}>修改原通用均匀螺旋纸面参数</button>}
-          {nonuniformHelixGeneral3966Recipe&&<button onClick={()=>setNonuniformHelixGeneral3966Edit(true)}>修改原任意折角函数纸面参数</button>}
-          {linkedBands4086Recipe&&<button onClick={()=>setLinkedBands4086Dialog({edit:true})}>修改关联多带纸面参数</button>}
-          {huffmanFiniteRecipe&&<button onClick={()=>setHuffmanFiniteEdit(true)}>修改 Huffman 曲折纸面参数</button>}
-          {altMoselyFiniteRecipe&&<button onClick={()=>setAltMoselyFiniteEdit(true)}>修改交替 Mosely 纸面参数</button>}
-          {ellipseOpticalRecipe&&<button onClick={()=>setEllipseAcrossFiniteEdit('ellipse')}>修改原光学椭圆纸面参数</button>}
-          {acrossDescendingRecipe&&<button onClick={()=>setEllipseAcrossFiniteEdit('across')}>修改原下降折角纸面参数</button>}
-          {originalArraySource&&<button onClick={()=>setOriginalArrayDialog({kind:originalArraySource.kind,edit:true})}>修改原阵列构造参数</button>}
-          {linearSpaceRecipe&&<button onClick={()=>setLinearSpaceDialog({edit:true})}>修改折链纸带构造参数</button>}
-          {generalSpacerRecipe&&<button onClick={()=>setGeneralSpacerDialog({edit:true})}>修改一般／嫁接 Miura 参数</button>}
-          {flutedMultiSliceConeRecipe&&<button onClick={()=>setFlutedMultiSliceConeDialog({edit:true})}>修改褶锥与切片参数</button>}
-          {genericSpacePaperRecipe&&<button onClick={()=>setGenericSpacePaperDialog({edit:true})}>修改空间曲折纸面参数</button>}
-          {strainTQRecipe&&<button onClick={()=>setStrainTQDialog({edit:true})}>修改 TQ 约束设计参数</button>}
-          {rotationalPleatsRecipe&&<button onClick={()=>setRotationalPleatsDialog({edit:true})}>修改旋转褶构造参数</button>}
-          {basicPaperModelRecipe&&<button onClick={()=>setBasicPaperModelDialog({edit:true})}>修改单纸基础模型参数</button>}
-          {savedDevelopablePaperRecipe&&<button onClick={()=>setSavedDevelopablePaperDialog({edit:true})}>修改原展开纸形参数</button>}
-          {bistableTwistTubeRecipe&&<button onClick={()=>setBistableTwistTubeDialog({edit:true})}>修改双稳态折管参数</button>}
-          {flatTroublewitStripRecipe&&<button onClick={()=>setFlatTroublewitStripDialog({edit:true})}>修改平折纸带参数</button>}
-          {semiGeneralMiuraRecipe&&<button onClick={()=>setSemiGeneralMiuraDialog({edit:true})}>修改路径波纹构造参数</button>}
-          <div className="dock-mark-history"><button disabled={!history.marks.past.length} onClick={()=>dispatch({type:'markundo'})} title="撤销独立标记；折痕、圆与文字不变" aria-label="标记撤销">撤标记</button><button disabled={!history.marks.future.length} onClick={()=>dispatch({type:'markredo'})} title="重做独立标记" aria-label="标记重做">重标记</button></div>
+          {parameterTools.editors}
+          <div className="dock-mark-history"><button disabled={!history.marks.past.length} onClick={event=>dispatch({type:'markundo'},event.nativeEvent)} title="撤销独立标记；折痕、圆与文字不变" aria-label="标记撤销">撤标记</button><button disabled={!history.marks.future.length} onClick={event=>dispatch({type:'markredo'},event.nativeEvent)} title="重做独立标记" aria-label="标记重做">重标记</button></div>
           </div>
         </details></div>}
 
-        {mode==='tess'&&<Suspense fallback={<div role="status">正在打开镶嵌设计…</div>}><TessellationPanel onOpenStrainTQDesign={()=>setStrainTQDialog({edit:false})} onOpenRotationalPleats={()=>setRotationalPleatsDialog({edit:false})} onOpenBasicPaperModels={()=>setBasicPaperModelDialog({edit:false})} onOpenSavedDevelopablePaper={()=>setSavedDevelopablePaperDialog({edit:false})} onOpenFlutedMultiSliceCone={()=>setFlutedMultiSliceConeDialog({edit:false})} onOpenGenericSpacePaper={()=>setGenericSpacePaperDialog({edit:false})} onOpenBistableTwistTube={()=>setBistableTwistTubeDialog({edit:false})} onOpenFlatTroublewitStrip={()=>setFlatTroublewitStripDialog({edit:false})} onOpenLinearSpace={()=>setLinearSpaceDialog({edit:false})} onOpenGeneralSpacer={()=>setGeneralSpacerDialog({edit:false})} onOpenSemiGeneralMiura={()=>setSemiGeneralMiuraDialog({edit:false})} onOpenLinkedBands={()=>setLinkedBands4086Dialog({edit:false})} onOpenArray={kind=>setOriginalArrayDialog({kind,edit:false})} params={tessCommittedParams} onChange={setTessParams} onPreview={previewTessParams} onCancelPreview={cancelTessPreview} curveDesign={curveDesign} onPreviewCurveDesign={previewCurveDesign} onCancelCurvePreview={cancelCurvePreview} onApplyCurveDesign={applyCurveDesign} onAdoptAltMoselyFiniteCP={adoptAltMoselyFiniteCP} onAdoptEllipseOpticalCP={next=>adoptEllipseAcrossFiniteCP(next,'ellipse')} onAdoptAcrossDescendingCP={next=>adoptEllipseAcrossFiniteCP(next,'across')} onAdoptHuffmanFiniteCP={adoptHuffmanFiniteCP} onAdoptAcrossCP={adoptAcrossCP} onAdoptConicCircleCP={adoptConicCircleCP} onAdoptConicNoncircleCP={adoptConicNoncircleCP} onAdoptPlanarRuled4040CP={adoptPlanarRuled4040CP} onAdoptConeFourPlane4039CP={adoptConeFourPlane4039CP} onAdoptNonuniformSpiral3968CP={adoptNonuniformSpiral3968CP} onAdoptUniformHelix3951CP={adoptUniformHelix3951CP} onAdoptSpiralRefold3980CP={adoptSpiralRefold3980CP} onAdoptUniformHelixGeneral3951CP={adoptUniformHelixGeneral3951CP} onAdoptNonuniformHelixGeneral3966CP={adoptNonuniformHelixGeneral3966CP} curveEditRequest={curveEditRequest} result={tessResult} busy={tessBusy} stale={!!tessResult&&tessSignature!==tessParamKey} generationError={tessError} tileLayerCheck={tileLayerActive?tileLayerCheck:null} onCancel={()=>{tessAttempt.current=tessParamKey;tessAbort.current?.abort();}} savedParameters={(doc.metadata?.tessellation as {parameters?:unknown}|undefined)?.parameters} onUseDrawing={()=>void useDrawingAsTessSource(doc)}/></Suspense>}
+        {mode==='tess'&&<Suspense fallback={<div role="status">正在打开镶嵌设计…</div>}><TessellationPanel {...parameterTools.actions} params={tessCommittedParams} onChange={setTessParams} onPreview={previewTessParams} onCancelPreview={cancelTessPreview} curveDesign={curveDesign} onPreviewCurveDesign={previewCurveDesign} onCancelCurvePreview={cancelCurvePreview} onApplyCurveDesign={applyCurveDesign} curveEditRequest={curveEditRequest} result={tessResult} busy={tessBusy} stale={!!tessResult&&tessSignature!==tessParamKey} generationError={tessError} tileLayerCheck={tileLayerActive?tileLayerCheck:null} onCancel={stopConstruction} savedParameters={(doc.metadata?.tessellation as {parameters?:unknown}|undefined)?.parameters} onUseDrawing={()=>void useDrawingAsTessSource(doc)}/></Suspense>}
         {mode==='sim'&&<><section><PaperPatternControls colors={readSimulationPreferences()} key={scope.current} value={simulationPaperPatterns} onChange={patterns=>changePaperAppearance(withPaperPatterns(doc,patterns,'simulationPaperPatterns'))}/></section><section>
           <h2>数值状态</h2>
           <StatusRow name="计算后端" value={simStatus?.backend==='cpu'?'CPU 回退':simStatus?.backend==='webgl2'?'WebGL2':'连接中'}/>
@@ -2573,7 +2280,10 @@ export default function App(){
     {mode==='edit'&&!creaseLibraryOpen&&<nav className="fold-dock" aria-label="底部折叠控制"><button onClick={()=>{openFlat();runFlat();}} disabled={flatBusy}>计算平折</button><button disabled={flatBusy||!selected.size} onClick={runSelectedFlat} title="框选一张完整 CP 后计算；保护边界时自动补原有纸边">折叠选区</button><button disabled={!flatBusy} onClick={()=>flatJob.current?.cancel()}>停止</button><label>标记结果<select aria-label="活动折叠模型" value={models.activeId??''} disabled={!models.entries.length} onChange={e=>{selectModel(e.target.value);openFlat();}}>{!models.activeId&&<option value="">尚无模型</option>}{models.entries.map(entry=><option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label><button onClick={()=>{openFlat();recognizeCurrent();}}>识图</button><button onClick={()=>{setShowFlat(v=>!v);selectFlatNavigation(showFlat?'crease':'fold');}}>{showFlat?'收起平折':'显示平折'}</button><FoldDisplayBar layout="single" xray={flatDisplayView.xray} onXray={xray=>changeFlatDisplay({xray})} back={flatDisplayView.side==='back'} onBack={back=>changeFlatDisplay({side:back?'back':'front'})} colors={flatDisplayView.colors??defaultModelColors()} onColors={colors=>changeFlatDisplay({colors})} onRotate={delta=>changeFlatDisplay({rotation:(flatDisplayView.rotation+delta+360)%360})} onFit={fitMarkedModel}><button disabled={!flat||!showFlat} aria-expanded={flatOptionsOpen} onClick={()=>setFlatOptionsOpen(v=>!v)}>更多</button></FoldDisplayBar><button aria-expanded={modelToolsOpen} aria-controls="fold-model-tools" onClick={()=>setModelToolsOpen(value=>!value)}>模型操作</button><button disabled={flatBusy||!models.activeId} onClick={deleteModel}>删除平折结果</button><span className="spacer"/><small>{flatBusy?'正在完整计算，可随时停止':cpTarget?`标记 CP · ${countFoldedModelsForCp(models,cpTarget.key)}/${MAX_FOLDED_MODELS_PER_CP} 个结果`:'中键短按标记 CP / 结果 · 按住拖动平移'}</small></nav>}
     {mode==='tess'&&<nav className="fold-dock" aria-label={tessHasSpatialView?'底部静态三维显示控制':'底部镶嵌折叠控制'}><FoldDisplayBar kind={curveDesign?'curve':tessParams.family==='rigid-quad'?'rigid':tessSpatialFamily?'spatial':'flat'} xray={tessFlatView.xray} onXray={xray=>setTessFlatView(v=>({...v,xray}))} back={tessFlatView.side==='back'} onBack={back=>setTessFlatView(v=>({...v,side:back?'back':'front'}))} colors={tessFlatView.colors??defaultModelColors()} onColors={colors=>setTessFlatView(v=>({...v,colors}))} onRotate={delta=>setTessFlatView(v=>({...v,rotation:(v.rotation+delta+360)%360}))} onFit={()=>setTessFlatFit(n=>n+1)}>{!curveDesign&&!tessHasSpatialView&&<details><summary>更多</summary><div className="fold-extra-controls"><button disabled={!tessFlatOpen} onClick={()=>setTessFlatPaused(v=>!v)}>{tessFlatPaused?'继续':'暂停'}</button><label>自动整片检查<select aria-label="镶嵌自动整片检查时限" value={tessFlatBudget} onChange={e=>setTessFlatBudget(Number(e.target.value))}>{[5,10,30].map(n=><option key={n} value={n}>{n}s</option>)}</select></label><button aria-label="重新计算镶嵌平折" disabled={!tessFlatOpen} onClick={()=>{setTessFlatPaused(false);setTessFlatRetry(n=>n+1);}}>重算</button></div></details>}</FoldDisplayBar>{curveDesign?<button onClick={()=>setCurveEditRequest(n=>n+1)}>修改曲面参数</button>:tessHasSpatialView?<button disabled={!tessRigidOpen} onClick={()=>setTessRigidOpen(false)}>收起三维构形</button>:<button disabled={!tessFlatOpen} onClick={()=>{setTessFlatOpen(false);setTessFlatPaused(false);}}>删除平折结果</button>}<span className="spacer"/><small>{curveDesign?'曲面数值展开 · 采样网格':tessHasSpatialView?'当前静态等距 · 非平折层序':'基本显示参数 · 调参后自动更新'}</small></nav>}
 
-    {artworkOverviewOpen&&<ArtworkOverview rows={artworkRows} recovery={artworkRecovery} onClose={()=>setArtworkOverviewOpen(false)} onSave={()=>void saveArtwork()} onRestore={restoreArtworkRecovery} onRemove={removeArtworkRecovery}/>}
+    {artworkPanel&&<ArtworkOverview rows={artworkRows} recovery={artworkRecovery} intent={artworkPanel}
+      onClose={()=>setArtworkPanel(null)} exportBusy={savingArtwork||flatBusy||!!fileImport||saving}
+      onSave={()=>{if(artworkPanel!=='overview')setArtworkPanel(null);void saveArtwork(artworkPanel==='json'?'json':'archive');}}
+      onRestore={restoreArtworkRecovery} onRemove={removeArtworkRecovery}/>}
     {precreaseVisited&&<div id="precrease-workspace" style={{display:mode==='precrease'?'flex':'none',flex:1,minHeight:0,minWidth:0}}><Suspense fallback={<div role="status" style={{padding:24}}>正在打开自动预折…</div>}><PrecreaseWorkspace ref={precreaseRef} active={mode==='precrease'&&!browserMode} native={!!windowMode} doc={doc} onMessage={inform} onDiagram={openPrecreaseDiagram}/></Suspense></div>}
     {designVisited&&<div id="design-workspace" style={{display:mode==='design'?'flex':'none',flex:1,minHeight:0,minWidth:0}}><Suspense fallback={<div role="status" style={{padding:24}}>正在打开基础形设计…</div>}><DesignWorkspace onOpenFile={()=>void chooseProjectFile()} launchFile={windowMode?async file=>{await launchWorkspaceFile('design',file);}:undefined} ref={designRef} active={mode==='design'&&!browserMode} onMessage={inform} onArtworkChange={()=>setDesignArtworkRevision(value=>value+1)} onAdopt={adoptBaseDesign}/></Suspense></div>}
     {diagramVisited&&<div id="diagram-workspace" style={{display:mode==='diagram'?'flex':'none',flex:1,minHeight:0,minWidth:0}}><Suspense fallback={<div role="status" style={{padding:24}}>正在打开折序绘图…</div>}><DiagramWorkspace onOpenPhotoIllustration={WEB_APP?undefined:openPhotoIllustration} onOpenFile={()=>void chooseProjectFile()} editorCPSources={editorCPSources} launchFile={windowMode?async file=>{await launchWorkspaceFile('diagram',file);}:undefined} ref={diagramRef} showToolGuide={canvasStyles.diagram.creaseDisplay.showToolGuide!==false} onToolGuideChange={showToolGuide=>changeCanvasDisplay({...canvasStyles.diagram.creaseDisplay,showToolGuide},'diagram')} showCursorHint={canvasStyles.diagram.creaseDisplay.showCursorHint!==false} onCursorHintChange={showCursorHint=>changeCanvasDisplay({...canvasStyles.diagram.creaseDisplay,showCursorHint},'diagram')} onArtworkChange={()=>setDiagramArtworkRevision(value=>value+1)} active={mode==='diagram'&&!browserMode} doc={doc} model={!flatBusy&&flat?.geometry.status==='ready'&&flatSource?{doc:flatSource.doc,result:flat}:null} onMessage={inform} onRevealCP={revealDiagramCP} incomingImage={incomingDiagramImage??undefined} onImageReceived={id=>setIncomingDiagramImage(pending=>pending?.id===id?null:pending)}/></Suspense></div>}
@@ -2582,36 +2292,7 @@ export default function App(){
     {notice&&<div className="toast" role="status"><span>{notice}</span><button onClick={()=>setNotice('')} aria-label="关闭操作提示">×</button></div>}
     {dockSettings&&<ToolSettingsDialog title={{properties:chosen.length?'选区属性':chosenCircles.length?'圆属性':'纸张属性',clipboard:'选区剪贴板',canvashelp:'画布辅助说明'}[dockSettings]} onClose={()=>setDockSettings(null)}>{dockSettingsContent[dockSettings]}</ToolSettingsDialog>}
     {materialClipboardCut&&<MaterialClipboardCutDialog doc={doc} selected={materialClipboardCut} lockBoundary={lockBoundary} onClose={()=>setMaterialClipboardCut(null)} onApply={applyMaterialClipboardCut}/>}
-    {linkedBands4086Dialog&&<LinkedBandsPlanarCP4086Dialog initial={linkedBands4086Dialog.edit?linkedBands4086Recipe??undefined:undefined} onAdoptCP={adoptLinkedBands4086CP} onClose={()=>setLinkedBands4086Dialog(null)}/>}
-    {linearSpaceDialog&&<LinearSpacePolyhedralCPDialog initial={linearSpaceDialog.edit?linearSpaceRecipe??undefined:undefined} onAdoptCP={adoptLinearSpaceCP} onClose={()=>setLinearSpaceDialog(null)}/>}
-    {generalSpacerDialog&&<GeneralSpacerMiuraCPDialog initial={generalSpacerDialog.edit?generalSpacerRecipe??undefined:undefined} onAdoptCP={adoptGeneralSpacerCP} onClose={()=>setGeneralSpacerDialog(null)}/>}
-    {flutedMultiSliceConeDialog&&<FlutedMultiSliceConeCPDialog initial={flutedMultiSliceConeDialog.edit?flutedMultiSliceConeRecipe??undefined:undefined} onAdoptCP={adoptFlutedMultiSliceConeCP} onClose={()=>setFlutedMultiSliceConeDialog(null)}/>}
-    {genericSpacePaperDialog&&<GenericSpacePaperBridgeDialog initial={genericSpacePaperDialog.edit?genericSpacePaperRecipe??undefined:undefined} onAdoptCP={adoptGenericSpacePaperCP} onClose={()=>setGenericSpacePaperDialog(null)}/>}
-    {bistableTwistTubeDialog&&<BistableTwistTubeCPDialog initial={bistableTwistTubeDialog.edit?bistableTwistTubeRecipe??undefined:undefined} onAdoptCP={adoptBistableTwistTubeCP} onClose={()=>setBistableTwistTubeDialog(null)}/>}
-    {flatTroublewitStripDialog&&<FlatTroublewitStripCPDialog initial={flatTroublewitStripDialog.edit?flatTroublewitStripRecipe??undefined:undefined} onAdoptCP={adoptFlatTroublewitStripCP} onClose={()=>setFlatTroublewitStripDialog(null)}/>}
-    {strainTQDialog&&<StrainTQDesignCPDialog initial={strainTQDialog.edit?strainTQRecipe??undefined:undefined} onAdoptCP={adoptStrainTQCP} onClose={()=>setStrainTQDialog(null)}/>}
-    {rotationalPleatsDialog&&<RotationalPleatsCPDialog initial={rotationalPleatsDialog.edit?rotationalPleatsRecipe??undefined:undefined} onAdoptCP={adoptRotationalPleatsCP} onClose={()=>setRotationalPleatsDialog(null)}/>}
-    {basicPaperModelDialog&&<BasicPaperModelsCPDialog initialRecipe={basicPaperModelDialog.edit?basicPaperModelRecipe??undefined:undefined} onAdoptCP={adoptBasicPaperModelCP} onClose={()=>setBasicPaperModelDialog(null)}/>}
-    {savedDevelopablePaperDialog&&<SavedDevelopablePaperDialog initial={savedDevelopablePaperDialog.edit?savedDevelopablePaperRecipe??undefined:undefined} onAdoptCP={adoptSavedDevelopablePaper} onClose={()=>setSavedDevelopablePaperDialog(null)}/>}
-    {semiGeneralMiuraDialog&&<SemiGeneralMiuraCPDialog initial={semiGeneralMiuraDialog.edit?semiGeneralMiuraRecipe??undefined:undefined} onAdoptCP={adoptSemiGeneralMiuraCP} onClose={()=>setSemiGeneralMiuraDialog(null)}/>}
-    {originalArrayDialog?.kind==='wave-grid'&&<MiuraHuffmanCPDialog initial={originalArrayDialog.edit&&originalArraySource?.kind==='wave-grid'?originalArraySource.recipe:undefined} onAdoptCP={adoptOriginalArrayCP} onClose={()=>setOriginalArrayDialog(null)}/>}
-    {originalArrayDialog?.kind==='yoshimura-miura'&&<YoshimuraMiuraCP2534Dialog initial={originalArrayDialog.edit&&originalArraySource?.kind==='yoshimura-miura'?originalArraySource.recipe:undefined} onAdoptCP={adoptOriginalArrayCP} onClose={()=>setOriginalArrayDialog(null)}/>}
-    {originalArrayDialog?.kind==='yoshimura-six'&&<YoshimuraSixCP2507Dialog initial={originalArrayDialog.edit&&originalArraySource?.kind==='yoshimura-six'?originalArraySource.recipe:undefined} onAdoptCP={adoptOriginalArrayCP} onClose={()=>setOriginalArrayDialog(null)}/>}
-    {originalArrayDialog?.kind==='waterbomb'&&<WaterbombTessellation2604Dialog initial={originalArrayDialog.edit&&originalArraySource?.kind==='waterbomb'?originalArraySource.recipe:undefined} onAdoptCP={adoptOriginalArrayCP} onClose={()=>setOriginalArrayDialog(null)}/>}
-    {altMoselyFiniteEdit&&altMoselyFiniteRecipe&&<AltMoselyFiniteCP3556Dialog initial={altMoselyFiniteRecipe} onAdoptCP={adoptAltMoselyFiniteCP} onClose={()=>setAltMoselyFiniteEdit(false)}/>}
-    {ellipseAcrossFiniteEdit==='ellipse'&&ellipseOpticalRecipe&&<EllipseAcrossFiniteCPDialog kind="ellipse" initial={ellipseOpticalRecipe} onAdoptCP={next=>adoptEllipseAcrossFiniteCP(next,'ellipse')} onClose={()=>setEllipseAcrossFiniteEdit(null)}/>}
-    {ellipseAcrossFiniteEdit==='across'&&acrossDescendingRecipe&&<EllipseAcrossFiniteCPDialog kind="across" initial={acrossDescendingRecipe} onAdoptCP={next=>adoptEllipseAcrossFiniteCP(next,'across')} onClose={()=>setEllipseAcrossFiniteEdit(null)}/>}
-    {huffmanFiniteEdit&&huffmanFiniteRecipe&&<HuffmanFiniteCPDialog initial={huffmanFiniteRecipe} onAdoptCP={adoptHuffmanFiniteCP} onClose={()=>setHuffmanFiniteEdit(false)}/>}
-    {acrossCPEdit&&acrossCPRecipe&&<CurvedAcrossRightLinearAngleDialog initial={acrossCPRecipe} onAdoptCP={adoptAcrossCP} onClose={()=>setAcrossCPEdit(false)}/>}
-    {conicCircleCPEdit&&conicCircleCPRecipe&&<ConicCircleCPDialog initial={conicCircleCPRecipe} onAdoptCP={adoptConicCircleCP} onClose={()=>setConicCircleCPEdit(false)}/>}
-    {conicNoncircleEdit&&conicNoncircleRecipe&&<ConicNoncircleCPDialog initialRecipe={conicNoncircleRecipe} projectName={doc.name} onAdopt={adoptConicNoncircleCP} onClose={()=>setConicNoncircleEdit(false)}/>}
-    {planarRuled4040Edit&&planarRuled4040Recipe&&<PlanarRuledCP4040Dialog initial={planarRuled4040Recipe} onAdoptCP={adoptPlanarRuled4040CP} onClose={()=>setPlanarRuled4040Edit(false)}/>}
-    {coneFourPlane4039Edit&&coneFourPlane4039Recipe&&<ConeFourPlaneCP4039Dialog initial={coneFourPlane4039Recipe} onAdoptCP={adoptConeFourPlane4039CP} onClose={()=>setConeFourPlane4039Edit(false)}/>}
-    {nonuniformSpiral3968Edit&&nonuniformSpiral3968Recipe&&<NonuniformSpiralCP3968Dialog initial={nonuniformSpiral3968Recipe} onAdoptCP={adoptNonuniformSpiral3968CP} onClose={()=>setNonuniformSpiral3968Edit(false)}/>}
-    {uniformHelix3951Edit&&uniformHelix3951Recipe&&<UniformHelixCP3951Dialog initial={uniformHelix3951Recipe} onAdoptCP={adoptUniformHelix3951CP} onClose={()=>setUniformHelix3951Edit(false)}/>}
-    {spiralRefold3980Edit&&spiralRefold3980Recipe&&<SpiralRefoldCP3980Dialog initial={spiralRefold3980Recipe} onAdoptCP={adoptSpiralRefold3980CP} onClose={()=>setSpiralRefold3980Edit(false)}/>}
-    {uniformHelixGeneral3951Edit&&uniformHelixGeneral3951Recipe&&<UniformHelixGeneralCP3951Dialog initial={uniformHelixGeneral3951Recipe.recipe} initialMode={uniformHelixGeneral3951Recipe.mode} onAdoptCP={adoptUniformHelixGeneral3951CP} onClose={()=>setUniformHelixGeneral3951Edit(false)}/>}
-    {nonuniformHelixGeneral3966Edit&&nonuniformHelixGeneral3966Recipe&&<NonuniformHelixGeneralCP3966Dialog initial={nonuniformHelixGeneral3966Recipe} onAdoptCP={adoptNonuniformHelixGeneral3966CP} onClose={()=>setNonuniformHelixGeneral3966Edit(false)}/>}
+    {parameterTools.dialog}
     {materialPaste&&<MaterialPasteDialog doc={doc} clipboard={materialPaste.clipboard} offset={materialPaste.offset} onClose={()=>setMaterialPaste(null)} onApply={(next,intent,ids)=>{if(!commit(next,ids,intent))return false;inform(intent.kind==='material-clipboard-paste'&&intent.cpOnly?'已粘贴材料CP，合并工程未保留FF；可编辑、导出或撤销。':'已粘贴完整材料，可撤销；层序需要重新计算。');return true;}}/>}
     {processingExportOpen&&<CPProcessingExportDialog doc={doc} onClose={()=>setProcessingExportOpen(false)} onExported={inform}/>}
     {photoVisited&&<Suspense fallback={null}><PhotoIllustrationWorkspace open={photoOpen} onClose={()=>setPhotoOpen(false)} diagram={diagramRef} onOpenDiagram={openDiagramWithPhoto} onPlaced={revealPhotoStep}/></Suspense>}
@@ -2621,8 +2302,13 @@ export default function App(){
     <input ref={inputFile} type="file" className="hidden" aria-label="折纸工程文件" accept={PROJECT_FILE_ACCEPT} onChange={e=>{const file=e.target.files?.[0];if(file)void openAnyProjectFile(file).catch(error=>reportImportFailure(file.name,errorText(error)));e.target.value='';}}/>
     <input ref={inputAppendFile} type="file" className="hidden" aria-label="追加导入折痕文件" accept=".json,.fold,.cp,.opx,.ori,.orh" onChange={e=>{const file=e.target.files?.[0];if(file)void appendFile(file);e.target.value='';}}/>
     {documentId&&workspaceOptionsOpen&&<AppDialog title="工作区选项" className="document-workspace-options" size="medium" initialFocusRef={workspaceNameInput} closeLabel="关闭工作区选项" onClose={()=>setWorkspaceOptionsOpen(false)} footer={<button type="button" className="primary" onClick={()=>setWorkspaceOptionsOpen(false)}>完成</button>}>
-      {!documentHome&&<><label className="document-workspace-name"><span>{mode==='design'?'当前工作区':mode==='diagram'?'来源折痕工程名称':'工程名称'}</span><input ref={workspaceNameInput} aria-label={mode==='design'?'当前工作区':mode==='diagram'?'来源折痕工程名称':'工程名称'} readOnly={mode==='design'||mode==='diagram'||mode==='edit'&&creaseLibraryOpen} value={mode==='design'?'基础形设计':mode==='edit'&&creaseLibraryOpen&&!hasCreaseDocument?'我的折痕':doc.name} maxLength={80} onFocus={event=>event.currentTarget.select()} onChange={event=>{if(commit({...doc,name:event.target.value})&&curveDesign&&!curvePreviewSession.current)setCurveDesign({...curveDesign,name:event.target.value});}}/></label>
+      {!documentHome&&<><label className="document-workspace-name"><span>{mode==='design'?'当前工作区':mode==='diagram'?'来源折痕工程名称':'工程名称'}</span><input ref={workspaceNameInput} aria-label={mode==='design'?'当前工作区':mode==='diagram'?'来源折痕工程名称':'工程名称'} readOnly={mode==='design'||mode==='diagram'||mode==='edit'&&creaseLibraryOpen} value={mode==='design'?'基础形设计':mode==='edit'&&creaseLibraryOpen&&!hasCreaseDocument?'我的折痕':doc.name} maxLength={80} onFocus={event=>event.currentTarget.select()} onChange={event=>{if(commit({...doc,name:event.target.value}))renameCommittedCurve(event.target.value);}}/></label>
       <p className="document-workspace-save-state">{mode==='design'?'独立设计工程':mode==='edit'&&creaseLibraryOpen&&!hasCreaseDocument?'选择或新建工程':mode==='diagram'?'来源折痕工程':creaseSaveDirty?'折痕未保存':'折痕已保存'}{autosaved?' · 恢复副本 '+autosaved:''}{unsavedModel&&<span className="warning" data-unsaved-model="true"> · 模型修改未保存</span>}</p>
+      {optionsContext&&<section className="document-workspace-option-group">
+        <h3>{describeSaveContext(optionsContext).label}</h3>
+        <p className="document-workspace-save-state">{describeSaveContext(optionsContext).detail}</p>
+        <SaveReceipt receipt={activeSaveReceipt(optionsContext)}/>
+      </section>}
       <section className="document-workspace-option-group" aria-labelledby="document-workspace-files-title">
         <h3 id="document-workspace-files-title">{MODE_NAMES[mode]}</h3>
         <div className="document-workspace-option-actions">
@@ -2633,8 +2319,8 @@ export default function App(){
           <button type="button" disabled={mode==='design'||mode==='precrease'||mode==='edit'&&creaseLibraryOpen} onClick={()=>runWorkspaceOption(()=>documentCommand.current('print'))}>{mode==='diagram'?'打印折序':'打印折痕图'}</button>
           {mode==='edit'&&!creaseLibraryOpen&&<button type="button" disabled={!!fileImport||flatBusy||!!doc.metadata?.curveDesign} onClick={()=>runWorkspaceOption(()=>inputAppendFile.current?.click())}>追加 CP</button>}
           {mode!=='diagram'&&mode!=='design'&&mode!=='precrease'&&<button type="button" disabled={mode==='edit'&&creaseLibraryOpen||!!storedCurveDesign} onClick={()=>runWorkspaceOption(()=>setProcessingExportOpen(true))}>优化加工导出</button>}
-          {mode!=='precrease'&&<><button type="button" disabled={savingArtwork||flatBusy||!!fileImport} onClick={()=>runWorkspaceOption(()=>void saveArtwork('json'))}>导出完整作品 JSON</button></>}
-          {mode!=='precrease'&&<><button type="button" className={artworkRecovery.error?'warning':undefined} onClick={()=>runWorkspaceOption(()=>{setArtworkOverviewOpen(true);void artworkRecovery.refresh();})}>作品总览与恢复副本</button></>}
+          {mode!=='precrease'&&<><button type="button" disabled={savingArtwork||flatBusy||!!fileImport} onClick={()=>runWorkspaceOption(()=>reviewArtworkExport('json'))}>导出完整作品 JSON</button></>}
+          {mode!=='precrease'&&<><button type="button" className={artworkRecovery.error?'warning':undefined} onClick={()=>runWorkspaceOption(()=>{setArtworkPanel('overview');void artworkRecovery.refresh();})}>作品总览与恢复副本</button></>}
         </div>
       </section>
       </>}
@@ -2661,9 +2347,9 @@ export default function App(){
     {storageSettingsOpen&&<StorageSettings onOpenActivityLog={()=>setActivityLogOpen(true)} commandSettings={<ToolCommandSettings initialScope={mode==='diagram'?'diagram':'crease'} onClose={()=>setStorageSettingsOpen(false)}/>} status={storageStatus} initial={storageInitial} unavailable={storageUnavailable} error={storageError} busy={storageBusy} onPick={pickStorageDirectory} onApply={applyStorageSettings} onClose={()=>{if(!storageStatus?.unavailable?.length&&(!storageInitial||storageUnavailable))setStorageSettingsOpen(false);}}/>}
     {dialog&&<AppDialog title={dialog==='files'?'本机工程库':dialog==='export'?'导出作品':dialog==='shortcuts'?'工具快捷键设置':dialog==='mergecrossall'?'全图跨线型合点':dialog==='display'?MODE_NAMES[mode]+'显示设置':'折纸工坊 · 使用指南'} onClose={()=>setDialog(null)} className="modal" size={dialog==='shortcuts'?'large':'medium'}>
       {error&&<div className="callout warning" role="alert">{error}</div>}
-      {dialog==='display'&&<>{(mode==='edit'||mode==='diagram'||mode==='tess')&&<><CreaseDisplaySettings key={mode+'-lines'} value={creaseDisplay} onSave={changeCanvasDisplay}/><GridAppearanceSettings key={mode+'-grid'} value={gridAppearance} onSave={setGridAppearance}/></>}{(mode==='edit'||mode==='tess')&&<><CanvasZoomSettings value={canvasZoom} onSave={value=>{saveCanvasZoom(value);setCanvasZoom(value);}}/><CanvasPickingSettings value={canvasPicking} onSave={value=>{saveCanvasPicking(value);setCanvasPicking(value);}}/></>}<ThemeSettings value={theme} onChange={setTheme}/></>}
+      {dialog==='display'&&<><ThemeSettings value={theme} onChange={setTheme}/>{(mode==='edit'||mode==='diagram'||mode==='tess')&&<><CreaseDisplaySettings key={mode+'-lines'} value={creaseDisplay} onSave={changeCanvasDisplay}/><GridAppearanceSettings key={mode+'-grid'} value={gridAppearance} onSave={setGridAppearance}/></>}{(mode==='edit'||mode==='tess')&&<><CanvasZoomSettings value={canvasZoom} onSave={changeZoom}/><CanvasPickingSettings value={canvasPicking} onSave={changePicking}/></>}</>}
       {dialog==='mergecrossall'&&<MergeCrossVertices doc={doc} lockBoundary={lockBoundary} onClose={()=>setDialog(null)} onApply={next=>{if(!commit(next))return false;setSelected(new Set());inform('已批量完成跨线型合点，可一次撤销；冲突点已按预览保留。');return true;}}/>}
-      {dialog==='shortcuts'&&<ToolShortcutSettings key={mode} mouse={{zoom:canvasZoom,picking:canvasPicking,onApplyZoom:value=>{saveCanvasZoom(value);setCanvasZoom(value);},onApplyPicking:value=>{saveCanvasPicking(value);setCanvasPicking(value);}}} initialAction={`tool:${shortcutTarget}`} display={creaseDisplay} onSaveDisplay={changeCanvasDisplay} gridAppearance={gridAppearance} onSaveGridAppearance={setGridAppearance} theme={theme} onSaveTheme={setTheme} bindings={toolShortcuts} onSave={value=>{saveToolShortcuts(value);setToolShortcuts(value);}}/>}
+      {dialog==='shortcuts'&&<ToolShortcutSettings key={mode} mouse={{zoom:canvasZoom,picking:canvasPicking,onApplyZoom:changeZoom,onApplyPicking:changePicking}} initialAction={`tool:${shortcutTarget}`} display={creaseDisplay} onSaveDisplay={changeCanvasDisplay} gridAppearance={gridAppearance} onSaveGridAppearance={setGridAppearance} theme={theme} onSaveTheme={setTheme} bindings={toolShortcuts} onSave={value=>{saveToolShortcuts(value);setToolShortcuts(value);}}/>}
       {dialog==='export'&&<><p className="note">完整工程保留参数来源与手工编辑。交换文件只保留该格式支持的信息，导出前会提示损失。SVG／PNG／JPG 和打印跟随当前图层显隐；隐藏图层仍保留在完整工程及几何交换文件中。</p><label className="select-field">输出格式<select disabled={exportBusy} value={exportFormat} onChange={e=>setExportFormat(e.target.value as typeof exportFormat)}><option value="json">完整工程 · .zhezhi.json</option><option value="obj" disabled={!storedCurveDesign}>OBJ · 曲面采样网格 / 毫米</option><option value="fold" disabled={!!storedCurveDesign}>FOLD · 二维折痕交换</option><option value="cp" disabled={!!storedCurveDesign}>CP · 经典山谷折痕</option><option value="opx" disabled={!!storedCurveDesign}>OPX · ORIPA 折痕</option><option value="ori" disabled={!!storedCurveDesign}>ORI · Oriedita 几何与文字</option><option value="orh" disabled={!!storedCurveDesign}>ORH · Orihime 几何交换 / UTF-8</option><option value="dxf" disabled={!!storedCurveDesign}>DXF · CAD 分层线段 / 毫米</option><option value="svg">SVG · 矢量图 / 实际尺寸</option><option value="png">PNG · 高清图像 / 保留透明</option><option value="jpg">JPG · 白底图像 / 92% 质量</option></select></label>{exportFormat==='cp'&&<><label className="select-field">CP 坐标<select aria-label="CP 坐标" value={cpCoordinates} onChange={e=>setCpCoordinates(e.target.value as 'paper'|'original')}><option value="paper">对齐原工具网格 · 居中 / 最长边400</option><option value="original">保留原始坐标 · 接收工具需调整网格</option></select></label><p className="note">默认按实际纸边居中并等比缩放，正方形对齐 −200 到 200。非正方形保留比例；CP 不保存网格设置或物理尺寸，导出副本不改原工程。</p></>}{!storedCurveDesign&&(exportFormat==='svg'||exportFormat==='png'||exportFormat==='jpg')&&<><label className="checkbox"><input type="checkbox" aria-label="添加背景网格" checked={exportGrid} onChange={e=>setExportGrid(e.target.checked)}/>添加背景网格</label><p className="note">沿用当前网格等分、颜色和自定义角度设置；可独立于画布网格开关导出。</p></>}{(exportFormat==='svg'||exportFormat==='png'||exportFormat==='jpg')&&<label className="checkbox"><input type="checkbox" checked={exportFrame} disabled={!operationFrame||tool!=='operationframe'||mode!=='edit'} onChange={e=>setExportFrame(e.target.checked)}/>只导出操作框范围（不含底图；其他格式与打印仍为全图）</label>}{(exportFormat==='png'||exportFormat==='jpg')&&<p className="note">最长边 2000 像素，不含参考底图；保持宽高比例。JPG 是有损白底图像，精细折痕建议使用 PNG 或 SVG。</p>}{exportFormat==='orh'&&<p className="callout warning">ORH 不保留文字或设置。旧 Oriedita 读取器可能产生空对象、漏读标记；与 Oriedita 交换建议选 ORI。</p>}<div className="callout">{storedCurveDesign?'曲面设计保存原生参数与数值结果；SVG 保留实际尺寸，OBJ 是采样可视网格。':hasMaterialTopology(doc)?'材料 FOLD 保留独立切口拓扑；已有折后位置时附 FF 帧，载入后重新计算层序。':'普通 FOLD 导出二维折痕，不包含三维状态或多帧。'}SVG 是出版用线型图，不是 Origami Simulator 的颜色编码输入，请使用 FOLD 互通。</div><div className="modal-actions"><button className="outline" onClick={printDoc}>打印折痕图 · 适配纸张</button><button className="primary" disabled={exportBusy} aria-busy={exportBusy} onClick={()=>void doExport()}>{exportBusy?'正在导出…':'导出文件'}</button></div><button className="text-button" disabled={saving||!online} onClick={()=>void save(true)}>另存一份到本机工程库</button></>}
       {dialog==='help'&&<><p>这是一套真实可操作的本地折纸工作台，包含折痕编辑、基础形设计、参数化镶嵌、折序绘图、平折分析与三维数值预览。</p><UsageTutorial/><h3>默认快捷键</h3><p className="note">绘图工具与新线类型可在顶部“快捷键设置”修改；以下为默认值。</p><p className="note">V 选择 · L 画线 · H 平移 · 1 山折 · 2 谷折<br/>Ctrl+S 保存 · Ctrl+O 打开 · Ctrl+Z 撤销 · Ctrl+Y 重做<br/>Ctrl+A 选择非边界线 · Delete 删除 · Esc 取消<br/>按住滚轮拖动画布 · 滚动滚轮缩放 · 空格拖动也可平移 · Shift 多选 / 画线锁方向</p><h3>工作日志</h3><p className="note">遇到导入、保存或关闭问题时，可导出本机操作日志协助排查。</p><button className="outline" onClick={()=>setActivityLogOpen(true)}>查看与导出工作日志</button><h3>版本与边界</h3><p className="note">v{runtimeVersion()}。ORI v1/v1.1 可导入几何与文字，并导出 v1.1（非完整设置恢复；不支持 U/F 线型）。ORH 可导入/导出折痕、圆和独立标记，导入可识别旧编码（不恢复设置；旧 Oriedita 读取器存在缺陷，优先使用 ORI）。树形与方格基础形设计已提供独立工作区：编辑骨架与分支长度、优化布局、生成 CP 后送到折痕编辑。设计工程可独立保存，也随完整作品保存。构造结果不代表连续折叠路径已验证。图片自动识别、定位教程和可靠的碰撞／纸厚模拟尚未提供。旧版 Orihime/ORIPA 可通过 CP、OPX 或二维 FOLD 交换。</p><p className="note">本项目以 GPL-3.0-only 提供；Rabbit Ear、Ori Studio 设计引擎与模拟包、Pleat 等按各自许可证保留声明。详见工作台目录 THIRD_PARTY_NOTICES.md、LICENSE。没有复制书中受限图版或照片。</p></>}
     </AppDialog>}

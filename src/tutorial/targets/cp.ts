@@ -2,7 +2,7 @@ import {BoundsIndex,type Bounds2} from '../../core/boundsIndex';
 import {buildDiagramFold,epsilonFor,polygonArea} from '../../core/geometry';
 import {distanceToLine,transform,customGeometry,displayOutlines,type Affine} from './shapes';
 import {materialAreaRings} from '../../core/materialWeak';
-import {diagramCPFaceLabelPoint} from '../../components/diagramCPLabels';
+import {diagramCPFaceLabelPoint} from '../../app/diagramCPLabels';
 import {materialOrientation,materialPointInside} from '../../core/materialTraceGeometry';
 import {splitMaterialHoledFace} from '../../core/materialHoleSplit';
 import {hasMaterialTopology,inspectMaterialTopology} from '../../core/materialTopology';

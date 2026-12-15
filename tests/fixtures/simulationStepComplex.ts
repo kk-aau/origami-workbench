@@ -6,7 +6,7 @@ import {normalizeDiagramCP} from '../../src/app/diagramCP';
 import {createDiagramProject,adoptDiagramPose,updateDiagramFoldLink} from '../../src/app/diagramProject';
 import {reconcileDiagramFoldAnnotations} from '../../src/app/diagramFoldTransactions';
 import {pickDiagramFoldAnchor} from '../../src/app/diagramFoldLink';
-import {buildDiagramFold} from '../../src/core/geometry';
+import {buildDiagramFold,epsilonFor} from '../../src/core/geometry';
 import {computeFlatGeometry} from '../../src/core/flatFold';
 import type {Doc,Point} from '../../src/core/types';
 
@@ -64,7 +64,7 @@ export function diagramComplexAnimationFixture(kind:'coupled'|'sequential',precr
   const transform=(p:readonly number[]):Point=>[100+p[0]*60,100+p[1]*60];
   const before=normalizeDiagramCP({schemaVersion:2,name:`complex-${kind}`,paper:{width:200,height:200},objects:[],segments:fold.edges_vertices.flatMap(([a,b],e)=>fold.edges_assignment[e]==='B'?[{id:`${kind}-boundary-${e}`,a:transform(fold.vertices_coords[a]),b:transform(fold.vertices_coords[b]),assignment:'B',angle:0}]:[])} as Doc).doc;
   let counter=0,project=createDiagramProject(before,()=>`complex-${kind}-fixture-${++counter}`);const stepId=project.activeStepId;
-  project=adoptDiagramPose(project,stepId,project.states[0].id,computeFlatGeometry(buildDiagramFold(before).graph,1e-6));
+  project=adoptDiagramPose(project,stepId,project.states[0].id,computeFlatGeometry(buildDiagramFold(before).graph,epsilonFor(before)));
   const pins=fixture.animation.fixedVertices.map(v=>fixture.prepared.fold.vertices_coords[v]);
   const fixedPoint:Point=transform([pins.reduce((sum,p)=>sum+p[0],0)/pins.length,-pins.reduce((sum,p)=>sum+p[2],0)/pins.length]);
   project=updateDiagramFoldLink(project,stepId,{enabled:true,layers:'all',selectedFaces:[],fixed:pickDiagramFoldAnchor(project.steps[0].pose!,fixedPoint,0)});

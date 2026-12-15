@@ -6,7 +6,7 @@ import {TessDialog} from './TessellationEditor';
 import CurvedLinkedNDSolveControls from './CurvedLinkedNDSolveControls';
 import {linkedStepOptionsFromFields} from '../app/curvedLinkedNDSolveOptions';
 
-import {LinkedCommonDrawing} from './CurvedLinkedCommonParameterDialog';
+import {LinkedCommonDrawing} from './CurvedLinkedDrawing';
 import './CurvedGenericLinkedDialog.css';
 
 const fieldsFor=(q:GenericLinkedQuery)=>({curves:q.curves.map(c=>[c.x,c.y,c.parameterMin,c.parameterMax].join(' ; ')).join('\n'),

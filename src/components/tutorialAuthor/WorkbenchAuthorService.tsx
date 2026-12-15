@@ -85,7 +85,8 @@ export function useWorkbenchService(props:OwnerProps,enabled:boolean){
    }
    if(recording.current&&!['surfaces','runtime','stop'].includes(kind)&&!(kind==='pick'&&recording.current.phase==='review'&&recording.current.owns(scope)&&input.recordId===recording.current.id&&input.epoch===recording.current.epoch))throw Error('请先结束作者录制');
    if(identity!==draftId){if(owned.current||pick.current)throw Error('请先结束先前的作者事务');setIdentity(draftId);}
-   const surfaces=()=>readySurfaces(practice.workspace);
+   // The previous draft's practice pane is about to be unmounted.
+   const surfaces=()=>readySurfaces(identity===draftId?practice.workspace:props.workspace);
    if(kind==='surfaces')return surfaces().map(s=>{const p=s.get()!;return {key:s.key,view:s.view,revision:p.adapter.context().revision,capabilities:[...new LocalPlayback(()=>p,new Map()).capabilities]};});
    if(kind==='legacy'){if(props.workspace!=='diagram'||window.dispatchEvent(new Event('tutorial-open-v1',{cancelable:true})))throw Error('请先在工作台打开折序绘图');if(window.desktop?.documents)await native('focus-workbench');return true;}
    if(kind==='stop'){if(mirror.current)throw Error('请使用本次播放的停止按钮');stop();return true;}
@@ -165,7 +166,8 @@ export function useWorkbenchService(props:OwnerProps,enabled:boolean){
    }
    throw Error('不支持该作者操作');
  };
- return {service,stop,disconnect:()=>{stop();setIdentity('');},busy:busy||!!run||!!preview||!!recording.current&&['preparing','recording','paused'].includes(recording.current.phase),ui:<>{recording.current&&['preparing','recording','paused'].includes(recording.current.phase)&&createPortal(<RecordingPractice session={recording.current} onCancel={discard}/>,document.body)}{enabled&&practice.surface}{enabled&&identity&&!recording.current&&createPortal(<div className="author-service-controls" data-tutorial-author-input="">{practice.controls}<label><input type="checkbox" checked={diagnostic} onChange={e=>showDiagnosticTools(e.target.checked)}/>视口诊断</label>{busy&&<button onClick={()=>pick.current?.abort()}>取消作者拾取</button>}{(run||preview)&&<button onClick={()=>void exitPlayback().catch(e=>say(String(e)))}>结束作者播放</button>}{message&&<output>{message}</output>}</div>,document.body)}
+ const controls=enabled&&!!identity&&!recording.current&&<div className="author-service-controls" data-tutorial-author-input="">{practice.controls}<label><input type="checkbox" checked={diagnostic} onChange={e=>showDiagnosticTools(e.target.checked)}/>视口诊断</label>{busy&&<button onClick={()=>pick.current?.abort()}>取消作者拾取</button>}{(run||preview)&&<button onClick={()=>void exitPlayback().catch(e=>say(String(e)))}>结束作者播放</button>}{message&&<output>{message}</output>}</div>;
+ return {service,controls,stop,disconnect:()=>{stop();setIdentity('');},busy:busy||!!run||!!preview||!!recording.current&&['preparing','recording','paused'].includes(recording.current.phase),ui:<>{recording.current&&['preparing','recording','paused'].includes(recording.current.phase)&&createPortal(<RecordingPractice session={recording.current} onCancel={discard}/>,document.body)}{enabled&&practice.surface}
    {preview&&<TutorialPlayback key={mirror.current?.id} onRuntime={r=>mirror.current?.attach(r)} exitControl={exitControl} targets={[]} surface={preview.s.get} launch={preview.launch} onExit={stop}/>}
    {run&&createPortal(<GuidedLesson {...run} onRuntime={r=>mirror.current?.attach(r)} exitControl={exitControl} onNotice={say} close={stop}/>,document.body)}</>};
 }

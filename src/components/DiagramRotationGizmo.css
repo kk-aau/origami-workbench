@@ -5,7 +5,7 @@
 .diagram-rotation-gizmo svg:focus-visible{outline:2px solid #426f59;outline-offset:0;border-radius:50%}
 .diagram-rotation-gizmo .axis-x{--axis-color:#bc4e48}.diagram-rotation-gizmo .axis-y{--axis-color:#48814c}.diagram-rotation-gizmo .axis-z{--axis-color:#427bb7}
 .diagram-rotation-ring{fill:none;stroke:var(--axis-color);stroke-width:2;pointer-events:none}.diagram-rotation-ring.rear{opacity:.34;stroke-dasharray:3 3}.is-active>.diagram-rotation-ring{stroke-width:2.8}
-.diagram-rotation-ring-hit{fill:none;stroke:transparent;stroke-width:14;cursor:grab;pointer-events:stroke}.diagram-rotation-gizmo.is-dragging .diagram-rotation-ring-hit{cursor:grabbing}
+.diagram-rotation-ring-hit{fill:none;stroke:transparent;stroke-width:14;cursor:var(--wb-rotate,crosshair);pointer-events:stroke}.diagram-rotation-gizmo.is-dragging .diagram-rotation-ring-hit{cursor:var(--wb-rotate,crosshair)}
 .diagram-rotation-gizmo[aria-disabled=true]{opacity:.6}.diagram-rotation-gizmo[aria-disabled=true] .diagram-rotation-ring-hit{pointer-events:none;cursor:progress}
 .diagram-rotation-center{fill:#788778;pointer-events:none}.diagram-rotation-axis-buttons{display:flex;gap:3px;padding:0 2px}
 .diagram-rotation-axis-buttons button{flex:1;padding:3px 2px;min-height:25px;border:1px solid #d2d9ce;background:#fffefa;color:var(--axis-color);font-size:10px;border-radius:3px;font-weight:600}

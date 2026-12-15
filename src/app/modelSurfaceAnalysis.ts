@@ -37,16 +37,20 @@ function selectedExactSurface(request:ModelOverlapRequest,onProgress?:((progress
  * verification of the selected solution; shrinking display epsilon cannot
  * supply missing relations and is never an unbounded retry strategy. */
 export function computeModelSurface(request:ModelOverlapRequest,onProgress?:(progress:ModelOverlapProgress)=>void):ModelOverlapReply{
- const {result,side,bothSides,shadows=true}=request;
+ const {result,bothSides,side=bothSides?'front':undefined,shadows=true}=request;
  if(side!==undefined&&side!=='front'&&side!=='back')throw Error('重叠区域观察方向无效。');
- if(side!==undefined&&result.layers.status!=='solved')return {status:'error',message:'当前层序尚未求解完成，不能认证完整纸面；未发布不完整纸面。'};
- const cached=flatExactProof(result);
- if(cached)return completeExactSurface(result,cached,{side,bothSides,shadows},onProgress);
+ if(side!==undefined){
+  if(result.layers.status!=='solved')return {status:'error',message:'当前层序尚未求解完成，不能认证完整纸面；未发布不完整纸面。'};
+  const cached=flatExactProof(result);
+  if(cached)return completeExactSurface(result,cached,{side,bothSides,shadows},onProgress);
+ }
  const epsilon=modelSurfacePrecision(result.geometry.vertices).defaultEpsilon,pass=1;
  onProgress?.({stage:'coverage',pass,epsilon});
  const analysis=modelOverlapRegions(result,epsilon);
+ // Drag previews need coverage polygons and the thin-region count even when
+ // there is no selected layer order or an exact surface is already available.
+ if(side===undefined)return {status:'complete',analysis};
  if(!analysis.omittedThinRegions&&analysis.cells.length){
-  if(side===undefined)return {status:'complete',analysis};
   onProgress?.({stage:'layers',pass,epsilon});
   const regions=modelRegionLayers(result,analysis,side);
   if(regions.every(region=>region.layers.status==='ordered')){

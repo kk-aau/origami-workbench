@@ -6,3 +6,9 @@
 
 复现与回归分别见本阶段的 `semantic-one.cjs`、`ui-case.cjs`、`dirty.cjs`、`perf-geo.cjs` 及 [8C 验收报告](../../TUTORIAL_V21_PHASE8C_REPORT.md)。发现旧工程缺少步骤视口时先核对来源、挂载和授权，避免把同名按钮或同坐标区域作为替代。
 后续关联：[折序线型登记与拾取条选项提交](ISSUE-20261210-02-diagram-line-type-pick.md)。该次修复保留本项对业务点击的严格隔离。
+
+2026-12-13 复查见[密集 CP 平移与前端渲染架构](ISSUE-20261213-02-cp-camera-rendering.md)。相同对照区悬停与整幅平移开销不同，平移问题单独跟踪，未调整本项拾取事务。
+
+2026-12-13 联调追记。[CP 平移](ISSUE-20261213-02-cp-camera-rendering.md)已在开发源码落地。[作者拾取](ISSUE-20261213-04-tutorial-interaction.md)另修候选保留与新草稿身份同步，调试宿主复核菜单隔离、F 工程和独立 CP 确认与取消。[同页编排](ISSUE-20261213-13-compact-author-overlay.md)修复遮挡及授权确认栏。[画布操作说明](ISSUE-20261213-15-canvas-hints-and-paint.md)验证普通模式点击与键盘展开。
+
+2026-12-13 追记。[共用编辑命令](ISSUE-20261213-22-editor-commands.md)沿用作者输入隔离，模拟指针和拾取不能作为学员动作，宿主历史指令只核对已提交的撤销或重做。

@@ -41,7 +41,7 @@ function Drawing({result,target,angle,active}:{result:Result;target:boolean;angl
 }
 
 export default function CurvedNativeNonuniformHelixDialog({onClose,onSaved,initial,onApply,onPreview,onCancelPreview}:{
- onClose:()=>void;onSaved?:()=>void;initial?:CurveDesign;onApply?:(design:CurveDesign)=>boolean|void;
+ onClose:()=>void;onSaved?:()=>void;initial?:CurveDesign;onApply?:(design:CurveDesign)=>boolean|void|Promise<boolean>;
  onPreview?:(design:CurveDesign)=>void;onCancelPreview?:()=>void}){
  const [draft,setDraft]=useState(()=>makeDraft(initial?.query??NONUNIFORM_HELIX_NATIVE_PRESET)),[result,setResult]=useState<Result|null>(initial?.result??null),
   [name,setName]=useState(initial?.name??'非均匀螺旋曲折'),[millimeters,setMillimeters]=useState(String(initial?.millimetersPerUnit??100)),
@@ -88,8 +88,8 @@ export default function CurvedNativeNonuniformHelixDialog({onClose,onSaved,initi
  },[result,input.query,name,millimeters,designProblem,metadataProblem]);
  const blocked=designProblem??metadataProblem??prepared.error,
   shownStatus=prepared.error??statusText,
-  withDesign=(action:(design:CurveDesign)=>void)=>{if(blocked||!prepared.design)return;try{
-   action(prepared.design);
+  withDesign=async(action:(design:CurveDesign)=>unknown)=>{if(blocked||!prepared.design)return;try{
+   await action(prepared.design);
   }catch(cause){setError((cause as Error).message);setStatus('error');}},
   close=()=>{previewCallbacks.current.onCancelPreview?.();onClose();};
  useEffect(()=>{
@@ -150,7 +150,7 @@ export default function CurvedNativeNonuniformHelixDialog({onClose,onSaved,initi
     <button disabled={!!blocked} title={blocked??undefined} onClick={()=>withDesign(d=>download(exportCurveDesignSVG(d),'非均匀螺旋-展开采样.svg','image/svg+xml'))}>展开 SVG · mm</button>
     <button disabled={!!blocked} title={blocked??undefined} onClick={()=>withDesign(d=>download(exportCurveDesignOBJ(d),'非均匀螺旋-曲面采样.obj','text/plain'))}>曲面 OBJ</button></div>
    <footer className="nnh-footer"><span>{result?`${result.query.segments} × ${result.query.rulingSegments} 采样段`:'修改参数后自动更新'}</span><div>{onSaved&&<button onClick={onSaved}>原保存例</button>}<button onClick={close}>取消</button>
-    {onApply&&<button className="primary" disabled={!!blocked} title={blocked??'将参数、二维展开和三维曲面应用到当前镶嵌画布'} onClick={()=>withDesign(design=>{const accepted=onApply(design);if(accepted!==false)close();})}>应用到当前画布</button>}</div></footer>
+    {onApply&&<button className="primary" disabled={!!blocked} title={blocked??'将参数、二维展开和三维曲面应用到当前镶嵌画布'} onClick={()=>withDesign(async design=>{const accepted=await onApply(design);if(accepted!==false)close();})}>应用到当前画布</button>}</div></footer>
   </main>
  </div></TessDialog>;
 }

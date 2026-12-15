@@ -5,8 +5,8 @@ import type {FlatFoldResult,Point} from '../core/types';
 import type {ModelLayerRegion} from './modelRegionLayers';
 import {modelSurfaceEpsilon} from './modelSurfacePrecision';
 
-export interface ModelRegionBoundary {a:Point;b:Point;leftRegion:number|null;rightRegion:number|null}
-export interface ModelRegionBoundaries {edges:ModelRegionBoundary[];ambiguousEdges:number}
+import type {ModelRegionBoundary,ModelRegionBoundaries} from '../core/modelSurfaceProtocol';
+export type {ModelRegionBoundary,ModelRegionBoundaries} from '../core/modelSurfaceProtocol';
 function inside(p:Point,polygon:Point[]){
  let hit=false;
  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){

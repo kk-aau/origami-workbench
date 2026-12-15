@@ -52,16 +52,28 @@ export function TutorialEditTarget({documentRef,windowId,revision,active,childre
     return ()=>{alive=false;win.cancelAnimationFrame(frame);button?.removeAttribute('data-tutorial-author-input');button?.removeEventListener('click',click,true);button?.removeEventListener('pointerenter',enter);button?.removeEventListener('pointerleave',leave);button?.removeEventListener('keydown',escape);};
   },[adapter,mode,active,ref,registry]);
   const rect=result?.status==='resolved'?result.geometry.rect as number[]:undefined;
+  const remote=author.external();
+  const confirm=()=>{
+    if(adapter.resolveTarget(ref,[]).status!=='resolved')return;
+    if(remote){
+      if(!author.external())return;
+      const target=uiReference(scope,focusKey);author.commit([{ref:target,name:label}],target.id);reset();return;
+    }
+    setSaved(old=>[...old.filter(row=>row.id!==ref.id),ref]);setMode('preview');
+  };
+  const panel=mode!=='idle'&&<div className="tutorial-anchor-panel" data-tutorial-author-input={remote?'':undefined} role="group" aria-label="教学控件目标">
+    <span role="status">{result&&result.status!=='resolved'?result.reason:mode==='pick'?'请点选'+label:mode==='chosen'?'已选'+label:'已解析控件'}</span>
+    {mode==='chosen'&&<button disabled={!rect} onClick={confirm}>确认控件</button>}
+    {!remote&&savedRef&&mode==='pick'&&<button onClick={()=>setMode('preview')}>预览已绑定控件</button>}
+    {!remote&&savedRef&&mode==='preview'&&<pre>{JSON.stringify(savedRef,null,2)}</pre>}
+    <button onClick={reset}>{mode==='preview'?'关闭预览':'取消选取'}</button>
+  </div>;
+  const outline=mode!=='idle'&&rect&&(remote||hover||mode!=='pick')&&createPortal(<div aria-hidden="true" data-tutorial-anchor-outline="" style={{position:'fixed',pointerEvents:'none',zIndex:9999,left:rect[0],top:rect[1],width:rect[2],height:rect[3],outline:'3px solid #00899b',borderRadius:4}}/>,registry.owner.body);
+  // 隔离工程也可能由作者打开。只向当前事务显示确认栏，避开工具栏的裁切和布局。
+  if(active&&remote)return <>{children(bind)}{createPortal(panel,registry.owner.body)}{outline}</>;
   return <>{children(bind)}{!practice&&active&&(author.diagnostics||mode!=='idle')&&(!(lineTool||compare||diagramLine)||mode!=='idle')&&<div className="tutorial-edit-target" data-tutorial-author-input={mode!=='idle'||undefined} onKeyDown={e=>{if(mode!=='idle'&&e.key==='Escape'){e.preventDefault();e.stopPropagation();reset();}}}>
     <TutorialPlayback disabled={mode!=='idle'||author.active} targets={savedRef?[savedRef]:[]} onOpen={setPlaying} surface={getSurface}/>
     <button type="button" disabled={playing||author.active} ref={entry} aria-expanded={mode!=='idle'} onClick={()=>mode==='idle'?setMode('pick'):reset()}>选取教学控件</button>
-    {mode!=='idle'&&<div className="tutorial-anchor-panel" role="group" aria-label="教学控件目标">
-      <span role="status">{result&&result.status!=='resolved'?result.reason:mode==='pick'?'请点选'+label:mode==='chosen'?'已选'+label:'已解析控件'}</span>
-      {mode==='chosen'&&<button disabled={!rect} onClick={()=>{if(author.external()){const target=uiReference(scope,focusKey);author.commit([{ref:target,name:label}],target.id);reset();return;}setSaved(old=>[...old.filter(row=>row.id!==ref.id),ref]);setMode('preview');}}>确认控件</button>}
-      {savedRef&&mode==='pick'&&<button onClick={()=>setMode('preview')}>预览已绑定控件</button>}
-      {savedRef&&mode==='preview'&&<pre>{JSON.stringify(savedRef,null,2)}</pre>}
-      <button onClick={reset}>{mode==='preview'?'关闭预览':'取消选取'}</button>
-    </div>}
-    {mode!=='idle'&&rect&&(hover||mode!=='pick')&&createPortal(<div aria-hidden="true" data-tutorial-anchor-outline="" style={{position:'fixed',pointerEvents:'none',zIndex:9999,left:rect[0],top:rect[1],width:rect[2],height:rect[3],outline:'3px solid #00899b',borderRadius:4}}/>,registry.owner.body)}
+    {panel}{outline}
   </div>}</>;
 }

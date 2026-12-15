@@ -2,6 +2,41 @@ import {flatCreaseIncidence} from './flatCreaseSupport';
 import {distance} from './geometry';
 import type {FoldGraph,Point} from './types';
 
+/** Flat marks can divide a single hinge without creating new material faces.
+ * Use its outer endpoints only after checking that the indexed edges form
+ * one continuous, straight chain. Never bridge disjoint hinges by proximity. */
+function hingeEnds(source:FoldGraph,edges:number[],noise:number){
+  if(edges.length===1)return source.edges_vertices[edges[0]];
+  const neighbors=new Map<number,number[]>();
+  for(const e of edges){
+    const [a,b]=source.edges_vertices[e];
+    for(const v of [a,b]){
+      const row=neighbors.get(v)??[];
+      row.push(v===a?b:a);
+      if(row.length>2)return;
+      neighbors.set(v,row);
+    }
+  }
+  const ends=[...neighbors.keys()].filter(v=>neighbors.get(v)!.length===1);
+  if(ends.length!==2)return;
+  const cp=source.vertices_coords,p=cp[ends[0]],q=cp[ends[1]];
+  const dx=q[0]-p[0],dy=q[1]-p[1],length=Math.hypot(dx,dy);
+  let previous=-1,current=ends[0],along=0;
+  for(let i=0;i<edges.length;i++){
+    const next=neighbors.get(current)!.find(v=>v!==previous);
+    if(next===undefined)return;
+    const x=cp[next][0]-p[0],y=cp[next][1]-p[1],projection=x*dx+y*dy;
+    if(projection<=along||Math.abs(x*dy-y*dx)>noise*length)return;
+    previous=current;current=next;along=projection;
+  }
+  if(current===ends[1])return ends;
+}
+
+function cornerCosine(points:Point[],v:number,[a,b]:number[]){
+  const p=points[v],u=points[a],w=points[b];
+  return ((u[0]-p[0])*(w[0]-p[0])+(u[1]-p[1])*(w[1]-p[1]))/(distance(p,u)*distance(p,w));
+}
+
 /** Paper-edge corners each carried by a single face have a second, local
  * measurement when their faces share a hinge. Traversal uncertainty anywhere
  * else in the CP cannot turn a measurable gap across that hinge into contact. */
@@ -35,26 +70,39 @@ export function acceptsRigidBoundaryGaps(source:FoldGraph,folded:Point[],epsilon
   const noise=128*Number.EPSILON*scale;
   if(!Number.isFinite(noise)||noise>=epsilon)return false;
   const jointKey=(a:number,b:number)=>Math.min(a,b)*faces.length+Math.max(a,b);
-  const joints=new Map<number,number>();
-  for(const owners of incident)if(owners.length===2){
-    const key=jointKey(owners[0],owners[1]);
-    joints.set(key,(joints.get(key)??0)+1);
-  }
+  const joints=new Map<number,number[]>();
   for(const [e,owners] of incident.entries()){
-    if(owners.length!==2||!single[owners[0]].length||!single[owners[1]].length)continue;
-    if(joints.get(jointKey(owners[0],owners[1]))!==1)continue;
+    if(owners.length!==2||owners[0]===owners[1]||!single[owners[0]].length||!single[owners[1]].length)continue;
     const assignment=source.edges_assignment[e];
     if(assignment!=='M'&&assignment!=='V'&&assignment!=='U')continue;
-    const [a,b]=source.edges_vertices[e],origin=cp[a],end=cp[b];
+    const key=jointKey(owners[0],owners[1]),edges=joints.get(key);
+    if(edges)edges.push(e);else joints.set(key,[e]);
+  }
+  for(const edges of joints.values()){
+    const ends=hingeEnds(source,edges,noise);
+    if(!ends)continue;
+    const owners=incident[edges[0]],origin=cp[ends[0]],end=cp[ends[1]];
     if(!(distance(origin,end)>noise))return false;
     for(const i of single[owners[0]])for(const j of single[owners[1]]){
-      if(distance(folded[i],folded[j])>noise)continue;
+      const separation=distance(folded[i],folded[j]);
+      if(separation>noise)continue;
       // Folding fixes both ends of the hinge. Different distances to either
       // give a lower bound on the gap. Require both measurements to agree:
       // A single noisy hinge endpoint can otherwise imitate an open paper edge.
-      const near=Math.abs(distance(cp[i],origin)-distance(cp[j],origin));
-      const far=Math.abs(distance(cp[i],end)-distance(cp[j],end));
-      if(Math.min(near,far)>noise)return false;
+      // These four distances are local to the unfolded hinge. A long chain
+      // of reflections (or a translated view) cannot increase their error.
+      const a0=distance(cp[i],origin),b0=distance(cp[j],origin);
+      const a1=distance(cp[i],end),b1=distance(cp[j],end);
+      const uncertainty=8*Number.EPSILON*Math.max(a0,b0,a1,b1);
+      const near=Math.abs(a0-b0),far=Math.abs(a1-b1);
+      if(Math.min(near,far)>separation+uncertainty)return false;
+      if(Math.max(near,far)<=separation+uncertainty)continue;
+      // An off-centre fold endpoint on a straight rim does not change the
+      // paper's corner angles. In contrast, moving a material corner along
+      // a circle around one end can preserve that radius but change the angle.
+      // Reject a placement erasing this second independent difference.
+      const angleDifference=(points:Point[])=>Math.abs(cornerCosine(points,i,adjacent[i])-cornerCosine(points,j,adjacent[j]));
+      if(angleDifference(cp)>angleDifference(folded)+32*Number.EPSILON)return false;
     }
   }
   return true;

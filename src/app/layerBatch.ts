@@ -1,5 +1,5 @@
 import type {FlatFoldResult} from '../core/types';
-import {startFlatLayerReanalysis,type FlatFoldTask} from '../core/workerClient';
+import {startFlatLayerReanalysis,type FlatFoldTask} from './flatWorkerClient';
 import type {ModelPaperPrint} from './modelPaperPrint';
 import {foldedModelSVG} from './foldedModelSVG';
 import {flatPresentation,type FlatSide} from './flatPresentation';

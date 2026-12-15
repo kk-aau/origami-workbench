@@ -1,12 +1,34 @@
-import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useWorkbenchService,type OwnerProps} from './WorkbenchAuthorService';
 import {native,serveNative,validateResult,type AuthorClient,type Service} from '../../tutorial/author/channel';
 
 const Composer=lazy(()=>import('./Composer'));
-export function ComposerLauncher(props:OwnerProps){
+interface LauncherProps extends OwnerProps {
+  learning:boolean;
+  onLaunch:()=>void;
+  onActivity:(busy:boolean)=>void;
+}
+export function ComposerLauncher({learning,onLaunch,onActivity,...props}:LauncherProps){
   const [open,setOpen]=useState(false),[serving,setServing]=useState(''),[error,setError]=useState('');
-  const host=useWorkbenchService(props,open||!!serving),service=useRef<Service>(host.service);service.current=host.service;
+  const [pending,setPending]=useState(0);
+  const host=useWorkbenchService(props,open||!!serving),service=useRef<Service>(host.service);
+  async function enterAuthor<T,>(action:()=>Promise<T>){
+    if(learning)throw Error('请先退出当前的正式学习');
+    onLaunch();
+    setPending(n=>n+1);
+    try{return await action();}
+    finally{setPending(n=>n-1);}
+  }
+  // An already open native editor may start a request while the workbench
+  // is reading a lesson. Do not claim the workspace for passive polling.
+  service.current=(kind,input,signal,scope)=>{
+    const call=()=>host.service(kind,input,signal,scope);
+    if(kind==='runtime'||kind==='stop'||kind==='surfaces'||(kind==='record'&&input.command!=='start'))return call();
+    return enterAuthor(call);
+  };
+  const active=host.busy||open||pending>0;
+  useLayoutEffect(()=>onActivity(active),[active,onActivity]);
   const closeHost=useRef(host.stop);closeHost.current=host.stop;
   const offline=useRef(host.disconnect);offline.current=host.disconnect;
   const compact=useRef('');
@@ -28,6 +50,8 @@ export function ComposerLauncher(props:OwnerProps){
       setOpen(true);await new Promise<void>(r=>{release.current=r;});
     });
   }
-  return <>{host.ui}<button className="workspace-tab" aria-label="教学编辑 V2" onClick={()=>void launch().catch(e=>setError(String(e)))}>教学编辑</button>{error&&<><output>{error}</output>{window.desktop?.documents&&<button onClick={()=>void native<{session:string}>('compact').then(l=>{compact.current=l.session;setError('');setOpen(true);}).catch(e=>setError(String(e)))}>打开紧凑作者窗口</button>}</>}
-    {open&&createPortal(<Suspense fallback="载入教学编排器…"><div className={host.busy?"composer-in-practice":""}><Composer client={client}/></div></Suspense>,document.body)}</>;
+  return <>{host.ui}<button className="workspace-tab" aria-label="教学编辑 V2" disabled={learning||pending>0} onClick={()=>void enterAuthor(launch).catch(e=>setError(String(e)))}>教学编辑</button>{error&&<><output>{error}</output>{window.desktop?.documents&&<button disabled={learning||pending>0} onClick={()=>void enterAuthor(async()=>{const l=await native<{session:string}>('compact');compact.current=l.session;setError('');setOpen(true);}).catch(e=>setError(String(e)))}>打开紧凑作者窗口</button>}</>}
+    {open?createPortal(<Suspense fallback="载入教学编排器…">
+      <div className={host.busy?"composer-in-practice":"composer-page"}><Composer client={client}/>{host.controls}</div>
+    </Suspense>,document.body):host.controls&&createPortal(host.controls,document.body)}</>;
 }

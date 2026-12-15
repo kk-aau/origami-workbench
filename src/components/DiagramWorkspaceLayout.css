@@ -189,7 +189,8 @@
 .diagram-compact-workspace input:focus-visible,.diagram-compact-workspace textarea:focus-visible,.diagram-compact-workspace select:focus-visible{outline:2px solid #426f59;outline-offset:1px}
 @media(max-width:1600px){
   .diagram-workspace.diagram-compact-workspace.has-properties{grid-template-columns:140px minmax(0,1fr)}
-  .diagram-compact-workspace .diagram-properties:not([hidden]){position:absolute;right:0;top:0;bottom:0;width:266px;z-index:28;box-shadow:-8px 0 20px #293d3518}
+  .diagram-compact-workspace.has-properties{--diagram-inspector-cover:266px}
+  .diagram-compact-workspace .diagram-properties:not([hidden]){position:absolute;right:0;top:0;bottom:0;width:var(--diagram-inspector-cover,266px);z-index:28;box-shadow:-8px 0 20px #293d3518}
 }
 @container diagram-main (max-width:1120px){
   .diagram-compact-workspace .diagram-step-caption{grid-template-columns:minmax(0,1fr) auto;row-gap:5px}

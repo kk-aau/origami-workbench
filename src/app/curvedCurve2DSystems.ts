@@ -1,5 +1,6 @@
 import {api} from './api';
-import {compileGenericExpression,GenericTaylor,type GenericNativeCurve} from './curvedGenericLinked';
+import {compileGenericExpression,GenericTaylor} from './curvedScalarExpression';
+import type {GenericNativeCurve} from './curvedGenericLinked';
 
 export const CURVE2D_SYSTEM_RULES=['Speed2D','LeftCurvature2D','TangentVector2D','LeftNormalVector2D'] as const;
 export type Curve2DSystemDescription={family:'origamica-curve2d-system-description';

@@ -1,0 +1,738 @@
+{
+  "result": [
+    {
+      "id": "run-load-btuCDd",
+      "build": "arcDesk12",
+      "sample": "frameMarcDesk12-0.log",
+      "clickToBoundaryMs": 654.75,
+      "clickToNextFrameMs": 661.8350000083447,
+      "documentMs": 548.5649999976158,
+      "scriptEnd": 153.4050000011921,
+      "createHostMs": 106.18505859375,
+      "shellCount": 12,
+      "shellBytes": 1921024,
+      "includingEntryBytes": 4069442,
+      "hostMs": 2064,
+      "js": 25,
+      "bytes": 4066559,
+      "interactiveHeap": 15346772,
+      "strokeMs": 143.4594000000002,
+      "residentAfterUndoGC": 12878820
+    },
+    {
+      "id": "run-load-BBCVSI",
+      "build": "arcDesk12",
+      "sample": "frameMarcDesk12-1.log",
+      "clickToBoundaryMs": 649.820068359375,
+      "clickToNextFrameMs": 657.2300683557987,
+      "documentMs": 546.0499999970198,
+      "scriptEnd": 156.83999998867512,
+      "createHostMs": 103.77001953125,
+      "shellCount": 12,
+      "shellBytes": 1921024,
+      "includingEntryBytes": 4069442,
+      "hostMs": 2085,
+      "js": 25,
+      "bytes": 4066559,
+      "interactiveHeap": 14774660,
+      "strokeMs": 137.85320000000002,
+      "residentAfterUndoGC": 12828228
+    },
+    {
+      "id": "run-load-VE6ndS",
+      "build": "arcDesk12",
+      "sample": "frameMarcDesk12-2.log",
+      "clickToBoundaryMs": 648.44482421875,
+      "clickToNextFrameMs": 654.5598242133856,
+      "documentMs": 547.7800000011921,
+      "scriptEnd": 160.0949999988079,
+      "createHostMs": 100.664794921875,
+      "shellCount": 12,
+      "shellBytes": 1921024,
+      "includingEntryBytes": 4069442,
+      "hostMs": 2420,
+      "js": 25,
+      "bytes": 4066559,
+      "interactiveHeap": 14671992,
+      "strokeMs": 130.23849999999993,
+      "residentAfterUndoGC": 12832420
+    },
+    {
+      "id": "run-load-aLQWcA",
+      "build": "arcDesk12",
+      "sample": "frameMarcDesk12-3.log",
+      "clickToBoundaryMs": 700.659912109375,
+      "clickToNextFrameMs": 705.8649121075869,
+      "documentMs": 597.1800000071526,
+      "scriptEnd": 161.5300000011921,
+      "createHostMs": 103.47998046875,
+      "shellCount": 12,
+      "shellBytes": 1921024,
+      "includingEntryBytes": 4069442,
+      "hostMs": 2109,
+      "js": 25,
+      "bytes": 4066559,
+      "interactiveHeap": 14916384,
+      "strokeMs": 142.05049999999983,
+      "residentAfterUndoGC": 12836964
+    },
+    {
+      "id": "run-load-pRRNpq",
+      "build": "arcDesk12",
+      "sample": "frameMarcDesk12-4.log",
+      "clickToBoundaryMs": 659.8251953125,
+      "clickToNextFrameMs": 666.2801953107119,
+      "documentMs": 540.5999999940395,
+      "scriptEnd": 151.69499999284744,
+      "createHostMs": 119.22509765625,
+      "shellCount": 12,
+      "shellBytes": 1921024,
+      "includingEntryBytes": 4069442,
+      "hostMs": 2450,
+      "js": 25,
+      "bytes": 4066559,
+      "interactiveHeap": 14712876,
+      "strokeMs": 135.01479999999992,
+      "residentAfterUndoGC": 12826896
+    },
+    {
+      "id": "run-load-neKW0p",
+      "build": "arcDesk12",
+      "sample": "frameMarcDesk12-5.log",
+      "clickToBoundaryMs": 720.050048828125,
+      "clickToNextFrameMs": 727.5100488215685,
+      "documentMs": 612.5500000119209,
+      "scriptEnd": 216.74000000953674,
+      "createHostMs": 107.5,
+      "shellCount": 12,
+      "shellBytes": 1921024,
+      "includingEntryBytes": 4069442,
+      "hostMs": 2534,
+      "js": 25,
+      "bytes": 4066559,
+      "interactiveHeap": 14863360,
+      "strokeMs": 141.2255,
+      "residentAfterUndoGC": 12836944
+    },
+    {
+      "id": "run-load-Dtp4ZA",
+      "build": "arcDesk12",
+      "sample": "frameMarcDesk12-6.log",
+      "clickToBoundaryMs": 643.33984375,
+      "clickToNextFrameMs": 649.3048437386751,
+      "documentMs": 539.4100000113249,
+      "scriptEnd": 174.4399999976158,
+      "createHostMs": 103.929931640625,
+      "shellCount": 12,
+      "shellBytes": 1921024,
+      "includingEntryBytes": 4069442,
+      "hostMs": 2014,
+      "js": 25,
+      "bytes": 4066559,
+      "interactiveHeap": 14820656,
+      "strokeMs": 130.28340000000026,
+      "residentAfterUndoGC": 12822864
+    },
+    {
+      "id": "run-load-NqG1KQ",
+      "build": "arcDesk12",
+      "sample": "frameMarcDesk12-7.log",
+      "clickToBoundaryMs": 654.5,
+      "clickToNextFrameMs": 660.9350000023842,
+      "documentMs": 547.609999999404,
+      "scriptEnd": 154.1850000023842,
+      "createHostMs": 106.889892578125,
+      "shellCount": 12,
+      "shellBytes": 1921024,
+      "includingEntryBytes": 4069442,
+      "hostMs": 2049,
+      "js": 25,
+      "bytes": 4066559,
+      "interactiveHeap": 14702036,
+      "strokeMs": 140.95150000000012,
+      "residentAfterUndoGC": 12832980
+    },
+    {
+      "id": "run-load-eS3rtH",
+      "build": "arcDesk12",
+      "sample": "frameMarcDesk12-8.log",
+      "clickToBoundaryMs": 647.03515625,
+      "clickToNextFrameMs": 653.4801562428474,
+      "documentMs": 546.5900000035763,
+      "scriptEnd": 156.4399999976158,
+      "createHostMs": 100.445068359375,
+      "shellCount": 12,
+      "shellBytes": 1921024,
+      "includingEntryBytes": 4069442,
+      "hostMs": 2509,
+      "js": 25,
+      "bytes": 4066559,
+      "interactiveHeap": 14812892,
+      "strokeMs": 137.8206,
+      "residentAfterUndoGC": 12828760
+    },
+    {
+      "id": "run-load-2lqrBz",
+      "build": "arcDesk13",
+      "sample": "frameMarcDesk13-0.log",
+      "clickToBoundaryMs": 657.925048828125,
+      "clickToNextFrameMs": 664.4650488197803,
+      "documentMs": 555.0200000107288,
+      "scriptEnd": 188.68000000715256,
+      "createHostMs": 102.905029296875,
+      "shellCount": 11,
+      "shellBytes": 671654,
+      "includingEntryBytes": 4039751,
+      "hostMs": 2095,
+      "js": 30,
+      "bytes": 4036868,
+      "interactiveHeap": 14458004,
+      "strokeMs": 140.55150000000003,
+      "residentAfterUndoGC": 12559796
+    },
+    {
+      "id": "run-load-6gai3V",
+      "build": "arcDesk13",
+      "sample": "frameMarcDesk13-1.log",
+      "clickToBoundaryMs": 626.16015625,
+      "clickToNextFrameMs": 633.8101562559605,
+      "documentMs": 526.3849999904633,
+      "scriptEnd": 141.5300000011921,
+      "createHostMs": 99.775146484375,
+      "shellCount": 11,
+      "shellBytes": 671654,
+      "includingEntryBytes": 4039751,
+      "hostMs": 1997,
+      "js": 30,
+      "bytes": 4036868,
+      "interactiveHeap": 14599212,
+      "strokeMs": 138.9463999999998,
+      "residentAfterUndoGC": 12535136
+    },
+    {
+      "id": "run-load-MIXEO9",
+      "build": "arcDesk13",
+      "sample": "frameMarcDesk13-2.log",
+      "clickToBoundaryMs": 631.47509765625,
+      "clickToNextFrameMs": 637.2800976485014,
+      "documentMs": 529.8550000041723,
+      "scriptEnd": 144.5300000011921,
+      "createHostMs": 101.6201171875,
+      "shellCount": 11,
+      "shellBytes": 671654,
+      "includingEntryBytes": 4039751,
+      "hostMs": 2039,
+      "js": 30,
+      "bytes": 4036868,
+      "interactiveHeap": 14489716,
+      "strokeMs": 126.79880000000003,
+      "residentAfterUndoGC": 12535624
+    },
+    {
+      "id": "run-load-4c4b94",
+      "build": "arcDesk13",
+      "sample": "frameMarcDesk13-3.log",
+      "clickToBoundaryMs": 634.514892578125,
+      "clickToNextFrameMs": 640.7098925709724,
+      "documentMs": 531.4800000041723,
+      "scriptEnd": 146.35999999940395,
+      "createHostMs": 103.034912109375,
+      "shellCount": 11,
+      "shellBytes": 671654,
+      "includingEntryBytes": 4039751,
+      "hostMs": 1965,
+      "js": 30,
+      "bytes": 4036868,
+      "interactiveHeap": 14367792,
+      "strokeMs": 142.61169999999993,
+      "residentAfterUndoGC": 12541764
+    },
+    {
+      "id": "run-load-Q0IM9m",
+      "build": "arcDesk13",
+      "sample": "frameMarcDesk13-4.log",
+      "clickToBoundaryMs": 635.770263671875,
+      "clickToNextFrameMs": 641.7152636647224,
+      "documentMs": 535.1550000011921,
+      "scriptEnd": 149.44499999284744,
+      "createHostMs": 100.615234375,
+      "shellCount": 11,
+      "shellBytes": 671654,
+      "includingEntryBytes": 4039751,
+      "hostMs": 2213,
+      "js": 30,
+      "bytes": 4036868,
+      "interactiveHeap": 14504964,
+      "strokeMs": 142.42400000000043,
+      "residentAfterUndoGC": 12543604
+    },
+    {
+      "id": "run-load-jzuhfd",
+      "build": "arcDesk13",
+      "sample": "frameMarcDesk13-5.log",
+      "clickToBoundaryMs": 649.469970703125,
+      "clickToNextFrameMs": 655.9399707168341,
+      "documentMs": 535.6949999928474,
+      "scriptEnd": 156.35500000417233,
+      "createHostMs": 113.77490234375,
+      "shellCount": 11,
+      "shellBytes": 671654,
+      "includingEntryBytes": 4039751,
+      "hostMs": 2006,
+      "js": 30,
+      "bytes": 4036868,
+      "interactiveHeap": 14458528,
+      "strokeMs": 135.15250000000015,
+      "residentAfterUndoGC": 12536540
+    },
+    {
+      "id": "run-load-eF7QxO",
+      "build": "arcDesk13",
+      "sample": "frameMarcDesk13-6.log",
+      "clickToBoundaryMs": 692.625244140625,
+      "clickToNextFrameMs": 698.6802441328764,
+      "documentMs": 530.1550000011921,
+      "scriptEnd": 184.09000000357628,
+      "createHostMs": 162.47021484375,
+      "shellCount": 11,
+      "shellBytes": 671654,
+      "includingEntryBytes": 4039751,
+      "hostMs": 2264,
+      "js": 30,
+      "bytes": 4036868,
+      "interactiveHeap": 14425600,
+      "strokeMs": 140.5088999999998,
+      "residentAfterUndoGC": 12543668
+    },
+    {
+      "id": "run-load-aHZNEG",
+      "build": "arcDesk13",
+      "sample": "frameMarcDesk13-7.log",
+      "clickToBoundaryMs": 633.195068359375,
+      "clickToNextFrameMs": 639.5950683653355,
+      "documentMs": 532.0799999982119,
+      "scriptEnd": 148.4450000077486,
+      "createHostMs": 101.114990234375,
+      "shellCount": 11,
+      "shellBytes": 671654,
+      "includingEntryBytes": 4039751,
+      "hostMs": 2051,
+      "js": 30,
+      "bytes": 4036868,
+      "interactiveHeap": 14531884,
+      "strokeMs": 126.9375,
+      "residentAfterUndoGC": 12535600
+    },
+    {
+      "id": "run-load-7lmGpi",
+      "build": "arcDesk13",
+      "sample": "frameMarcDesk13-8.log",
+      "clickToBoundaryMs": 667.425048828125,
+      "clickToNextFrameMs": 673.8750488311052,
+      "documentMs": 556.7449999898672,
+      "scriptEnd": 147.34999999403954,
+      "createHostMs": 110.679931640625,
+      "shellCount": 11,
+      "shellBytes": 671654,
+      "includingEntryBytes": 4039751,
+      "hostMs": 2476,
+      "js": 30,
+      "bytes": 4036868,
+      "interactiveHeap": 14482752,
+      "strokeMs": 131.23320000000012,
+      "residentAfterUndoGC": 12541252
+    },
+    {
+      "id": "run-load-6HCYwT",
+      "build": "desk28",
+      "sample": "frameMdesk28-0.log",
+      "clickToBoundaryMs": 674.55029296875,
+      "clickToNextFrameMs": 681.92529296875,
+      "documentMs": 567.0300000011921,
+      "scriptEnd": 151.4699999988079,
+      "createHostMs": 107.520263671875,
+      "shellCount": 10,
+      "shellBytes": 1982445,
+      "includingEntryBytes": 5099862,
+      "hostMs": 2167,
+      "js": 19,
+      "bytes": 5096979,
+      "interactiveHeap": 15068140,
+      "strokeMs": 142.33950000000004,
+      "residentAfterUndoGC": 12961780
+    },
+    {
+      "id": "run-load-E1jiF7",
+      "build": "desk28",
+      "sample": "frameMdesk28-1.log",
+      "clickToBoundaryMs": 650.41015625,
+      "clickToNextFrameMs": 658.6701562553644,
+      "documentMs": 545.3499999940395,
+      "scriptEnd": 149.9599999934435,
+      "createHostMs": 105.06005859375,
+      "shellCount": 10,
+      "shellBytes": 1982445,
+      "includingEntryBytes": 5099862,
+      "hostMs": 2068,
+      "js": 19,
+      "bytes": 5096979,
+      "interactiveHeap": 15031420,
+      "strokeMs": 138.39319999999998,
+      "residentAfterUndoGC": 12950544
+    },
+    {
+      "id": "run-load-quIxSK",
+      "build": "desk28",
+      "sample": "frameMdesk28-2.log",
+      "clickToBoundaryMs": 675.1650390625,
+      "clickToNextFrameMs": 682.0600390583277,
+      "documentMs": 566.1950000077486,
+      "scriptEnd": 148.5300000011921,
+      "createHostMs": 108.969970703125,
+      "shellCount": 10,
+      "shellBytes": 1982445,
+      "includingEntryBytes": 5099862,
+      "hostMs": 2034,
+      "js": 19,
+      "bytes": 5096979,
+      "interactiveHeap": 15116016,
+      "strokeMs": 144.97710000000006,
+      "residentAfterUndoGC": 12964488
+    },
+    {
+      "id": "run-load-HU4Cj8",
+      "build": "desk28",
+      "sample": "frameMdesk28-3.log",
+      "clickToBoundaryMs": 637.144775390625,
+      "clickToNextFrameMs": 644.5947753787041,
+      "documentMs": 535.125,
+      "scriptEnd": 143.30999998748302,
+      "createHostMs": 102.019775390625,
+      "shellCount": 10,
+      "shellBytes": 1982445,
+      "includingEntryBytes": 5099862,
+      "hostMs": 2169,
+      "js": 19,
+      "bytes": 5096979,
+      "interactiveHeap": 14964764,
+      "strokeMs": 140.34310000000005,
+      "residentAfterUndoGC": 12946896
+    },
+    {
+      "id": "run-load-vNcbGs",
+      "build": "desk28",
+      "sample": "frameMdesk28-4.log",
+      "clickToBoundaryMs": 726.369873046875,
+      "clickToNextFrameMs": 732.6748730391264,
+      "documentMs": 559.4600000083447,
+      "scriptEnd": 148.86500000953674,
+      "createHostMs": 166.909912109375,
+      "shellCount": 10,
+      "shellBytes": 1982445,
+      "includingEntryBytes": 5099862,
+      "hostMs": 2528,
+      "js": 19,
+      "bytes": 5096979,
+      "interactiveHeap": 15029916,
+      "strokeMs": 140.03089999999975,
+      "residentAfterUndoGC": 12958688
+    },
+    {
+      "id": "run-load-EEhual",
+      "build": "desk28",
+      "sample": "frameMdesk28-5.log",
+      "clickToBoundaryMs": 875.344970703125,
+      "clickToNextFrameMs": 882.0149707049131,
+      "documentMs": 656.4399999976158,
+      "scriptEnd": 151.51500000059605,
+      "createHostMs": 218.905029296875,
+      "shellCount": 10,
+      "shellBytes": 1982445,
+      "includingEntryBytes": 5099862,
+      "hostMs": 2538,
+      "js": 19,
+      "bytes": 5096979,
+      "interactiveHeap": 15015256,
+      "strokeMs": 123.30609999999979,
+      "residentAfterUndoGC": 12944232
+    },
+    {
+      "id": "run-load-KtguQV",
+      "build": "desk28",
+      "sample": "frameMdesk28-6.log",
+      "clickToBoundaryMs": 659.110107421875,
+      "clickToNextFrameMs": 665.9751074314117,
+      "documentMs": 548.8049999922514,
+      "scriptEnd": 161.28499999642372,
+      "createHostMs": 110.30517578125,
+      "shellCount": 10,
+      "shellBytes": 1982445,
+      "includingEntryBytes": 5099862,
+      "hostMs": 2031,
+      "js": 19,
+      "bytes": 5096979,
+      "interactiveHeap": 14905716,
+      "strokeMs": 143.87419999999975,
+      "residentAfterUndoGC": 12952900
+    },
+    {
+      "id": "run-load-kjRf3S",
+      "build": "desk28",
+      "sample": "frameMdesk28-7.log",
+      "clickToBoundaryMs": 705.574951171875,
+      "clickToNextFrameMs": 712.6449511647224,
+      "documentMs": 605.859999999404,
+      "scriptEnd": 155.0849999934435,
+      "createHostMs": 99.71484375,
+      "shellCount": 10,
+      "shellBytes": 1982445,
+      "includingEntryBytes": 5099862,
+      "hostMs": 2112,
+      "js": 19,
+      "bytes": 5096979,
+      "interactiveHeap": 15123736,
+      "strokeMs": 132.73309999999992,
+      "residentAfterUndoGC": 12959192
+    },
+    {
+      "id": "run-load-IdOREP",
+      "build": "desk28",
+      "sample": "frameMdesk28-8.log",
+      "clickToBoundaryMs": 685.1298828125,
+      "clickToNextFrameMs": 692.7198828160763,
+      "documentMs": 542.2100000083447,
+      "scriptEnd": 151.3500000089407,
+      "createHostMs": 142.919921875,
+      "shellCount": 10,
+      "shellBytes": 1982445,
+      "includingEntryBytes": 5099862,
+      "hostMs": 2622,
+      "js": 19,
+      "bytes": 5096979,
+      "interactiveHeap": 14959988,
+      "strokeMs": 138.1795000000002,
+      "residentAfterUndoGC": 12956612
+    }
+  ],
+  "summary": {
+    "desk28": {
+      "n": 9,
+      "clickToBoundaryMs": [
+        637.14,
+        675.17,
+        875.34
+      ],
+      "clickToNextFrameMs": [
+        644.59,
+        682.06,
+        882.01
+      ],
+      "documentMs": [
+        535.13,
+        559.46,
+        656.44
+      ],
+      "scriptEnd": [
+        143.31,
+        151.35,
+        161.28
+      ],
+      "createHostMs": [
+        99.71,
+        108.97,
+        218.91
+      ],
+      "shellCount": [
+        10,
+        10,
+        10
+      ],
+      "shellBytes": [
+        1982445,
+        1982445,
+        1982445
+      ],
+      "includingEntryBytes": [
+        5099862,
+        5099862,
+        5099862
+      ],
+      "hostMs": [
+        2031,
+        2167,
+        2622
+      ],
+      "js": [
+        19,
+        19,
+        19
+      ],
+      "bytes": [
+        5096979,
+        5096979,
+        5096979
+      ],
+      "interactiveHeap": [
+        14905716,
+        15029916,
+        15123736
+      ],
+      "strokeMs": [
+        123.31,
+        140.03,
+        144.98
+      ],
+      "residentAfterUndoGC": [
+        12944232,
+        12956612,
+        12964488
+      ]
+    },
+    "arcDesk12": {
+      "n": 9,
+      "clickToBoundaryMs": [
+        643.34,
+        654.5,
+        720.05
+      ],
+      "clickToNextFrameMs": [
+        649.3,
+        660.94,
+        727.51
+      ],
+      "documentMs": [
+        539.41,
+        547.61,
+        612.55
+      ],
+      "scriptEnd": [
+        151.69,
+        156.84,
+        216.74
+      ],
+      "createHostMs": [
+        100.45,
+        103.93,
+        119.23
+      ],
+      "shellCount": [
+        12,
+        12,
+        12
+      ],
+      "shellBytes": [
+        1921024,
+        1921024,
+        1921024
+      ],
+      "includingEntryBytes": [
+        4069442,
+        4069442,
+        4069442
+      ],
+      "hostMs": [
+        2014,
+        2109,
+        2534
+      ],
+      "js": [
+        25,
+        25,
+        25
+      ],
+      "bytes": [
+        4066559,
+        4066559,
+        4066559
+      ],
+      "interactiveHeap": [
+        14671992,
+        14812892,
+        15346772
+      ],
+      "strokeMs": [
+        130.24,
+        137.85,
+        143.46
+      ],
+      "residentAfterUndoGC": [
+        12822864,
+        12832420,
+        12878820
+      ]
+    },
+    "arcDesk13": {
+      "n": 9,
+      "clickToBoundaryMs": [
+        626.16,
+        635.77,
+        692.63
+      ],
+      "clickToNextFrameMs": [
+        633.81,
+        641.72,
+        698.68
+      ],
+      "documentMs": [
+        526.38,
+        532.08,
+        556.74
+      ],
+      "scriptEnd": [
+        141.53,
+        148.45,
+        188.68
+      ],
+      "createHostMs": [
+        99.78,
+        102.91,
+        162.47
+      ],
+      "shellCount": [
+        11,
+        11,
+        11
+      ],
+      "shellBytes": [
+        671654,
+        671654,
+        671654
+      ],
+      "includingEntryBytes": [
+        4039751,
+        4039751,
+        4039751
+      ],
+      "hostMs": [
+        1965,
+        2051,
+        2476
+      ],
+      "js": [
+        30,
+        30,
+        30
+      ],
+      "bytes": [
+        4036868,
+        4036868,
+        4036868
+      ],
+      "interactiveHeap": [
+        14367792,
+        14482752,
+        14599212
+      ],
+      "strokeMs": [
+        126.8,
+        138.95,
+        142.61
+      ],
+      "residentAfterUndoGC": [
+        12535136,
+        12541252,
+        12559796
+      ]
+    }
+  }
+}

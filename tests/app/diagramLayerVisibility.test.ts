@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {registerHooks} from 'node:module';
@@ -13,11 +14,13 @@ import {
 } from '../../src/app/diagramProject';
 import {diagramLayerStackOrder} from '../../src/components/diagramLayerStackOrder';
 
+const sheets=new Set(['DiagramLayerStack.css','DiagramLayerSolutions.css'].map(file=>
+  new URL('../../src/components/'+file,import.meta.url).href));
 const cssHook=registerHooks({load(url,context,nextLoad){
-  return url.endsWith('.css')?{format:'module',source:'export default {};',shortCircuit:true}:nextLoad(url,context);
+  if(!sheets.has(url))return nextLoad(url,context);
+  return {format:'module',source:'export default '+JSON.stringify(readFileSync(new URL(url),'utf8')),shortCircuit:true};
 }});
-const {default:DiagramLayerStack}=await import('../../src/components/DiagramLayerStack');
-cssHook.deregister();
+const {default:DiagramLayerStack}=await import('../../src/components/DiagramLayerStack').finally(()=>cssHook.deregister());
 
 function fixture(){
   const source=blankDoc('纸层显隐',100,100);let index=0;const ids=()=>`visibility-${++index}`;
@@ -29,6 +32,20 @@ function fixture(){
   return {project,id:step.id,ids};
 }
 const callbacks={onToggleVisible(){},onShowAll(){},onHideAll(){}};
+
+// Scope all checks to a single command. An icon title, an adjacent control or
+// the status message cannot stand in for the button's own caption or state.
+function checkCommand(html:string,identity:string,caption:string,disabled:boolean){
+  const buttons=[...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)]
+    .filter(([,attributes])=>attributes.includes(' '+identity));
+  assert.equal(buttons.length,1,identity);
+  const [,attributes,body]=buttons[0];
+  assert.match(attributes,/\stype="button"/);
+  assert.doesNotMatch(attributes,/\s(?:hidden\b|aria-hidden="true")/);
+  assert.equal(/\sdisabled\b/.test(attributes),disabled,identity);
+  assert.equal(body.replace(/<svg\b[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg>/g,'').trim(),caption);
+  return attributes;
+}
 
 test('visibility preserves all physical face identities, F subregions, CP states and drawing coordinates',()=>{
   const {project,id}=fixture(),before=structuredClone(project),hidden=[1,0],next=updateDiagramHiddenFaces(project,id,hidden);
@@ -46,7 +63,9 @@ test('hidden layer settings survive file round trips and both flat and pulled mo
   const moved=moveFoldedVertices(previous.result,{group:[0],selected:[0]},[130,-10]);
   let current=recordDiagramPaperPull(updateDiagramPoseResult(project,id,moved),id,previous,[]);
   current=updateDiagramHiddenFaces(current,id,[1]);
-  for(const pose of [current.steps[0].pose!,current.steps[0].paperStates!.flat,current.steps[0].paperStates!.pulled])assert.deepEqual(pose.hiddenFaces,[1]);
+  for(const pose of [current.steps[0].pose,current.steps[0].paperStates?.flat,current.steps[0].paperStates?.pulled]){
+    assert.ok(pose);assert.deepEqual(pose.hiddenFaces,[1]);
+  }
   const loaded=importDiagramProject(exportDiagramProject(current));
   current=loaded;
   for(const mode of ['flat','pulled','flat'] as const){
@@ -54,7 +73,9 @@ test('hidden layer settings survive file round trips and both flat and pulled mo
     assert.deepEqual(current.states,project.states);assert.equal(current.steps[0].pose!.result.geometry.faces.length,2);
   }
   const shown=updateDiagramHiddenFaces(current,id,[]);
-  assert.deepEqual(shown.steps[0].paperStates!.flat.hiddenFaces,[]);assert.deepEqual(shown.steps[0].paperStates!.pulled.hiddenFaces,[]);
+  for(const pose of [shown.steps[0].paperStates?.flat,shown.steps[0].paperStates?.pulled]){
+    assert.ok(pose);assert.deepEqual(pose.hiddenFaces,[]);
+  }
   assert.deepEqual(loaded.steps[0].pose!.hiddenFaces,[1]);
 });
 
@@ -69,7 +90,8 @@ test('invalid display indexes reject atomically including hidden state in inacti
   const missing=structuredClone(project);missing.steps[0].pose=null;assert.throws(()=>updateDiagramHiddenFaces(missing,id,[]),/请先/);
   const previous=project.steps[0].pose!,moved=moveFoldedVertices(previous.result,{group:[0],selected:[0]},[130,-10]);
   const pulled=recordDiagramPaperPull(updateDiagramPoseResult(project,id,moved),id,previous,[]);
-  pulled.steps[0].paperStates!.flat.hiddenFaces=[99];assert.throws(()=>validateDiagramProject(pulled),/隐藏纸面/);
+  const flat=pulled.steps[0].paperStates?.flat;
+  assert.ok(flat);flat.hiddenFaces=[99];assert.throws(()=>validateDiagramProject(pulled),/隐藏纸面/);
 });
 
 test('duplicated steps retain independently editable visibility and a new calculated pose resets old indexes',()=>{
@@ -84,12 +106,25 @@ test('the full sidebar retains every hidden layer and the original certified lay
   const {project,id}=fixture(),shownPose=project.steps[0].pose!,pose=updateDiagramHiddenFaces(project,id,[0]).steps[0].pose!;
   const order=diagramLayerStackOrder(shownPose);assert.equal(order.scope,'global');assert.deepEqual(diagramLayerStackOrder(pose),order);
   const html=renderToStaticMarkup(createElement(DiagramLayerStack,{pose,...callbacks}));
+  assert.match(html,/data-layer-visibility-scope="whole"/);
   assert.deepEqual([...html.matchAll(/data-diagram-stack-row="(\d+)"/g)].map(match=>Number(match[1])),order.faces);
   assert.equal([...html.matchAll(/data-diagram-layer-visibility=/g)].length,2);
   assert.match(html,/data-diagram-layer-visibility="0" aria-label="显示纸面 F1" aria-pressed="false"/);
   assert.match(html,/data-diagram-layer-visibility="1" aria-label="隐藏纸面 F2" aria-pressed="true"/);
   assert.match(html,/显示 1 \/ 2/);assert.match(html,/已隐藏/);assert.match(html,/全部显示/);assert.match(html,/全部隐藏/);
+  checkCommand(html,'aria-label="全部显示"','全部显示',false);
+  checkCommand(html,'aria-label="全部隐藏"','全部隐藏',false);
   assert.doesNotMatch(html,/展开查看全部/);assert.doesNotMatch(html,/aria-expanded=/);
+});
+
+test('cutaway visibility actions identify their scope and do not override a hidden whole face',()=>{
+  const {project,id}=fixture(),pose=updateDiagramHiddenFaces(project,id,[0]).steps[0].pose!;
+  const html=renderToStaticMarkup(createElement(DiagramLayerStack,{pose,...callbacks,visibilityContext:{label:'局部',hiddenFaces:[]}}));
+  assert.match(html,/data-layer-visibility-scope="window"/);
+  assert.match(html,/圆内显示 1 \/ 2/);
+  checkCommand(html,'aria-label="圆内全部显示"','全部显示',true);
+  checkCommand(html,'aria-label="圆内全部隐藏"','全部隐藏',false);
+  assert.doesNotMatch(html,/aria-label="全部(?:显示|隐藏)"/);
 });
 
 test('unknown order still shows every face and visibility controls even when every layer is hidden',()=>{
@@ -100,7 +135,9 @@ test('unknown order still shows every face and visibility controls even when eve
   assert.deepEqual([...html.matchAll(/data-diagram-stack-row="(\d+)"/g)].map(match=>Number(match[1])),[0,1]);
   assert.match(html,/显示 0 \/ 2/);assert.match(html,/重试层序分析/);
   assert.equal([...html.matchAll(/aria-label="显示纸面 F[12]"/g)].length,2);
-  assert.match(html,/<button type="button" disabled="">全部隐藏<\/button>/);
+  checkCommand(html,'aria-label="全部显示"','全部显示',false);
+  checkCommand(html,'aria-label="全部隐藏"','全部隐藏',true);
+  assert.match(checkCommand(html,'data-layer-analysis-command=""','分析层序',false),/\stitle="重试层序分析"/);
 });
 
 test('automatic analysis keeps paper controls available and exposes its loading and failure states',()=>{
@@ -109,12 +146,13 @@ test('automatic analysis keeps paper controls available and exposes its loading 
   const loading=renderToStaticMarkup(createElement(DiagramLayerStack,{pose,...callbacks,analysing:true,onAnalyse(){}}));
   assert.match(loading,/aria-busy="true" data-layer-analysis="running"/);
   assert.match(loading,/正在自动分析当前纸层，无需切换/);
-  assert.match(loading,/<button type="button" disabled="">正在分析…<\/button>/);
+  checkCommand(loading,'data-layer-analysis-command=""','分析中',true);
   assert.equal([...loading.matchAll(/data-diagram-stack-row=/g)].length,2);
-  assert.ok([...loading.matchAll(/<button[^>]*data-diagram-layer-visibility=[^>]*>/g)].every(match=>!match[0].includes('disabled')));
+  const eyes=[...loading.matchAll(/<button[^>]*data-diagram-layer-visibility=[^>]*>/g)];
+  assert.equal(eyes.length,2);assert.ok(eyes.every(match=>!match[0].includes('disabled')));
   const failed=renderToStaticMarkup(createElement(DiagramLayerStack,{pose,...callbacks,analysisError:'分析线程异常，请重试。',onAnalyse(){}}));
   assert.match(failed,/data-layer-analysis="error"/);assert.match(failed,/分析线程异常，请重试/);
-  assert.match(failed,/<button type="button">重试层序分析<\/button>/);
+  assert.match(checkCommand(failed,'data-layer-analysis-command=""','分析层序',false),/\stitle="重试层序分析"/);
 });
 
 test('inactive or busy sidebars disable all visibility mutations while keeping layers listed',()=>{
@@ -123,6 +161,6 @@ test('inactive or busy sidebars disable all visibility mutations while keeping l
   const eyes=[...html.matchAll(/<button[^>]*data-diagram-layer-visibility=[^>]*>/g)].map(match=>match[0]);
   assert.equal(eyes.length,2);assert.ok(eyes.every(tag=>tag.includes('disabled=""')));
   assert.equal([...html.matchAll(/data-diagram-stack-row=/g)].length,2);
-  assert.match(html,/<button type="button" disabled="">全部显示<\/button>/);
-  assert.match(html,/<button type="button" disabled="">全部隐藏<\/button>/);
+  checkCommand(html,'aria-label="全部显示"','全部显示',true);
+  checkCommand(html,'aria-label="全部隐藏"','全部隐藏',true);
 });

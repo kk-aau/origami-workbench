@@ -13,21 +13,10 @@
 .soft-workbench .construction-parameters{padding:5px 10px;gap:7px}.soft-workbench .construction-parameters button{font-size:11px;min-height:27px;padding:3px 6px}
 .soft-workbench .legend{padding:4px 10px;min-height:26px;gap:12px;font-size:10px}.soft-workbench .workspace-hint{font-size:10px;padding:4px 10px}
 .soft-workbench .oriedita-rail{display:flex;flex-direction:column;padding:0;overflow:hidden;min-width:0;background:var(--surface);border:0}
-.dock-rail-header{display:flex;gap:4px;padding:6px;align-items:center;border-bottom:1px solid var(--line)}
-.dock-rail-header input{min-width:0;width:100%;padding:5px 6px;font-size:11px;background:var(--paper);border:1px solid var(--line);border-radius:5px}
-.dock-rail-header select{font-size:11px;min-height:27px;border:1px solid var(--line);border-radius:5px;background:var(--paper);padding:2px}.dock-rail-header button{min-height:27px;padding:3px}
 .dock-rail-scroll{flex:1;min-height:0;overflow:auto;padding:5px 6px;scrollbar-width:thin}
-.dock-tool-group,.soft-workbench .inspector .dock-tool-group{padding:3px 0 7px;border:0;border-bottom:1px solid var(--line);margin:0 0 3px}
-.dock-tool-group h2,.soft-workbench .inspector .dock-tool-group h2{font-size:10px;font-weight:500;color:var(--muted);margin:0 0 4px;line-height:1.5}
-.dock-tool-grid{display:grid;grid-template-columns:repeat(var(--dock-columns,4),minmax(0,1fr));gap:3px;max-width:300px}
-.dock-tool-grid button{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:46px;min-width:0;width:100%;max-width:72px;padding:4px 2px;border:1px solid var(--line);border-radius:6px;background:var(--paper);font-size:10px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;box-shadow:0 1px 2px #27372d05}
-.dock-tool-grid button .icon{width:22px;height:22px;stroke-width:1.8}.dock-tool-grid button span{min-width:0;max-width:100%;text-align:center}
-.dock-tool-grid button:hover{background:var(--tint);border-color:#9db7a8}.dock-tool-grid button[aria-pressed=true]{background:var(--tint);border-color:#86a899;color:var(--accent);box-shadow:inset 0 0 0 1px #86a89940}
 .construction-rail{padding:5px 8px 10px;--dock-columns:3;border-bottom:1px solid var(--line)}
-.construction-rail .dock-tool-group:first-child{--dock-columns:2}.construction-rail .dock-tool-group:first-child button{max-width:110px}
 .dock-line-presets{padding-bottom:6px}.dock-line-presets .button-pair{margin-bottom:4px}.dock-line-presets button{font-size:11px;min-height:29px;padding:3px 4px;border:1px solid var(--line);background:var(--paper)}
 .dock-line-presets .type-buttons.compact{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.dock-line-presets .type-buttons button{display:flex;flex-direction:column;gap:2px;white-space:normal;max-width:72px}.dock-line-presets small{font-size:10px;color:var(--muted)}
-.left-dock-controls{padding:6px 0}.left-dock-controls section{padding:4px 0;border-bottom:1px solid var(--line)}.left-dock-controls h2{font-size:11px;margin-bottom:5px}.left-dock-controls .note{font-size:10px;line-height:1.5}.left-dock-controls button{font-size:11px;padding:3px 6px;min-height:28px}.left-dock-controls .checkbox{font-size:11px}.left-dock-controls .number-field{font-size:11px}.left-dock-controls .number-input{width:85px}
 .dock-more summary{font-size:11px;cursor:pointer;padding:7px 0;color:var(--accent)}.dock-rail-footer{display:flex;gap:4px;padding:4px 6px;border-top:1px solid var(--line)}.dock-rail-footer button{font-size:11px;min-height:28px;padding:3px 6px}
 .dock-line-presets .type-buttons.compact button{min-height:31px;flex-direction:row;font-size:10px;padding:3px 1px;gap:3px}
 :root:not([data-theme="dark"]) .soft-workbench .canvas-wrap{background:#fbfcfa;background-image:none}

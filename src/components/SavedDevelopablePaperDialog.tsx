@@ -23,7 +23,7 @@ function referenceDoc(preview:Preview,azimuth:number):Doc{
  const xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);return {schemaVersion:2,name:'仅显示的原曲面正交投影',paper:{width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)},objects:[],segments};
 }
 
-export default function SavedDevelopablePaperDialog({initial,onAdoptCP,onClose}:{initial?:SavedDevelopablePaperRecipe;onAdoptCP:(doc:Doc)=>boolean;onClose:()=>void}){
+export default function SavedDevelopablePaperDialog({initial,onAdoptCP,onClose}:{initial?:SavedDevelopablePaperRecipe;onAdoptCP:(doc:Doc)=>boolean|Promise<boolean>;onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),seed=useRef(initial),[model,setModel]=useState<Model>(initial?.model??'cone-flatten'),[drafts,setDrafts]=useState<Record<Model,Draft>>(()=>Object.fromEntries((Object.keys(titles) as Model[]).map(m=>[m,draftFor(initial?.model===m?initial:savedDevelopablePaperPreset(m))])) as Record<Model,Draft>),
   [prepared,setPrepared]=useState<{key:string;preview:Preview}|null>(null),[failure,setFailure]=useState<{key:string;message:string}|null>(null),[adoptError,setAdoptError]=useState(''),[azimuth,setAzimuth]=useState(-35);
  const draft=drafts[model],key=JSON.stringify(draft),shown=prepared?.preview.recipe.model===model?prepared.preview:null,current=prepared?.key===key?shown:null,error=adoptError||(failure&&failure.key===key?failure.message:''),
@@ -54,6 +54,6 @@ export default function SavedDevelopablePaperDialog({initial,onAdoptCP,onClose}:
    <div className="sgm-state" role={error?'alert':'status'} data-state={error?'error':current?'ready':'checking'}>{error||(current?'当前纸形通过单次覆盖与交叉检查，可以采用。':'正在重新生成原展开纸形…')}{shown&&!current?' 图中为上次有效纸形，不能采用。':''}</div>
    <p className="sdp-scope">{model==='cone-flatten'?'曲边采用有限弦近似；完整锥尖保原参数奇异。':'采用原 XY 平面四角，未采用三维投影。'}不输出参考母线、三角或私有接缝；没有连续曲面、刚性平折、层序或运动认证。</p>
    <details className="sdp-source"><summary>原保存来源</summary><p>{model==='cone-flatten'?'NFlattenGeneric2D · In[3886]：原 b=(cos(sinθ·u),sin(sinθ·u))、d=−b；只取原域子范围。':model==='flatten-cylinder'?'ReshapeGeneric3D / NReshapeGeneric3D · In[3891/3896]：采用原 target 平面 [u,v,0]。':'ReshapeGeneric3D / NReshapeGeneric3D · In[3892/3897]：采用原 source 平面 [u,v,0]，target 圆柱只作参考。'}原单位未规定，使用显式毫米单位一次转换，保原坐标、方向和初值。</p></details>
-  </main></div><footer><span>{r?`1 源单位 = ${r.unitSizeMm} mm · 全部 B/0 纸边`:'采用后可保存、重新打开与按源参数重建'}</span><button onClick={onClose}>取消</button><button className="primary" aria-label="采用原展开纸形" disabled={!current||!!error} onClick={()=>{if(!current)return;try{setAdoptError('');const doc=current.build(parse(draft));if(!savedDevelopablePaperSourceMatches(doc))throw Error('纸形与原参数来源不一致，请重新构造。');if(onAdoptCP(doc))onClose();else setAdoptError('当前工程尚未接受纸形，可以继续修改或取消。');}catch(e){setAdoptError((e as Error).message);}}}>采用展开纸形 →</button></footer>
+  </main></div><footer><span>{r?`1 源单位 = ${r.unitSizeMm} mm · 全部 B/0 纸边`:'采用后可保存、重新打开与按源参数重建'}</span><button onClick={onClose}>取消</button><button className="primary" aria-label="采用原展开纸形" disabled={!current||!!error} onClick={async ()=>{if(!current)return;try{setAdoptError('');const doc=current.build(parse(draft));if(!savedDevelopablePaperSourceMatches(doc))throw Error('纸形与原参数来源不一致，请重新构造。');if(await onAdoptCP(doc))onClose();else setAdoptError('当前工程尚未接受纸形，可以继续修改或取消。');}catch(e){setAdoptError((e as Error).message);}}}>采用展开纸形 →</button></footer>
  </dialog>;
 }

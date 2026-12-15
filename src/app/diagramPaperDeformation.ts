@@ -7,10 +7,9 @@ import {modelProjection} from './modelProjection';
 import {moveFoldedVertices,type FoldedVertexSelection} from './foldedVertexEdit';
 import {collinearProjectedFace} from './modelOverlapRegions';
 
-/** A drawing-only node on one indexed material face. CP and solver IDs stay intact. */
-export interface DiagramPaperAnchor {face:number;cp:Point;point:Point}
-export interface DiagramPaperDeformation {nodes:DiagramPaperAnchor[]}
-export interface DiagramPaperAnchorEndpoint {point:Point;faces:readonly number[]}
+import type {DiagramPaperAnchor,DiagramPaperAnchorEndpoint} from './diagramPaperGeometry';
+export {diagramPaperVertices,type DiagramPaperAnchor,type DiagramPaperAnchorEndpoint,type DiagramPaperDeformation} from './diagramPaperGeometry';
+
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const finite=(p:unknown):p is Point=>Array.isArray(p)&&p.length===2&&p.every(n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1_000_000);
 const cross=(a:Point,b:Point,c:Point)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
@@ -49,11 +48,6 @@ export function validateDiagramPaperDeformation(pose:DiagramPose):void {
     if(!(mesh.triangles[node.face]??[]).some(cell=>weights(node.cp,cell.map(v=>mesh.graph.vertices_coords[v]),eps)))throw Error('纸面图示锚点越出原材料面或落入孔洞。');
     seen.push(node);
   }
-}
-
-/** Base-fold coordinates followed by the stored per-material drawing anchors. */
-export function diagramPaperVertices(pose:DiagramPose):Point[] {
-  return [...pose.result.geometry.vertices,...(pose.paperDeformation?.nodes.map(node=>node.point)??[])];
 }
 
 /** Temporary overlay geometry; never pass this expanded result to snapshot saving. */

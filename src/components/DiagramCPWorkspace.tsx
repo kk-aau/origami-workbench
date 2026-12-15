@@ -20,7 +20,7 @@ import {emptyMeasurements} from '../app/measurements';
 import {DiagramCanvasStyleContext} from '../app/workspaceCanvasStyle';
 import {applySelectedFoldSwap} from '../app/regionalSwap';
 import {setSelectedFoldAngle,summarizeFoldAngles} from '../app/foldAngles';
-import {buildDiagramCPLabelGeometry,layoutDiagramCPLabels,type DiagramCPLabelGeometry,type DiagramCPLabelViewport} from './diagramCPLabels';
+import {buildDiagramCPLabelGeometry,layoutDiagramCPLabels,type DiagramCPLabelGeometry,type DiagramCPLabelViewport} from '../app/diagramCPLabels';
 import CreaseCanvas,{type Tool} from './CreaseCanvas';
 import FoldAnglePanel from './FoldAnglePanel';
 import DiagramCPLegend from './DiagramCPLegend';

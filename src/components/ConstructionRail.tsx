@@ -1,5 +1,4 @@
-import type {DockToolProps} from './DockToolGroup';
-import CustomToolGroups,{type ToolLayoutActions} from './CustomToolGroups';
+import CustomToolGroups,{type DockToolProps,type ToolLayoutActions} from './CustomToolGroups';
 import ToolLayoutControls from './ToolLayoutControls';
 import type {ToolLayoutController} from './useToolLayout';
 export default function ConstructionRail({layout,actions,...props}:DockToolProps&{layout:ToolLayoutController;actions:ToolLayoutActions}){

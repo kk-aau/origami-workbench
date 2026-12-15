@@ -1,6 +1,6 @@
 import type {TargetKind} from '../contracts';
 import {type Destination,type Transition} from '../graphFlow';
-import {mapCondition} from './commands';
+import {mapCondition} from './conditions';
 import type {Draft,DraftStep} from './draft';
 
 export interface Parameter {id:string;kind:TargetKind;scope:{workspaceId:string;documentRef:string;viewportId:string}}

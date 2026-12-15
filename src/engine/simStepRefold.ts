@@ -6,6 +6,53 @@ type StepRanges=Pick<SimulationStepAnimation,'ranges'>;
 const different=(a:number,b:number)=>Math.abs(a-b)>1e-8;
 const changes=(r:SimulationStepAnimation['ranges'][number])=>different(r.fromAngle,r.toAngle)||r.viaAngle!==undefined&&(different(r.fromAngle,r.viaAngle)||different(r.viaAngle,r.toAngle));
 
+/** Flat M↔V reversals can have the very same XYZ endpoints. Welding the
+ * whole old stack can then prevent the fold from passing through zero.
+ * Try only the first ring of folded rays at *material* junctions. A new
+ * pleat uses the old same-sign rays, leaving the opposite spine closed.
+ * All decisions here are about a candidate, never an accepted trajectory. */
+export function reopenReversalJunctions(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation):SimulationStepAnimation|null{
+  const target=animation.targetCreases;
+  if(!target||animation.collisionPolicy!=='allow'||animation.motionPolicy!=='allow-dynamic'||
+     animation.materialMode||animation.flexRequest||animation.flex||animation.insideReverseSpine||
+     animation.temporaryCreases?.length||animation.timings?.length||animation.motion||animation.dynamic)return null;
+  const boundary=new Set<number>();
+  prepared.edgesFaces.forEach((faces,e)=>{if(faces.length===1)prepared.edgesVertices[e].forEach(v=>boundary.add(v));});
+  const junctions=new Map<number,Set<number>>(),added=new Map<number,number[]>();
+  const reversals:number[]=[];
+  const link=(v:number,edge:number)=>{const list=added.get(v)??[];list.push(edge);added.set(v,list);};
+  for(const r of animation.ranges){
+    if(!r.fromAngle&&!r.toAngle&&r.viaAngle===undefined)continue;
+    if(Math.abs(r.toAngle)!==180||target[r.edge]!== (r.toAngle<0?'M':'V'))return null;
+    if(r.fromAngle===r.toAngle&&r.viaAngle===undefined)continue;
+    const vertices=prepared.edgesVertices[r.edge];
+    if(!r.fromAngle&&r.viaAngle===undefined){for(const v of vertices)link(v,r.edge);continue;}
+    if(r.fromAngle!==-r.toAngle||r.viaAngle!==0)return null;
+    reversals.push(r.edge);
+    for(const v of vertices)if(!boundary.has(v)){
+      const signs=junctions.get(v)??new Set<number>();signs.add(r.fromAngle);junctions.set(v,signs);
+    }
+  }
+  if(reversals.length<2||junctions.size<2)return null;
+  // A new ray may be split by flat marks. An unrelated edit elsewhere on
+  // the sheet must not select the local-reversal planner.
+  if(added.size){
+    const reached=new Set(junctions.keys());
+    for(const v of reached)for(const edge of added.get(v)??[]){
+      for(const next of prepared.edgesVertices[edge])reached.add(next);
+    }
+    if([...added.keys()].some(v=>!reached.has(v)))return null;
+  }
+  const retained=new Set(animation.retainedCreases);
+  let released=0;
+  const ranges=animation.ranges.map(r=>{
+    if(r.fromAngle!==r.toAngle||!r.fromAngle||retained.has(r.edge)||prepared.edgesFaces[r.edge].length!==2||
+       !prepared.edgesVertices[r.edge].some(v=>added.size?junctions.get(v)?.has(r.fromAngle):junctions.has(v)))return r;
+    released++;return {...r,viaAngle:0};
+  });
+  return released?{...animation,ranges}:null;
+}
+
 /** Find old physical hinges on the immediate material neighbours of this
  * step's moving panels. Triangulation seams are joined before testing face
  * adjacency; coincident projections and a shared corner are not neighbours.

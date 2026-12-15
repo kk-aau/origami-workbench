@@ -1,13 +1,11 @@
-import type {Condition,TargetRef} from '../contracts';
+import type {TargetRef} from '../contracts';
+import {conditionIds,mapCondition} from './conditions';
+export {conditionIds,mapCondition};
 import {catalog,makeModule,sameView,type Draft,type DraftStep,type DraftModule,type Picked} from './draft';
 export {insertPreset,presets,type Preset} from './presets';
 export function move<T>(rows:T[],index:number,delta:number){
   if(index<0||index+delta<0||index+delta>=rows.length)return;
   const [row]=rows.splice(index,1);rows.splice(index+delta,0,row);
-}
-export function conditionIds(c:Condition):string[]{return c.op==='leaf'?[c.moduleId]:c.children.flatMap(conditionIds);}
-export function mapCondition(c:Condition,map:(id:string)=>string):Condition{
-  return c.op==='leaf'?{...c,moduleId:map(c.moduleId)}:{...c,children:c.children.map(n=>mapCondition(n,map))};
 }
 export function copyStep(source:DraftStep){
   const s=structuredClone(source),ids=new Map(s.modules.map(m=>[m.id,crypto.randomUUID() as string]));

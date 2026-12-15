@@ -1,8 +1,10 @@
+import {reflectPoint} from '../core/pointTransform';
 import {distance,epsilonFor,cross,sub,parameter,interpolate} from '../core/geometry';
 import {validateDoc,type Doc,type Point,type Segment} from '../core/types';
 import {distanceToSegment} from './state';
 import {swapGeneratedLines} from './drawingSwap';
 
+export {reflectPoint};
 export function toggleMirrorSelection(selected:ReadonlySet<string>,hits:Iterable<string>):Set<string>{
   const result=new Set(selected);for(const id of new Set(hits)){if(result.has(id))result.delete(id);else result.add(id);}return result;
 }
@@ -19,15 +21,6 @@ export function inMirrorRegion(point:Point,segments:readonly Segment[],radius:nu
   if(segments.some(s=>distanceToSegment(point,s)<=radius))return true;
   const hull=mirrorEnvelope(segments);if(hull.length<3)return false;
   return hull.every((a,i)=>cross(sub(hull[(i+1)%hull.length],a),sub(point,a))>=0);
-}
-
-function checkPoint(p:Point){if(!Array.isArray(p)||p.length!==2||p.some(n=>!Number.isFinite(n)||Math.abs(n)>1e6))throw new Error('镜像坐标超出范围（±1000000 mm）。');}
-/** Reflection in the infinite axis through a and b; no assignment/angle reversal. */
-export function reflectPoint(p:Point,a:Point,b:Point,eps=1e-6):Point {
-  [p,a,b].forEach(checkPoint);const length=distance(a,b);
-  if(length<=eps)throw new Error('对称轴两点不能重合或过近，请重新选择第二点。');
-  const nx=-(b[1]-a[1])/length,ny=(b[0]-a[0])/length,h=(p[0]-a[0])*nx+(p[1]-a[1])*ny;
-  const result:Point=[p[0]-2*h*nx,p[1]-2*h*ny];checkPoint(result);return result;
 }
 
 /** Keep the exact reflected supporting line while joining a nearby target. */

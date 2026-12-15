@@ -1,7 +1,7 @@
 import type {Doc} from './types';
 import {inspectMaterialTopology} from './materialTopology';
-import {buildMaterialCutGeometry,type MaterialCutIntent} from './materialCut';
-import {buildMaterialJoinGeometry,type MaterialJoinIntent,type MaterialJoinPair} from './materialJoin';
+import {buildMaterialCutGeometry,type MaterialCutIntent} from './materialOperations/cut';
+import {buildMaterialJoinGeometry,type MaterialJoinIntent,type MaterialJoinPair} from './materialOperations/join';
 import {bindMaterialEdge,resolveMaterialEdge,type MaterialEdgeBinding,type MaterialAnchorStage} from './materialRecipeAnchors';
 import type {MaterialFaceEditResult} from './materialFaceCommon';
 export type MaterialTopologyRecipe=MaterialCutIntent|MaterialJoinIntent;

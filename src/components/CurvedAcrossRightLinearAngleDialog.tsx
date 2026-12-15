@@ -67,13 +67,13 @@ function Field({label,value,onChange,step='any',min,max}:{label:string;value:str
 }
 
 /** Source-derived 2D-only continuation of a saved curved fold. */
-function CircularAcrossRightDialog({onClose,onGeneric,onAdoptCP,initial}:{onClose:()=>void;onGeneric:()=>void;onAdoptCP?:(doc:Doc)=>boolean;initial?:BoundedAcrossRecipe}){
+function CircularAcrossRightDialog({onClose,onGeneric,onAdoptCP,initial}:{onClose:()=>void;onGeneric:()=>void;onAdoptCP?:(doc:Doc)=>boolean|Promise<boolean>;initial?:BoundedAcrossRecipe}){
   const [draft,setDraft]=useState<Draft>(()=>initial?draftFor(initial.parameters):savedDraft());
   const [sample,setSample]=useState<LinearAcrossSample>(()=>sampleLinearAcross(initial?.parameters??LINEAR_ACROSS_SAVED));
   const [guides,setGuides]=useState(initial?.includeRulingGuides??true),[cpError,setCPError]=useState('');
   const cp=useMemo(()=>{try{return {doc:boundedAcross2DDocument({parameters:parseDraft(draft),includeRulingGuides:guides}),error:''};}
     catch(cause){return {doc:null,error:(cause as Error).message};}},[draft,guides]);
-  const adopt=()=>{if(!cp.doc||!onAdoptCP)return;setCPError('');try{if(onAdoptCP(cp.doc))onClose();}
+  const adopt=async ()=>{if(!cp.doc||!onAdoptCP)return;setCPError('');try{if(await onAdoptCP(cp.doc))onClose();}
     catch(cause){setCPError((cause as Error).message);}};
   const boundedExample=()=>{setDraft(draftFor(BOUNDED_ACROSS_EXAMPLE.parameters));setSample(sampleLinearAcross(BOUNDED_ACROSS_EXAMPLE.parameters));setGuides(true);setError('');setCPError('');setActive(0);};
   const [error,setError]=useState('');
@@ -146,7 +146,7 @@ function CircularAcrossRightDialog({onClose,onGeneric,onAdoptCP,initial}:{onClos
   </TessDialog>;
 }
 
-export default function CurvedAcrossRightLinearAngleDialog({onClose,onAdoptCP,initial}:{onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean;initial?:BoundedAcrossRecipe}){
+export default function CurvedAcrossRightLinearAngleDialog({onClose,onAdoptCP,initial}:{onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean|Promise<boolean>;initial?:BoundedAcrossRecipe}){
   const [generic,setGeneric]=useState(!initial&&!onAdoptCP);
   return generic?<CurvedGenericAcrossDialog onClose={onClose} onCircle={()=>setGeneric(false)}/>:
     <CircularAcrossRightDialog initial={initial} onAdoptCP={onAdoptCP} onClose={onClose} onGeneric={()=>setGeneric(true)}/>;

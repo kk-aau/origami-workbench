@@ -1,4 +1,6 @@
-import {readTessParams,tessDocument,type TessParams,type TessResult} from './tessellation';
+import {readTessParams,type TessParams} from './tessellationParameters';
+import {tessDocument} from './tessellationDrawing';
+import type {TessResult} from './tessellation';
 export const sourceRecord=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 export function sourceNear(a:unknown,b:any,tolerance=1e-9):boolean{
  return typeof b==='number'?typeof a==='number'&&Number.isFinite(a)&&Math.abs(a-b)<=tolerance*Math.max(1,Math.abs(b)):

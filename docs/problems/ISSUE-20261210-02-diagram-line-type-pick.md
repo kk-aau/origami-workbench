@@ -25,3 +25,5 @@
 | 举证与复验 | 本机证据目录 `.runtime/diagram-style-pick-fix/` 含修改前哈希 `baseline.json`、两版结果 `before.json` 和 `fixed.json`、实窗截图、日志及 `verify.cjs`。从迁移版根目录执行 `node .runtime/diagram-style-pick-fix/verify.cjs --fixed` 可用独立数据再次验证修复版。夹具为 `output/对角谷折教学演示/起始正方形.diagram.json`。 |
 | 与历史问题的关系 | [8C 整窗输入隔离与菜单失焦](ISSUE-20261209-04-semantic-picking.md) 共用拾取边界。本次缺失的是折序线型登记，选项失效发生在作者条内部。保留了严格态不触发业务动作的保护。[折序画线教学](ISSUE-20261209-03-diagram-guided-stroke.md) 核验线型和端点的业务结果，本次增加观察按钮和当前值的能力，该业务检测用例已回归。 |
 | 复核范围 | 实窗以本机 Windows 与当前 WebView2 为准。其他版本 WebView2 的系统弹出式选单、触屏及重新打包后的安装版未专项实测。 |
+
+2026-12-13 追记。[移向选取条后丢失候选](ISSUE-20261213-04-tutorial-interaction.md)发生在注册成功之后。分离悬停与已选候选后，desk26-author.log 复验真实选项、四种线型、容器、保存重开与当前值高亮，原作品仍为峰线。

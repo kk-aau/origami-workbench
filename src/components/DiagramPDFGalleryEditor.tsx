@@ -1,3 +1,4 @@
+import {captureGesture} from '../ui/gestures';
 import {useLayoutEffect,useRef,useState,type PointerEvent as ReactPointerEvent,type RefObject} from 'react';
 import {clampDiagramGalleryPlacement,readDiagramPDFGalleryBoxes,type DiagramGalleryBox,type DiagramGalleryPlace,type DiagramGalleryPlacement} from '../app/diagramPDFGallery';
 import type {DiagramPDFRect} from '../app/diagramPDFLayout';
@@ -61,7 +62,8 @@ export function useGalleryPreview(root:RefObject<SVGSVGElement|null>,svg:string|
     }
     const inverse=matrix.inverse(),startClient=new DOMPoint(event.clientX,event.clientY);
     gesture.current={id:event.pointerId,start:startClient.matrixTransform(inverse),startClient,inverse,entry,graphic,corner:handle?handle.dataset.galleryCorner as Corner:null,last:entry.box,changed:false};
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const corner=gesture.current.corner;
+    captureGesture(event,!corner?'move':corner==='nw'||corner==='se'?'resize-nwse':'resize-nesw',cancel);
     onGallerySelect?.(entry.index,entry.place);return true;
   }
   function move(event:Pointer){

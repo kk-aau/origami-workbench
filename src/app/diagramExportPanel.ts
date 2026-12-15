@@ -1,7 +1,7 @@
 import {diagramPDFTransitionDirection,type DiagramPDFDirection} from './diagramPDFDirection';
 import type {DiagramProject} from './diagramProject';
 import {diagramProcessFigureLineDefaults,type DiagramLineDefaults} from './diagramLineStyles';
-import {diagramPDFStepArtwork} from './diagramPDF';
+import {diagramPDFStepArtwork} from './diagramPDFArtwork';
 import {diagramArtworkScale,diagramScaleChange,type DiagramScaleChange} from './diagramExportScale';
 import {DIAGRAM_EXPORT_VIEW_SYMBOL_SIZE,diagramExportScaleLayout,diagramExportScaleMarkerSVG,hasDiagramExportScaleSymbol} from './diagramExportScaleMarker';
 import {diagramPDFCellContent,diagramPanelNumber,diagramPDFSnakeDirection,resolveDiagramPanel,type DiagramPanelRef,type DiagramPDFCell,type DiagramPDFOptions,type DiagramPDFPlan,type DiagramPDFRect} from './diagramPDFLayout';

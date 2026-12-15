@@ -1,3 +1,4 @@
+import {captureGesture} from '../ui/gestures';
 import {Semantic} from './tutorialAuthor/SemanticWorkspace';
 import {isTutorialAuthorInput} from '../tutorial/targets/authorInput';
 import {playbackAt} from '../tutorial/localPlayback';
@@ -119,6 +120,8 @@ interface Props {
   diagramTutorialScope?:import('../tutorial/targets/cp').CPScope;
   tutorialViewport?:{documentRef:string;windowId:string};
   onDrawLine?:(stroke:Segment)=>boolean;
+  /** Only detached CP drawing and recording allow local snapping during an index rebuild. */
+  allowLocalDrawing?:boolean;
   /** SVG remains available for deterministic export/compatibility comparisons. */
   renderBackend?:'auto'|'svg';
   commandToken?:number;
@@ -167,7 +170,7 @@ interface Props {
 export default function CreaseCanvas(input:Props) {
   const ownWarnings=useEditedJunctions(input.junctions===undefined?input.doc:undefined,'canvas');
   const display=input.display??defaultCreaseDisplay();
-  const topology=useCreaseTopology(input.doc,!!input.readOnly,display.pointSize>0,!!input.onDrawLine&&input.tool==='line');
+  const topology=useCreaseTopology(input.doc,!!input.readOnly,display.pointSize>0,!!input.onDrawLine&&input.allowLocalDrawing!==false&&input.tool==='line');
   const topologyBlocked=!input.readOnly&&!topology.ready&&!topology.localDrawing;
   // A temporary edit lock must never become the worker's readOnly input.
   // Navigation remains live, while no tool can commit against partial points.
@@ -1325,7 +1328,12 @@ export default function CreaseCanvas(input:Props) {
   }
   const liveInput=useRef(input);liveInput.current=input;
   const rightClicks=useRightClickPair(input.onQuickSelect,input.doc);
+  function captureCanvasPointer(e:React.PointerEvent<SVGSVGElement>){
+    const action=gesture.current?.kind;
+    captureGesture(e,action==='pan'?'pan':action==='move'||action==='advance'?'move':'precise',cancelGesture);
+  }
   function down(e:React.PointerEvent<SVGSVGElement>){
+    if(p.tutorialViewport&&(!e.nativeEvent.isTrusted||isTutorialAuthorInput(e.nativeEvent)))return;
     if(p.tool==='localcp'&&e.button===2){e.preventDefault();cancelGesture();return;}
     if(!p.readOnly&&rightClicks.begin(e)){e.preventDefault();cancelOperation();return;}
     if(e.button===2){
@@ -1339,7 +1347,7 @@ export default function CreaseCanvas(input:Props) {
       if(topology.localDrawing)return;
       const q=raw(e);updateHover(q,q);setHoverTarget(null);setSelectedVertex(null);setToolError('');
       gesture.current={kind:'erase',pointerId:e.pointerId,button:e.button,start:q,press:q,client:[e.clientX,e.clientY],view,ids:new Set()};
-      e.currentTarget.setPointerCapture(e.pointerId);return;
+      captureCanvasPointer(e);return;
     }
     if(e.button!==0&&e.button!==1||gesture.current)return;
     // Suppress native middle-button autoscroll and keep receiving the release
@@ -1348,23 +1356,23 @@ export default function CreaseCanvas(input:Props) {
     if(!navigation&&topologyBlocked){input.onMessage('交点尚未准备完成；可以继续缩放和平移。');return;}
     const point=navigation?q:cursorPoint(q,e);if(!navigation)updateHover(point,q);
     const common={pointerId:e.pointerId,button:e.button,start:q,press:point,client:[e.clientX,e.clientY] as Point,view,ids:new Set<string>()};
-    if(navigation){gesture.current={...common,kind:'pan'};setPanning(true);e.currentTarget.setPointerCapture(e.pointerId);return;}
+    if(navigation){gesture.current={...common,kind:'pan'};setPanning(true);captureCanvasPointer(e);return;}
     if(p.readOnly)return;
     setSelectedVertex(null);
     if(p.tool==='erase'||p.tool==='erasemark'||p.tool==='eraseaux'){
       gesture.current={...common,kind:'erase'};setToolError('');
-      e.currentTarget.setPointerCapture(e.pointerId);return;
+      captureCanvasPointer(e);return;
     }
     if(p.tool==='regioncheck'){
       if(regionCheck){p.onMessage('当前结果仅检查闭环几何；请点“重新绘制”或右击清空后重画。');return;}
       const hadStart=pending.length>0;
       if(!hadStart)setPending([q]);
       gesture.current={...common,kind:'regioncheck',hadStart,press:q};setToolError('');
-      e.currentTarget.setPointerCapture(e.pointerId);return;
+      captureCanvasPointer(e);return;
     }
     if(p.tool==='voronoi'){
       try{setPending(toggleVoronoiSite(pending,point,pickRadius));setToolError('');
-        gesture.current={...common,kind:'voronoipoint'};e.currentTarget.setPointerCapture(e.pointerId);
+        gesture.current={...common,kind:'voronoipoint'};captureCanvasPointer(e);
       }catch(error){constructionError((error as Error).message);}return;
     }
     if(p.tool==='text'){
@@ -1372,14 +1380,14 @@ export default function CreaseCanvas(input:Props) {
       const hit=pickText(p.doc.objects??[],q,measuredTextBounds(),2*units);
       p.onSelect(new Set());setToolError('');
       gesture.current={...common,kind:'text',ids:new Set(hit?[hit.id]:[]),start:q};
-      e.currentTarget.setPointerCapture(e.pointerId);return;
+      captureCanvasPointer(e);return;
     }
     if(frameTool){
       try{
         const end=framePoint(point);
         const frameDrag=beginFrameDrag(activeFrame??null,framePoint(q),8,end,frameUnitsPerPixel);
         gesture.current={...common,kind:'operationframe',frameDrag};setFramePreview(updateFrameDrag(frameDrag,end));setToolError('');
-        e.currentTarget.setPointerCapture(e.pointerId);
+        captureCanvasPointer(e);
       }catch(error){constructionError((error as Error).message);}return;
     }
     if(p.tool==='advancetype'){
@@ -1387,7 +1395,7 @@ export default function CreaseCanvas(input:Props) {
       if(!hit){constructionError('请按住已有边界、山折或谷折线段进行对照。');return;}
       try{advanceCrease(p.doc,hit.id,p.selected,p.lockBoundary);}catch(error){constructionError((error as Error).message);return;}
       gesture.current={...common,kind:'advance',ids:new Set([hit.id])};setHiddenTraceId(hit.id);setToolError('');
-      e.currentTarget.setPointerCapture(e.pointerId);return;
+      captureCanvasPointer(e);return;
     }
     if(backgroundTool){
       const bg=p.doc.background;
@@ -1395,7 +1403,7 @@ export default function CreaseCanvas(input:Props) {
       if(pending.length===1&&distance(pending[0],point)<=1e-6){constructionError('图片特征点 A、B 不能重合，请重新选择 B。');return;}
       if(pending.length===3){try{registerBackground(backgroundInView(bg,backgroundView),bg,pending[0],pending[1],pending[2],point);}catch(error){constructionError((error as Error).message);return;}}
       setPending([...pending,point]);setToolError('');gesture.current={...common,kind:'backgroundpoint'};
-      e.currentTarget.setPointerCapture(e.pointerId);return;
+      captureCanvasPointer(e);return;
     }
     if(measurementSlot){
       const picked=restrictedReferencePoint(q);
@@ -1403,34 +1411,34 @@ export default function CreaseCanvas(input:Props) {
       const points=[...pending,picked];
       if(measurementCount===3&&points.length>1&&distance(points[points.length===2?0:1],picked)<=1e-6){constructionError('顶点不能与角边点重合，请重新选点。');return;}
       setPending(points);setToolError('');gesture.current={...common,kind:'measurement',press:picked};
-      e.currentTarget.setPointerCapture(e.pointerId);return;
+      captureCanvasPointer(e);return;
     }
     if(lineEraseTool||alternateTool){
       const hadStart=pending.length>0,start=hadStart?pending[0]:restrictedReference?restrictedReferencePoint(q):point;
       if(!start){constructionError('请从已有端点／交点、圆心或显示的网格点起笔。');return;}
       gesture.current={...common,kind:alternateTool?'alternate':'lineerase',start,hadStart};setToolError('');if(!hadStart)setPending([start]);
-      e.currentTarget.setPointerCapture(e.pointerId);return;
+      captureCanvasPointer(e);return;
     }
     if(restrictedDrawTool){
       const hadStart=pending.length>0,start=hadStart?pending[0]:restrictedDrawPoint(q);
       if(!start){constructionError('请从已有顶点、圆心或可见纸内网格点起笔。');return;}
       gesture.current={...common,kind:'restricteddraw',start,hadStart};setToolError('');
-      if(!hadStart)setPending([start]);e.currentTarget.setPointerCapture(e.pointerId);return;
+      if(!hadStart)setPending([start]);captureCanvasPointer(e);return;
     }
-    if(crossMergeTool){gesture.current={...common,kind:'mergeclick'};e.currentTarget.setPointerCapture(e.pointerId);return;}
-    if(p.tool==='customcolor'){gesture.current={...common,kind:'customcolor'};setToolError('');e.currentTarget.setPointerCapture(e.pointerId);return;}
-    if(typeFilterTool){gesture.current={...common,kind:'typefilter'};setToolError('');e.currentTarget.setPointerCapture(e.pointerId);return;}
-    if(p.tool==='unselect'){gesture.current={...common,kind:'unselect',ids:new Set(p.selected),circleIds:new Set(selectedCircles)};setToolError('');e.currentTarget.setPointerCapture(e.pointerId);return;}
-    if(regionLasso){gesture.current={...common,kind:'regionlasso',path:[q]};setPending([q]);setToolError('');e.currentTarget.setPointerCapture(e.pointerId);return;}
-    if(regionPolygon){const hadStart=pending.length>0;gesture.current={...common,kind:'regionpolygon',hadStart};if(!hadStart){setPending([point]);setToolError('');}e.currentTarget.setPointerCapture(e.pointerId);return;}
-    if(p.tool==='cycletype'){gesture.current={...common,kind:'cycletype'};e.currentTarget.setPointerCapture(e.pointerId);return;}
-    if(p.tool==='mirrorselection'){gesture.current={...common,kind:'mirrorselect',ids:new Set(p.selected)};e.currentTarget.setPointerCapture(e.pointerId);return;}
+    if(crossMergeTool){gesture.current={...common,kind:'mergeclick'};captureCanvasPointer(e);return;}
+    if(p.tool==='customcolor'){gesture.current={...common,kind:'customcolor'};setToolError('');captureCanvasPointer(e);return;}
+    if(typeFilterTool){gesture.current={...common,kind:'typefilter'};setToolError('');captureCanvasPointer(e);return;}
+    if(p.tool==='unselect'){gesture.current={...common,kind:'unselect',ids:new Set(p.selected),circleIds:new Set(selectedCircles)};setToolError('');captureCanvasPointer(e);return;}
+    if(regionLasso){gesture.current={...common,kind:'regionlasso',path:[q]};setPending([q]);setToolError('');captureCanvasPointer(e);return;}
+    if(regionPolygon){const hadStart=pending.length>0;gesture.current={...common,kind:'regionpolygon',hadStart};if(!hadStart){setPending([point]);setToolError('');}captureCanvasPointer(e);return;}
+    if(p.tool==='cycletype'){gesture.current={...common,kind:'cycletype'};captureCanvasPointer(e);return;}
+    if(p.tool==='mirrorselection'){gesture.current={...common,kind:'mirrorselect',ids:new Set(p.selected)};captureCanvasPointer(e);return;}
     if(foldableActive){draw(point,q);return;}
     if(foldableDrawTool&&foldableDrawModeState==='free'){
       const hadStart=pending.length>0,start=hadStart?pending[0]:point;
       gesture.current={...common,kind:'line',start,hadStart};
       if(!hadStart)setPending([start]);setToolError('');
-      e.currentTarget.setPointerCapture(e.pointerId);return;
+      captureCanvasPointer(e);return;
     }
     if(foldableDrawTool){
       const vertex=nearestSnapPoint(snapPoints,q,pickRadius);
@@ -1446,11 +1454,11 @@ export default function CreaseCanvas(input:Props) {
       setFoldableDrawMode('free');
       gesture.current={...common,kind:'line',start,hadStart:false};
       setPending([start]);setToolError('');
-      e.currentTarget.setPointerCapture(e.pointerId);return;
+      captureCanvasPointer(e);return;
     }
-    if(p.tool==='line'||p.tool==='mark'){const hadStart=pending.length>0,start=hadStart?pending[0]:point;gesture.current={...common,kind:'line',start,hadStart};if(!hadStart)setPending([start]);e.currentTarget.setPointerCapture(e.pointerId);return;}
+    if(p.tool==='line'||p.tool==='mark'){const hadStart=pending.length>0,start=hadStart?pending[0]:point;gesture.current={...common,kind:'line',start,hadStart};if(!hadStart)setPending([start]);captureCanvasPointer(e);return;}
     if(transformTool&&!fourPointTool&&!p.selected.size&&!selectedCircles.size){constructionError('请先切换到选择工具，选中需要变换的线段或辅助圆。');return;}
-    if((dividedDrawTool||regionCross||transformTool&&!fourPointTool&&!rotationTool||p.tool==='angledrag'||batchReflectionTool||offsetTool&&offsetSource&&!offsetReady)&&pending.length<2){const hadStart=pending.length>0,start=hadStart?pending[0]:point;gesture.current={...common,kind:'construction',start,hadStart};if(!hadStart){setToolError('');setPending([start]);}e.currentTarget.setPointerCapture(e.pointerId);return;}
+    if((dividedDrawTool||regionCross||transformTool&&!fourPointTool&&!rotationTool||p.tool==='angledrag'||batchReflectionTool||offsetTool&&offsetSource&&!offsetReady)&&pending.length<2){const hadStart=pending.length>0,start=hadStart?pending[0]:point;gesture.current={...common,kind:'construction',start,hadStart};if(!hadStart){setToolError('');setPending([start]);}captureCanvasPointer(e);return;}
     if(p.tool!=='select'){draw(point,q);return;}
     const hit=pickCanvasObject(p.doc,q,pickRadius,p.lockBoundary,layerState);
     const vertex=nearestSnapPoint(selectableIntersections,q,pickRadius);if(vertex&&hit?.kind!=='circle'){pickVertex(vertex,e.shiftKey,e.nativeEvent);return;}
@@ -1464,7 +1472,7 @@ export default function CreaseCanvas(input:Props) {
       if((hit.kind==='circle'?circleIds:ids).has(hit.id))gesture.current={...common,kind:'move',start:snapped(q),ids,circleIds:new Set(layerState.auxiliary?circleIds:[])};
     }
     else {const ids=e.shiftKey?new Set(p.selected):new Set<string>(),circleIds=e.shiftKey?new Set(selectedCircles):new Set<string>();p.onSelect(ids);p.onSelectCircles?.(circleIds);playbackAt(svg.current)?.selectedLines(e.nativeEvent,ids,p.selected,circleIds,selectedCircles,false);gesture.current={...common,kind:'box',ids,circleIds};setBox({a:q,b:q});}
-    e.currentTarget.setPointerCapture(e.pointerId);
+    captureCanvasPointer(e);
   }
   function mouseDown(e:React.MouseEvent<SVGSVGElement>){
     if(e.button===1)e.preventDefault();
@@ -1473,6 +1481,7 @@ export default function CreaseCanvas(input:Props) {
     if(e.button===2){e.preventDefault();if(gesture.current&&gesture.current.button!==2){cancelOperation();p.onMessage('已取消当前操作。');}}
   }
   function move(e:React.PointerEvent<SVGSVGElement>){const g=gesture.current;if(g&&g.pointerId!==e.pointerId)return;
+    if(p.tutorialViewport&&!e.nativeEvent.isTrusted)return;
     // With a captured/prevented pointer, adding the right button is reported as
     // pointermove (buttons bitmask), and compatibility mousedown may be absent.
     if(g&&g.button!==2&&(e.buttons&2)){cancelOperation();p.onMessage('已取消当前操作。');return;}
@@ -1497,6 +1506,7 @@ export default function CreaseCanvas(input:Props) {
     if(g.kind==='move'&&Math.hypot(e.clientX-g.client[0],e.clientY-g.client[1])>3)setDragOffset([point[0]-g.start[0],point[1]-g.start[1]]);
   }
   function up(e:React.PointerEvent<SVGSVGElement>){const g=gesture.current;if(!g||g.pointerId!==e.pointerId||g.button!==e.button)return;
+    if(p.tutorialViewport&&(!e.nativeEvent.isTrusted||isTutorialAuthorInput(e.nativeEvent)))return;
     if(g.kind==='pan'){gesture.current=null;setDragOffset([0,0]);setBox(null);setPanning(false);restoreNavigationMarkers();if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);return;}
     const q=raw(e),point=cursorPoint(q,e,g.kind==='line'?g.start:undefined),dragged=Math.hypot(e.clientX-g.client[0],e.clientY-g.client[1])>=4;
     if(g.kind==='regioncheck'){
@@ -1843,8 +1853,11 @@ export default function CreaseCanvas(input:Props) {
   const cutoffTarget=hoverCutoff?.target;
   const guideError=toolError||voronoi.error||localFlatResult.error||specialAngleResult.error||angleResult.error||offsetResult.error||lineBisectorResult.error||axiomResult.error||rabbitResult.error||batchReflectionResult.error||mirrorResult.error;
   // Camera movement is deliberately excluded from the GPU scene identity.
-  const paintedSegments=useMemo(()=>creasePaintOrder(p.doc.segments),[p.doc.segments]);
-  const gpuScene=useMemo<CreaseGpuScene>(()=>({segments:paintedSegments,selected:p.selected,diagnostic:p.diagnosticHighlights?.segmentIds,hiddenId:hiddenTraceId,main:layerState.main,auxiliary:layerState.auxiliary,display,vertices:displayVertices,solidCreases:p.solidCreases,segmentPresentation:p.segmentPresentation}),[p.doc.segments,p.selected,p.diagnosticHighlights?.segmentIds,hiddenTraceId,layerState.main,layerState.auxiliary,displayVertices,display.lineStyle,display.auxLineStyle,display.lineWidth,display.auxLineWidth,display.roundedEnds,display.pointSize,display.pointStyle,display.antiAlias,p.solidCreases,p.segmentPresentation]);
+  // Only two visible layers need paint precedence. A single layer already
+  // has stable source order in both the editable and read-only canvas.
+  const paintedSegments=useMemo(()=>layerState.main&&layerState.auxiliary?creasePaintOrder(p.doc.segments):p.doc.segments,
+    [p.doc.segments,layerState.main,layerState.auxiliary]);
+  const gpuScene=useMemo<CreaseGpuScene>(()=>({segments:paintedSegments,selected:p.selected,diagnostic:p.diagnosticHighlights?.segmentIds,hiddenId:hiddenTraceId,main:layerState.main,auxiliary:layerState.auxiliary,display,vertices:displayVertices,solidCreases:p.solidCreases,segmentPresentation:p.segmentPresentation}),[paintedSegments,p.selected,p.diagnosticHighlights?.segmentIds,hiddenTraceId,layerState.main,layerState.auxiliary,displayVertices,display.lineStyle,display.auxLineStyle,display.lineWidth,display.auxLineWidth,display.roundedEnds,display.pointSize,display.pointStyle,display.antiAlias,p.solidCreases,p.segmentPresentation]);
   const [gpuHoverTitle,setGpuHoverTitle]=useState<string|undefined>();
   useEffect(()=>{
     setGpuHoverTitle(undefined);
@@ -1864,7 +1877,7 @@ export default function CreaseCanvas(input:Props) {
     // React placement when importing a large document with entirely new IDs.
     // An ungrouped 148k-line CP spent most of its commit in getHostSibling.
     return Array.from({length:Math.ceil(nodes.length/512)},(_,batch)=><g key={batch} data-crease-batch={batch}>{nodes.slice(batch*512,(batch+1)*512)}</g>);
-  },[gpuEnabled,p.doc.segments,p.selected,p.diagnosticHighlights?.segmentIds,!!p.tileDecoration,p.tileDecoration?.mode,p.tileDecoration?.options.showEdges,hiddenTraceId,layerState.main,layerState.auxiliary,dragOffset[0],dragOffset[1],units,adaptiveLineStyle,display.lineStyle,display.auxLineStyle,display.lineWidth,display.auxLineWidth,display.roundedEnds,display.showCursorHint,p.solidCreases,p.segmentPresentation]);
+  },[gpuEnabled,paintedSegments,p.selected,p.diagnosticHighlights?.segmentIds,!!p.tileDecoration,p.tileDecoration?.mode,p.tileDecoration?.options.showEdges,hiddenTraceId,layerState.main,layerState.auxiliary,dragOffset[0],dragOffset[1],units,adaptiveLineStyle,display.lineStyle,display.auxLineStyle,display.lineWidth,display.auxLineWidth,display.roundedEnds,display.showCursorHint,p.solidCreases,p.segmentPresentation]);
   const vertexLayer=useMemo(()=>{
     if(gpuEnabled||!layerState.main||display.pointSize<=0||distance(dragOffset,[0,0])>=1e-7)return null;
     const shape=creaseVertexShape(display,markerUnits)!;

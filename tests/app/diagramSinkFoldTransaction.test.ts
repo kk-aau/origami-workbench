@@ -5,7 +5,9 @@ import {pointOnSegment} from '../../src/core/geometry';
 import type {Doc,Point,Segment} from '../../src/core/types';
 import {blankDoc} from '../../src/app/state';
 import {normalizeDiagramCP} from '../../src/app/diagramCP';
-import {adoptDiagramPose,createDiagramProject,exportDiagramProject,importDiagramProject,updateDiagramCP,updateDiagramPoseView} from '../../src/app/diagramProject';
+import {adoptDiagramPose,appendDiagramStep,createDiagramProject,exportDiagramProject,importDiagramProject,updateDiagramCP,updateDiagramPoseView} from '../../src/app/diagramProject';
+import {DiagramPlaybackSequence} from '../../src/app/diagramPlaybackSequence';
+import {diagramTargetIssue} from '../../src/app/diagramPlaybackProgress';
 import {defaultModelView} from '../../src/app/modelViewState';
 import type {DiagramLineAnnotation} from '../../src/app/diagramAnnotations';
 import {applyDiagramFoldSegments,diffDiagramFoldCP,subtractDiagramFoldSegments} from '../../src/app/diagramFoldLink';
@@ -28,6 +30,30 @@ const at=(doc:Doc,p:Point)=>doc.segments.find(s=>pointOnSegment(p,s,1e-6));
 function sameCP(a:Doc,b:Doc){
   assert.deepEqual(diffDiagramFoldCP(a,b),[]);assert.deepEqual(diffDiagramFoldCP(b,a),[]);
 }
+
+test('闭合沉折预览未抵达目标时，直接跳到后一步应指回沉折，保留原有预览且不重算',()=>{
+  const {project,id,config,guide}=fixture();
+  const sinkCreases=[{a:[0,50] as Point,b:[50,50] as Point},{a:[50,50] as Point,b:[100,50] as Point}];
+  const edited=reconcileDiagramFoldAnnotations(project,id,[{...guide,sinkCreases}],config);
+  const saved=exportDiagramProject(appendDiagramStep(edited)),loaded=importDiagramProject(saved);
+  const before=JSON.stringify(loaded);
+  const seq=new DiagramPlaybackSequence(loaded),log:string[]=[];
+  const record=(i:number,message:string)=>log.push(i+' '+message);
+  const preview=seq.prepare(0,0,record);
+  const error=preview.plan.animation.dynamic!.endAngleError;
+  assert.ok(error>1);
+  assert.equal(diagramTargetIssue(1),undefined);
+  assert.match(diagramTargetIssue(error)!,/终点最大偏差/);
+  assert.ok(log.some(l=>l.includes('第 1 轮')));
+  assert.ok(log.some(l=>l.includes('精调折叠终态')&&l.includes('100%')));
+  assert.ok(log.some(l=>l.includes('校验折角和纸面变形')));
+  const count=log.length;
+  assert.throws(()=>seq.prepare(1,0,record),(e:Error&{stepIndex:number})=>
+    e.stepIndex===0&&e.message===diagramTargetIssue(error));
+  assert.equal(log.length,count);
+  assert.equal(seq.prepare(0,0,record).plan,preview.plan);
+  assert.equal(JSON.stringify(loaded),before);
+});
 
 test('闭合沉折随步骤重开与重算保持选线、外圈换型和内部保护，删除恢复原 CP',()=>{
   const {project,before,id,config,guide}=fixture();

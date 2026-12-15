@@ -1,4 +1,5 @@
 import {captureAuthorInput} from '../../tutorial/targets/pickBarrier';
+import {hasGesture,cancelGesture} from '../../ui/gestures';
 import {useLayoutEffect,useRef,useSyncExternalStore} from 'react';
 import type {PlaybackSurface} from '../../tutorial/localPlayback';
 import type {Picked,View} from '../../tutorial/author/draft';
@@ -37,20 +38,33 @@ export function cancelPick(){const old=releaseRequest();if(old){old.onCancel?.()
 export function beginPick(s:AuthorSurface,commit:Request['commit'],kinds?:readonly string[],routes:readonly PickRoute[]=[],onCancel?:()=>void){
   cancelPick();const p=s.get();if(!p||!p.adapter.context().canvasReady)throw Error('视口尚未就绪');
   const win=p.node.ownerDocument.defaultView;if(!win)throw Error('工作台窗口已关闭');
+  cancelGesture(win.document);
   const release=s.view.viewportId.endsWith('-window')?()=>{}:captureAuthorInput(win,{
     strict:()=>true,
     allow:event=>{
       const el=event.target instanceof Element?event.target:null;if(!el)return false;
       if(event.type==='keydown'&&(event as KeyboardEvent).key==='Escape')return false;
       if(el.closest('.tutorial-target-tools[data-tutorial-author-input] > [role="group"],.tutorial-anchor-panel'))return true;
+      if(event.type==='keydown'&&el.matches('g[data-tutorial-cp][data-tutorial-author-input]')){
+        const key=event as KeyboardEvent;
+        return key.key==='ArrowRight'||(key.ctrlKey||key.metaKey)&&key.key.toLowerCase()==='z';
+      }
       if(el.closest('[data-target-input="true"]'))return /^(pointer|mouse|touch|wheel|click|dblclick|contextmenu)/.test(event.type);
       if(el.closest('.author-service-controls button')?.textContent==='取消作者拾取')return true;
       // Legacy button pickers consume click on the registered control themselves.
       return event.type==='click'&&p.node.localName==='button'&&p.node.contains(el)&&p.node.hasAttribute('data-tutorial-author-input');
     },
-    handle:event=>{if(event.type==='keydown'&&(event as KeyboardEvent).key==='Escape')cancelPick();}
+    handle:event=>{
+      if(event.type==='keydown'&&(event as KeyboardEvent).key==='Escape'){
+        if(hasGesture(win.document))cancelGesture(win.document);
+        else cancelPick();
+      }
+    }
   });
-  request={routes,onCancel,surface:s,revision:p.adapter.context().revision,commit,release};
+  request={routes,onCancel,surface:s,revision:p.adapter.context().revision,commit,release:()=>{
+    release();
+    if(win.document.querySelector('[data-tutorial-author-input] [data-active-gesture]'))cancelGesture(win.document);
+  }};
   try{s.begin(kinds);changed();}catch(error){cancelPick();throw error;}
 }
 export function geometrySurfaceAt(hit:Element){

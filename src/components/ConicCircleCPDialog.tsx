@@ -66,7 +66,7 @@ function PaperPlot({recipe,onChange}:{recipe:ConicCircleCPRecipe;onChange:(r:Con
  </svg>;
 }
 export default function ConicCircleCPDialog({initial,onClose,onAdoptCP,onDiagnostics}:{initial?:ConicCircleCPRecipe;onClose:()=>void;
- onAdoptCP?:(doc:Doc)=>boolean;onDiagnostics?:()=>void}){
+ onAdoptCP?:(doc:Doc)=>boolean|Promise<boolean>;onDiagnostics?:()=>void}){
  const [draft,setDraft]=useState(()=>draftFor(initial??CONIC_CIRCLE_CP_EXAMPLE)),[native,setNative]=useState<GenericConicSectionResult|null>(null),
   [status,setStatus]=useState<'checking'|'ready'|'error'>('checking'),[requestError,setRequestError]=useState(''),[adoptError,setAdoptError]=useState(''),
   generation=useRef(0),lastValid=useRef(initial??CONIC_CIRCLE_CP_EXAMPLE);
@@ -87,7 +87,7 @@ export default function ConicCircleCPDialog({initial,onClose,onAdoptCP,onDiagnos
   edit=(key:keyof Draft,value:string)=>{setStatus('checking');setNative(null);setDraft(d=>({...d,[key]:value}));},
   field=(key:keyof Draft,label:string,min:number,max:number,step='any')=><label className="cccp-field" key={key}><span>{label}</span>
    <input aria-label={label} type="number" value={draft[key]} min={min} max={max} step={step} onChange={e=>edit(key,e.target.value)}/></label>,
-  adopt=()=>{if(!cp||!onAdoptCP)return;try{setAdoptError('');if(onAdoptCP(cp))onClose();}catch(error){setAdoptError((error as Error).message);}};
+  adopt=async ()=>{if(!cp||!onAdoptCP)return;try{setAdoptError('');if(await onAdoptCP(cp))onClose();}catch(error){setAdoptError((error as Error).message);}};
  return <TessDialog title="原圆例 · 二维纸域 CP" onClose={onClose}><div className="conic-circle-cp-dialog">
   <aside className="cccp-controls"><div className="cccp-kicker">CONIC SECTION / IN[4021]</div><h2>一段圆弧，两侧纸面</h2>
    <p className="cccp-intro">原焦点保持 −1 / −1。两原母线都指向圆心；右截线使用负系数。预览点可拖动，数值仍以原规则核验。</p>

@@ -1,6 +1,6 @@
 import {validateDoc} from '../core/types';
 import {readDiagramCPExportSettings,type DiagramCPExportSettings} from './diagramCPExportSettings';
-import {defaultDiagramPDFOptions,validateDiagramPDFOptions,type DiagramPDFOptions} from './diagramPDFLayout';
+import {defaultDiagramPDFOptions,validateDiagramPDFOptions,type DiagramPDFOptions} from './diagramPDFOptions';
 
 /** Store authored overrides only, so untouched defaults still follow the project. */
 export interface DiagramExportSettings {

@@ -4,7 +4,7 @@
 
 ## 已检查的材料
 
-- 用户提供：`D:/11312/Downloads/Origamica-15.0.nb_/Origamica 15.0.nb`，16,260,068 字节，包含可读 Wolfram Notebook 表达式、源码、说明及示例。
+- 评估输入为 Origamica 15.0 的本地 Notebook 副本，16,260,068 字节，包含可读 Wolfram Notebook 表达式、源码、说明及示例。
 - 提取到 53 个 Section 标题；内容不止镶嵌，还包括通用几何、图结构、平折与三维、曲线折叠、伸缩折叠等。
 - `__MACOSX` 不是本次算法移植的入口，未作为程序依赖处理。
 - 现有工作区：`backend/tessellate.py`，本地 Pleat 后端，square／triangle／hexagon 三类母结构与 rings／angle／scale 参数，输出几何供预览和编辑。

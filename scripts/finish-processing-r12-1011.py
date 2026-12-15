@@ -1,5 +1,5 @@
 from pathlib import Path
-import hashlib,json,shutil
+import hashlib,json,os,shutil
 
 root=Path.cwd().resolve();sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest();read=lambda p:json.loads(Path(p).read_text(encoding='utf-8-sig'))
 reportpath=root/'output/processing-r12-report-1011.json';assert not reportpath.exists()
@@ -28,11 +28,14 @@ for r in peer.get('references',[]):
  p=Path(r['path']) if Path(r['path']).is_absolute() else root/r['path']
  if p.resolve().is_relative_to(root):bind(p,r['sha256'])
  else:
-  assert p.resolve()==Path('C:/Users/11312/Desktop/环状镶嵌.dxf').resolve() and sha(p)==r['sha256']
+  # The one external reference must be explicitly authorized and match the frozen digest.
+  expected=Path(os.environ['ZHEZHI_R12_DXF_REFERENCE'])
+  assert expected.is_absolute() and expected.suffix.lower()=='.dxf'
+  assert p.resolve()==expected.resolve(strict=True) and sha(p)==r['sha256']
   copy=root/'output/processing-r12-reference-copies-1011'/p.name;copy.parent.mkdir(parents=True,exist_ok=True)
   if copy.exists():assert sha(copy)==r['sha256']
   else:shutil.copy2(p,copy)
-  bind(copy,r['sha256']);external_copies.append({'original':str(p),'copy':copy.relative_to(root).as_posix(),'sha256':r['sha256'],'actualUserExport':False})
+  bind(copy,r['sha256']);external_copies.append({'original':'external-dxf-reference','copy':copy.relative_to(root).as_posix(),'sha256':r['sha256'],'actualUserExport':False})
 changes={}
 for name in ['processing-r12-core-root','processing-r12-root-ui','processing-r12-preview-layout-root']:
  p=root/'output/parallel'/(name+'-integrated-1010.json');bind(p);d=read(p);assert d['verified']

@@ -1,3 +1,4 @@
+import {currentTileRays} from './regularTileContacts';
 import {computeFlatGeometry,emptyFoldResult} from '../core/flatFold';
 import {distance,polygonArea} from '../core/geometry';
 import type {FlatFoldResult} from '../core/types';
@@ -26,5 +27,6 @@ export function computeTessFlatGeometry(input:TessFlatInput,previous:FlatFoldRes
   }
   return {geometry:{status:'ready',message:'编织材料折后形已按独立边界还原，正在检查层序。',vertices:structuredClone(vertices),faces:structuredClone(faces),graph:{...structuredClone(input.graph),vertices_coords:structuredClone(vertices),frame_classes:['foldedForm'],frame_attributes:['2D']},startingFace:input.startingFace},layers:{status:'unknown',message:'材料各部分的相对位置取自原构造，尚未验证层序。'},warnings:[]};
  }
- return orientPrimalDualFaceupGeometry(computeFlatGeometry(input.graph,epsilon,{startingFace:tessFlatStartingFace(input,previous)}),input.faceupFace);
+ const twist=input.checked===true&&input.twistContacts&&input.twistContacts.key===input.key&&input.twistContacts.root===input.startingFace?input.twistContacts:null;
+ return orientPrimalDualFaceupGeometry(computeFlatGeometry(input.graph,epsilon,{startingFace:tessFlatStartingFace(input,previous)},currentTileRays(input),twist),input.faceupFace);
 }

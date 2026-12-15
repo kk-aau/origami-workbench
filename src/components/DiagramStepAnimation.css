@@ -21,9 +21,12 @@
 .diagram-animation-stage{flex:1;position:relative;min-height:120px;min-width:0;background:#eef2eb;overflow:hidden}
 .diagram-animation-stage iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;background:#eef2eb}
 .diagram-animation-viewhint{position:absolute;right:16px;bottom:13px;pointer-events:none;font-size:10px;color:#7d907c;background:#f8faf4df;border:1px solid #dce5d7aa;border-radius:4px;padding:5px 8px}
-.diagram-animation-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;background:#eef2eb;pointer-events:none}
+.diagram-animation-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;background:var(--surface);color:var(--ink);overflow:auto}
+.diagram-animation-loading.is-inline{position:static;padding:24px 10px;background:transparent}
+.diagram-animation-loading small{font-variant-numeric:tabular-nums;color:var(--muted)}
+.diagram-preparation-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
 .diagram-animation-loading>span{width:27px;height:27px;border:2px solid #d2decf;border-top-color:#567b60;border-radius:50%;animation:diagram-animation-spin 1s linear infinite}
-.diagram-animation-loading p{margin:0;color:#758c72;font-size:12px}
+.diagram-animation-loading p{margin:0;color:var(--ink);font-size:13px;text-align:center;padding:0 16px}
 .diagram-animation-error{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 40px));padding:22px 24px;border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));border-radius:6px;background:var(--paper);box-shadow:0 8px 25px #4b392212;color:var(--ink)}
 .diagram-animation-error strong{font-size:14px;font-weight:600}.diagram-animation-error p{font-size:12px;line-height:1.8;margin:9px 0 0;overflow-wrap:anywhere}
 .diagram-animation-error{max-height:calc(100% - 24px);overflow:auto;overscroll-behavior:contain}

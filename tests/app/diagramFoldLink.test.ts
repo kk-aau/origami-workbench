@@ -190,6 +190,9 @@ test('an opening stroke follows only its owned material through a locally ordere
     settings:{...settings,generatedOriginals:[hinge],generated:[flat,ownedHalf]},
   });
   const project=(foldFaces:number[])=>projectDiagramStepCP(pose,doc,after,undefined,[],drawing(foldFaces)).preview;
+  const warnings=projectDiagramFoldCP(pose,doc,after).warnings;
+  assert.ok(warnings.some(w=>w.includes('纸面并列')));
+  assert.ok(warnings.every(w=>!w.includes('尚未确认')));
   const parts=project([exposed,middle]),opening=parts.filter(p=>p.unfolding);
   assert.deepEqual(opening.map(p=>[p.face,p.visibility,p.openingActionId]),[[exposed,'visible','open-this-bank']]);
   const valley=parts.filter(p=>p.face===middle&&p.assignment==='V');

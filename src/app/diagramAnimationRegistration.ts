@@ -1,8 +1,11 @@
 import type {PreparedOrigamiModel} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/types';
 import type {Mat3} from '../../vendor/simulator/oristudio/packages/origami-simulator/src/webgl/camera';
 import {BoundsIndex,type Bounds2} from '../core/boundsIndex';
+import {clipConvex} from '../core/clipConvex';
+import {polygonArea} from '../core/geometry';
 import type {Point} from '../core/types';
 import {trianglesOverlap} from '../engine/simSurfaceLayers';
+import {trianglePlaneLookup,reliablePlane,sameTrianglePlane} from '../engine/simTrianglePlane';
 type Row=[number,number,number];
 type Point3=[number,number,number];
 interface SampleMesh {cp:number[][];indices:Uint32Array;sourceFaces:number[];positions:ArrayLike<number>}
@@ -70,6 +73,10 @@ export function registerDiagramPositions(source:ArrayLike<number>,wanted:Point3[
   return result;
 }
 
+export class DiagramMaterialOrderConflict extends Error {
+  constructor(){super('前后步骤的纸层关系不一致，无法连续衔接。上一步的纸面在本步合并后出现相反的上下关系，请检查前一步的山谷方向和纸层顺序。');}
+}
+
 export function mapDiagramMaterialOrders(prepared:PreparedOrigamiModel,previous:SampleMesh,orders:Row[]):Row[]{
   if(!orders.length)return [];
   const cp=prepared.fold.vertices_coords.map(p=>[p[0],-p[2]]);
@@ -83,7 +90,9 @@ export function mapDiagramMaterialOrders(prepared:PreparedOrigamiModel,previous:
   const parents=previous.sourceFaces.map((_,t)=>triangle(previous.cp,previous.indices,t));
   const index=new BoundsIndex(parents.map(p=>p.bounds));
   const tolerance=32*Number.EPSILON*cp.reduce((scale,[x,y])=>Math.max(scale,Math.abs(x),Math.abs(y)),1);
-  const children=new Map<number,Map<number,number>>();
+  type Patch={parent:number;child:Point[];world?:Point3[]};
+  type Portion={winding:number;patches:Patch[]};
+  const children=new Map<number,Map<number,Portion>>(),parentCounts=new Map<number,number>();
   const triangleFor=new Map<number,number[]>();
   for(let t=0;t<prepared.indices.length/3;t++){
     // Removing a temporary hinge can merge several old material faces in one
@@ -96,27 +105,69 @@ export function mapDiagramMaterialOrders(prepared:PreparedOrigamiModel,previous:
       if(!trianglesOverlap(parent.vertices,current.vertices,tolerance))continue;
       const [a,b,c]=parent.vertices;
       centerCovered ||= !!materialCoordinates(a,b,c,center);
-      const face=previous.sourceFaces[i],values=children.get(face)??new Map<number,number>();
-      values.set(child,current.winding*parent.winding);children.set(face,values);
+      const face=previous.sourceFaces[i],values=children.get(face)??new Map<number,Portion>();
+      if(!values.has(child)){
+        values.set(child,{winding:current.winding*parent.winding,patches:[]});
+        parentCounts.set(child,(parentCounts.get(child)??0)+1);
+      }
+      values.get(child)!.patches.push({parent:i,child:current.vertices});children.set(face,values);
     }
     if(!centerCovered)throw Error('前后步骤的材料范围不一致，无法连续衔接。');
     if(!triangleFor.has(child))triangleFor.set(child,prepared.facesVertices[t]);
   }
   const rows=new Map<string,Row>();
+  // An order belongs to the material area which was actually in contact.
+  // A previous sheet may split across several new faces, or several faces
+  // may merge after a temporary hinge disappears. Do not copy a relation
+  // through a common point/edge to a daughter on the other side of the sheet.
+  const positions=previous.positions;
+  const plane=trianglePlaneLookup(positions instanceof Float32Array||positions instanceof Float64Array
+    ?positions:Float64Array.from(positions),previous.indices);
+  const world=(part:Patch)=>{
+    if(part.world)return part.world;
+    const cpTriangle=parents[part.parent].vertices,vertices=plane(part.parent).vertices;
+    const patch=clipConvex(cpTriangle,part.child,0);
+    return part.world=patch.map(p=>{
+      const weights=materialCoordinates(cpTriangle[0],cpTriangle[1],cpTriangle[2],p);
+      if(!weights)throw Error('前后步骤的材料范围不一致，无法连续衔接。');
+      const {u,v,w}=weights;
+      return [0,1,2].map(k=>u*vertices[0][k]+v*vertices[1][k]+w*vertices[2][k]) as Point3;
+    });
+  };
+  function touches(a:Portion,b:Portion){
+    for(const first of a.patches)for(const second of b.patches){
+      const pa=plane(first.parent),pb=plane(second.parent);
+      if(!reliablePlane(pa)||!reliablePlane(pb)||!sameTrianglePlane(pa,pb))continue;
+      const drop=pa.normal.reduce((axis,n,k)=>Math.abs(n)>Math.abs(pa.normal[axis])?k:axis,0);
+      const i=(drop+1)%3,j=(drop+2)%3;
+      const project=(p:Point3):Point=>[p[i],p[j]];
+      const cut=clipConvex(world(first).map(project),world(second).map(project),0);
+      if(cut.length<3)continue;
+      // A Float32 endpoint rounded on either side of a shared edge can
+      // create a sliver. Bound that uncertainty in the local plane's units.
+      const uncertainty=Math.max(...pa.errors.concat(pb.errors).map(p=>p[i]+p[j]));
+      const perimeter=cut.reduce((sum,p,k)=>{const q=cut[(k+1)%cut.length];return sum+Math.hypot(p[0]-q[0],p[1]-q[1]);},0);
+      if(Math.abs(polygonArea(cut))>perimeter*uncertainty)return true;
+    }
+    return false;
+  }
   const normals=new Map<number,Point3>();
   const normal=(face:number)=>{
     let n=normals.get(face);
     if(!n){const [a,b,c]=triangleFor.get(face)!.map(v=>sampleDiagramMaterialPoint(previous,cp[v]).position);n=unit(cross(sub(b,a),sub(c,a)));normals.set(face,n);}
     return n;
   };
-  for(const [a,b,sign] of orders)for(const [x] of children.get(a)??[])for(const [y,orientation] of children.get(b)??[]){
+  for(const [a,b,sign] of orders)for(const [x,first] of children.get(a)??[])for(const [y,second] of children.get(b)??[]){
     if(x===y)continue;
+    const divided=children.get(a)!.size>1||children.get(b)!.size>1||parentCounts.get(x)!>1||parentCounts.get(y)!>1;
+    if(divided&&!touches(first,second))continue;
+    const orientation=second.winding;
     const row:Row=[x,y,sign*orientation],key=x<y?`${x}:${y}`:`${y}:${x}`,old=rows.get(key);
     if(!old){rows.set(key,row);continue;}
     // FOLD expresses a pair relative to the second material face's normal.
     // Coarsening a CP can recover the same contact in both index orders.
     const expected=old[0]===x?old[2]:-old[2]*Math.sign(dot(normal(x),normal(y)));
-    if(expected!==row[2])throw Error('前后步骤的纸层关系不一致，无法连续衔接。');
+    if(expected!==row[2])throw new DiagramMaterialOrderConflict();
   }
   return [...rows.values()];
 }

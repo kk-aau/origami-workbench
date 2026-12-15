@@ -9,6 +9,7 @@ import type {DiagramPose,DiagramProject} from './diagramProject';
 import type {DiagramFoldAnchor,DiagramFoldMatrix} from './diagramFoldLinkTypes';
 import {buildDiagramPoseDocFold,buildDiagramPoseFold} from './diagramFoldGeometry';
 import {diagramFoldStartingFace,applyDiagramFoldMatrix} from './diagramFoldLink';
+import {materialArithmeticBudget} from '../core/planarIsometry';
 import {liftDiagramFoldMatrix,spatialFaceMatrix,validateDiagramSpatialPose} from './diagramSpatialPose';
 import type {RigidFoldTransform3D} from '../core/rigidFoldGeometry';
 
@@ -156,6 +157,11 @@ export function inheritDiagramFixedAnchor(pose:DiagramPose,nextPose:DiagramPose,
     }else{
       const previous=faceMatrix(old,pose.result,a,eps,budget);matrix=faceMatrix(next,nextPose.result,b,eps,budget);
       if(!matricesMatch(previous,matrix,eps)||!matricesMatch(previous,fixed.matrix,eps))return undefined;
+      // A stationary face keeps its original anchor. Reconstructing it from
+      // three rounded corners at every step accumulates shear and rotation.
+      const {limit}=materialArithmeticBudget(next.vertices_coords,eps);
+      const corners=[next.faces_vertices![b],...(next.faces_holes?.[b]??[])].flat();
+      if(corners.every(v=>distance(applyDiagramFoldMatrix(fixed.matrix,next.vertices_coords[v]),nextPose.result.geometry.vertices[v])<=limit))matrix=fixed.matrix;
     }
     if(!matrix)return undefined;
     let targetGraph=next;

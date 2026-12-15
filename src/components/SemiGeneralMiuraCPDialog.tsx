@@ -24,7 +24,7 @@ function parse(d:Draft):SemiGeneralMiuraRecipe{
 }
 
 
-export default function SemiGeneralMiuraCPDialog({initial,onAdoptCP,onClose}:{initial?:SemiGeneralMiuraRecipe;onAdoptCP:(doc:Doc)=>boolean;onClose:()=>void}){
+export default function SemiGeneralMiuraCPDialog({initial,onAdoptCP,onClose}:{initial?:SemiGeneralMiuraRecipe;onAdoptCP:(doc:Doc)=>boolean|Promise<boolean>;onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),[draft,setDraft]=useState(()=>draftFor(initial??semiGeneralMiuraPreset('path'))),[selected,setSelected]=useState(0),[prepared,setPrepared]=useState<{key:string;doc:Doc;source:ReturnType<typeof evaluateSemiGeneralMiuraSource>}|null>(null),[busy,setBusy]=useState(false),[buildError,setBuildError]=useState(''),[adoptError,setAdoptError]=useState('');
  const input=useMemo(()=>{try{return {recipe:parse(draft),error:''};}catch(e){return {recipe:null,error:(e as Error).message};}},[draft]),key=JSON.stringify(input.recipe??draft);
  useEffect(()=>openAppDialog(dialog.current),[]);
@@ -50,5 +50,5 @@ export default function SemiGeneralMiuraCPDialog({initial,onAdoptCP,onClose}:{in
  </aside><main data-preview-current={!!current} data-source-key={current?key:undefined}><div className={`sgm-plots ${shownPath?'paired':''}`}>{shownPath&&<CPConstructionPlot key={'source-'+draft.mode} points={shownPath} selected={selected} onSelect={setSelected} onMove={draft.mode==='path'?move:undefined} label="目标中线路径"/>}{prepared?<CPConstructionPlot key={'cp-'+draft.mode} doc={prepared.doc} label="生成 CP 纸面"/>:<div className="sgm-empty">等待有效原参数…</div>}</div>
   <div className="sgm-state" data-state={current?'ready':error?'error':'checking'} role={error?'alert':'status'}>{error||(current?`有限纸面已核验 · ${current.doc.segments.length} 条原边`:'正在构造并检查纸面…')}{!current&&prepared?'；当前图为上一次有效纸面，不能采用。':''}</div>
   <p className="sgm-scope">采用保存原参数、山谷、目标角及实际材料图。三维运动、碰撞与平折层序未认证。</p>
- </main></div><footer><span>{labels[draft.mode]} · 原版 A / B / P / Tachi</span><button onClick={onClose}>取消</button><button className="primary" disabled={!current||busy} onClick={()=>{if(!current)return;try{setAdoptError('');if(onAdoptCP(structuredClone(current.doc)))onClose();}catch(e){setAdoptError((e as Error).message);}}}>采用路径波纹 CP →</button></footer></dialog>;
+ </main></div><footer><span>{labels[draft.mode]} · 原版 A / B / P / Tachi</span><button onClick={onClose}>取消</button><button className="primary" disabled={!current||busy} onClick={async ()=>{if(!current)return;try{setAdoptError('');if(await onAdoptCP(structuredClone(current.doc)))onClose();}catch(e){setAdoptError((e as Error).message);}}}>采用路径波纹 CP →</button></footer></dialog>;
 }

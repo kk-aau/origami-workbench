@@ -1,7 +1,7 @@
 /** Continuous curve parameters belong to an input curve and an indexed
  * material side. Discrete output IDs are proof links, never saved identities. */
 import type {Doc,Point} from './types';
-import type {MaterialCurve} from './materialCurves';
+import type {MaterialCurve} from './materialOperations/curves';
 import type {MaterialNetworkGraph} from './materialNetworkGeometry';
 import type {MaterialFaceEditResult} from './materialFaceCommon';
 import {inspectMaterialTopology} from './materialTopology';

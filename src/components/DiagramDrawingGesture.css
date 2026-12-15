@@ -1,19 +1,19 @@
-/* Use an explicit movement image for the gesture, including pointer capture
-   outside the SVG. This avoids platform-dependent grab/grabbing cursors. */
-:root{--diagram-move-cursor:url('/cursors/diagram-move.svg') 16 16,move}
-html[data-diagram-pointer-gesture="move"],
-html[data-diagram-pointer-gesture="move"] *,
-.diagram-model-svg[data-diagram-model][data-diagram-dragging="grabbing"],
-.diagram-model-svg[data-diagram-model][data-diagram-dragging="grabbing"] *,
-.diagram-model-svg[data-diagram-model] [data-model-edit-overlay][data-model-dragging="true"] [data-folded-vertex],
-.diagram-model-svg.diagram-tool-pan[data-diagram-model],
-.diagram-model-svg[data-diagram-model] [data-symbol-native-grip="rotate"]{cursor:var(--diagram-move-cursor)!important}
+/* data-diagram-pointer-gesture still defers background work in App.
+   Let the captured element own the active cursor, with no page-wide override. */
 .diagram-model-svg[data-diagram-model]:not([data-diagram-disabled="true"]) [data-folded-vertex],
 .diagram-model-svg.diagram-tool-select[data-diagram-model]:not([data-diagram-disabled="true"]) [data-diagram-movable="true"],
-.diagram-model-svg.diagram-tool-select[data-diagram-model]:not([data-diagram-disabled="true"]) [data-diagram-movable="true"] *,
-.diagram-model-svg.diagram-tool-select[data-diagram-model]:not([data-diagram-disabled="true"]) [data-diagram-line-handle],
-.diagram-model-svg.diagram-tool-select[data-diagram-model]:not([data-diagram-disabled="true"]) [data-symbol-native-grip],
-.diagram-model-svg.diagram-tool-select[data-diagram-model]:not([data-diagram-disabled="true"]) [data-symbol-native-grip] *{cursor:var(--diagram-move-cursor)!important}
+.diagram-model-svg.diagram-tool-select[data-diagram-model]:not([data-diagram-disabled="true"]) [data-grip-function="move"] {
+  cursor: var(--wb-move,move) !important;
+}
+.diagram-model-svg.diagram-tool-select[data-diagram-model]:not([data-diagram-disabled="true"]) :is([data-diagram-line-handle],[data-grip-function="scale"],[data-grip-function="shape"]) {
+  cursor: var(--wb-precise,crosshair) !important;
+}
+.diagram-model-svg.diagram-tool-select[data-diagram-model]:not([data-diagram-disabled="true"]) [data-grip-function="rotate"] {
+  cursor: var(--wb-rotate,crosshair) !important;
+}
+.diagram-model-svg.diagram-tool-select[data-diagram-model]:not([data-diagram-disabled="true"]) [data-grip-function="mirror"] {
+  cursor: pointer !important;
+}
 .diagram-model-svg[data-diagram-disabled="true"] [data-symbol-native-grip],
 .diagram-model-svg[data-diagram-disabled="true"] [data-symbol-native-grip] *,
 .diagram-model-svg[data-diagram-disabled="true"] [data-folded-vertex],

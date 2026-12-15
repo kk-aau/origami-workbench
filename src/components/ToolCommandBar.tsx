@@ -1,3 +1,4 @@
+import {captureGesture} from '../ui/gestures';
 import {forwardRef,useEffect,useId,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type ForwardedRef,type KeyboardEvent,type PointerEvent,type ReactElement,type ReactNode,type RefAttributes} from 'react';
 import type {Tool} from '../app/tools';
 import {TOOL_COMMANDS,normalizeToolCommand,resolveToolCommand,searchToolCommands,type ToolCommand} from '../app/toolCommands';
@@ -48,12 +49,17 @@ function useFloatingCommandBar(floating:boolean){
     return()=>{observer.disconnect();refresh.current=()=>{};drag.current=null;};
   },[floating]);
   const pointerDown=(event:PointerEvent<HTMLButtonElement>)=>{
-    if(event.button!==0||!floating)return;
+    if(event.button!==0||!event.isPrimary||!floating||drag.current)return;
     const node=element.current,parent=node?.parentElement;if(!node||!parent)return;
     event.preventDefault();event.stopPropagation();event.currentTarget.focus({preventScroll:true});
     const rect=parent.getBoundingClientRect(),sx=parent.clientWidth/(rect.width||1),sy=parent.clientHeight/(rect.height||1);
     drag.current={id:event.pointerId,offset:{x:(event.clientX-rect.left)*sx-node.offsetLeft,y:(event.clientY-rect.top)*sy-node.offsetTop}};
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const initial=preferred.current;
+    captureGesture(event,'drag',()=>{
+      drag.current=null;
+      preferred.current=initial;
+      refresh.current();
+    });
   };
   const pointerMove=(event:PointerEvent<HTMLButtonElement>)=>{
     const moving=drag.current,parent=element.current?.parentElement;if(!moving||moving.id!==event.pointerId||!parent)return;
@@ -141,12 +147,12 @@ function ToolCommandBarInner<T extends string=Tool>(
 
   return <div ref={placement.element} className={`tool-command-bar${floating?' tool-command-floating':''}${help?' tool-command-with-help':''}`} aria-label={`${ariaLabel}栏`}
     data-popup-direction={floating&&placement.layout.popupDown?'down':'up'}
-    style={floating?{left:placement.layout.x,top:placement.layout.y,'--tool-command-popup-height':`${placement.layout.popupHeight}px`} as CSSProperties:undefined}
+    style={floating?{'--tool-command-x':placement.layout.x+'px','--tool-command-y':placement.layout.y+'px','--tool-command-popup-height':`${placement.layout.popupHeight}px`} as CSSProperties:undefined}
     onPointerDown={floating?event=>event.stopPropagation():undefined} onPointerMove={floating?event=>event.stopPropagation():undefined}
     onPointerUp={floating?event=>event.stopPropagation():undefined} onClick={floating?event=>event.stopPropagation():undefined}
     onDoubleClick={floating?event=>event.stopPropagation():undefined} onWheel={floating?event=>event.stopPropagation():undefined}
     onKeyDown={event=>{if(helpOpen&&event.key==='Escape'){event.preventDefault();event.stopPropagation();setHelpOpen(false);}}}>
-    {floating&&<button type="button" className="tool-command-grip" aria-label="移动命令框" title="拖动命令框；方向键微调，Home 或双击复位" disabled={disabled}
+    {floating&&<button type="button" className="tool-command-grip" data-gesture="drag" aria-label="移动命令框" title="拖动命令框；方向键微调，Home 或双击复位" disabled={disabled}
       onPointerDown={placement.pointerDown} onPointerMove={placement.pointerMove} onPointerUp={placement.stopDrag} onPointerCancel={placement.stopDrag}
       onLostPointerCapture={placement.stopDrag} onDoubleClick={placement.reset} onKeyDown={placement.keyDown}>
       <svg viewBox="0 0 12 20" aria-hidden="true"><path d="M3 4h.1M8 4h.1M3 10h.1M8 10h.1M3 16h.1M8 16h.1"/></svg>

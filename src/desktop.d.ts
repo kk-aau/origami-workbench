@@ -2,10 +2,10 @@ export type DesktopDocumentWorkspace='edit'|'design'|'tess'|'sim'|'diagram'|'pre
 export type DesktopDocumentLayout='tabs'|'horizontal'|'vertical'|'grid';
 export type DesktopDocumentCommand='open'|'new'|'save'|'save-file'|'save-file-as'|'save-artwork'|'save-crease'|'undo'|'redo'|'library'|'artwork-overview'|'export'|'settings'|'print'|`workspace:${DesktopDocumentWorkspace}`;
 export interface DesktopDocumentBounds {id:string;x:number;y:number;width:number;height:number;visible:boolean}
-export interface DesktopDocumentInfo {hasEditorCP?:boolean;home?:boolean;id:string;title:string;windowId:string;active:boolean;dirty:boolean;busy:boolean;saving:boolean;ready:boolean;workspace:DesktopDocumentWorkspace;visible:boolean;bounds:Omit<DesktopDocumentBounds,'id'|'visible'>|null}
+export interface DesktopDocumentInfo {saveContext?:string;savedAt?:number;hasEditorCP?:boolean;home?:boolean;id:string;title:string;windowId:string;active:boolean;dirty:boolean;busy:boolean;saving:boolean;ready:boolean;workspace:DesktopDocumentWorkspace;visible:boolean;bounds:Omit<DesktopDocumentBounds,'id'|'visible'>|null}
 export interface DesktopDocumentWindow {workspace:DesktopDocumentWorkspace;id:string;title:string;documentIds:string[];activeId:string|null;layout:DesktopDocumentLayout}
 export interface DesktopDocumentSnapshot {windowId:string;revision:number;windows:DesktopDocumentWindow[];documents:DesktopDocumentInfo[]}
-export interface DesktopDocumentMetadata {hasEditorCP?:boolean;title?:string;workspace?:DesktopDocumentWorkspace;dirty?:boolean;busy?:boolean;saving?:boolean;ready?:boolean}
+export interface DesktopDocumentMetadata {saveContext?:string;savedAt?:number;hasEditorCP?:boolean;title?:string;workspace?:DesktopDocumentWorkspace;dirty?:boolean;busy?:boolean;saving?:boolean;ready?:boolean}
 export interface DesktopDocumentMenuItem {id:string;label:string;enabled?:boolean;checked?:boolean;separator?:boolean}
 export interface DesktopDocuments {
   checkUpdate:()=>Promise<{current:string;latest:string;available:boolean}>;
@@ -26,6 +26,7 @@ export interface DesktopDocuments {
   report:(metadata:DesktopDocumentMetadata)=>Promise<void>;
   subscribe:(callback:(snapshot:DesktopDocumentSnapshot)=>void)=>()=>void;
   onCommand:(callback:(command:DesktopDocumentCommand)=>void)=>()=>void;
+  onCloseDecision?:(callback:(request:{busy:boolean;title:string;signal:AbortSignal})=>Promise<'cancel'|'discard'|'saved'>)=>()=>void;
   popupMenu:(items:DesktopDocumentMenuItem[],position:{x:number;y:number})=>Promise<string|null>;
 }
 export interface DesktopWindowState {maximized:boolean;fullscreen:boolean}

@@ -14,9 +14,8 @@ import type {DiagramThumbnailRecovery} from './diagramThumbnailTask';
 import {api} from './api';
 import {WEB_APP} from './webRuntime';
 
-export const DIAGRAM_LIBRARY_KEY='zhezhi.diagram-library.v1';
-export const DIAGRAM_LEGACY_DRAFT_KEY='zhezhi.diagram-project.v1';
-const DOCUMENT_KEY=/^zhezhi\.diagram-library-doc-[a-p]{32}\.v1$/;
+import {DIAGRAM_LIBRARY_KEY,DIAGRAM_LEGACY_DRAFT_KEY,DIAGRAM_DOCUMENT_KEY as DOCUMENT_KEY} from './diagramLibraryKeys';
+export {DIAGRAM_LIBRARY_KEY,DIAGRAM_LEGACY_DRAFT_KEY} from './diagramLibraryKeys';
 const THUMBNAIL_LIMIT=120_000;
 
 function storedStepCount(project:DiagramProject):number {

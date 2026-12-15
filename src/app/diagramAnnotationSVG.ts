@@ -607,7 +607,7 @@ export function diagramSymbolPreview(symbol:DiagramSymbolKind,styles?:DiagramSym
   return `<g transform="translate(${n(-cx*fit)} ${n(-cy*fit)}) scale(${n(fit)})"${attributes}${pen?' data-symbol-pen="true"':''} fill="none" stroke="currentColor" stroke-width="${n((pen?Math.min(10,style.width/.7*2.5):2.5)/fit)}" stroke-linecap="round" stroke-linejoin="round">${sketch.markup}</g>`;
 }
 /** Render one step annotation in world coordinates; no editor handles are emitted. */
-export function diagramAnnotationMarkup(annotation:DiagramAnnotation,lineDisplay?:AdaptiveLineOptions&DiagramSymbolInkOptions&{projectedSpan?:ProjectedInkSpan}):string {
+export function diagramAnnotationMarkup(annotation:DiagramAnnotation,lineDisplay?:AdaptiveLineOptions&DiagramSymbolInkOptions&{projectedSpan?:ProjectedInkSpan;showCursorHint?:boolean}):string {
   const stroke=safeColor(annotation.color),width=positive(annotation.width);
   if(annotation.kind==='line'){
     const shared=lineDisplay?.projectedSpan;
@@ -617,7 +617,9 @@ export function diagramAnnotationMarkup(annotation:DiagramAnnotation,lineDisplay
     const paint=resolveLineStroke(length,width,originalDash,{enabled:true,units:lineDisplay?.units??1,outputUnits:lineDisplay?.outputUnits,span,pen:'paper',linecap:'round'});
     const attributes=`x1="${n(ax)}" y1="${n(ay)}" x2="${n(bx)}" y2="${n(by)}" fill="none" stroke="${stroke}" stroke-width="${n(paint.width)}" stroke-linecap="round"${paint.dash?` stroke-dasharray="${paint.dash}"`:''}${paint.pathLength!==undefined?` pathLength="${n(paint.pathLength)}" stroke-dashoffset="${n(paint.dashOffset!)}"`:''}`;
     const adjusted=paint.width!==width||paint.dash!==originalDash||paint.dashOffset!==undefined||paint.limited;
-    return adjusted?`<line ${attributes} data-adaptive-line="true"${paint.limited?' data-line-detail-limited="true"':''}><title>${LINE_LABELS[annotation.style]}${paint.limited?' · 当前显示过小，放大查看线型':''}</title></line>`:`<line ${attributes}/>`;
+    if(!adjusted)return `<line ${attributes}/>`;
+    const title=lineDisplay?.showCursorHint===false?'':`<title>${LINE_LABELS[annotation.style]}${paint.limited?' · 当前显示过小，放大查看线型':''}</title>`;
+    return `<line ${attributes} data-adaptive-line="true"${paint.limited?' data-line-detail-limited="true"':''}>${title}</line>`;
   }
   if(annotation.kind!=='symbol')throw new Error('未知的折图对象。');
   const style=resolveDiagramSymbolInk(annotation,lineDisplay);

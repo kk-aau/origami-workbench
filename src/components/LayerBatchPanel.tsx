@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {confirmAction} from '../app/confirmAction';
+import {confirmWorkbench} from '../ui/decisions';
 import type {FlatFoldResult} from '../core/types';
 import type {ModelPaperPrint} from '../app/modelPaperPrint';
 import {startLayerBatch,type LayerBatchResult} from '../app/layerBatch';
@@ -19,7 +19,8 @@ export default function LayerBatchPanel({result,name,disabled,visible,timeoutMs,
   const amount=Number(count),valid=/^\d+$/.test(count)&&Number.isInteger(amount)&&amount>=1&&amount<=100;
   async function start(){
     if(job.current||disabled||!visible||!result||!valid)return;
-    if(saved?.result.items.length&&!confirmAction('新批次会替换此前保留的结果图。请先下载并确认保存成功，是否继续？'))return;
+    if(saved?.result.items.length&&!await confirmWorkbench('新批次会替换此前的结果图。请先下载需要保留的图片并确认保存成功。',{title:'开始新批次？',accept:'替换结果',danger:true}))return;
+    if(job.current)return;
     setError('');
     try{
       const task=startLayerBatch(result,{name,side,xray,paper,rotation:view?.rotation,colors:view?.colors,shadows:view?.shadows,antiAlias:view?.antiAlias,displayNumbers:view?.displayNumbers,displayStyle:view?.displayStyle,count:amount,timeoutMs,onProgress:p=>{if(mounted.current)setCompleted(p.completed);}});

@@ -443,7 +443,7 @@
 .diagram-ribbon-paint-controls .diagram-pdf-hint{margin:0}
 .diagram-ribbon-paint-status{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ui-dialog-muted)}
 .diagram-ribbon-paint-status i{width:11px;height:11px;border-radius:2px;border:1px solid #0003}
-.diagram-ribbon-paint-overlay path{cursor:crosshair}
+.diagram-ribbon-paint-overlay path{cursor:var(--wb-precise,crosshair)}
 .diagram-ribbon-paint-overlay path:hover{stroke:#264f59;stroke-opacity:.18}
 .diagram-paint-editor{display:grid;gap:12px;margin-bottom:14px}
 .diagram-paint-color{display:flex!important;flex-direction:row!important;align-items:center;gap:10px!important}

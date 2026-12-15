@@ -1,6 +1,6 @@
 import {prepareSimulationDocument} from '../engine/simmodel';
-import {buildDiagramFold,polygonArea} from '../core/geometry';
-import {recomputeFlatLayers} from '../core/flatFold';
+import {buildDiagramFold,epsilonFor,polygonArea} from '../core/geometry';
+import {computeFlatGeometry,recomputeFlatLayers} from '../core/flatFold';
 import {diagramFoldStartingFace} from './diagramFoldLink';
 import {resolveStartingFace} from './flatFoldSettings';
 import {requestedDiagramLayerSolutionIndex} from './diagramLayerAnalysis';
@@ -26,14 +26,64 @@ function previousSinkPoses(project:DiagramProject,index:number):DiagramPose[]{
   return history;
 }
 
+/** An open tray can leave other stacks of paper touching. Supply the
+ * material before the sink to the existing spatial contact solver, which
+ * verifies the flat candidate again instead of trusting the display order. */
+export function sinkGuidePredecessor(project:DiagramProject,index:number):DiagramPose{
+  const state=project.states[index],step=project.steps[index];
+  if(!state||!step||step.beforeId!==state.id)throw Error('沉折缺少对应的操作前 CP。');
+  const saved=step.paperStates?.spatial??step.paperStates?.flat??step.pose;
+  if(saved){
+    if(saved.sourceStateId!==state.id||saved.sourceRevision!==state.revision||JSON.stringify(saved.sourceDoc)!==JSON.stringify(state.doc)){
+      throw Error('沉折的操作前 CP 已变化，请重新计算操作前折图。');
+    }
+    if(!saved.spatial)return saved;
+    const history=structuredClone(previousSinkPoses(project,index));
+    prepareDiagramSpatialHistory(history);
+    return history.at(-1)!;
+  }
+  if(hasNonFlatFoldAngles(state.doc))throw Error('请先恢复沉折前的空间纸面及纸层顺序。');
+  const graph=buildDiagramFold(state.doc).graph;
+  const result=computeFlatGeometry(graph,epsilonFor(state.doc),{startingFace:resolveStartingFace(state.doc,graph).face});
+  if(result.geometry.status!=='ready')throw Error(result.geometry.message);
+  return {sourceDoc:state.doc,sourceStateId:state.id,sourceRevision:state.revision,result};
+}
+
+function savedEndpoint(project:DiagramProject,index:number){
+  const next=project.steps[index+1],states=next?.paperStates;
+  if(!next||next.beforeId!==project.steps[index]?.afterId)return;
+  return (states?.active==='flat'?states.flat:states?.spatial)??states?.flat??next.pose;
+}
+
+function selectedFlatOrders(pose:DiagramPose){
+  // Reopened files carry the chosen candidate, not its proof. Solve the
+  // exact saved coordinates and constraints, never a rebuilt CP or other rank.
+  const index=requestedDiagramLayerSolutionIndex(pose);
+  let layers=pose.result.layers;
+  if(layers.status!=='solved'||(layers.solutionIndex??0)!==index){
+    layers=recomputeFlatLayers(pose.result,{solutionIndex:index,constraints:layers.constraints,relativeConstraints:layers.relativeConstraints}).layers;
+    if(layers.status!=='solved'||(layers.solutionIndex??0)!==index)throw Error('沉折终态的所选纸层顺序无法确认：'+layers.message);
+  }
+  return layers.faceOrders??[];
+}
+
+/** A fixed, saved flat endpoint has the same layer problem for every wall
+ * direction. Spatial and missing endpoints depend on the candidate's history. */
+export function checkSavedSinkEndpoint(project:DiagramProject,index:number){
+  const pose=savedEndpoint(project,index),state=project.states[index+1];
+  if(!pose||pose.spatial||!state||hasNonFlatFoldAngles(state.doc))return;
+  if(pose.result.geometry.status!=='ready')throw Error('沉折目标尚未生成，请重新计算对应折图。');
+  if(pose.sourceStateId!==state.id||pose.sourceRevision!==state.revision||JSON.stringify(pose.sourceDoc)!==JSON.stringify(state.doc))throw Error('沉折目标的来源 CP 已变化，请重新计算对应折图。');
+  return {pose,orders:selectedFlatOrders(pose)};
+}
+
 /** The next step's saved starting pose is the authored end of this leg.
  * Re-sample on this leg's material mesh and keep its fixed face stationary. */
-export function targetForDiagramSinkLeg(project:DiagramProject,index:number,clip:DiagramStepAnimationClip,guidePose?:DiagramPose):DiagramSinkTarget|undefined {
+export function targetForDiagramSinkLeg(project:DiagramProject,index:number,clip:DiagramStepAnimationClip,guidePose?:DiagramPose,checked?:ReturnType<typeof checkSavedSinkEndpoint>):DiagramSinkTarget|undefined {
   const step=project.steps[index],next=project.steps[index+1];
   const state=project.states.find(s=>s.id===step?.afterId);
-  const states=next?.paperStates;
   if(!state||next&&next.beforeId!==state.id)return;
-  let pose=guidePose??(states?.active==='flat'?states.flat:states?.spatial)??states?.flat??next?.pose;
+  let pose=guidePose??savedEndpoint(project,index);
   const history=previousSinkPoses(project,index);
   if(!pose){
     // The closing leg starts in the opened spatial guide. Use the same
@@ -85,17 +135,6 @@ export function targetForDiagramSinkLeg(project:DiagramProject,index:number,clip
   const positions=registerDiagramPositions(target.flat(),initial,fixed,'沉折目标与当前固定纸面的形状不一致，请检查固定侧。');
   let contacts:DiagramSinkTarget['faceOrders'];
   if(pose.spatial)contacts=diagramSpatialContactOrders(pose,history);
-  else{
-    // Reopened files carry their chosen candidate, while the layer proof is
-    // deliberately cleared. Rebuild on the exact saved geometry and keep its
-    // constraints; recomputing the CP here could select a different stack.
-    const index=requestedDiagramLayerSolutionIndex(pose);
-    let layers=pose.result.layers;
-    if(layers.status!=='solved'||(layers.solutionIndex??0)!==index){
-      layers=recomputeFlatLayers(pose.result,{solutionIndex:index,constraints:layers.constraints,relativeConstraints:layers.relativeConstraints}).layers;
-      if(layers.status!=='solved'||(layers.solutionIndex??0)!==index)throw Error('沉折终态的所选纸层顺序无法确认：'+layers.message);
-    }
-    contacts=layers.faceOrders??[];
-  }
+  else contacts=checked?.pose===pose?checked.orders:selectedFlatOrders(pose);
   return {positions,faceOrders:mapDiagramMaterialOrders(prepared,boundary,contacts)};
 }

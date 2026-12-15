@@ -5,9 +5,8 @@ import {uncoveredCopies} from './mirror';
 import {overlayDrawnSegmentsWithIds} from './drawOverlay';
 import {swapGeneratedLines} from './drawingSwap';
 
-export type SelectionTransform =
-  | {kind:'translate';from:Point;to:Point}
-  | {kind:'similarity';a:Point;b:Point;c:Point;d:Point};
+import {checkTransformPoint as checkPoint,transformPoint,type SelectionTransform} from '../core/pointTransform';
+export {transformPoint,type SelectionTransform};
 
 /** Closest point on the selected segments, including their interiors. A pivot
  * on a source uses the closest distinct endpoint so an orbit still exists. */
@@ -39,27 +38,6 @@ export function rotationSelectionTransform(center:Point,degrees:number):Selectio
   checkPoint(center);if(!Number.isFinite(degrees))throw new Error('旋转角度必须为有限数值。');
   const radians=(degrees%360)*Math.PI/180;
   return {kind:'similarity',a:[...center],b:[center[0]+1,center[1]],c:[...center],d:[center[0]+Math.cos(radians),center[1]+Math.sin(radians)]};
-}
-
-function checkPoint(p:Point){
-  if(!Array.isArray(p)||p.length!==2||p.some(n=>!Number.isFinite(n)||Math.abs(n)>1e6))throw new Error('变换坐标超出范围（±1000000 mm）。');
-}
-
-/** Orientation-preserving similarity: A maps to C and B maps to D. */
-export function transformPoint(point:Point,transform:SelectionTransform,eps=1e-6):Point{
-  checkPoint(point);
-  let result:Point;
-  if(transform.kind==='translate'){
-    const {from,to}=transform;[from,to].forEach(checkPoint);
-    result=[point[0]+to[0]-from[0],point[1]+to[1]-from[1]];
-  }else{
-    const {a,b,c,d}=transform;[a,b,c,d].forEach(checkPoint);
-    if(distance(a,b)<=eps||distance(c,d)<=eps)throw new Error('四点定位的起始两点及目标两点分别不能重合或过近。');
-    const ux=b[0]-a[0],uy=b[1]-a[1],vx=d[0]-c[0],vy=d[1]-c[1],den=ux*ux+uy*uy;
-    const real=(ux*vx+uy*vy)/den,imag=(ux*vy-uy*vx)/den,x=point[0]-a[0],y=point[1]-a[1];
-    result=[c[0]+real*x-imag*y,c[1]+imag*x+real*y];
-  }
-  checkPoint(result);return result;
 }
 
 /** Pure preview. Keeps assignment and explicit zero/null fold angles unchanged. */

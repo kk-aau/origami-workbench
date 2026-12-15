@@ -20,6 +20,7 @@
 
   const hostContext=window.__zhezhiHostContext??{role:'document',documentId:null};
   const documentListeners=new Set(),documentCommands=new Set();
+  let closeHandler,closeLock;
   const documentCommandNames=new Set(['open','new','save','save-file','save-file-as','save-artwork','save-crease','undo','redo','library','artwork-overview','export','settings','print','workspace:edit','workspace:design','workspace:tess','workspace:sim','workspace:diagram','workspace:precrease']);
   const documentRequest=(action,input={})=>invoke('desktop_documents',{action,input});
   const scopePreferenceKey=key=>{
@@ -35,7 +36,7 @@
     if(!documentCommandNames.has(command))return;
     for(const callback of documentCommands){try{callback(command);}catch(error){console.error(error);}}
   }});
-  if(hostContext.role==='document'&&hostContext.documentId)addEventListener('focus',()=>{documentRequest('activate',{id:hostContext.documentId}).catch(console.error);});
+  if(hostContext.role==='document'&&hostContext.documentId)addEventListener('focus',()=>{if(!closeLock)documentRequest('activate',{id:hostContext.documentId}).catch(console.error);});
   let token;
   const preferenceValues = new Map(), preferenceVersions = new Map(), smallPreferenceKeys = new Set();
   const preferenceRecords = new Map(), retainedPreferenceRecords = new Map(), evictedPreferenceRecords = new Set();
@@ -174,6 +175,10 @@
       report:metadata=>documentRequest('report',metadata),
       subscribe:callback=>{documentListeners.add(callback);return()=>documentListeners.delete(callback);},
       onCommand:callback=>{documentCommands.add(callback);return()=>documentCommands.delete(callback);},
+      onCloseDecision:callback=>{
+        closeHandler=callback;
+        return ()=>{if(closeHandler===callback)closeHandler=undefined;};
+      },
       popupMenu:(items,position)=>documentRequest('popup',{items,x:position.x,y:position.y,viewport:{width:window.innerWidth,height:window.innerHeight}}),
     }),
     ready: (errorPage=false) => { invoke('desktop_ready',{errorPage}).catch(console.error); },
@@ -257,7 +262,7 @@
     if (type === 'beforeunload') listeners.delete(listener);
     return remove.call(this, type, listener, options);
   };
-  Object.defineProperty(window, '__zhezhiBeforeClose', {value: requestId => {
+  function needsAttention() {
     const event = new Event('beforeunload', {cancelable: true});
     let dirty = false;
     for (const listener of [...listeners]) {
@@ -269,7 +274,45 @@
     if (typeof window.onbeforeunload === 'function') {
       try { if (window.onbeforeunload.call(window, event) != null) dirty = true; } catch { dirty = true; }
     }
-    dirty ||= event.defaultPrevented || event.returnValue === false;
+    return dirty || event.defaultPrevented || event.returnValue === false;
+  }
+  // Freeze just the work area while a group of tabs is being closed. Modal
+  // dialogs are portalled to the body. No tab can change under a prior answer.
+  Object.defineProperty(window,'__zhezhiBeforeClose',{value:(requestId,token)=>{
+    const previous=token&&document.activeElement;
+    const dirty=needsAttention();
+    if(token&&!closeLock){
+      const root=document.getElementById('root');
+      closeLock={token,root,previous,inert:root?.inert,controller:new AbortController()};
+      if(root)root.inert=true;
+    }
     invoke('desktop_close_ack', {requestId, dirty}).catch(console.error);
+  }});
+  Object.defineProperty(window,'__zhezhiReleaseClose',{value:token=>{
+    const lock=closeLock;
+    if(!lock||lock.token!==token)return;
+    closeLock=undefined;
+    lock.controller.abort();
+    if(lock.root)lock.root.inert=lock.inert;
+    if(lock.previous?.isConnected&&!document.querySelector('dialog[open][data-wb-decision]'))lock.previous.focus?.({preventScroll:true});
+  }});
+  Object.defineProperty(window,'__zhezhiDecideClose',{value:async({requestId,token,busy,title})=>{
+    const lock=closeLock;
+    if(!lock||lock.token!==token||lock.prompt)return;
+    lock.prompt=true;
+    const send=choice=>documentRequest('close-decision',{requestId,choice});
+    const pulse=()=>send('waiting').catch(()=>lock.controller.abort());
+    let timer;
+    try{
+      if(typeof closeHandler!=='function'){await send('unavailable');return;}
+      await send('waiting');
+      timer=setInterval(pulse,4000);
+      const choice=await closeHandler({busy,title,signal:lock.controller.signal});
+      if(lock!==closeLock||lock.controller.signal.aborted)return;
+      if(choice==='saved'&&!needsAttention())await send('saved');
+      else await send(choice==='discard'?'discard':'cancel');
+    }catch{
+      if(lock===closeLock)await send('cancel').catch(()=>{});
+    }finally{clearInterval(timer);}
   }});
 })();

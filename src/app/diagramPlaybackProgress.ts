@@ -1,6 +1,13 @@
 import type {SimulationStepAnimation} from '../engine/simStepAnimation';
 
 export type AutomaticSinkPhase=0|1;
+/** A standalone numerical preview may show the measured path even if it
+ * misses the target. A continuous seek must obey the same rule as playback. */
+export function diagramTargetIssue(endAngleError:number|null|undefined):string|undefined{
+  if(endAngleError==null||endAngleError<=1)return;
+  const deviation=endAngleError<1.05?'超过 1°':`约 ${endAngleError.toFixed(1)}°`;
+  return `本步未折到目标角度，终点最大偏差${deviation}。请检查本步折角、山谷方向和固定纸面。`;
+}
 export const sinkPhaseAt=(progress:number):AutomaticSinkPhase=>progress<.5?0:1;
 export const stepProgressAt=(phase:AutomaticSinkPhase|undefined,local:number)=>phase===undefined?local:(phase+local)/2;
 export const localProgressAt=(phase:AutomaticSinkPhase|undefined,progress:number)=>phase===undefined?progress:Math.min(1,Math.max(0,2*progress-phase));

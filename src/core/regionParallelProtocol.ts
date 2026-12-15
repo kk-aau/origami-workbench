@@ -20,26 +20,60 @@ export function waitForRegionPool(pool:RegionParallelPoolData,condition:()=>bool
  }
 }
 
+// A host can still deliver a queued message after terminate(). Replace all
+// task closures with a single callable listener that retains no pool state.
+function ignoreLateEvent(){}
+export function terminateCalculationWorker(worker:Worker){
+ worker.onmessage=ignoreLateEvent;
+ worker.onmessageerror=ignoreLateEvent;
+ worker.onerror=ignoreLateEvent;
+ worker.terminate();
+}
+
 /** Main-thread supervision stays responsive while the solver is blocked in
  * Atomics.wait. A failed child therefore always wakes the solver for fallback. */
 export class RegionParallelPoolOwner {
  private readonly pools=new Map<number,{pool:RegionParallelPoolData;workers:Worker[]}>();
  constructor(private readonly create:()=>Worker,private readonly onFailure?:(reason:string)=>void){}
  start(pool:RegionParallelPoolData){
+  if(!(pool?.control instanceof Int32Array)||pool.control.length<REGION_CONTROL.slots)throw Error('并行校验池控制数组无效。');
   if(this.pools.has(pool.id)){failRegionPool(pool.control);this.dispose(pool.id);this.onFailure?.('并行校验池标识重复。');return;}
   const entry={pool,workers:[] as Worker[]};this.pools.set(pool.id,entry);
   const fail=(reason:string)=>{if(this.pools.get(pool.id)!==entry)return;failRegionPool(pool.control);this.dispose(pool.id);this.onFailure?.(reason);};
   try{
    if(!Number.isInteger(pool.workers)||pool.workers<1||pool.workers>REGION_MAX_WORKERS||pool.control.length!==REGION_CONTROL.slots+pool.workers*REGION_CONTROL.stride)throw Error('并行校验线程参数无效。');
    for(let workerId=0;workerId<pool.workers;workerId++){
-    const worker=this.create();entry.workers.push(worker);
+    const worker=this.create();
+    if(this.pools.get(pool.id)!==entry){terminateCalculationWorker(worker);return;}
+    entry.workers.push(worker);
     worker.onerror=event=>{event.preventDefault?.();fail(event.message||'并行校验线程异常退出。');};
     worker.onmessageerror=()=>fail('无法读取并行校验线程消息。');
     worker.onmessage=event=>fail(event.data?.type==='region-pool-error'&&typeof event.data.reason==='string'?event.data.reason:'并行校验线程返回了无法识别的协议消息。');
     worker.postMessage({pool,workerId});
+    if(this.pools.get(pool.id)!==entry)return;
    }
-  }catch(error){fail(error instanceof Error?error.message:String(error));}
+  }catch(error){
+   if(this.pools.get(pool.id)!==entry)throw error;
+   fail(error instanceof Error?error.message:String(error));
+  }
  }
- dispose(id:number){const entry=this.pools.get(id);if(!entry)return;this.pools.delete(id);cancelRegionPool(entry.pool.control);for(const worker of entry.workers)worker.terminate();}
- disposeAll(){for(const id of this.pools.keys())this.dispose(id);}
+ dispose(id:number){
+  const entry=this.pools.get(id);
+  if(!entry)return;
+  this.pools.delete(id);
+  const failures:unknown[]=[];
+  try{cancelRegionPool(entry.pool.control);}catch(error){failures.push(error);}
+  for(const worker of entry.workers){
+   try{terminateCalculationWorker(worker);}catch(error){failures.push(error);}
+  }
+  entry.workers.length=0;
+  if(failures.length)throw failures[0];
+ }
+ disposeAll(){
+  const failures:unknown[]=[];
+  for(const id of this.pools.keys()){
+   try{this.dispose(id);}catch(error){failures.push(error);}
+  }
+  if(failures.length)throw failures[0];
+ }
 }

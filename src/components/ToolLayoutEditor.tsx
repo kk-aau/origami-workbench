@@ -1,6 +1,5 @@
-import type {DockToolProps} from './DockToolGroup';
 import type {ToolLayoutController} from './useToolLayout';
-import CustomToolGroups,{layoutItemName,type ToolLayoutActions} from './CustomToolGroups';
+import CustomToolGroups,{layoutItemName,type DockToolProps,type ToolLayoutActions} from './CustomToolGroups';
 import {MAX_TOOL_LAYOUT_TEMPLATES} from '../app/toolLayoutPreferences';
 import './toolLayoutEditor.css';
 

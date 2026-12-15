@@ -1,3 +1,4 @@
+import {captureGesture} from '../ui/gestures';
 import {useEffect,useRef,useState,type PointerEvent,type KeyboardEvent} from 'react';
 import type {DiagramSpatialPose} from '../app/diagramSpatialPose';
 import {diagramAxisProjection,diagramAxisRingPoint,diagramAxisPointerAngle,diagramAxisDragStart,diagramAxisAngleDelta,rotateDiagramCameraAxis,type DiagramRotationAxis,type DiagramAxisProjection} from '../app/diagramAxisRotation';
@@ -34,7 +35,7 @@ export default function DiagramRotationGizmo({camera,disabled=false,back=false,d
     const picked=(event.target as Element).getAttribute('data-axis') as DiagramRotationAxis|null;if(!picked||!axes.includes(picked))return;
     event.preventDefault();setAxis(picked);svg.current?.focus({preventScroll:true});
     const position=point(event),normalized:[number,number]=[(position[0]-center)/radius,(position[1]-center)/radius],projection=diagramAxisProjection(camera,picked,back,drawingRotation),start=diagramAxisDragStart(projection,normalized);
-    drag.current={id:event.pointerId,axis:picked,camera,projection,point:position,lastAngle:start.angle,tangent:start.tangent,elliptic:start.elliptic,total:0};latest.current=camera;pendingDegrees.current=0;setDegrees(0);setMoving(true);callbacks.current.onStart?.();event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current={id:event.pointerId,axis:picked,camera,projection,point:position,lastAngle:start.angle,tangent:start.tangent,elliptic:start.elliptic,total:0};latest.current=camera;pendingDegrees.current=0;setDegrees(0);setMoving(true);callbacks.current.onStart?.();captureGesture(event,'rotate',()=>finish(true));
   };
   const move=(event:PointerEvent<SVGSVGElement>)=>{
     event.stopPropagation();const current=drag.current;if(!current||current.id!==event.pointerId)return;event.preventDefault();
@@ -58,7 +59,7 @@ export default function DiagramRotationGizmo({camera,disabled=false,back=false,d
     const segments=(front:boolean)=>points.slice(0,-1).flatMap((p,i)=>(p[2]+points[i+1][2]>=0)===front?[`M${coord(p)}L${coord(points[i+1])}`]:[]).join('');
     return <g key={item} className={`axis-${item}${item===axis?' is-active':''}`}>
       <path className="diagram-rotation-ring rear" d={segments(false)}/><path className="diagram-rotation-ring" d={segments(true)}/>
-      <path data-axis={item} className="diagram-rotation-ring-hit" d={'M'+points.map(coord).join('L')}><title>拖动绕 {item.toUpperCase()} 轴旋转</title></path>
+      <path data-axis={item} className="diagram-rotation-ring-hit" d={'M'+points.map(coord).join('L')}><title>{`拖动绕 ${item.toUpperCase()} 轴旋转`}</title></path>
     </g>;
   });
   return <div className={'diagram-rotation-gizmo'+(moving?' is-dragging':'')} data-rotation-gizmo="true" aria-label="三轴旋转环" aria-disabled={disabled} onPointerDown={event=>event.stopPropagation()} onPointerUp={event=>event.stopPropagation()} onKeyDown={keyDown} onKeyUp={event=>{if(keyboard.current&&event.key.startsWith('Arrow')){event.preventDefault();event.stopPropagation();finish(false);}}} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node)&&keyboard.current)finish(true);}}>

@@ -24,3 +24,5 @@
 同一工程、同一箭头的标注更新耗时中位数由 205.8 毫秒降为 1.5 毫秒，计时范围为工程数据更新。桌面交互证据为 `.runtime/symbol-overlay-1207/before-cp.json` 和 `after.json`。
 
 `tests/browser/diagramAnnotationLayers.tsx` 在 Edge 中复核了已有切窗时的纸面和折痕节点、纸外符号扩大遮罩、移动和删除切窗、修改折线颜色。工程与符号等相关的 107 项用例通过，TypeScript 和前端构建通过。另有一项悬浮提示测试在当前与旧版 .120 源码上都失败，关闭悬浮提示后手绘折线仍保留“谷折线”标题。对照日志为 `.runtime/symbol-overlay-1207/baseline-hint.log`。
+
+2026-12-13 追记。上次 .120 同样失败的[手绘线提示](ISSUE-20261213-15-canvas-hints-and-paint.md)已修复，网页关闭后两处标题均消失，相关 20 项通过。[符号拖放](ISSUE-20261213-03-pointer-gestures.md)另验落点、取消、撤销和点击放置，未重测本页重投影耗时。

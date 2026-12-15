@@ -8,6 +8,8 @@ use tauri::{Webview,WindowBuilder,webview::WebviewBuilder,PhysicalPosition,Physi
 #[serde(rename_all="camelCase")]
 pub(super) struct Document {
     #[serde(rename="hasEditorCP")]pub has_editor_cp:bool,
+    #[serde(skip_serializing_if="Option::is_none")]save_context:Option<SaveContext>,
+    #[serde(skip_serializing_if="Option::is_none")]saved_at:Option<u64>,
     pub home:bool,pub id:String,pub title:String,pub window_id:String,pub active:bool,pub dirty:bool,pub busy:bool,pub saving:bool,pub ready:bool,pub workspace:String,pub visible:bool,pub bounds:Option<Bounds>,
     #[serde(skip)]pub library_key:Option<String>,
     #[serde(skip)]return_to:Option<ReturnOrigin>,
@@ -46,19 +48,57 @@ impl ShellRecovery {
 #[serde(rename_all="camelCase")]
 pub(super) struct HostWindow {pub workspace:String,pub id:String,pub title:String,pub document_ids:Vec<String>,pub active_id:Option<String>,pub layout:String,#[serde(skip)]pub ready:bool,#[serde(skip)]recovery:ShellRecovery}
 #[derive(Default)]
-pub(super) struct Registry {pub windows:BTreeMap<String,HostWindow>,pub documents:BTreeMap<String,Document>,pub revision:u64,pub closing_windows:HashSet<String>,pub closing_documents:HashSet<String>,pub closing_application:bool}
+pub(super) struct Registry {pub windows:BTreeMap<String,HostWindow>,pub documents:BTreeMap<String,Document>,pub revision:u64,pub closing_windows:HashSet<String>,pub closing_documents:HashSet<String>,pub closing_application:bool,
+    decisions: HashMap<String, CloseQuestion>,
+}
 pub(super) struct CloseReply {pub owner:String,pub sender:oneshot::Sender<bool>}
 pub(super) fn acknowledge_close(replies:&Mutex<HashMap<String,CloseReply>>,owner:&str,request_id:&str,dirty:bool)->bool{
     let mut replies=replies.lock().unwrap();if !replies.get(request_id).is_some_and(|reply|reply.owner==owner){return false;}if let Some(reply)=replies.remove(request_id){let _=reply.sender.send(dirty);}true
 }
-struct CloseReservation {app:AppHandle,ids:Vec<String>,windows:Vec<String>,all:bool}
-impl Drop for CloseReservation{fn drop(&mut self){let host=self.app.state::<Host>();let mut r=host.documents.lock().unwrap();for id in &self.ids{r.closing_documents.remove(id);}for id in &self.windows{r.closing_windows.remove(id);}if self.all{r.closing_application=false;}}}
-#[derive(Deserialize)]#[serde(deny_unknown_fields)]struct Metadata {#[serde(rename="hasEditorCP")]has_editor_cp:Option<bool>,title:Option<String>,workspace:Option<String>,dirty:Option<bool>,busy:Option<bool>,saving:Option<bool>,ready:Option<bool>}
+struct CloseReservation {app:AppHandle,ids:Vec<String>,windows:Vec<String>,all:bool,token:String}
+impl Drop for CloseReservation {
+    fn drop(&mut self) {
+        let host=self.app.state::<Host>();
+        {
+            let mut r=host.documents.lock().unwrap();
+            for id in &self.ids {r.closing_documents.remove(id);}
+            for id in &self.windows {r.closing_windows.remove(id);}
+            if self.all {r.closing_application=false;}
+            r.decisions.retain(|_,question|question.token!=self.token);
+        }
+        for id in &self.ids {
+            if let Some(view)=self.app.get_webview(&label(id)) {
+                let _=view.eval(format!("window.__zhezhiReleaseClose?.({});",json!(self.token)));
+            }
+        }
+    }
+}
+// Presentation only. Never forward paths or native write receipts in tab snapshots.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all="kebab-case")]
+enum SaveContext {
+    CreaseLibrary, CreaseFile, DiagramLibrary, DiagramFile, DesignLibrary, DesignFile,
+    PrecreaseLibrary, PrecreaseFile, ArtworkLibrary, ArtworkFile, ArtworkJson, Practice,
+}
+#[derive(Deserialize)]#[serde(deny_unknown_fields)]struct Metadata {#[serde(rename="savedAt")]saved_at:Option<u64>,#[serde(rename="saveContext")]save_context:Option<SaveContext>,#[serde(rename="hasEditorCP")]has_editor_cp:Option<bool>,title:Option<String>,workspace:Option<String>,dirty:Option<bool>,busy:Option<bool>,saving:Option<bool>,ready:Option<bool>}
 fn apply_metadata(document:&mut Document,input:Value)->Result<bool,String>{
+    if input.get("saveContext").is_some_and(|value|!value.is_string()){return Err("保存提示类型无效。".into());}
+    if input.get("savedAt").is_some_and(|value|!matches!(value.as_u64(),Some(1..=253_402_300_799_999))){
+        return Err("上次保存时间无效。".into());
+    }
     let data:Metadata=serde_json::from_value(input).map_err(|_|"作品状态字段或类型无效。")?;
+    if data.saved_at.is_some()&&matches!(data.save_context,None|Some(SaveContext::Practice|SaveContext::PrecreaseLibrary)){
+        return Err("当前保存位置不支持保存时间。".into());
+    }
     if data.title.as_ref().is_some_and(|v|v.is_empty()||v.len()>1000||v.chars().any(char::is_control)){return Err("作品名称无效。".into());}
     if data.workspace.as_ref().is_some_and(|v|v!=&document.workspace){return Err("工作区无效。".into());}
     let previous=serde_json::to_value(&*document).unwrap();if let Some(v)=data.title{document.title=v;}
+    // Workspace reports describe the full active document. Partial updates
+    // (such as a close acknowledgement) must not erase a previously sent hint.
+    if data.workspace.is_some()||data.save_context.is_some(){
+        document.save_context=data.save_context;
+        document.saved_at=data.saved_at;
+    }
     for (v,target) in [(data.has_editor_cp,&mut document.has_editor_cp),(data.dirty,&mut document.dirty),(data.busy,&mut document.busy),(data.saving,&mut document.saving),(data.ready,&mut document.ready)]{if let Some(value)=v{*target=value;}}
     Ok(serde_json::to_value(&*document).unwrap()!=previous)
 }
@@ -202,7 +242,7 @@ pub(super) fn create_document(app:&AppHandle,window_id:&str,workspace:&str,home:
             w.active_id=Some(id.clone());
         }
         let title=if home{"文档区"}else{"未命名作品"};
-        r.documents.insert(id.clone(),Document{has_editor_cp:false,home,id:id.clone(),title:title.into(),window_id:window_id.into(),active:!home,dirty:false,busy:false,saving:false,ready:false,workspace:workspace.into(),visible:false,bounds:None,library_key:library_key.map(str::to_owned),return_to,handler_ready:false,pending_command:initial_command});
+        r.documents.insert(id.clone(),Document{save_context:None,saved_at:None,has_editor_cp:false,home,id:id.clone(),title:title.into(),window_id:window_id.into(),active:!home,dirty:false,busy:false,saving:false,ready:false,workspace:workspace.into(),visible:false,bounds:None,library_key:library_key.map(str::to_owned),return_to,handler_ready:false,pending_command:initial_command});
         r.revision+=1;
         previous
     };
@@ -449,6 +489,13 @@ pub(super) async fn desktop_documents(app:AppHandle,view:Webview,host:State<'_,H
         return Ok(Value::Null);
     }
     if action=="list"{return Ok(snapshot(&host,view.window().label()));}
+    if action=="close-decision" {
+        if caller!=Role::Document{return Err("只能由待关闭的作品确认。".into());}
+        let key=input["requestId"].as_str().ok_or("缺少关闭确认标识。")?;
+        let answer=input["choice"].as_str().ok_or("缺少关闭选择。")?;
+        answer_question(&mut host.documents.lock().unwrap(),view.label(),key,answer)?;
+        return Ok(Value::Null);
+    }
     if action=="report"{
         if caller!=Role::Document{return Err("只有作品可以上报自身状态。".into());}let id=document_id(&view).unwrap();let changed={let mut r=host.documents.lock().unwrap();let d=r.documents.get_mut(id).ok_or("作品已关闭。")?;let changed=apply_metadata(d,input)?;if changed{r.revision+=1;}changed};
         if changed{publish(&app);}deliver_ready_commands(&app);return Ok(Value::Null);
@@ -506,7 +553,10 @@ pub(super) async fn desktop_documents(app:AppHandle,view:Webview,host:State<'_,H
         if let Some(v)=app.get_webview(&label(id)){let _=v.window().set_focus();if d.visible{let _=v.set_focus();}}
         if changed{publish(&app);}return Ok(Value::Null);
     }
-    let window_id=view.window().label().to_string();open_host(&host,&window_id)?;
+    let window_id=view.window().label().to_string();
+    // The shell must be able to reveal an inactive tab's confirmation while
+    // its membership and business commands are locked by CloseReservation.
+    if action!="bounds"{open_host(&host,&window_id)?;}
     if action=="library-identity"{
         let id=document_id(&view).ok_or("文档窗口未就绪。")?;
         let key=library_key(&input["key"])?;
@@ -573,7 +623,7 @@ pub(super) async fn desktop_documents(app:AppHandle,view:Webview,host:State<'_,H
             move_tab(&app,id,&window_id,target).await
         },
         "bounds"=>{let rects:Vec<RectInput>=serde_json::from_value(input["rects"].clone()).map_err(|_|"作品视口无效。")?;let parent=view.window();let physical=parent.inner_size().map_err(|e|e.to_string())?;if physical.width==0||physical.height==0{return Ok(Value::Null);}let viewport=CssViewport::read(&input)?;let mut seen=HashSet::new();
-            for rect in &rects{let d=mutable_document(&host,&rect.id)?;if d.window_id!=window_id||!seen.insert(rect.id.clone()){return Err("作品不属于当前窗口或重复出现。".into());}validate_bounds(&Bounds{x:rect.x,y:rect.y,width:rect.width,height:rect.height},rect.visible,(viewport.width,viewport.height))?;}
+            for rect in &rects{let r=host.documents.lock().unwrap();let d=r.documents.get(&rect.id).ok_or("作品已关闭。")?;if d.window_id!=window_id||!seen.insert(rect.id.clone()){return Err("作品不属于当前窗口或重复出现。".into());}validate_bounds(&Bounds{x:rect.x,y:rect.y,width:rect.width,height:rect.height},rect.visible,(viewport.width,viewport.height))?;}
             let mut changed=false;
             for rect in rects{let b=Bounds{x:rect.x,y:rect.y,width:rect.width,height:rect.height};let existing={host.documents.lock().unwrap().documents.get(&rect.id).cloned().unwrap()};let metadata_changed=existing.bounds.as_ref()!=Some(&b)||existing.visible!=rect.visible;
                 let child=app.get_webview(&label(&rect.id)).ok_or("作品视图已关闭。")?;
@@ -587,12 +637,118 @@ pub(super) async fn desktop_documents(app:AppHandle,view:Webview,host:State<'_,H
         _=>Err("不支持此作品窗口操作。".into())
     }
 }
-async fn probe(app:&AppHandle,ids:&[String])->bool{
+#[derive(Debug,Copy,Clone,PartialEq,Eq)]
+enum CloseAnswer { Waiting, Cancel, Saved, Discard, Unavailable }
+
+struct CloseQuestion {
+    token: String,
+    owner: String,
+    sender: tokio::sync::watch::Sender<CloseAnswer>,
+}
+
+// The probe and the user's decision have different types and independent IDs.
+// A "clean" probe, a heartbeat or a message from a sibling can never discard.
+fn answer_question(r:&mut Registry,owner:&str,key:&str,value:&str)->Result<(),String>{
+    let question=r.decisions.get(key).filter(|q|q.owner==owner)
+        .ok_or("关闭确认已过期，或不属于当前作品。")?;
+    let answer=match value {
+        "waiting"=>CloseAnswer::Waiting, "cancel"=>CloseAnswer::Cancel,
+        "discard"=>CloseAnswer::Discard, "saved"=>CloseAnswer::Saved,
+        "unavailable"=>CloseAnswer::Unavailable,
+        _=>return Err("不支持的关闭选择。".into()),
+    };
+    question.sender.send(answer).map_err(|_|"关闭确认已经结束。")?;
+    if answer!=CloseAnswer::Waiting {r.decisions.remove(key);}
+    Ok(())
+}
+
+async fn ask_document(app:&AppHandle,id:&str,token:&str)->CloseAnswer{
+    let host=app.state::<Host>();
+    let Some(doc)=host.documents.lock().unwrap().documents.get(id).cloned() else {return CloseAnswer::Cancel};
+    let owner=label(id);
+    let Some(view)=app.get_webview(&owner) else {return CloseAnswer::Unavailable};
+    // Do not require native keyboard focus (another app can own it).
+    let _=focus_document(app,&doc);
+    let key=Uuid::new_v4().to_string();
+    let (sender,mut rx)=tokio::sync::watch::channel(CloseAnswer::Waiting);
+    host.documents.lock().unwrap().decisions.insert(key.clone(),CloseQuestion{token:token.into(),owner,sender});
+    let request=json!({"requestId":key,"token":token,"busy":document_has_active_work(&host,id),"title":doc.title});
+    let result=if view.eval(format!("window.__zhezhiDecideClose?.({request});")).is_err(){
+        CloseAnswer::Unavailable
+    }else{
+        // No user deadline. The owner pulses while a prompt or a save is live.
+        // A crashed or navigated view releases the reservation without consent.
+        loop{
+            if !matches!(tokio::time::timeout(Duration::from_secs(45),rx.changed()).await,Ok(Ok(()))){
+                break CloseAnswer::Cancel;
+            }
+            let value=*rx.borrow_and_update();
+            if value!=CloseAnswer::Waiting{break value;}
+        }
+    };
+    host.documents.lock().unwrap().decisions.remove(&key);
+    result
+}
+
+#[derive(Default)]
+struct Attention { dirty:Vec<String>,unresponsive:bool }
+async fn probe(app:&AppHandle,ids:&[String],token:&str)->Attention{
     let host=app.state::<Host>();let mut tasks=tokio::task::JoinSet::new();let mut requests=Vec::new();
-    for id in ids{let owner=label(id);let request=Uuid::new_v4().to_string();let (tx,rx)=oneshot::channel();host.close_replies.lock().unwrap().insert(request.clone(),CloseReply{owner:owner.clone(),sender:tx});requests.push(request.clone());
-        if let Some(view)=app.get_webview(&owner){let _=view.eval(format!("window.__zhezhiBeforeClose?.({});",json!(request)));}
-        tasks.spawn(async move{!matches!(tokio::time::timeout(Duration::from_secs(4),rx).await,Ok(Ok(false)))});}
-    let mut dirty=ids.iter().any(|id|document_has_active_work(&host,id));while let Some(result)=tasks.join_next().await{dirty|=result.unwrap_or(true);}for request in requests{host.close_replies.lock().unwrap().remove(&request);}dirty
+    for id in ids{
+        let owner=label(id);let request=Uuid::new_v4().to_string();let (tx,rx)=oneshot::channel();
+        host.close_replies.lock().unwrap().insert(request.clone(),CloseReply{owner:owner.clone(),sender:tx});
+        requests.push(request.clone());
+        if let Some(view)=app.get_webview(&owner){
+            let _=view.eval(format!("window.__zhezhiBeforeClose?.({},{});",json!(request),json!(token)));
+        }
+        let id=id.clone();
+        tasks.spawn(async move{(id,tokio::time::timeout(Duration::from_secs(4),rx).await.ok().and_then(Result::ok))});
+    }
+    let mut needs=Attention::default();
+    while let Some(result)=tasks.join_next().await{
+        match result{
+            Ok((id,Some(dirty)))=>if dirty||document_has_active_work(&host,&id){needs.dirty.push(id);},
+            _=>needs.unresponsive=true,
+        }
+    }
+    for request in requests{host.close_replies.lock().unwrap().remove(&request);}
+    // Prompt visibly active documents first, regardless of the order of replies.
+    let r=host.documents.lock().unwrap();
+    needs.dirty.sort_by_key(|id|(!r.documents.get(id).is_some_and(|d|d.active),id.clone()));
+    needs
+}
+
+async fn confirm_pending(app:&AppHandle,ids:&[String],token:&str)->bool{
+    let needs=probe(app,ids,token).await;
+    if !needs.unresponsive&&needs.dirty.is_empty(){return true;}
+    #[cfg(debug_assertions)]match std::env::var("ZHEZHI_TAURI_TEST_CLOSE_CHOICE").as_deref(){
+        Ok("accept")=>return true,Ok("cancel")=>return false,_=>{}
+    }
+    let mut emergency=needs.unresponsive;
+    for id in &needs.dirty{
+        match ask_document(app,id,token).await {
+            CloseAnswer::Discard=>{},
+            CloseAnswer::Saved=>{
+                // Re-run every beforeunload guard. A save request or a button
+                // click by itself is never evidence that all work was saved.
+                let check=probe(app,std::slice::from_ref(id),token).await;
+                if check.unresponsive||!check.dirty.is_empty(){return false;}
+            },
+            CloseAnswer::Unavailable=>emergency=true,
+            CloseAnswer::Cancel|CloseAnswer::Waiting=>return false,
+        }
+    }
+    if !emergency{return true;}
+    // Only a genuinely unavailable renderer needs the native escape hatch.
+    let host=app.state::<Host>();
+    let parent={let r=host.documents.lock().unwrap();ids.iter().find_map(|id|r.documents.get(id).map(|d|d.window_id.clone()))}.and_then(|id|app.get_window(&id));
+    tauri::async_runtime::spawn_blocking(move||{
+        let mut dialog=rfd::MessageDialog::new().set_title("作品暂时未响应")
+            .set_description("部分作品无法显示确认窗口。强制关闭会停止计算，未保存的修改可能丢失。\n\n是否不保存并关闭？")
+            .set_level(rfd::MessageLevel::Warning).set_buttons(rfd::MessageButtons::OkCancelCustom(CLOSE_CONFIRM_LABEL.into(),"继续编辑".into()));
+        if let Some(parent)=&parent{dialog=dialog.set_parent(parent);}
+        close_confirmation_accepted(&dialog.show())
+    }).await.unwrap_or(false)
 }
 fn document_has_active_work(host:&Host,id:&str)->bool{
     let owner=label(id);
@@ -619,19 +775,14 @@ async fn close_documents(app:AppHandle,target:CloseTarget)->Result<(),String>{
         if !windows.is_empty(){if windows.iter().any(|id|!r.windows.contains_key(id)){return Err("窗口已关闭。".into());}ids=r.documents.values().filter(|d|windows.contains(&d.window_id)).map(|d|d.id.clone()).collect();}
         if ids.iter().any(|id|r.closing_documents.contains(id))||windows.iter().any(|id|r.closing_windows.contains(id)){return Err("窗口正在等待关闭确认。".into());}
         if all{r.closing_application=true;}for id in &ids{r.closing_documents.insert(id.clone());}for id in &windows{r.closing_windows.insert(id.clone());}}
-    let _reservation=CloseReservation{app:app.clone(),ids:ids.clone(),windows:windows.clone(),all};
-    let dirty=if return_origin.is_some(){
+    let token=Uuid::new_v4().to_string();
+    let _reservation=CloseReservation{app:app.clone(),ids:ids.clone(),windows:windows.clone(),all,token:token.clone()};
+    let accepted=if return_origin.is_some(){
         // Both return buttons explicitly dispose of this temporary document.
         // No other tab can be included, and active file work must finish first.
         if document_has_active_work(&host,&ids[0]){return Err("请在当前操作结束后返回。".into());}
-        false
-    }else{probe(&app,&ids).await};
-    let accepted=if dirty{let parent={let r=host.documents.lock().unwrap();ids.iter().find_map(|id|r.documents.get(id).map(|d|d.window_id.clone())).or_else(||windows.first().cloned())}.and_then(|id|app.get_window(&id));
-        tauri::async_runtime::spawn_blocking(move||{
-            #[cfg(debug_assertions)]match std::env::var("ZHEZHI_TAURI_TEST_CLOSE_CHOICE").as_deref(){Ok("accept")=>return true,Ok("cancel")=>return false,_=>{}}
-            let mut dialog=rfd::MessageDialog::new().set_title("关闭作品窗口").set_description("即将关闭的作品有未保存的修改、正在进行的操作，或尚未响应。关闭后，其中的计算将停止，未保存的修改可能丢失。\n\n是否不保存并关闭？").set_level(rfd::MessageLevel::Warning).set_buttons(rfd::MessageButtons::OkCancelCustom(CLOSE_CONFIRM_LABEL.into(),"继续编辑".into()));if let Some(parent)=&parent{dialog=dialog.set_parent(parent);}close_confirmation_accepted(&dialog.show())
-        }).await.unwrap_or(false)
-    }else{true};
+        true
+    }else{confirm_pending(&app,&ids,&token).await};
     let _gate=host.document_gate.lock().await;
     if accepted{
         for id in &ids{
@@ -659,6 +810,24 @@ pub(super) fn request_app_close(app:AppHandle){tauri::async_runtime::spawn(async
 
 #[cfg(test)]mod tests{
     use super::*;
+    #[tokio::test]
+    async fn close_decisions_require_the_owning_webview_and_are_consumed_once(){
+        let mut r=Registry::default();
+        let (sender,mut rx)=tokio::sync::watch::channel(CloseAnswer::Waiting);
+        r.decisions.insert("first".into(),CloseQuestion{owner:"doc-a".into(),token:"group".into(),sender});
+        assert!(answer_question(&mut r,"doc-b","first","discard").is_err());
+        assert!(answer_question(&mut r,"doc-a","stale","saved").is_err());
+        assert!(answer_question(&mut r,"doc-a","first","ok").is_err());
+        assert!(!rx.has_changed().unwrap());
+        answer_question(&mut r,"doc-a","first","waiting").unwrap();
+        rx.changed().await.unwrap();
+        assert_eq!(*rx.borrow_and_update(),CloseAnswer::Waiting);
+        answer_question(&mut r,"doc-a","first","cancel").unwrap();
+        rx.changed().await.unwrap();
+        assert_eq!(*rx.borrow_and_update(),CloseAnswer::Cancel);
+        assert!(answer_question(&mut r,"doc-a","first","discard").is_err());
+        assert!(r.decisions.is_empty());
+    }
     #[test]fn bounds_reject_nonfinite_outside_and_visible_empty_without_limiting_documents(){for b in [Bounds{x:f64::NAN,y:0.,width:1.,height:1.},Bounds{x:0.,y:0.,width:2000.,height:1.},Bounds{x:0.,y:0.,width:0.,height:0.}]{assert!(validate_bounds(&b,true,(1440.,1000.)).is_err());}assert!(validate_bounds(&Bounds{x:0.,y:96.,width:1440.,height:904.},true,(1440.,1000.)).is_ok());}
     #[test]
     fn css_panes_cover_client_pixels_across_zoom_and_dpi_changes(){
@@ -682,8 +851,62 @@ pub(super) fn request_app_close(app:AppHandle){tauri::async_runtime::spawn(async
     #[test]fn menu_rejects_duplicate_or_executable_payloads(){let item=|id:&str|MenuInput{id:id.into(),label:"项目".into(),enabled:None,checked:None,separator:None};assert!(validate_menu(&[item("save"),item("save")]).is_err());assert!(validate_menu(&[item("javascript:alert(1)")]).is_err());assert!(validate_menu(&[item("merge:11111111-1111-4111-8111-111111111111")]).is_ok());let mut shortcut=item("save");shortcut.label="保存\tCtrl+S".into();assert!(validate_menu(&[shortcut]).is_ok());let mut unsafe_label=item("save");unsafe_label.label="保存\n其它".into();assert!(validate_menu(&[unsafe_label]).is_err());}
     #[test]fn stable_document_id_and_label_are_not_native_parent_names(){let id=Uuid::new_v4().to_string();assert!(valid_id(&id));assert_eq!(label(&id),format!("doc-{id}"));assert!(!valid_id("main"));}
     #[tokio::test]async fn close_ack_cannot_consume_another_document_request(){let (tx,mut rx)=oneshot::channel();let replies=Mutex::new(HashMap::from([("request".into(),CloseReply{owner:"doc-owner".into(),sender:tx})]));assert!(!acknowledge_close(&replies,"doc-foreign","request",false));assert!(matches!(rx.try_recv(),Err(oneshot::error::TryRecvError::Empty)));assert!(acknowledge_close(&replies,"doc-owner","request",true));assert!(rx.await.unwrap());}
-    #[test]fn invalid_metadata_is_atomic_and_cannot_change_document_identity(){let mut d=Document{has_editor_cp:false,home:false,id:"id".into(),title:"before".into(),window_id:"main".into(),active:true,dirty:false,busy:false,saving:false,ready:true,workspace:"edit".into(),visible:true,bounds:None,library_key:None,return_to:None,handler_ready:true,pending_command:None};assert!(apply_metadata(&mut d,json!({"title":"after","workspace":"invalid"})).is_err());assert_eq!(d.title,"before");assert!(apply_metadata(&mut d,json!({"workspace":"diagram","dirty":true})).is_err());assert_eq!(d.workspace,"edit");assert!(!d.dirty);assert!(apply_metadata(&mut d,json!({"id":"other"})).is_err());assert_eq!(d.id,"id");assert!(!apply_metadata(&mut d,json!({"title":"before","workspace":"edit"})).unwrap());}
-    fn fixture_document(id:&str,active:bool)->Document{Document{has_editor_cp:false,home:false,id:id.into(),title:"作品".into(),window_id:"main".into(),active,dirty:false,busy:false,saving:false,ready:false,workspace:"edit".into(),visible:false,bounds:None,library_key:None,return_to:None,handler_ready:false,pending_command:None}}
+    #[test]fn invalid_metadata_is_atomic_and_cannot_change_document_identity(){let mut d=Document{save_context:None,saved_at:None,has_editor_cp:false,home:false,id:"id".into(),title:"before".into(),window_id:"main".into(),active:true,dirty:false,busy:false,saving:false,ready:true,workspace:"edit".into(),visible:true,bounds:None,library_key:None,return_to:None,handler_ready:true,pending_command:None};assert!(apply_metadata(&mut d,json!({"title":"after","workspace":"invalid"})).is_err());assert_eq!(d.title,"before");assert!(apply_metadata(&mut d,json!({"workspace":"diagram","dirty":true})).is_err());assert_eq!(d.workspace,"edit");assert!(!d.dirty);assert!(apply_metadata(&mut d,json!({"id":"other"})).is_err());assert_eq!(d.id,"id");assert!(!apply_metadata(&mut d,json!({"title":"before","workspace":"edit"})).unwrap());}
+    fn fixture_document(id:&str,active:bool)->Document{Document{save_context:None,saved_at:None,has_editor_cp:false,home:false,id:id.into(),title:"作品".into(),window_id:"main".into(),active,dirty:false,busy:false,saving:false,ready:false,workspace:"edit".into(),visible:false,bounds:None,library_key:None,return_to:None,handler_ready:false,pending_command:None}}
+    #[test]
+    fn save_time_respects_context_replacement_and_partial_updates(){
+        let mut doc=fixture_document("test",true);
+        let time=1_800_000_000_000_u64;
+        assert!(apply_metadata(&mut doc,json!({"saveContext":"crease-file","savedAt":time,"dirty":true})).unwrap());
+        assert!(apply_metadata(&mut doc,json!({"busy":true})).unwrap());
+        assert_eq!(serde_json::to_value(&doc).unwrap()["savedAt"],time);
+        assert!(doc.dirty);
+        assert!(apply_metadata(&mut doc,json!({"saveContext":"crease-file"})).unwrap());
+        assert!(serde_json::to_value(&doc).unwrap().get("savedAt").is_none());
+        assert!(apply_metadata(&mut doc,json!({"saveContext":"diagram-library","savedAt":time})).unwrap());
+        assert!(apply_metadata(&mut doc,json!({"workspace":"edit"})).unwrap());
+        assert!(doc.saved_at.is_none()&&doc.save_context.is_none()&&doc.dirty);
+    }
+    #[test]
+    fn save_time_payload_cannot_smuggle_paths_or_mark_practice_as_saved(){
+        let mut doc=fixture_document("test",true);
+        for bad in [json!(null),json!(0),json!(-1),json!(false),json!(1.2),json!(253_402_300_800_000_u64),json!("C:/test.oriw"),json!({"path":"file"})]{
+            assert!(apply_metadata(&mut doc,json!({"saveContext":"crease-file","savedAt":bad,"dirty":true})).is_err());
+        }
+        for bad in [json!({"savedAt":123}),json!({"savedAt":123,"saveContext":"practice"}),json!({"savedAt":123,"saveContext":"precrease-library"}),json!({"saveContext":"crease-file","savedAt":123,"path":"C:/test.zcp"})]{
+            assert!(apply_metadata(&mut doc,bad).is_err());
+        }
+        assert!(doc.saved_at.is_none()&&doc.save_context.is_none()&&!doc.dirty);
+    }
+    #[test]
+    fn save_context_roundtrips_without_changing_save_or_close_flags(){
+        let mut doc=fixture_document("test",true);
+        assert!(!apply_metadata(&mut doc,json!({"workspace":"edit","dirty":false})).unwrap());
+        assert!(serde_json::to_value(&doc).unwrap().get("saveContext").is_none());
+        for key in ["crease-library","crease-file","diagram-library","diagram-file","design-library","design-file",
+                    "precrease-library","precrease-file","artwork-library","artwork-file","artwork-json","practice"] {
+            assert!(apply_metadata(&mut doc,json!({"saveContext":key})).unwrap());
+            assert_eq!(serde_json::to_value(&doc).unwrap()["saveContext"],key);
+            assert!(!apply_metadata(&mut doc,json!({"saveContext":key})).unwrap());
+            assert!(!doc.saving&&!doc.dirty&&!doc.busy);
+        }
+        assert!(apply_metadata(&mut doc,json!({"dirty":true})).unwrap());
+        assert_eq!(serde_json::to_value(&doc).unwrap()["saveContext"],"practice");
+        assert!(apply_metadata(&mut doc,json!({"workspace":"edit"})).unwrap());
+        assert!(serde_json::to_value(&doc).unwrap().get("saveContext").is_none());
+        assert!(doc.dirty);
+    }
+    #[test]
+    fn save_context_rejects_arbitrary_payloads_before_any_mutation(){
+        let mut doc=fixture_document("test",true);
+        apply_metadata(&mut doc,json!({"saveContext":"crease-file"})).unwrap();
+        let before=serde_json::to_value(&doc).unwrap();
+        for invalid in [json!("C:/private/test.oriw"),json!("artwork"),json!(false),json!(null),json!({"practice":null})]{
+            assert!(apply_metadata(&mut doc,json!({"saveContext":invalid,"title":"changed","dirty":true})).is_err());
+        }
+        assert!(apply_metadata(&mut doc,json!({"saveContext":"practice","path":"file"})).is_err());
+        assert_eq!(serde_json::to_value(&doc).unwrap(),before);
+    }
     #[test]
     fn editor_cp_presence_is_published_and_cleared_independently_of_the_tab_title(){
         let mut doc=fixture_document("test",false);

@@ -391,25 +391,39 @@ function solveLinear(matrix:number[][],rhs:number[]):number[]|null{
   }
   return a.map(row=>row[n]);
 }
-const normSquared=(a:ArrayLike<number>)=>Array.from(a).reduce((s,v)=>s+v*v,0);
+function innerProduct(a:Float64Array,b:Float64Array,initial=0){
+  let sum=initial;
+  for(let i=0;i<a.length;i++)sum+=a[i]*b[i];
+  return sum;
+}
+const normSquared=(a:Float64Array)=>innerProduct(a,a);
 function projectClosure(mechanism:SimulationStepPathEvaluator['mechanism'],from:number[],to:number[],driver:number,seed:number[]):number[]|null{
   const active=from.flatMap((v,i)=>different(v,to[i])&&i!==driver?[i]:[]);if(active.length>32)return null;
   let x=[...seed],lambda=1e-7;
+  let current:ReturnType<typeof mechanism.evaluateAngles>|undefined;
+  let jacobian:Float64Array[]|undefined;
   for(let iteration=0;iteration<100;iteration++){
-    const evaluation=mechanism.evaluateAngles(x),r=evaluation.residuals,cost=normSquared(r);
+    const evaluation=current??mechanism.evaluateAngles(x),r=evaluation.residuals,cost=normSquared(r);
     if(evaluation.maxResidual<2e-9){try{mechanism.validatePose(x,evaluation);return x;}catch{/* Continue if the strict geometric checks expose an unscaled residual. */}}
-    const jacobian=active.map(index=>{
+    // A rejected line search changes only the damping. Keep the actual
+    // residual and its derivatives until a different pose has been accepted.
+    const columns:Float64Array[]=jacobian??active.map(index=>{
       const trial=[...x],h=.005;trial[index]+=h;
       const next=mechanism.evaluateAngles(trial).residuals;
-      return Array.from(r,(v,i)=>(next[i]-v)/h);
+      const column=new Float64Array(r.length);
+      for(let i=0;i<r.length;i++)column[i]=(next[i]-r[i])/h;
+      return column;
     });
-    const matrix=active.map((_,i)=>active.map((__,j)=>jacobian[i].reduce((sum,v,k)=>sum+v*jacobian[j][k],i===j?lambda:0)));
-    const rhs=active.map((_,i)=>-jacobian[i].reduce((sum,v,k)=>sum+v*r[k],0)),delta=solveLinear(matrix,rhs);
+    jacobian=columns;current=evaluation;
+    const matrix=columns.map(()=>new Array<number>(columns.length));
+    for(let i=0;i<columns.length;i++)for(let j=0;j<=i;j++)matrix[i][j]=matrix[j][i]=innerProduct(columns[i],columns[j],i===j?lambda:0);
+    const rhs=columns.map(col=>-innerProduct(col,r)),delta=solveLinear(matrix,rhs);
     if(!delta)return null;
     let improved=false;
     for(const scale of [1,.5,.25,.1,.03]){
       const trial=[...x];active.forEach((index,i)=>trial[index]=Math.max(Math.min(from[index],to[index])+1e-5,Math.min(Math.max(from[index],to[index])-1e-5,x[index]+scale*Math.max(-35,Math.min(35,delta[i])))));
-      if(normSquared(mechanism.evaluateAngles(trial).residuals)<cost){x=trial;lambda=Math.max(1e-12,lambda*.3);improved=true;break;}
+      const next=mechanism.evaluateAngles(trial);
+      if(normSquared(next.residuals)<cost){x=trial;current=next;jacobian=undefined;lambda=Math.max(1e-12,lambda*.3);improved=true;break;}
     }
     if(!improved){lambda*=10;if(lambda>1e6)break;}
   }
@@ -482,6 +496,11 @@ function threeAxisVertexPhase(prepared:PreparedOrigamiModel,phase:SimulationStep
 function* coupledPhaseCandidates(mechanism:SimulationStepPathEvaluator['mechanism'],phase:SimulationStepMotionPhase,exhausted=()=>false):Generator<SimulationStepMotionPhase>{
   const active=phase.fromAngles.flatMap((v,i)=>different(v,phase.toAngles[i])?[i]:[]);
   if(active.length<3||active.some(i=>!fullSweep(phase.fromAngles[i],phase.toAngles[i])))return;
+  // All tangent profiles have exactly these two poses. Reject an impossible
+  // batch before trying up to 36 interior nonlinear projections. This check
+  // applies only to this phase, never to alternate groupings of the hinges.
+  try{mechanism.validatePose(phase.fromAngles);mechanism.validatePose(phase.toAngles);}
+  catch{return;}
   const activeSet=new Set(active),blocks=independentJointBlocks(mechanism).map(block=>block.filter(i=>activeSet.has(i))).filter(block=>block.length);
   for(const driver of active.slice(0,12))for(const bias of [1,.35,2.2]){
     if(exhausted())return;

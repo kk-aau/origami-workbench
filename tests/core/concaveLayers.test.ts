@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import ear from 'rabbit-ear';
 import earcut from 'earcut';
 import {computeFlatGeometry,computeFlatFold,recomputeFlatLayers} from '../../src/core/flatFold';
-import {solveConcaveLayerOrders,countOriginalLayerAssignments,isSimpleLayerPolygon} from '../../src/core/concaveLayers';
+import {buildConcaveLayerPartition,solveConcaveLayerOrders,countOriginalLayerAssignments,isSimpleLayerPolygon} from '../../src/core/concaveLayers';
 import {modelOverlapRegions} from '../../src/app/modelOverlapRegions';
 import {modelRegionLayers} from '../../src/app/modelRegionLayers';
 import {flatLayerEdges} from '../../src/core/flatLayerOrder';
@@ -43,7 +43,11 @@ function workspaceGeometry(name:string){
  const graph={...source,vertices_coords,faces_vertices};
  return computeFlatGeometry(graph,1e-6,{startingFace:tessFlatRoot(graph)});
 }
-const doc=(g:FoldGraph):Doc=>({name:'saved concave',paper:{width:10,height:10},segments:g.edges_vertices.map(([a,b],i)=>({id:String(i),a:g.vertices_coords[a],b:g.vertices_coords[b],assignment:g.edges_assignment[i],angle:g.edges_assignment[i]==='M'?-180:g.edges_assignment[i]==='V'?180:0}))});
+const doc=(g:FoldGraph):Doc=>({name:'saved concave',paper:{width:10,height:10},segments:g.edges_vertices.map(([a,b],i)=>{
+ const assignment=g.edges_assignment[i];
+ assert.ok(assignment==='M'||assignment==='V'||assignment==='B'||assignment==='F'||assignment==='U');
+ return {id:String(i),a:g.vertices_coords[a],b:g.vertices_coords[b],assignment,angle:assignment==='M'?-180:assignment==='V'?180:0};
+})});
 function twoSheets():FoldGraph{
  const vertices_coords:Point[]=[[0,0],[4,0],[4,4],[3,4],[3,1],[1,1],[1,4],[0,4],[.5,2],[3.5,2],[3.5,2.5],[.5,2.5]],faces_vertices=[[0,1,2,3,4,5,6,7],[8,9,10,11]],edges_vertices=faces_vertices.flatMap(f=>f.map((v,i)=>[v,f[(i+1)%f.length]] as [number,number]));
  return {vertices_coords,faces_vertices,edges_vertices,edges_assignment:edges_vertices.map(()=>'B'),edges_foldAngle:edges_vertices.map(()=>0)} as FoldGraph;
@@ -95,29 +99,68 @@ test('P37 original-face solutions do not depend on face start vertices or layer 
  }
 });
 test('P37 alternate triangle geometry independently lifts the same original-face assignments',()=>{
+ // Try the original fan and ordinary earcut first. An empty polygon has
+ // no Rabbit bounds. Reject that triangulation before constructing constraints.
+ const rejected:Point[][]=[];
  const alternative:typeof earcut=(flat,holes,dimensions=2)=>{
   const ordinary=earcut(flat,holes,dimensions);
   if(holes?.length||dimensions!==2)return ordinary;
   const points=Array.from({length:flat.length/2},(_,i)=>[flat[2*i],flat[2*i+1]] as Point);
   const area=polygonArea(points),sign=Math.sign(area);
-  if(!sign||points.some((p,i)=>{
+  const order=points.map((_,i)=>i);
+  if(sign<0)order.reverse();
+  const fan=(offset:number)=>{
+   const ring=[...order.slice(offset),...order.slice(0,offset)];
+   return Array.from({length:ring.length-2},(_,i)=>[ring[0],ring[i+1],ring[i+2]]).flat();
+  };
+  const valid=(indices:number[])=>{
+   if(indices.length!==3*(points.length-2))return false;
+   const triangles=Array.from({length:indices.length/3},(_,i)=>indices.slice(i*3,i*3+3));
+   const graph={vertices_coords:points,faces_vertices:triangles};
+   for(const list of [ear.graph.makeFacesPolygon(graph),ear.graph.makeFacesPolygon(graph,1e-6)]){
+    const lost=list.findIndex(p=>p.length!==3);
+    if(lost>=0){rejected.push(triangles[lost].map(i=>points[i]));return false;}
+   }
+   const areas=triangles.map(t=>polygonArea(t.map(i=>points[i])));
+   return areas.every(a=>a>0)&&Math.abs(areas.reduce((sum,a)=>sum+a,0)-Math.abs(area))<=1e-10;
+  };
+  const convex=sign&&!points.some((p,i)=>{
    const q=points[(i+1)%points.length],r=points[(i+2)%points.length];
    return sign*((q[0]-p[0])*(r[1]-q[1])-(q[1]-p[1])*(r[0]-q[0]))< -1e-6;
-  }))return ordinary;
-  const order=Array.from({length:points.length},(_,i)=>i);
-  if(sign<0)order.reverse();
-  const triangles=Array.from({length:order.length-2},(_,i)=>[order[0],order[i+1],order[i+2]]);
-  const graph={vertices_coords:points,faces_vertices:triangles};
-  if(ear.graph.makeFacesPolygon(graph).some(p=>p.length!==3)||
-    ear.graph.makeFacesPolygon(graph,1e-6).some(p=>p.length!==3))return ordinary;
-  return triangles.flat();
+  });
+  if(convex&&valid(fan(0)))return fan(0);
+  if(valid(ordinary))return ordinary;
+  // Preserve vertex IDs and winding. No constraint or layer result is used
+  // to select a diagonal, and the experiment checks every edge and area again.
+  for(let offset=convex?1:0;offset<points.length;offset++){
+   const candidate=fan(offset);
+   if(valid(candidate))return candidate;
+  }
+  for(let offset=1;offset<points.length;offset++){
+   const ring=[...points.slice(offset),...points.slice(0,offset)];
+   const candidate=earcut(ring.flat()).map(i=>(i+offset)%points.length);
+   if(valid(candidate))return candidate;
+  }
+  throw Error('No complete independent triangulation survives Rabbit polygon normalization');
  };
  const signature=(orders:[number,number,number][])=>JSON.stringify([...orders].sort((a,b)=>a[0]-b[0]||a[1]-b[1]));
  for(const name of ['3182','3186']){
   const folded=workspaceGeometry(name).geometry.graph!;
   const production=solveConcaveLayerOrders(folded,1e-6);
   assert.equal(production.status,'complete');if(production.status!=='complete')continue;
+  rejected.length=0;
   const problem=makeQuotientExperiment(folded as ExperimentGraph,1e-6,0,alternative);
+  const partition=buildConcaveLayerPartition(folded,1e-6);
+  const triangles=(faces:number[][])=>faces.map(t=>[...t].sort((a,b)=>a-b).join(',')).sort();
+  assert.notDeepEqual(triangles(problem.tri.faces_vertices),triangles(partition.graph.faces_vertices));
+  if(name==='3182'){
+   const lost=[3,12,14].map(v=>folded.vertices_coords[v]);
+   assert.ok(Math.abs(polygonArea(lost))>0);
+   assert.ok(rejected.some(t=>t.every(p=>lost.some(q=>p[0]===q[0]&&p[1]===q[1]))),
+    'the original positive-area sliver must be rejected before Rabbit computes an empty bounding box');
+  }
+  assert.equal(problem.tri.faces_vertices.length,name==='3182'?44:76);
+  assert.ok(ear.graph.makeFacesPolygon(problem.tri,1e-6).every(p=>p.length===3));
   assert.ok(ear.graph.makeFacesPolygon(problem.tri).every(p=>p.length===3));
   const independent=solveQuotientExperiment(problem,{maxNodes:50_000,maxSolutions:100});
   assert.equal(independent.count,1n);

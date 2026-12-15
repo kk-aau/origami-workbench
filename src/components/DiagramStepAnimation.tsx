@@ -1,9 +1,9 @@
 import {appAsset} from '../app/webRuntime';
 import {useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import type {DiagramStepAnimationClip} from '../app/diagramStepAnimation';
-import {diagramAnimationPreparation} from '../app/diagramAnimationPreparation';
+import {diagramAnimationPreparation,diagramPlaybackInput} from '../app/diagramAnimationPreparation';
 import type {DiagramProject} from '../app/diagramProject';
-import {startFlatLayerReanalysis, type FlatFoldTask} from '../core/workerClient';
+import {startFlatLayerReanalysis, type FlatFoldTask} from '../app/flatWorkerClient';
 import {SimulatorBridge, type SimulatorStatus, type SimulationImageCapture,type SimulatorCommand} from '../engine/simulator';
 import {simulationLayerOrder} from '../engine/simLayerOrder';
 import {startSimulationStepPlanning,type SimulationStepPlanningTask} from '../engine/simStepPlanningClient';
@@ -15,11 +15,12 @@ import DiagramFullAnimation from './DiagramFullAnimation';
 import AnimationSceneControls from './AnimationSceneControls';
 import {useSimulationScene} from './useSimulationScene';
 import {useDiagramAnimationCaptures,type SaveAnimationFigures} from './useDiagramAnimationCaptures';
-import {diagramSinkGuide} from '../app/diagramSinkGuide';
-import {automaticSinkOperation,type AutomaticSinkOperation} from '../app/diagramAutomaticSinkPlayback';
+import type {AutomaticSinkOperation,DiagramSinkRoute} from '../app/diagramAutomaticSinkPlayback';
 import {diagramBranchNumbering} from '../app/diagramBranches';
+import {diagramTargetIssue} from '../app/diagramPlaybackProgress';
 import type {DiagramFullAnimationEntry} from '../app/diagramFullAnimation';
 import AppDialog from './AppDialog';
+import AnimationPreparation from './AnimationPreparation';
 import './DiagramStepAnimation.css';
 
 export interface DiagramStepAnimationProps {
@@ -53,13 +54,11 @@ function PlaybackIcon({kind}:{kind:'play'|'pause'|'replay'}) {
 
 /** An isolated preview: progress is a target pose; the solver may still settle after the timeline stops. */
 export default function DiagramStepAnimation(props:DiagramStepAnimationProps) {
-  const {project,stepId,onClose}=props;
-  const guide=useMemo(()=>diagramSinkGuide(project,stepId),[project,stepId]);
-  const automatic=useMemo(()=>guide?undefined:automaticSinkOperation(project,stepId),[project,stepId,guide]);
-  if(guide)return <DiagramFullAnimation project={project} initialIndex={guide.startIndex} onClose={onClose}
-    sink={{first:guide.startIndex,last:guide.guideIndex,step:props}}/>;
-  if(automatic)return <AutomaticSinkAnimation step={props} operation={automatic}/>;
-  return <SingleStepAnimation {...props}/>;
+  const [route,setRoute]=useState<DiagramSinkRoute>();
+  if(route?.kind==='guide')return <DiagramFullAnimation project={props.project} initialIndex={route.first} onClose={props.onClose}
+    sink={{first:route.first,last:route.last,step:props}}/>;
+  if(route?.kind==='automatic')return <AutomaticSinkAnimation step={props} operation={route.operation}/>;
+  return <SingleStepAnimation {...props} onSink={setRoute}/>;
 }
 
 function AutomaticSinkAnimation({step,operation}:{step:DiagramStepAnimationProps;operation:AutomaticSinkOperation}){
@@ -82,25 +81,23 @@ function AutomaticSinkAnimation({step,operation}:{step:DiagramStepAnimationProps
       };
       worker.onerror=()=>{setError('开放沉折计算线程已中断。');worker?.terminate();};
       worker.onmessageerror=()=>{setError('无法读取开放沉折中间姿态。');worker?.terminate();};
-      const project:DiagramProject={format:source.format,version:source.version,name:source.name,
-        basicSettings:source.basicSettings,activeStepId:source.steps[index].id,states:source.states.slice(index,index+3),
-        steps:source.steps.slice(index,index+2).map(({id,title,description,beforeId,afterId,pose,paperStates,foldLink,canvas,annotations,insideReverseSpine})=>
-          ({id,title,description,beforeId,afterId,pose,paperStates,foldLink,canvas,annotations,...(insideReverseSpine?{insideReverseSpine}:{})}))};
+      const project=diagramPlaybackInput(source,index,index+2);
+      project.basicSettings=source.basicSettings;
       worker.postMessage({project,pattern});
-    }catch(reason){setError(reason instanceof Error?reason.message:'无法启动开放沉折计算。');}
+    }catch(reason){worker?.terminate();setError(reason instanceof Error?reason.message:'无法启动开放沉折计算。');}
     return()=>worker?.terminate();
   },[step.project,operation,ordinary]);
   if(ordinary)return <SingleStepAnimation {...step}/>;
   if(preview)return <DiagramFullAnimation project={preview.project} initialIndex={0} onClose={step.onClose}
     sink={{first:0,last:1,step,operationIndex:operation.index,entries:preview.entries}}/>;
   return <AppDialog title="步骤动画 · 开放沉折" onClose={step.onClose} size="small">
-    <p role={error?'alert':'status'}>{error||status}</p>
-    {error&&<button onClick={()=>setOrdinary(true)}>查看普通步骤动画</button>}
+    {error?<><p role="alert">{error}</p><button onClick={()=>setOrdinary(true)}>查看普通步骤动画</button></>
+      :<AnimationPreparation message={status} stop={step.onClose} inline/>}
   </AppDialog>;
 }
 
-function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrevious,onCapture,onCaptureFigure,onCaptureFigures,onChangeInsideReverseSpine,blenderDocumentId,stepId}:DiagramStepAnimationProps) {
-  const input=useMemo(()=>diagramAnimationPreparation(project,stepId),[project,stepId]);
+function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrevious,onCapture,onCaptureFigure,onCaptureFigures,onChangeInsideReverseSpine,blenderDocumentId,stepId,onSink}:DiagramStepAnimationProps&{onSink?:(route:DiagramSinkRoute)=>void}) {
+  const input=useMemo(()=>diagramAnimationPreparation(project,stepId,!!onSink),[project,stepId,onSink]);
   const numbering=useMemo(()=>project.branchSteps?.length?diagramBranchNumbering(project):undefined,[project]);
   const previousStep=project.steps[input.index-1];
   const [still,setStill]=useState(false);
@@ -169,8 +166,9 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
       frame=requestAnimationFrame(()=>{
         try{
           worker=new Worker(new URL('../workers/diagramStepAnimation.worker.ts',import.meta.url),{type:'module'});
-          worker.onmessage=({data}:MessageEvent<{clip:DiagramStepAnimationClip}|{error:string}|{still:true}>)=>{
+          worker.onmessage=({data}:MessageEvent<{clip:DiagramStepAnimationClip}|{error:string}|{still:true}|{route:DiagramSinkRoute}>)=>{
             if(disposed)return;
+            if('route' in data){stop();onSink?.(data.route);return;}
             if('still' in data){setStill(true);stop();return;}
             if('error' in data){fail(data.error);return;}
             const clip={...data.clip,beforeLabel:'CP'+input.index,afterLabel:'CP'+(input.index+1)};
@@ -178,12 +176,12 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
           };
           worker.onerror=()=>fail('步骤动画准备线程异常，请重新打开。');
           worker.onmessageerror=()=>fail('无法读取步骤动画准备结果。');
-          worker.postMessage({project:input.workerProject(),stepId});
+          worker.postMessage({project:input.workerProject(),stepId,probe:input.sinkProbe()});
         }catch(error){fail(error instanceof Error?error.message:'无法准备本步动画。');}
       });
     });
     return()=>{disposed=true;cancelAnimationFrame(frame);stop();};
-  },[input,stepId]);
+  },[input,stepId,onSink]);
 
   useEffect(()=>{
     const frame=iframe.current;
@@ -344,8 +342,8 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
   const failed=!!planningError||status?.status==='error', ready=loaded&&!failed&&!capturingImage;
   const acknowledged=status?.progress!==undefined&&Math.abs(status.progress-progress)<1e-6;
   const stable=acknowledged&&status?.status==='paused'&&typeof status.strain==='number'&&Number.isFinite(status.strain)&&status.strain<=STABLE_STRAIN;
-  const targetPending=endAngleError!==null&&endAngleError>1;
-  const stateText=insertingFigures?'正在生成过程图…':capturingImage?'正在截取当前画面…':failed?'未能生成本步动作':!loaded?preparing:playing?'正在折叠':pausedByUser?'已暂停':progress===1?(targetPending?'预览完成（未达目标角）':stable?'本步演示完成':'等待纸面稳定'):acknowledged&&status?.status==='running'?'正在贴合此进度':progress===0?'操作前状态':'已暂停';
+  const targetPending=!!diagramTargetIssue(endAngleError);
+  const stateText=insertingFigures?'正在生成过程图…':capturingImage?'正在截取当前画面…':failed?'未能生成本步动作':!loaded?'正在准备本步演示':playing?'正在折叠':pausedByUser?'已暂停':progress===1?(targetPending?'预览完成（未达目标角）':stable?'本步演示完成':'等待纸面稳定'):acknowledged&&status?.status==='running'?'正在贴合此进度':progress===0?'操作前状态':'已暂停';
   const percent=Math.round(progress*100);
   const batches=pathBatches;
   const nextBatch=batches.findIndex(batch=>progress<batch.end-1e-12);
@@ -367,7 +365,7 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
           <p>本步的操作前后折角相同，也没有带方向的预折动作。</p>
           {onPlayPrevious&&previousStep?.afterId===project.steps[input.index].beforeId&&<button type="button" onClick={()=>onPlayPrevious(previousStep.id)}>播放上一步动画（第 {numbering?.stepLabels.get(previousStep.id)??input.index} 步）</button>}
         </div>:planningError?<div className="diagram-animation-error" role="alert"><strong>此步骤暂时无法演示</strong><p>{planningError}</p>{spineControl}</div>
-          :<div className="diagram-animation-loading" role="status"><span aria-hidden="true"/><p>正在准备本步纸面…</p></div>}
+          :<AnimationPreparation message="正在准备本步纸面…" stop={close}/>}
       </div>:<>
       <div className="diagram-animation-viewbar">
         <span className={'diagram-animation-state'+(failed?' is-error':'')} role="status"><i aria-hidden="true"/>{stateText}{loaded&&!failed&&pathMethod&&<small className="diagram-animation-path" title="动作演示按选定路径播放，全程碰撞检查另行执行。">{pathMethod==='inside-reverse'?'内翻折':pathMethod==='dynamic'?(curvedPreview?'曲面预览':'数值折叠'):pathMethod==='local-flex'?`局部柔性压痕${pressAngle===null?'':` · 峰值 ${Number(pressAngle.toFixed(1))}°`}`:pathMethod==='scheduled'?'自定义时序':pathMethod==='batched'?'自动分批':pathMethod==='coupled'?'联动折叠':pathMethod==='sequential'?'分段折叠':'同步折叠'}</small>}</span>
@@ -378,12 +376,12 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
         <div role="group" aria-label="动画视角">{([['front','正面'],['back','背面'],['isometric','立体']] as const).map(([value,label])=><button type="button" key={value} aria-label={`动画${label}视角`} aria-pressed={camera===value} disabled={!ready} onClick={()=>{setCamera(value);bridge.current?.send(animationCameraCommand(value,clip.camera));}}>{label}</button>)}</div>
       </div>
       <div className="diagram-animation-stage">
-        <iframe ref={iframe} src={appAsset('simulator/index.html')} title="步骤折叠动画画布"/>
-        {!loaded&&!failed&&<div className="diagram-animation-loading"><span aria-hidden="true"/><p>{preparing}</p></div>}
+        <iframe ref={iframe} src={appAsset('simulator/index.html')} title="步骤折叠动画画布" inert={!loaded||failed} tabIndex={loaded&&!failed?0:-1}/>
+        {!loaded&&!failed&&<AnimationPreparation message={preparing} stop={close}/>}
         {failed&&<div className="diagram-animation-error" role="alert"><strong>此步骤暂时无法演示</strong><p>{planningError||status?.error||status?.message}</p>
           {!planningError&&status?.entryUnavailable&&<button type="button" onClick={()=>{setStatus(null);iframe.current?.contentWindow?.location.reload();}}>重新载入画布</button>}
         </div>}
-        <span className="diagram-animation-viewhint">拖动旋转 · 滚轮缩放</span>
+        {loaded&&!failed&&<span className="diagram-animation-viewhint">拖动旋转 · 滚轮缩放</span>}
       </div>
       <footer className="diagram-animation-controls">
         <div className="diagram-animation-timeline-labels"><span>操作前 <strong>{beforeLabel}</strong></span><output aria-label="当前动画进度">{percent}<small>%</small></output><span>操作后 <strong>{afterLabel}</strong></span></div>

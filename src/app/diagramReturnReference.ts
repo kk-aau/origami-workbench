@@ -1,6 +1,6 @@
 import type {DiagramAnnotation,DiagramSymbolAnnotation} from './diagramAnnotations';
 import {cadAttributeDefinitions} from './diagramCadSymbols';
-import {diagramBranchNumbering} from './diagramBranches';
+import {diagramBranchNumbering} from './diagramBranchTree';
 import type {DiagramProject,DiagramStep} from './diagramProject';
 
 const isReturn=(annotation:DiagramAnnotation):annotation is DiagramSymbolAnnotation=>annotation.kind==='symbol'&&annotation.symbol==='return';

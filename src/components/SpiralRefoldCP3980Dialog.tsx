@@ -61,7 +61,7 @@ function SpaceReferencePlot({doc,recipe,recovered}:{doc:Doc;recipe:SpiralRefoldC
   </svg><figcaption><span>蓝 · 连续空间折痕</span><span>橙 / 绿 · 原左右单位母线带</span></figcaption><p>{recovered?'In[3977] 当前中点初值 + Frenet 解析恢复':'In[3959] 原保存螺旋与可展母线'} · 仅投影预览，不是有限刚性折形。</p></figure>;
 }
 
-export default function SpiralRefoldCP3980Dialog({initial,onClose,onAdoptCP}:{initial?:SpiralRefoldCP3980Recipe;onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean}){
+export default function SpiralRefoldCP3980Dialog({initial,onClose,onAdoptCP}:{initial?:SpiralRefoldCP3980Recipe;onClose:()=>void;onAdoptCP?:(doc:Doc)=>boolean|Promise<boolean>}){
  const [draft,setDraft]=useState<Draft>(()=>draftFor(initial??SPIRAL_REFOLD_CP_3980_EXAMPLE)),[source,setSource]=useState<{key:string;build:(r:unknown)=>Doc}|null>(null),
   [busy,setBusy]=useState(false),[sourceError,setSourceError]=useState(''),[adoptError,setAdoptError]=useState(''),[guides,setGuides]=useState(false),[view,setView]=useState<View>('flat');
  const input=useMemo(()=>{try{return {recipe:parse(draft),error:''};}catch(e){return {recipe:null,error:(e as Error).message};}},[draft]),
@@ -84,8 +84,8 @@ export default function SpiralRefoldCP3980Dialog({initial,onClose,onAdoptCP}:{in
    <input type="number" aria-label={label} value={draft[k]} min={min} max={max} step={step} onChange={e=>edit(k,e.target.value)}/>
    <input type="range" aria-label={label+'滑条'} value={Number.isFinite(Number(draft[k]))?Number(draft[k]):min} min={min} max={max} step={step} onChange={e=>edit(k,e.target.value)}/>
   </div></label>,
-  adopt=()=>{if(!doc||state!=='ready'||!onAdoptCP)return;try{setAdoptError('');const adopted=structuredClone(doc);
-   if(!spiralRefoldCP3980SourceMatches(adopted))throw Error('当前纸域与原展开源绑定已变化，未采用。');if(onAdoptCP(adopted))onClose();
+  adopt=async ()=>{if(!doc||state!=='ready'||!onAdoptCP)return;try{setAdoptError('');const adopted=structuredClone(doc);
+   if(!spiralRefoldCP3980SourceMatches(adopted))throw Error('当前纸域与原展开源绑定已变化，未采用。');if(await onAdoptCP(adopted))onClose();
   }catch(e){setAdoptError((e as Error).message);}};
  return <TessDialog title="原螺旋展开再折回 · 两面纸域 CP" onClose={onClose}><div className="refold3980-cp" data-testid="refold3980-dialog">
   <div className="refold3980-workspace"><aside className="refold3980-controls"><p className="refold3980-kicker">ORIGINAL IN[3980] / UNFOLD &amp; REFOLD</p>

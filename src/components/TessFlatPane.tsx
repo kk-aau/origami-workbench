@@ -3,7 +3,7 @@ import type {FlatFoldResult,FoldGraph,Point} from '../core/types';
 import {pointBounds} from '../core/pointBounds';
 import {createTessFlatClient} from '../app/tessellationFlatClient';
 import type {TessFlatFrame,TessFlatInput} from '../app/tessellationFlat';
-import {startFlatLayerReanalysis,type FlatFoldTask} from '../core/workerClient';
+import {startFlatLayerReanalysis,type FlatFoldTask} from '../app/flatWorkerClient';
 import {flatPresentation} from '../app/flatPresentation';
 import {hasCompleteModelSurface,modelRenderMode} from '../app/modelRenderMode';
 import type {ModelColors} from '../app/modelColors';
@@ -133,4 +133,3 @@ export function TessFlatDrawing({result:incoming,surface,paused=false,back,xray,
     {drawing&&result&&mapping&&projection&&tileDecoration&&<FlatTileDecorationLayer source={tileDecoration} mapping={mapping} foldedVertices={result.geometry.vertices} project={projection.project}/>}
   </svg>{!drawing&&<div className="tess-flat-empty">{result?.geometry.message??'正在计算平折几何…'}</div>}</div>;
 }
-

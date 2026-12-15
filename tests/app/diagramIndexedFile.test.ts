@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {blankDoc} from '../../src/app/state';
-import {createDiagramProject,adoptDiagramPose,appendDiagramStep,addDiagramBranch,validateDiagramProject} from '../../src/app/diagramProject';
+import {createDiagramProject,adoptDiagramPose,appendDiagramStep,addDiagramBranch,validateDiagramProject,selectDiagramStep,updateDiagramStep} from '../../src/app/diagramProject';
 import {computeFlatFold} from '../../src/core/flatFold';
 import {readIndexedDiagram,writeIndexedDiagram,isIndexedDiagramFile,reusableIndexedArchive,registerIndexedLayerRefresh,retainIndexedRecord} from '../../src/app/diagramIndexedFile';
 import {encodePreparedDiagramFile,prepareDiagramFileContent} from '../../src/app/diagramPreparedFile';
@@ -12,6 +12,21 @@ function example(){
   let project=createDiagramProject(doc);project=adoptDiagramPose(project,project.activeStepId,project.states[0].id,computeFlatFold(doc));
   project=appendDiagramStep(project);project=addDiagramBranch(project,project.steps[0].id);return project;
 }
+test('切步不解压分块文档，替换过的 CP 必须重新检查纸张和相邻引用',async()=>{
+  const {project,stats}=await readIndexedDiagram(await writeIndexedDiagram(example()));
+  const step=project.steps[0],next=selectDiagramStep(project,step.id);
+  assert.equal(stats().decoded,0);
+  const tail=next.states.at(-1)!;
+  const changed=blankDoc('尺寸异常',100,100);changed.paper.height=Infinity;
+  tail.doc=changed;
+  assert.throws(()=>selectDiagramStep(next,step.id),/纸张宽高/);
+  assert.throws(()=>updateDiagramStep(next,step.id,{title:'不应写入'}),/纸张宽高/);
+  assert.equal(stats().decoded,0);
+  tail.doc=blankDoc('尺寸正确',100,100);
+  assert.throws(()=>selectDiagramStep({...next,states:next.states.map(s=>s===tail?{...s,id:'bad'}:s)},step.id),/绑定/);
+  assert.equal(selectDiagramStep(next,step.id),next);
+});
+
 test('indexed roundtrip is lossless and opens directory without decompressing geometry',async()=>{
   const original=example(),before=JSON.stringify(original),file=await writeIndexedDiagram(original,{version:1,groups:[]});
   assert.equal(await isIndexedDiagramFile(file),true);assert.equal(await isIndexedDiagramFile(new Blob([before])),false);

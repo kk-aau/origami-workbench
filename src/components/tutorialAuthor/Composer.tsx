@@ -1,3 +1,6 @@
+import {confirmWorkbench,decide,decisionPending} from '../../ui/decisions';
+import {PaletteButton} from './PaletteButton';
+import type {PaletteAction} from './graphGesture';
 import {presetAvailable,presetInfo} from '../../tutorial/author/presets';
 import {RecordingPanel} from './RecordingPanel';
 import {TutorialError} from '../../tutorial/contracts';
@@ -36,7 +39,7 @@ export default function Composer({client=desktopClient}:{client?:AuthorClient}){
   const [history]=useState(()=>new AuthorHistory());
   useSyncExternalStore(history.subscribe,history.snapshot);
   const d=history.current,s=d.steps.find(x=>x.id===history.selection.stepId)??d.steps[0],m=s?.modules.find(x=>x.id===history.selection.moduleId);
-  const [lease,setLease]=useState<Lease>(),[notice,tell]=useState(''),[closing,setClosing]=useState(false);
+  const [lease,setLease]=useState<Lease>(),[notice,tell]=useState('');
   const verified=useRef<Verified>({}),flight=useRef<AbortController|undefined>(undefined);
   const previewScope=useRef<''|'step'|'module'>(''),previewSignature=useRef('');
   const [busy,setBusy]=useState(''),[running,setRunning]=useState(false),[shared,setShared]=useState(true);
@@ -67,8 +70,29 @@ export default function Composer({client=desktopClient}:{client?:AuthorClient}){
   const action=(f:()=>Promise<unknown>)=>void f().catch(e=>tell(String(e)));
   const update=async()=>{const next=await client.status();setLease(l=>JSON.stringify(l)===JSON.stringify(next)?l:next);return next;};
   useEffect(()=>{let alive=true;const poll=()=>client.status().then(l=>{if(alive)setLease(old=>JSON.stringify(old)===JSON.stringify(l)?old:l);}).catch(e=>{if(alive)tell(String(e));});void poll();const t=setInterval(poll,800);return ()=>{alive=false;clearInterval(t);};},[client]);
-  async function refresh(signal:AbortSignal){const list=await client.request('surfaces',{},d.id,history.revision,signal) as SurfaceInfo[];if(!signal.aborted)setViews(list);}
-  useEffect(()=>{const controller=new AbortController();setViews([]);if(lease?.online)action(()=>refresh(controller.signal));return ()=>controller.abort();},[lease?.owner,lease?.generation,lease?.online,client]);
+  const viewRequest=useRef<AbortController|undefined>(undefined);
+  const [connectedDraft,setConnectedDraft]=useState('');
+  const switchingDraft=!!lease?.online&&connectedDraft!==d.id;
+  async function refresh(){
+    viewRequest.current?.abort();
+    const controller=new AbortController();viewRequest.current=controller;
+    try{
+      const list=await client.request('surfaces',{},d.id,history.revision,controller.signal) as SurfaceInfo[];
+      if(!controller.signal.aborted&&history.current.id===d.id)setViews(list);
+    }catch(error){if(!controller.signal.aborted)throw error;}
+    finally{
+      if(viewRequest.current===controller){
+        viewRequest.current=undefined;
+        if(!controller.signal.aborted&&history.current.id===d.id)setConnectedDraft(d.id);
+      }
+    }
+  }
+  // Switch the workbench's draft before the author imports a practice project.
+  useEffect(()=>{
+    setViews([]);setKey('');setConnectedDraft('');
+    if(lease?.online)action(refresh);
+    return ()=>viewRequest.current?.abort();
+  },[lease?.owner,lease?.generation,lease?.online,client,d.id]);
   useEffect(()=>()=>flight.current?.abort(),[]);
   useEffect(()=>{flight.current?.abort();clearDisplay();setRunning(false);},[lease?.generation,lease?.owner,lease?.online]);
   async function transact<T>(kind:Operation,payload:Data,write?: (result:T)=>void,focus=false){
@@ -215,10 +239,11 @@ export default function Composer({client=desktopClient}:{client?:AuthorClient}){
     for(const st of d.steps.filter(x=>x.enabled)){for(const issue of project(d,st.id).issues)rows.push({...issue,stepId:st.id});}
     return rows;},[checks,d]);
   const proxyIds=useMemo(()=>d.targets.filter(t=>s&&sameView(t,s)).map(t=>t.id),[d.targets,s?.id,s?.viewportId,s?.documentRef]);
-  function enter(id?:string){setInner(id);setChosen([]);if(id)select(id);}
+  function enter(id?:string){setLocateRequest(undefined);setInner(id);setChosen([]);if(id)select(id);}
   function choose(rows:ComposerNode[]){setChosen(rows);if(rows.length===1){const n=rows[0];history.select({stepId:n.stepId??s?.id??'',moduleId:n.moduleId??''});}}
   function createNode(type:string,at?:{x:number;y:number},index?:number){
-    change(v=>{let key:string;if(type==='step'&&!scope){
+    let key='';
+    change(v=>{if(type==='step'&&!scope){
       if(!surface)throw Error('请连接工作台并选择真实视口');const st=makeStep(surface.view);v.steps.splice(index??v.steps.length,0,st);select(st.id);key=nodeKey('step',st.id);
     }else{const step=v.steps.find(st=>st.id===scope);if(!step)throw Error('请先进入步骤内部画布');
       let id:string;
@@ -226,28 +251,43 @@ export default function Composer({client=desktopClient}:{client?:AuthorClient}){
       else{const def=catalog.registry.get(type);if(def.capabilities.some(c=>!capabilities.has(c)))throw Error('所选视口缺少模块能力');const mod=makeModule(type);step.modules.push(mod);id=mod.id;}
       history.select({stepId:step.id,moduleId:id});key=nodeKey('module',step.id,id);
     }if(at)canvasLayout(v.presentation??=emptyPresentation(),scope).nodes[key]=at;checkBudget(v);});
+    if(key&&!at&&mode==='graph'&&history.current!==d)setLocateRequest({scope,node:key});
   }
-  const drag=useRef<{x:number;y:number}|undefined>(undefined);
-  function tile(type:string,label:string,disabled=false,hint?:string){return <button key={type} disabled={disabled} data-palette={type}
-    onPointerDown={e=>{if(e.button!==0)return;drag.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}}
-    onPointerCancel={()=>{drag.current=undefined;}} onPointerUp={e=>{const start=drag.current;drag.current=undefined;if(!start||Math.hypot(e.clientX-start.x,e.clientY-start.y)<5)return;
-      const target=document.elementFromPoint(e.clientX,e.clientY);if(target?.closest('.react-flow'))target.dispatchEvent(new CustomEvent('composer-drop',{bubbles:true,detail:{type,x:e.clientX,y:e.clientY}}));}} onDoubleClick={()=>createNode(type)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();createNode(type);}}} title={hint??"拖到画布、双击或按回车添加"}>{label}</button>;}
+  const canvas=useRef<PaletteAction|null>(null);
+  function tile(type:string,label:string,disabled=false,hint?:string){
+    return <PaletteButton key={type} type={type} label={label} disabled={disabled} hint={hint} canvas={canvas} add={createNode}/>;
+  }
   const dirty=history.dirty;
   useEffect(()=>{if(isAuthor()||!dirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return ()=>window.removeEventListener('beforeunload',warn);},[dirty]);
   useEffect(()=>{if(!entry.current||!dirty||saving||failedSave.current===d)return;const t=setTimeout(()=>action(()=>save()),1100);return ()=>clearTimeout(t);},[d,saving]);
-  const canReplace=()=>!running&&!flight.current&&!pending.current&&(!history.dirty||window.confirm('放弃当前未保存的修改？'));
-  function replace(next:Draft,e?:Entry,sources:Verified={}){if(running||flight.current)throw Error('请先结束当前作者操作');verified.current=sources;setChosen([]);setInner(undefined);entry.current=e;binding.current=e?.title??'';history.replace(next);setEntries(undefined);tell('');}
+  const canReplace=async()=>{
+    const rev=history.revision;
+    if(running||flight.current||pending.current)return false;
+    if(history.dirty&&!await confirmWorkbench('「'+history.current.title+'」尚未保存的修改将丢失。',{title:'切换教程？',accept:'放弃并切换',danger:true}))return false;
+    return !flight.current&&!pending.current&&history.revision===rev;
+  };
+  function replace(next:Draft,e?:Entry,sources:Verified={}){if(running||flight.current)throw Error('请先结束当前作者操作');verified.current=sources;setLocateRequest(undefined);setChosen([]);setInner(undefined);entry.current=e;binding.current=e?.title??'';history.replace(next);setEntries(undefined);tell('');}
   async function finishClose(){flight.current?.abort();if(lease?.online&&running)await command('stop');await client.close();}
-  async function close(){if(pending.current)throw Error('草稿正在保存');if(history.dirty)setClosing(true);else await finishClose();}
+  async function close(){
+    if(pending.current)throw Error('草稿正在保存');
+    if(decisionPending())return;
+    if(history.dirty){
+      const revision=history.revision;
+      const choice=await decide('「'+history.current.title+'」有未保存的修改。',{title:'保存草稿后关闭？',cancel:'取消关闭',accept:'放弃并关闭',save:'保存并关闭',danger:true});
+      if(choice==='cancel'||pending.current||revision!==history.revision)return;
+      if(choice==='save'&&history.dirty&&(!await save()||history.dirty))return;
+    }
+    await finishClose();
+  }
   const closeRef=useRef(close);closeRef.current=close;
   useEffect(()=>{const handle=()=>action(closeRef.current);window.addEventListener('author-close-request',handle);return ()=>window.removeEventListener('author-close-request',handle);},[]);
   function add(view:View){const row=makeStep(view);change(v=>{v.steps.push(row);if(v.flow&&!v.flow.entryStepId)v.flow.entryStepId=row.id;select(row.id);});}
   const det=s?.modules.filter(x=>x.enabled&&catalog.registry.get(x.type).role==='detector')??[];
   return <main className="composer" onKeyDown={e=>{if(e.nativeEvent.isComposing||(e.target as Element).closest("input,textarea,select,[contenteditable=true]")||!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();if(k==="z"||k==="y"){e.preventDefault();if(k==="y"||e.shiftKey)history.redo();else history.undo();}}} data-tutorial-author-input="" aria-label="教学编排器" onFocusCapture={e=>{if(e.target.matches('input:not([type=checkbox]),textarea'))history.group='field';}} onBlurCapture={()=>history.endGroup()}>
-    <header><strong>教学编排器</strong><div role="group" aria-label="创建"><button disabled={recording||!lease?.online||running||!!busy||saving} onClick={()=>showRecording(true)}>录制操作</button></div><input aria-label="教程名称" value={d.title} onChange={e=>change(v=>{v.title=e.target.value;})}/><span>{saving?'保存中':dirty?'未保存':binding.current?'已确认保存':'草稿'}</span>
-    {!d.flow&&<button disabled={running||!!busy} onClick={()=>change(v=>{v.flow=linearFlow(v.steps.filter(s=>s.enabled));})}>转换为图流程</button>}{d.flow&&<span>图流程 V3</span>}<div role="group" aria-label="文件"><button disabled={running||!!busy||saving} onClick={()=>{if(canReplace())replace(blank());}}>新建</button><button onClick={()=>action(async()=>setEntries(await (await Repository.open()).list()))}>打开</button><button disabled={saving} onClick={()=>action(()=>save())}>保存</button><button disabled={saving||running||!!busy||!d.steps.length} onClick={()=>setConfirmEnable(d)}>保存为可学习教程</button>
+    <header><strong>教学编排器</strong><div role="group" aria-label="创建"><button disabled={recording||!lease?.online||running||!!busy||saving} onClick={()=>showRecording(true)}>录制操作</button></div><input aria-label="教程名称" aria-busy={switchingDraft} readOnly={switchingDraft} value={d.title} onChange={e=>change(v=>{v.title=e.target.value;})}/><span role="status">{switchingDraft?'正在切换草稿…':saving?'保存中':dirty?'未保存':binding.current?'已确认保存':'草稿'}</span>
+    {!d.flow&&<button disabled={running||!!busy} onClick={()=>change(v=>{v.flow=linearFlow(v.steps.filter(s=>s.enabled));})}>转换为图流程</button>}{d.flow&&<span>图流程 V3</span>}<div role="group" aria-label="文件"><button disabled={switchingDraft||running||!!busy||saving} onClick={async()=>{if(await canReplace())replace(blank());}}>新建</button><button onClick={()=>action(async()=>setEntries(await (await Repository.open()).list()))}>打开</button><button disabled={saving} onClick={()=>action(()=>save())}>保存</button><button disabled={saving||running||!!busy||!d.steps.length} onClick={()=>setConfirmEnable(d)}>保存为可学习教程</button>
     </div><details className="composer-file-menu" onClick={e=>{if((e.target as Element).closest('button'))e.currentTarget.open=false;}} onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.open=false;}}><summary>更多文件操作</summary><div><button disabled={saving} onClick={()=>action(()=>save(true))}>另存副本</button>
-    <button onClick={()=>action(async()=>tell(await saveText(JSON.stringify(compile(d),null,2),d.title+(d.flow?'.tutorial-v3.json':'.tutorial-v2.json'))))}>导出执行定义</button><button onClick={()=>file.current?.click()}>导入草稿</button><input type="file" ref={file} aria-label="导入教程文件" accept=".json" hidden onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f&&canReplace())action(async()=>{if(f.size>8*1024*1024)throw Error('文件超过限制');replace(decodeDraft(await f.text()));});}}/>
+    <button onClick={()=>action(async()=>tell(await saveText(JSON.stringify(compile(d),null,2),d.title+(d.flow?'.tutorial-v3.json':'.tutorial-v2.json'))))}>导出执行定义</button><button onClick={()=>file.current?.click()}>导入草稿</button><input type="file" ref={file} aria-label="导入教程文件" accept=".json" hidden onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)action(async()=>{if(!await canReplace())return;if(f.size>8*1024*1024)throw Error('文件超过限制');replace(decodeDraft(await f.text()));});}}/>
     <button onClick={()=>action(async()=>{const raw=encodeDraft(d),name=d.title.replace(/[<>:"/\\|?*]/g,'_')+'.tutorial-draft.json';if(isAuthor()||window.desktop?.documents)await native('export',{name,text:raw});else{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([raw]));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}})}>导出草稿</button></div></details><button onClick={()=>action(async()=>setCenter(await Repository.open()))}>本地教程管理</button>
     <div role="group" aria-label="编辑"><button disabled={!history.undoable} onClick={()=>history.undo()}>撤销</button><button disabled={!history.redoable} onClick={()=>history.redo()}>重做</button></div><button onClick={()=>action(close)}>关闭编排器</button></header>
     <div className="composer-path"><button aria-pressed={rail} onClick={()=>{setRail(!rail);if(!rail&&window.innerWidth<850)setPanel(false);}}>节点库</button><button aria-pressed={mode==='graph'} onClick={()=>setMode('graph')}>节点视图</button><button aria-pressed={mode==='list'} onClick={()=>setMode('list')}>列表视图</button><button onClick={()=>enter()}>主流程</button>{scope&&<span>／ {s?.name}</span>}<button aria-pressed={panel} onClick={()=>{setPanel(!panel);if(!panel&&window.innerWidth<850)setRail(false);}}>属性面板</button><button aria-pressed={checks} onClick={()=>setChecks(!checks)}>教程检查</button></div>
@@ -255,10 +295,10 @@ export default function Composer({client=desktopClient}:{client?:AuthorClient}){
     {['节点库','目标库'].map(x=><button key={x} aria-pressed={palette===x} onClick={()=>setPalette(x)}>{x}</button>)}
     {palette==='节点库'?<><input type="search" aria-label="搜索节点" placeholder="搜索节点" value={search} onChange={e=>setSearch(e.target.value)}/>
     {!scope?tile('step','＋ 步骤',!surface):<>{(Object.keys(presets) as Preset[]).map(k=>{const available=!!s&&presetAvailable(k,s,capabilities),def=presetInfo(k);return tile(k,k,!available,(available?'可添加':'当前视口不可用')+' · '+def.targets+' · '+def.purpose);})}{(['visual','guide','detector','feedback','action'] as const).map((role,i)=><details key={role} open><summary>{['视觉','引导','检测','反馈','操作'][i]}</summary>{[...catalog.definitions,...catalog.software].filter(def=>def.role===role&&(labels[def.type]+def.type).toLowerCase().includes(search.toLowerCase())).map(def=>tile(def.type,labels[def.type],def.capabilities.some(c=>!capabilities.has(c))))}</details>)}</>}</>:<TargetLibrary picking={!!busy||running} add={()=>action(()=>pickTarget(undefined,true))} d={d} change={change} connected={surface?.view} rebind={id=>action(()=>pickTarget(id))} preview={id=>action(()=>previewTarget(id))}/>}
-    <h2>步骤列表</h2>{d.steps.map((x,i)=><button key={x.id} aria-pressed={x===s} onClick={()=>select(x.id)}>{i+1} · {x.name}{marks?.step(x.id)&&<small aria-hidden="true"> · {marks.step(x.id)}</small>}</button>)}
+    <h2>步骤列表</h2>{d.steps.map((x,i)=><button key={x.id} aria-pressed={x===s} onClick={()=>{select(x.id);if(mode==='graph'&&!scope)setLocateRequest({node:nodeKey('step',x.id)});}}>{i+1} · {x.name}{marks?.step(x.id)&&<small aria-hidden="true"> · {marks.step(x.id)}</small>}</button>)}
     <button disabled={!surface} onClick={()=>surface&&add(surface.view)}>添加步骤</button></nav>
-    <section className={mode==='graph'?'graph-host':''}>{mode==='graph'?<GraphCanvas locate={locateRequest} display={stale?undefined:display} pick={id=>action(()=>pickTarget(undefined,false,id))} history={history} scope={scope} targets={proxyIds} caps={capabilities} tell={tell} choose={choose} enter={enter} add={createNode}/>:<><h2>步骤与模块</h2>{s&&<FlowFields d={d} s={s} m={m} change={change} select={select} module={module} capabilities={capabilities}/>}</>}</section>
-    <aside hidden={!panel}>{s&&d.flow&&<RouteFields d={d} s={s} change={change}/>}<h2>{chosen.length>1?'已选 '+chosen.length+' 个节点':m?.label??'属性'}</h2><label>工作视口<select aria-label="工作视口" value={surface?.key??''} onChange={e=>setKey(e.target.value)}>{views.map(v=><option key={v.key} value={v.key}>{viewName(v.view.workspaceId,v.view.viewportId)}</option>)}</select></label><button disabled={!lease?.online} onClick={()=>action(()=>refresh(new AbortController().signal))}>刷新视口</button>
+    <section className={mode==='graph'?'graph-host':''}>{mode==='graph'?<GraphCanvas key={d.id} palette={canvas} locate={locateRequest} display={stale?undefined:display} pick={id=>action(()=>pickTarget(undefined,false,id))} history={history} scope={scope} targets={proxyIds} caps={capabilities} tell={tell} choose={choose} enter={enter} add={createNode}/>:<><h2>步骤与模块</h2>{s&&<FlowFields d={d} s={s} m={m} change={change} select={select} module={module} capabilities={capabilities}/>}</>}</section>
+    <aside hidden={!panel}>{s&&d.flow&&<RouteFields d={d} s={s} change={change}/>}<h2>{chosen.length>1?'已选 '+chosen.length+' 个节点':m?.label??'属性'}</h2><label>工作视口<select aria-label="工作视口" value={surface?.key??''} onChange={e=>setKey(e.target.value)}>{views.map(v=><option key={v.key} value={v.key}>{viewName(v.view.workspaceId,v.view.viewportId)}</option>)}</select></label><button disabled={!lease?.online} onClick={()=>action(refresh)}>刷新视口</button>
     {chosen.length<=1&&mode==='graph'&&s&&<><button onClick={()=>enter(s.id)}>进入步骤内部</button>{(!scope||!m)&&!chosen[0]?.targetId&&!chosen[0]?.occurrence?<FlowFields d={d} s={s} m={m} change={change} select={select} module={module} capabilities={capabilities}/>:<details><summary>步骤及并行模块</summary><FlowFields d={d} s={s} m={m} change={change} select={select} module={module} capabilities={capabilities}/></details>}</>}
     {s&&<><label>本步导航<select value={s.navigation??'automatic'} onChange={e=>change(v=>{v.steps.find(st=>st.id===s.id)!.navigation=e.target.value as 'automatic'|'learner';})}><option value="automatic">自动进入工作视口</option><option value="learner">等待用户到达</option></select></label>{s.workspaceId==='diagram'&&s.viewportId.startsWith('compare-')&&<label>播放位置<select value={s.desktopSurface??'local'} onChange={e=>change(v=>{const st=v.steps.find(st=>st.id===s.id)!;if(e.target.value==='local')delete st.desktopSurface;else st.desktopSurface='independent-cp';})}><option value="local">当前工作区</option><option value="independent-cp">独立 CP 窗口</option></select></label>}</>}
     {chosen.length===1&&chosen[0].targetId&&<fieldset><legend>目标属性</legend><label>目标名称<input value={d.names[chosen[0].targetId]} onChange={e=>change(v=>{v.names[chosen[0].targetId!]=e.target.value;})}/></label><small>{chosen[0].targetKind} · {s?.viewportId}</small><button onClick={()=>action(()=>pickTarget(chosen[0].targetId))}>重绑目标</button><button onClick={()=>action(()=>previewTarget(chosen[0].targetId!))}>定位目标</button></fieldset>}
@@ -280,14 +320,17 @@ export default function Composer({client=desktopClient}:{client?:AuthorClient}){
         <button onClick={()=>change(v=>{v.steps.find(st=>st.id===s.id)!.modules.find(x=>x.id===m.id)!.targetIds=m.targetIds.filter(k=>k!==id);})}>{m.type==='core.mouseGuide'?'移除':'解除引用'}</button>
       </div>)}
       </fieldset>{catalog.registry.get(m.type).role==='detector'&&<button onClick={()=>change(v=>{v.steps.find(st=>st.id===s.id)!.completion={mode:'condition',condition:{op:'leaf',moduleId:m.id}};})}>设为本步完成条件</button>}<Properties key={m.id} m={m} detectors={det} set={(k,value)=>change(v=>{v.steps.find(x=>x.id===s.id)!.modules.find(x=>x.id===m.id)!.config[k]=value;})}/><Timing m={m} detectors={det} change={f=>change(v=>f(v.steps.find(x=>x.id===s.id)!.modules.find(x=>x.id===m.id)!))}/></>}</aside></div>
-    <div className="composer-playbar"><button disabled={!surface||!!busy} onClick={()=>action(inspect)}>验证并记录当前视口</button><button disabled={!surface||!m||!!busy} onClick={()=>action(()=>start('preview',true))}>预览本模块</button><button disabled={!surface||!s||!!busy} onClick={()=>action(()=>start('preview'))}>预览本步</button>{debugInstances.length>0&&<label>调试调用实例<select value={debugInstances.find(x=>x.id===debugChoice)?.id??debugInstances[0].id} onChange={e=>setDebugChoice(e.target.value)}>{debugInstances.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label>}<button disabled={!lease?.online||!s||!!busy} onClick={()=>action(()=>start('debug'))}>从本步调试</button><button disabled={!lease?.online||!s||!!busy} onClick={()=>action(()=>start('trial'))}>试播草稿</button><button disabled={!lease?.online||!s||!!busy} onClick={()=>action(()=>start('learn'))}>正式学习</button>
+    <div className="composer-playbar">
+    <button className="composer-trial" aria-describedby="composer-play-help" disabled={!lease?.online||!s||!!busy} onClick={()=>action(()=>start('trial'))}>试播草稿</button>
+    <button disabled={!surface||!!busy} onClick={()=>action(inspect)}>验证并记录当前视口</button><button disabled={!surface||!m||!!busy} onClick={()=>action(()=>start('preview',true))}>预览本模块</button><button disabled={!surface||!s||!!busy} onClick={()=>action(()=>start('preview'))}>预览本步</button>{debugInstances.length>0&&<label>调试调用实例<select value={debugInstances.find(x=>x.id===debugChoice)?.id??debugInstances[0].id} onChange={e=>setDebugChoice(e.target.value)}>{debugInstances.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label>}<button disabled={!lease?.online||!s||!!busy} onClick={()=>action(()=>start('debug'))}>从本步调试</button>
+    <button disabled={!lease?.online||!s||!!busy} aria-describedby="composer-play-help" onClick={()=>action(()=>start('learn'))}>正式学习</button>
+    <small id="composer-play-help">预览只看效果。试播从头开始，调试从本步开始。只有正式学习会记录进度。练习使用独立副本，不改原工程。</small>
     {busy&&<button onClick={()=>flight.current?.abort()}>取消请求</button>}{display&&<RunInspector display={display} busy={!!busy} stale={stale} control={a=>action(()=>command(a))} locate={locateRecord}/>}</div>
     {confirmEnable&&<dialog open aria-label="启用本地教程"><h2>保存为可学习教程？</h2><p>将保存草稿，并为“{confirmEnable.title}”建立可正式学习的本地版本。已有学习进度继续使用原版本。</p><button onClick={()=>action(saveLesson)}>确认启用本地教程</button><button onClick={()=>setConfirmEnable(undefined)}>取消启用</button></dialog>}
     <footer><span>{isAuthor()?'Windows 独立窗口':window.desktop?.documents?'桌面紧凑作者窗口':'同页作者窗口'}</span><span>{lease?.online?'已连接 · '+(surface?viewName(surface.view.workspaceId,surface.view.viewportId):'等待视口'):'工作台已断开'}</span>{lease?.online&&<button onClick={()=>action(async()=>{await client.disconnect();await update();})}>断开连接</button>}{lease?.offer&&<button onClick={()=>action(async()=>{await client.accept(lease.offer!);await update();})}>连接此工作台</button>}<output>{notice}</output></footer>
-    {recording&&<RecordingPanel client={client} history={history} proofs={verified} done={()=>{setInner(undefined);tell('已生成可编辑草稿，可撤销本次生成。');}} close={()=>showRecording(false)}/>}
-    {checks&&<dialog open><h2>教程检查</h2>{issues.length&&<h3>需要修正</h3>||null}{issues.length?issues.map((issue,i)=><div key={i}>{issue.message}{issue.stepId&&<button onClick={()=>{enter(issue.stepId);module(issue.moduleId??'');setChecks(false);}}>定位</button>}</div>):<p>执行定义与步骤引用通过检查。工程中的目标可通过“验证并记录当前视口”确认。</p>}{d.steps.some(st=>st.enabled&&!verified.current[st.id])&&<><h3>待验证来源</h3>{d.steps.filter(st=>st.enabled&&!verified.current[st.id]).map(st=><button key={st.id} onClick={()=>{enter(st.id);setChecks(false);}}>{st.name}</button>)}</>}<button onClick={()=>setChecks(false)}>关闭检查</button></dialog>}
-    {center&&<TutorialCenter repo={center} openLegacy={()=>client.request('legacy',{},d.id,history.revision,new AbortController().signal)} close={()=>setCenter(undefined)} edit={(row,draft)=>{if(canReplace())action(async()=>{replace(draft,row,row.authorSources?JSON.parse(await center.raw(row.authorSources)):{});setCenter(undefined);});}} learn={(row,r,resume)=>{if(canReplace())action(async()=>{const snap=decodeDraft(await center.raw(r.draft));replace(snap);clearDisplay();runDraft.current=snap;setCenter(undefined);await transact('learn',{entry:row.id,release:r.id,resume},undefined,true);setRunning(true);});}}/>}
-    {entries&&<dialog open><h2>打开草稿</h2>{entries.map(e=><button key={e.id} onClick={()=>{if(canReplace())action(async()=>{const repo=await Repository.open();replace(await repo.draft(e),e,e.authorSources?JSON.parse(await repo.raw(e.authorSources)):{});});}}>{e.title}</button>)}<button onClick={()=>setEntries(undefined)}>取消</button></dialog>}
-    {closing&&<dialog open><h2>保存草稿后关闭？</h2><p>{d.title} 有待确认的修改。</p><button onClick={()=>action(async()=>{if(await save())await finishClose();})}>保存并关闭</button><button onClick={()=>action(finishClose)}>放弃并关闭</button><button onClick={()=>setClosing(false)}>取消关闭</button><output>{notice}</output></dialog>}
+    {recording&&<RecordingPanel client={client} history={history} proofs={verified} done={()=>{setInner(undefined);setMode('list');tell('已生成可编辑草稿，可撤销本次生成。检查步骤后点“试播草稿”。');}} close={()=>showRecording(false)}/>}
+    {checks&&<dialog open><h2>教程检查</h2>{issues.length&&<h3>需要修正</h3>||null}{issues.length?issues.map((issue,i)=><div key={i}>{issue.message}{issue.stepId&&<button onClick={()=>{setMode('graph');enter(issue.stepId);module(issue.moduleId??'');setLocateRequest({scope:issue.stepId,node:issue.moduleId?nodeKey('module',issue.stepId!,issue.moduleId):nodeKey('finish',issue.stepId!)});setChecks(false);}}>定位</button>}</div>):<p>执行定义与步骤引用通过检查。工程中的目标可通过“验证并记录当前视口”确认。</p>}{d.steps.some(st=>st.enabled&&!verified.current[st.id])&&<><h3>待验证来源</h3>{d.steps.filter(st=>st.enabled&&!verified.current[st.id]).map(st=><button key={st.id} onClick={()=>{enter(st.id);setChecks(false);}}>{st.name}</button>)}</>}<button onClick={()=>setChecks(false)}>关闭检查</button></dialog>}
+    {center&&<TutorialCenter repo={center} openLegacy={()=>client.request('legacy',{},d.id,history.revision,new AbortController().signal)} close={()=>setCenter(undefined)} edit={(row,draft)=>{action(async()=>{if(!await canReplace())return;replace(draft,row,row.authorSources?JSON.parse(await center.raw(row.authorSources)):{});setCenter(undefined);});}} learn={(row,r,resume)=>{action(async()=>{if(!await canReplace())return;const snap=decodeDraft(await center.raw(r.draft));replace(snap);clearDisplay();runDraft.current=snap;setCenter(undefined);await transact('learn',{entry:row.id,release:r.id,resume},undefined,true);setRunning(true);});}}/>}
+    {entries&&<dialog open><h2>打开草稿</h2>{entries.map(e=><button key={e.id} onClick={()=>{action(async()=>{if(!await canReplace())return;const repo=await Repository.open();replace(await repo.draft(e),e,e.authorSources?JSON.parse(await repo.raw(e.authorSources)):{});});}}>{e.title}</button>)}<button onClick={()=>setEntries(undefined)}>取消</button></dialog>}
   </main>;
 }

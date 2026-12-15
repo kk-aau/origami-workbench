@@ -23,7 +23,7 @@ function referenceDoc(p:Preview,angleDeg:number):Doc{
 }
 
 /** Only a current successful backend snapshot can create a new adopted document. */
-export default function GenericSpacePaperBridgeDialog({initial,onAdoptCP,onClose}:{initial?:GenericSpacePaperRecipe;onAdoptCP:(doc:Doc)=>boolean;onClose:()=>void}){
+export default function GenericSpacePaperBridgeDialog({initial,onAdoptCP,onClose}:{initial?:GenericSpacePaperRecipe;onAdoptCP:(doc:Doc)=>boolean|Promise<boolean>;onClose:()=>void}){
  const seed=useRef(initial??{...genericSpacePaperPreset(),unitSizeMm:100}),dialog=useRef<HTMLDialogElement>(null),generation=useRef(0),cache=useRef<{queryKey:string;preview:Preview}|null>(null),
   [draft,setDraft]=useState(()=>draftFor(seed.current)),[example,setExample]=useState<Example>(initial?'custom':'noncircular'),[prepared,setPrepared]=useState<Preview|null>(null),[failure,setFailure]=useState<{key:string;message:string}|null>(null),[adoptError,setAdoptError]=useState(''),[angle,setAngle]=useState(-35);
  const draftKey=JSON.stringify(draft),input=useMemo(()=>{try{const recipe=parse(draft);return {recipe,key:JSON.stringify(recipe),error:''};}catch(e){return {recipe:null,key:undefined,error:(e as Error).message};}},[draftKey]),
@@ -64,6 +64,6 @@ export default function GenericSpacePaperBridgeDialog({initial,onAdoptCP,onClose
    <div className="sgm-state gsp-state" role={error?'alert':'status'} data-state={error?'error':current?'ready':'checking'}>{error||(current?'当前有限纸面通过单次覆盖与交叉检查，可以采用。':'正在进行原二维恢复与有限纸面检查…')}{ghost?' 当前显示上次有效构形，不能采用。':''}</div>
    <p className="gsp-scope">此 CP 为有限弦采样近似，曲折保留为 U／未赋型，采用后请设置山谷。原空间投影仅供参考，没有平折、层序或连续曲面等距认证。</p>
    <details className="gsp-source"><summary>原式与采用范围</summary><p>沿原 FoldSpaceCurve3D／NSpaceCurveFold3D 与 NFlattenFold2D 恢复完整源域，再按原二维采样生成有限纸张；原初值为 (1,0)、切向 (0,1)。只乘一次显式毫米单位，不移动端点、不缩放归一化网格、不把校验母线或三角当折痕。焦点、未完成域及自交不能采用；Γ 保留为原连续函数，未冒充有限弦目标角。</p></details>
-  </main></div><footer><span>{current?`1 源单位 = ${current.recipe.unitSizeMm} mm`:'原纸面未变 · 仅当前有效参数可采用'}</span><button onClick={onClose}>取消</button><button className="primary" aria-label="采用空间曲折有限弦 CP" disabled={!current||!!error} onClick={()=>{if(!current||!input.recipe)return;try{setAdoptError('');const doc=current.build(input.recipe);if(!genericSpacePaperSourceMatches(doc))throw Error('当前纸面与原来源不一致，请重新生成。');if(onAdoptCP(doc))onClose();else setAdoptError('当前工程尚未接受纸面，可以继续调整或取消。');}catch(e){setAdoptError((e as Error).message);}}}>采用有限弦 CP →</button></footer>
+  </main></div><footer><span>{current?`1 源单位 = ${current.recipe.unitSizeMm} mm`:'原纸面未变 · 仅当前有效参数可采用'}</span><button onClick={onClose}>取消</button><button className="primary" aria-label="采用空间曲折有限弦 CP" disabled={!current||!!error} onClick={async ()=>{if(!current||!input.recipe)return;try{setAdoptError('');const doc=current.build(input.recipe);if(!genericSpacePaperSourceMatches(doc))throw Error('当前纸面与原来源不一致，请重新生成。');if(await onAdoptCP(doc))onClose();else setAdoptError('当前工程尚未接受纸面，可以继续调整或取消。');}catch(e){setAdoptError((e as Error).message);}}}>采用有限弦 CP →</button></footer>
  </dialog>;
 }

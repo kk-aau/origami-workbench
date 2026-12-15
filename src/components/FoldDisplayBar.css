@@ -28,7 +28,6 @@
 .canvas-fold-overlay .empty-workspace .flat-emblem,.canvas-fold-overlay .empty-workspace .eyebrow{display:none}
 .canvas-fold-overlay .empty-workspace h2{font-size:14px;letter-spacing:0}.canvas-fold-overlay .empty-workspace p{font-size:11px}
 .canvas-fold-overlay .empty-workspace button{font-size:11px}
-.canvas-fold-overlay .model-board{pointer-events:auto}
 .canvas-fold-overlay [aria-label="模型组合工作区"]{position:absolute;inset:40px 0 80px;pointer-events:auto}
 /* Comparison panes occupy the canvas; CP guidance must not cover their headers. */
 .canvas-pane:has(.canvas-fold-overlay [aria-label="模型组合工作区"]) .canvas-controls-overlay{display:none}

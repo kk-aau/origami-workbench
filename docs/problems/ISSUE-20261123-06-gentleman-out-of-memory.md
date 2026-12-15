@@ -74,3 +74,5 @@
 
 
 2026-11-26 关联：[跨分支缩略图与持久化](ISSUE-20261126-03-branch-thumbnail-persistence.md)。新增有预算的 PNG 预览缓存，保存恢复关联测试通过；非模型证明，未重新测量真实工程速度或内存峰值。
+
+2026-12-13 关联复核见[20261213-23 主窗口与后台任务资源](ISSUE-20261213-23-workspace-resources.md)、[20261213-24 平折线程结束与并行池释放](ISSUE-20261213-24-flat-worker-lifecycle.md)、[20261213-25 双面纸面请求与取消后的回调](ISSUE-20261213-25-surface-subscriptions.md)。

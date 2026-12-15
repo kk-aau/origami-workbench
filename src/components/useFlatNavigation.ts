@@ -38,8 +38,8 @@ export function useFlatNavigation(ref:RefObject<HTMLElement|null>,target:FlatNav
       if(!origin||origin.closest('button,input,select,textarea,summary,a[href],[contenteditable]'))return null;
       const crease=root!.querySelector<SVGSVGElement>('svg.crease-canvas');
       const folded=Array.from(root!.querySelectorAll<SVGSVGElement>('.flat-workspace > svg'));
-      // Comparison panes and model boards retain their own independent controls.
-      if(!crease||root!.querySelector('.model-board,[aria-label="模型组合工作区"]'))return null;
+      // Comparison panes retain their own independent controls.
+      if(!crease||root!.querySelector('[aria-label="模型组合工作区"]'))return null;
       const owner=origin.closest('svg');
       if(owner!==crease&&!folded.includes(owner as SVGSVGElement))return null;
       return {crease,folded,owner};

@@ -1,5 +1,5 @@
 import type {FoldGraph,Point} from './types';
-import {polygonArea} from './geometry';
+import {polygonArea} from './polygonArea';
 import {materialPointInside,materialOrientation} from './materialTraceGeometry';
 import {walkMaterialFaceDarts} from './materialHoleSplit';
 

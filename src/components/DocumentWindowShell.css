@@ -60,6 +60,14 @@
 .document-view-wait{height:100%;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
 .document-window-status{height:22px;min-height:22px;display:flex;align-items:center;gap:12px;padding:2px 10px;border-top:1px solid var(--line);background:var(--surface);font-size:11px;white-space:nowrap;overflow:hidden}
 .document-window-status>span{overflow:hidden;text-overflow:ellipsis}
+.document-window-current{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px}
+.document-window-current-title{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.document-window-dirty{flex:none;color:var(--warn)}
+.document-window-save-context{flex-shrink:0;padding-left:8px;border-left:1px solid var(--line);color:var(--ink)}
+.document-window-status .document-window-last-save{flex:none;min-height:0;padding:0 2px;border:0;background:transparent;color:var(--accent);font:inherit;line-height:16px;font-variant-numeric:tabular-nums;cursor:pointer}
+.document-window-last-save:hover{text-decoration:underline}
+.document-window-last-save:focus-visible{outline:2px solid var(--accent);outline-offset:0}
+.document-window-status .document-window-error{flex-shrink:1;min-width:0}
 .document-window-status .document-window-update{flex-shrink:0;border:0;background:transparent;color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
 .document-window-status-spacer{flex:1}
 .document-window-error{color:var(--danger);max-width:60%;overflow:hidden;text-overflow:ellipsis}

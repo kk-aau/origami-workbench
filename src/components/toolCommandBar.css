@@ -24,13 +24,21 @@
 
 /* The editable pane is the sole containing block; no geometry or canvas handlers change. */
 .editable-cp-pane{position:relative}
-.tool-command-bar.tool-command-floating{position:absolute;z-index:12;display:grid;grid-template-columns:20px minmax(0,max-content) minmax(0,1fr);width:min(410px,calc(100% - 32px));height:40px;min-height:40px;padding:5px 7px;gap:6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);box-shadow:0 4px 18px #122d2220;touch-action:auto}
+/* Contain the current bar in the same layout pass as a canvas resize.
+   The observer then refines its position around canvas controls. */
+.tool-command-bar.tool-command-floating{
+  --command-width:min(410px,calc(100% - 32px));
+  --command-height:40px;
+  position:absolute;
+  left:clamp(0px,var(--tool-command-x,16px),100% - var(--command-width) - 8px);
+  top:clamp(0px,var(--tool-command-y,0px),100% - var(--command-height) - 8px);
+  z-index:12;display:grid;grid-template-columns:20px minmax(0,max-content) minmax(0,1fr);width:var(--command-width);height:var(--command-height);min-height:var(--command-height);padding:5px 7px;gap:6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);box-shadow:0 4px 18px #122d2220;touch-action:auto}
 .tool-command-bar.tool-command-floating.tool-command-with-help{grid-template-columns:20px minmax(0,max-content) minmax(0,1fr) 24px}
 .tool-command-floating .tool-command-input-wrap{border-color:transparent;background:transparent;padding:0 2px}
 .tool-command-floating .tool-command-input-wrap:focus-within{border-color:var(--accent)}
 .tool-command-floating .tool-command-current{max-width:112px;padding-right:6px;border-right:1px solid var(--line)}
 .tool-command-grip,.tool-command-help-button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:26px;height:26px;padding:3px;border:0;border-radius:3px;color:var(--muted)}
-.tool-command-grip{cursor:move;touch-action:none;user-select:none}
+.tool-command-grip{cursor:grab;touch-action:none;user-select:none}
 .tool-command-grip svg{width:11px;height:18px;stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
 .tool-command-help-button svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:round}
 .tool-command-help-button[aria-expanded=true]{background:var(--tint);color:var(--accent)}

@@ -12,7 +12,7 @@
 .diagram-toolbar{flex-wrap:wrap;row-gap:5px}.diagram-tool-group{flex-wrap:wrap}.diagram-toolbar-end{margin-left:auto}
 .diagram-toolbar select,.diagram-text-field select{border:1px solid var(--diagram-line);border-radius:4px;background:var(--diagram-sheet);color:var(--diagram-ink);padding:5px;font:inherit;min-width:0}
 .diagram-text-field select{width:100%}.diagram-toolbar select{font-size:10px;max-width:100px;min-height:27px}
-.diagram-model-svg.diagram-tool-line{cursor:crosshair}.diagram-model-svg.diagram-tool-symbol{cursor:copy}.diagram-model-svg.is-drop-over{background:#e8f1e8;outline:2px dashed #a6bfae;outline-offset:-6px}
+.diagram-model-svg.diagram-tool-line{cursor:var(--wb-precise,crosshair)}.diagram-model-svg.diagram-tool-symbol{cursor:copy}.diagram-model-svg.is-drop-over{background:#e8f1e8;outline:2px dashed #a6bfae;outline-offset:-6px}
 .diagram-empty-overlay{position:absolute;inset:0;pointer-events:none;min-height:0}.diagram-empty-overlay button{pointer-events:auto}
 .diagram-symbol-library{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .diagram-workspace .diagram-symbol-item{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px 6px;cursor:grab;background:#fafbf6}
@@ -42,7 +42,7 @@
 @media(max-width:1280px){.diagram-step-caption{grid-template-columns:minmax(0,1fr) 86px;gap:8px;padding:8px}.diagram-step-caption textarea{font-size:10px}.diagram-step-caption>label>span{margin-bottom:4px}.diagram-step-navigation small{font-size:7px}.diagram-canvas-controls{right:8px;bottom:8px;max-width:calc(100% - 16px)}.diagram-canvas-actions{gap:1px}.diagram-canvas-actions button{padding:2px 3px}}
 @media(max-height:720px){.diagram-step-caption{padding-top:7px;padding-bottom:7px}.diagram-step-caption textarea{min-height:39px;max-height:75px}.diagram-step-navigation{gap:3px}.diagram-layer-status{padding-top:5px;padding-bottom:5px}}
 .diagram-transform-fields{display:grid;grid-template-columns:minmax(0,1fr) 80px;align-items:end;gap:8px;margin:14px 0 8px}.diagram-transform-fields button{height:29px;font-size:10px;padding:4px}.diagram-selection-actions{margin-top:6px}
-.diagram-model-svg.diagram-tool-pan{cursor:grab}.diagram-model-svg.diagram-tool-pan:active{cursor:grabbing}.diagram-model-svg.diagram-tool-erase{cursor:cell}.diagram-model-svg.diagram-tool-polyline,.diagram-model-svg.diagram-tool-perpendicular,.diagram-model-svg.diagram-tool-parallel,.diagram-model-svg.diagram-tool-bisector{cursor:crosshair}.diagram-model-svg.diagram-tool-trim{cursor:pointer}
+.diagram-model-svg.diagram-tool-pan{cursor:grab}.diagram-model-svg.diagram-tool-pan:active{cursor:grabbing}.diagram-model-svg.diagram-tool-erase{cursor:cell}.diagram-model-svg.diagram-tool-polyline,.diagram-model-svg.diagram-tool-perpendicular,.diagram-model-svg.diagram-tool-parallel,.diagram-model-svg.diagram-tool-bisector{cursor:var(--wb-precise,crosshair)}.diagram-model-svg.diagram-tool-trim{cursor:pointer}
 .diagram-canvas-readout{position:absolute;left:14px;bottom:14px;color:#8b9b83;font-size:9px;pointer-events:none;background:#fffefad9;padding:4px 6px;border-radius:3px}
 @media(max-width:1280px){.diagram-drafting-bar{padding:6px 8px}.diagram-drafting-bar>div{gap:5px}.diagram-symbol-library{max-height:245px}.diagram-symbol-filters{grid-template-columns:minmax(0,1fr) 80px}}
 .diagram-fold-link-controls header label{display:flex;align-items:center;gap:5px;font-size:11px;color:#426a55}

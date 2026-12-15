@@ -1,13 +1,21 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import DocumentWindowShell from './components/DocumentWindowShell';
+import {installDialogKeyGuard} from './components/AppDialog';
 import FieldValidationNotice from './ui/FieldValidationNotice';
 import './styles.css';
 import './ui/dialog.css';
 import './ui/workbenchFeedback.css';
 import './components/applicationChrome.css';
 import './components/tabletLayout.css';
-import {connect} from './app/api';
+import './ui/gestures.css';
+import './ui/appearance.css';
+import {installAppearance} from './ui/appearance';
+import {installTooltips} from './ui/tooltips';
+import {DecisionHost} from './ui/decisions';
+import {installGestureTracking} from './ui/gestures';
+import {api,connect,storageSessionToken} from './app/api';
+import {APPEARANCE_KEY} from './app/appearance';
 import {initializeStoragePreferences} from './app/storageSettings';
 import {WEB_APP} from './app/webRuntime';
 
@@ -24,6 +32,12 @@ const shellView = !WEB_APP && !documentView && window.desktop?.role === 'shell' 
 const preview = query.get('cpPreview');
 const previewToken = preview && /^[a-f0-9-]{36}$/i.test(preview) ? preview : null;
 const root = createRoot(document.getElementById('root')!);
+const stopGestureTracking = installGestureTracking(document);
+const stopDialogKeyGuard=installDialogKeyGuard(document);
+if(import.meta.hot)import.meta.hot.dispose(stopDialogKeyGuard);
+const stopTooltips=installTooltips(document);
+if(import.meta.hot)import.meta.hot.dispose(stopTooltips);
+if (import.meta.hot) import.meta.hot.dispose(stopGestureTracking);
 
 function Failure({title, message}: {title: string; message: string}) {
   React.useLayoutEffect(() => { window.desktop?.ready?.(true); }, []);
@@ -66,8 +80,18 @@ function WorkbenchRoot() {
 }
 
 function showWorkspace(content: React.ReactNode) {
+  // Detached authors and CP previews intentionally lack the document bridge.
+  // Read the shared appearance only, without bootstrapping a writable library.
+  const auxiliary=!WEB_APP&&(isAuthor()||!!previewToken);
+  const disposeAppearance=installAppearance(auxiliary?async()=>{
+    if(!storageSessionToken())await connect();
+    const {value}=await api<{value:string|null}>('storage/preferences?key='+encodeURIComponent(APPEARANCE_KEY));
+    return value??null;
+  }:undefined);
+  if(import.meta.hot)import.meta.hot.dispose(disposeAppearance);
   root.render(<ErrorBoundary>
     <FieldValidationNotice/>
+    <DecisionHost/>
     <React.Suspense fallback={<main className="view-entry" role="status">{previewToken ? '正在打开 CP 预览…' : '正在打开作品工作区…'}</main>}>
       {content}
     </React.Suspense>

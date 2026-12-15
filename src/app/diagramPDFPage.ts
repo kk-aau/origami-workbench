@@ -1,7 +1,7 @@
 import {diagramPDFBackgroundSVG,diagramPDFBranchContinuations,diagramPDFRibbonSVG} from './diagramPDFDecoration';
 import {galleryGrid,galleryRows,galleryStep,galleryImageBox,galleryPlacementFits,type DiagramGalleryPlace} from './diagramPDFGallery';
 import type {DiagramProject} from './diagramProject';
-import {diagramPDFCoverFrame,diagramPDFCoverSVG,pdfCPArtwork} from './diagramPDF';
+import {diagramPDFCoverFrame,diagramPDFCoverSVG,pdfCPArtwork} from './diagramPDFArtwork';
 import {alignedTextX,diagramPDFCoverArtworkRects,diagramPanelNumber,resolveDiagramPanel,diagramPDFStepLabel,diagramPDFIntroLayout,diagramPDFIntroText,diagramPDFCellContent,diagramPDFFooterLayout,diagramPDFReadingGuides,diagramPDFPageBands,fitDiagramPDFCoverText,type DiagramPDFOptions,type DiagramPDFRect,type DiagramPDFPlan} from './diagramPDFLayout';
 import type {DiagramLineDefaults} from './diagramLineStyles';
 import {diagramExportPagePanels,diagramExportPanelArtwork} from './diagramExportPanel';
@@ -9,6 +9,7 @@ import {diagramPanelRoute} from './diagramPDFBranchPanels';
 import {captionTextWidth,diagramPDFCoverMetadata,diagramPDFRibbonCaptionRects} from './diagramPDFLayout';
 import {pdfArtworkReader,type PDFArtworkReader} from './diagramPDFArtworkCache';
 import {rasterizeDiagramPDFPanel} from './diagramPDFRasterImage';
+import {diagramPDFPlaceholder} from './diagramPDFDelivery';
 
 const escape=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const INK='#293d35',MUTED='#617367';
@@ -48,7 +49,9 @@ function* composeDiagramPDFPage(decorated:boolean,readArtwork:PDFArtworkReader|u
     const width=Math.min(box.width,Math.max(...lines.map(line=>captionTextWidth(line,font)))+6);
     rule(alignedTextX({x:box.x,width:box.width-width},options.titleAlignment??'left'),y,width);
   };
-  let panel=0;const scaleTransitions=new Set<string>();
+  // A snake guide follows its source cell. A branch's internal label can
+  // differ from its printed number, so compare the actual gaps on this sheet.
+  let panel=0;const scaleTransitions=new Set<number>();
   const imageAbove=(options.coverForeground??'image')==='image';
   const openGraphic=(kind:'image'|'cp',box:DiagramPDFRect)=>{
     parts.push(`<g data-diagram-cover-artwork="${kind}" data-cover-x="${box.x}" data-cover-y="${box.y}" data-cover-width="${box.width}" data-cover-height="${box.height}">`);
@@ -169,8 +172,8 @@ function* composeDiagramPDFPage(decorated:boolean,readArtwork:PDFArtworkReader|u
       parts.push(`<g data-pdf-step="${escape(diagramPanelNumber(cell))}">`);
       const drawing=diagramExportPanelArtwork(project,panel,content.imageRect,palette,adaptiveLines,scales,undefined,true,readArtwork);
       artwork(drawing.svg,drawing.rect);parts.push(drawing.marker);
-      if(drawing.marker&&panel.next)scaleTransitions.add(diagramPanelNumber(panel)+'>'+diagramPanelNumber(panel.next));
-      if(!step.pose&&!step.annotations?.length&&!step.images?.length&&step.paperVisible!==false)text('待计算折图',cell.x,content.imageRect.y+content.imageRect.height-10,Math.min(content.font,8),true);
+      if(drawing.marker&&panel.next)scaleTransitions.add(index);
+      if(diagramPDFPlaceholder(step))text('待计算折图',cell.x,content.imageRect.y+content.imageRect.height-10,Math.min(content.font,8),true);
       for(const line of content.captionLines)text(line.text,line.x,line.y,line.fontSize,line.muted,line.bold,line.align);
       parts.push('</g>');
     }
@@ -180,8 +183,8 @@ function* composeDiagramPDFPage(decorated:boolean,readArtwork:PDFArtworkReader|u
       yield* gallery(galleryRows(project,options,'result').slice(start,start+count),box,'result',slots);
     }
   }
-  for(const guide of diagramPDFReadingGuides(page,options)){
-    if(scaleTransitions.has(guide.labels.join('>')))continue;
+  for(const [index,guide] of diagramPDFReadingGuides(page,options).entries()){
+    if(scaleTransitions.has(index))continue;
     const dx=guide.to[0]-guide.from[0],dy=guide.to[1]-guide.from[1],length=Math.hypot(dx,dy),angle=Math.atan2(dy,dx)*180/Math.PI;
     const [fromLabel,toLabel]=guide.labels.map(escape);
     parts.push(`<g data-pdf-reading-guide="${fromLabel}-${toLabel}" transform="translate(${guide.to.join(' ')}) rotate(${angle})"><title>阅读顺序：${fromLabel} → ${toLabel}</title><path d="M ${-length} 0 H 0 M -3 -2 L 0 0 L -3 2" fill="none" stroke="#526354" stroke-width=".75" stroke-linecap="round" stroke-linejoin="round"/></g>`);

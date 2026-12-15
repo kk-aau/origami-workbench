@@ -1,3 +1,5 @@
+import {startGesture} from '../ui/gestures';
+import {cpPanPreview,cpViewBox} from './diagramCPViewport';
 import {isTutorialAuthorInput} from '../tutorial/targets/authorInput';
 import {playbackAt,type PlaybackSurface} from '../tutorial/localPlayback';
 import {screenShapes} from '../tutorial/overlayGeometry';
@@ -11,7 +13,7 @@ import {containsSinkCrease,nearestSinkCrease,selectableSinkCrease,type SinkCreas
 import {buildDiagramFold,epsilonFor} from '../core/geometry';
 import {materialFacePath,materialFaceRings} from '../core/materialRings';
 import {hasMaterialTopology} from '../core/materialTopology';
-import {diagramCPFaceLabelPoint as faceLabelPoint,layoutDiagramCPLabels} from './diagramCPLabels';
+import {diagramCPFaceLabelPoint as faceLabelPoint,layoutDiagramCPLabels} from '../app/diagramCPLabels';
 import {getDrawingBounds,getGridReferenceBounds} from '../app/paper';
 import {paperGridGeometry} from '../app/gridGeometry';
 import type {Assignment,Doc,FoldGraph,Point} from '../core/types';
@@ -70,14 +72,30 @@ function DenseCPHover({svg,doc}:{svg:RefObject<SVGSVGElement|null>;doc:Doc}){
   useLayoutEffect(()=>{
     setShape(null);
     const root=svg.current;if(!root)return;
-    const over=(event:PointerEvent)=>{
-      const group=event.target instanceof Element?event.target.closest<SVGElement>('[data-cp-face],[data-cp-edge],[data-cp-vertex]'):null;
+    const show=(target:EventTarget|null)=>{
+      const group=target instanceof Element&&root.contains(target)?target.closest<SVGElement>('[data-cp-face],[data-cp-edge],[data-cp-vertex]'):null;
       setShape(group?.querySelector<SVGElement>('.diagram-cp-face-region,.diagram-cp-edge-mark,.diagram-cp-vertex-mark')??null);
     };
-    const clear=()=>setShape(null);
+    const owner=root.ownerDocument.defaultView;
+    let restoreFrame=0;
+    const cancelRestore=()=>{if(restoreFrame)owner?.cancelAnimationFrame(restoreFrame);restoreFrame=0;};
+    const over=(event:PointerEvent)=>{cancelRestore();show(event.target);};
+    // A capture can end over the original face without another pointerover.
+    // Hit-test after the React handler has replaced the preview with its viewBox.
+    const restore=(event:PointerEvent)=>{
+      if(!owner||event.pointerType!=='mouse'||!root.hasPointerCapture(event.pointerId))return;
+      cancelRestore();
+      restoreFrame=owner.requestAnimationFrame(()=>{
+        restoreFrame=0;
+        show(root.ownerDocument.elementFromPoint(event.clientX,event.clientY));
+      });
+    };
+    const clear=()=>{cancelRestore();setShape(null);};
+    root.addEventListener('pointerup',restore);
+    root.addEventListener('gotpointercapture',clear);
     root.addEventListener('pointerover',over);root.addEventListener('pointerleave',clear);
     root.ownerDocument.defaultView?.addEventListener('blur',clear);
-    return ()=>{root.removeEventListener('pointerover',over);root.removeEventListener('pointerleave',clear);root.ownerDocument.defaultView?.removeEventListener('blur',clear);};
+    return ()=>{cancelRestore();root.removeEventListener('pointerup',restore);root.removeEventListener('gotpointercapture',clear);root.removeEventListener('pointerover',over);root.removeEventListener('pointerleave',clear);root.ownerDocument.defaultView?.removeEventListener('blur',clear);};
   },[svg,doc]);
   useLayoutEffect(()=>{
     const group=shape?.parentElement,layer=mark.current;if(!group||!shape||!layer)return;
@@ -102,29 +120,87 @@ export default function DiagramCPInteractive({tutorialScope,changes,diagnosticHi
   const svg=useRef<SVGSVGElement>(null);
   const gridId=useId();
   const {creaseDisplay:cpDisplay,gridAppearance}=useContext(DiagramCanvasStyleContext);
-  const [camera,setCamera]=useState({x:0,y:0,size:256});
+  const [camera,renderCamera]=useState({x:0,y:0,size:256});
+  const liveCamera=useRef(camera);
+  const dynamicLabels=!!(labels?.faces||labels?.edges);
+  function setCamera(next:typeof camera){
+    liveCamera.current=next;
+    renderCamera(next);
+  }
+  useLayoutEffect(()=>{
+    if(dynamicLabels)renderCamera(liveCamera.current);
+  },[dynamicLabels]);
   const cameraScope=JSON.stringify([tutorialScope?.documentRef,tutorialScope?.stateId,tutorialScope?.viewportId,tutorialScope?.revision]);
   const currentScope=useRef(cameraScope);currentScope.current=cameraScope;
   const focusView:PlaybackSurface['focusView']=(targets,zoom,restore)=>{
+    finishPan(false);
     const node=svg.current,inverse=node?.getScreenCTM()?.inverse();
     if(!node||!inverse||!expanded)throw Error('当前 CP 视口不能定位');
     const points=screenShapes(targets,false).flat(2);
     const [l,t,r,b]=targetBounds(points),p=new DOMPoint((l+r)/2,(t+b)/2).matrixTransform(inverse);
-    const size=Math.max(8,Math.min(2048,256/zoom)),initial=camera;
+    const size=Math.max(8,Math.min(2048,256/zoom)),initial=liveCamera.current;
     setCamera({x:p.x-size/2,y:p.y-size/2,size});
-    return ()=>{if(restore&&svg.current===node&&node.isConnected&&currentScope.current===cameraScope)setCamera(initial);};
+    return ()=>{if(restore&&svg.current===node&&node.isConnected&&currentScope.current===cameraScope){finishPan(false);setCamera(initial);}};
   };
-  const pan=useRef<{id:number;x:number;y:number;camera:typeof camera;inverse:DOMMatrix}|null>(null);
+  const pan=useRef<{
+    id:number;x:number;y:number;button:number;capture:Element;node:SVGSVGElement;
+    preview:ReturnType<typeof cpPanPreview>;dragging:boolean;end?:()=>void;
+  }|null>(null);
   const blockClick=useRef(false);
-  const sweep=useRef<{id:number;start:Point;last:Point;firstFace:number|null;mode:'add'|'remove';dragging:boolean;visited:Set<number>}|null>(null);
-  const [sweptFaces,setSweptFaces]=useState<number[]>([]);
-  useEffect(()=>{
+  const sweep=useRef<{id:number;start:Point;last:Point;firstFace:number|null;end:()=>void;mode:'add'|'remove';dragging:boolean;visited:Set<number>}|null>(null);
+  function finishPan(commit:boolean){
+    const p=pan.current;
+    if(!p)return;
+    pan.current=null;
+    p.end?.();
+    if(!commit)blockClick.current=true;
+    if(p.dragging){
+      const next=p.preview.finish(commit);
+      // The exact SVG viewBox has already been committed. Only labels
+      // need a new layout for a translation at constant scale.
+      if(svg.current===p.node){
+        liveCamera.current=next;
+        if(dynamicLabels)renderCamera(next);
+      }
+    }
+    if(p.capture.hasPointerCapture(p.id))p.capture.releasePointerCapture(p.id);
+  }
+  function beginPan(e:{pointerId:number;button:number;clientX:number;clientY:number;target:EventTarget;preventDefault():void}){
     const node=svg.current;
-    const cancel=()=>{const active=sweep.current;if(!active)return;sweep.current=null;setSweptFaces([]);if(node?.hasPointerCapture(active.id))node.releasePointerCapture(active.id);};
-    const owner=node?.ownerDocument.defaultView;
-    owner?.addEventListener('blur',cancel);
-    return ()=>{owner?.removeEventListener('blur',cancel);cancel();};
-  },[scopePicking,disabled,scopeRevisionKey??cameraKey??doc]);
+    if(!expanded||!node||pan.current||sweep.current)return;
+    const inverse=node.getScreenCTM()?.inverse();
+    if(!inverse||![inverse.a,inverse.b,inverse.c,inverse.d].every(Number.isFinite))return;
+    if(e.button===1)e.preventDefault();
+    // A stationary primary press must still click the original face/edge.
+    const capture=e.button===0&&e.target instanceof Element?e.target:node;
+    capture.setPointerCapture(e.pointerId);
+    blockClick.current=false;
+    pan.current={node,capture,id:e.pointerId,button:e.button,x:e.clientX,y:e.clientY,dragging:false,preview:cpPanPreview(node,liveCamera.current,inverse)};
+    onHover(null);
+  }
+  function movePan(e:{pointerId:number;clientX:number;clientY:number;stopPropagation():void}){
+    const p=pan.current;
+    if(!p||p.id!==e.pointerId)return;
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(!p.dragging){
+      if(Math.hypot(dx,dy)<3)return;
+      p.dragging=true;blockClick.current=true;
+      p.end=startGesture({pointerId:p.id,currentTarget:p.capture},'pan',{cancel:()=>finishPan(false)});
+    }
+    e.stopPropagation();
+    // Teaching feedback reads the SVG bounds and viewBox. Large zoom factors
+    // avoid promoting an oversized surface. Labels depend on visible bounds.
+    const layer=!dynamicLabels&&camera.size>=64&&!playbackAt(p.node)&&!p.node.querySelector('[data-tutorial-cp]');
+    const next=p.preview.move(dx,dy,layer);
+    if(dynamicLabels)setCamera(next);
+  }
+  const [sweptFaces,setSweptFaces]=useState<number[]>([]);
+  function cancelSweep(node:SVGSVGElement|null){
+    const active=sweep.current;
+    if(!active)return;
+    sweep.current=null;active.end();setSweptFaces([]);
+    if(node?.hasPointerCapture(active.id))node.releasePointerCapture(active.id);
+  }
   const detachStart=useRef<{id:number;x:number;y:number}|null>(null);
   useEffect(()=>{
     if(!onDetach)return;
@@ -140,8 +216,8 @@ export default function DiagramCPInteractive({tutorialScope,changes,diagnosticHi
     window.addEventListener('pointermove',move);window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);window.addEventListener('blur',end);
     return ()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);window.removeEventListener('blur',end);};
   },[onDetach]);
-  const zoom=(factor:number,anchor?:Point)=>setCamera(old=>{const size=Math.max(8,Math.min(2048,old.size*factor)),p=anchor??[old.x+old.size/2,old.y+old.size/2];return {x:p[0]-(p[0]-old.x)*size/old.size,y:p[1]-(p[1]-old.y)*size/old.size,size};});
-  useEffect(()=>{setCamera({x:0,y:0,size:256});pan.current=null;},[cameraKey??doc,expanded]);
+  const zoom=(factor:number,anchor?:Point)=>{const old=liveCamera.current,size=Math.max(8,Math.min(2048,old.size*factor)),p=anchor??[old.x+old.size/2,old.y+old.size/2];setCamera({x:p[0]-(p[0]-old.x)*size/old.size,y:p[1]-(p[1]-old.y)*size/old.size,size});};
+  useLayoutEffect(()=>{setCamera({x:0,y:0,size:256});},[cameraKey??doc,expanded]);
   const [globalAdaptive]=useAdaptiveLineStyle(),adaptive=adaptiveLineStyle??globalAdaptive,[units,setUnits]=useState(1);
   const pose=presentation?.pose,appearanceKey=JSON.stringify({...pose?.view??defaultModelView(),cameras:undefined});
   // The main drawing's pan/zoom cannot change these CP cards. Retain the
@@ -171,16 +247,29 @@ export default function DiagramCPInteractive({tutorialScope,changes,diagnosticHi
       return {graph,vertices:projected,faces,sourceSpans,edgeInfo,labelGeometry,scale,...diagramCPHitAreas(projected,graph.edges_vertices,faces),project,unproject,error:null};
     }catch(error){return {error:error instanceof Error?error.message:'CP 预览暂不可用。'};}
   },[doc,supplied,presented]);
+  useLayoutEffect(()=>{
+    const node=svg.current,owner=node?.ownerDocument.defaultView;
+    const cancel=()=>{finishPan(false);cancelSweep(node);detachStart.current=null;};
+    owner?.addEventListener('blur',cancel);
+    return ()=>{owner?.removeEventListener('blur',cancel);cancel();};
+  },[cameraKey??doc,cameraScope,scopeRevisionKey,scopePicking,disabled,expanded,dragToPan,preview.error]);
+  useLayoutEffect(()=>{
+    const node=svg.current;
+    if(!node||!expanded||preview.error!==null)return;
+    const box=cpViewBox(liveCamera.current);
+    if(node.getAttribute('viewBox')!==box)node.setAttribute('viewBox',box);
+  },[camera,expanded,preview.error]);
   const traceFaces=useMemo(()=>scopePicking&&'graph' in preview&&preview.graph?diagramCPFaceSweep(preview.graph.vertices_coords,preview.faces):null,[scopePicking,preview]);
   useEffect(()=>{
     const node=svg.current;if(!node)return;
     const update=()=>{const matrix=node.getScreenCTM();if(matrix)setUnits(1/Math.hypot(matrix.a,matrix.b));};
     update();const observer=new ResizeObserver(update);observer.observe(node);return()=>observer.disconnect();
-  },[preview,camera]);
+  },[preview,camera.size,expanded]);
   useEffect(()=>{
     const node=svg.current;if(!node||!expanded)return;
-    const wheel=(e:WheelEvent)=>{e.preventDefault();const matrix=node.getScreenCTM();if(!matrix)return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());zoom(Math.exp(Math.max(-1,Math.min(1,e.deltaY*.002))),[p.x,p.y]);onHover(null);};
-    node.addEventListener('wheel',wheel,{passive:false});return()=>node.removeEventListener('wheel',wheel);
+    const wheel=(e:WheelEvent)=>{e.preventDefault();if(sweep.current)return;finishPan(true);const matrix=node.getScreenCTM();if(!matrix)return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());zoom(Math.exp(Math.max(-1,Math.min(1,e.deltaY*.002))),[p.x,p.y]);onHover(null);};
+    const frame=node.closest<HTMLElement>('.diagram-cp-viewport');if(!frame)return;
+    frame.addEventListener('wheel',wheel,{passive:false});return()=>frame.removeEventListener('wheel',wheel);
   },[expanded,preview]);
   useEffect(()=>{if(disabled)onHover(null);},[disabled,onHover]);
   const visibleLabels=useMemo(()=>{
@@ -283,7 +372,7 @@ export default function DiagramCPInteractive({tutorialScope,changes,diagnosticHi
     },onKeyDown:(e:KeyboardEvent<SVGGElement>)=>{if(canPick&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(pickSinkCrease)pickSinkCrease(hit.index,e.shiftKey);else commitSelection(hit,hitPoint(hit),e.nativeEvent);}},
     };
   };
-  return <><svg ref={svg} data-cp-local-hover={localHover&&!disabled&&doc.segments.length<800||undefined} className="diagram-cp-image diagram-cp-interactive" aria-label="CP 纸面、线段与顶点选择" role="group" data-cp-scope-picking={scopePicking||undefined} data-cp-sink-picking={!!pickSinkCrease||undefined} tabIndex={expanded?0:undefined} data-cp-disabled={disabled||undefined} data-cp-expanded={expanded||undefined} viewBox={expanded?`${camera.x} ${camera.y} ${camera.size} ${camera.size}`:'0 0 256 256'} preserveAspectRatio="xMidYMid meet" onPointerLeave={()=>onHover(null)}
+  const board=<svg ref={svg} data-gesture={!disabled&&(scopePicking||pickSinkCrease)?'precise':dragToPan?'pan':undefined} data-cp-local-hover={localHover&&!disabled&&doc.segments.length<800||undefined} className="diagram-cp-image diagram-cp-interactive" aria-label="CP 纸面、线段与顶点选择" role="group" data-cp-scope-picking={scopePicking||undefined} data-cp-sink-picking={!!pickSinkCrease||undefined} tabIndex={expanded?0:undefined} data-cp-disabled={disabled||undefined} data-cp-expanded={expanded||undefined} viewBox="0 0 256 256" preserveAspectRatio="xMidYMid meet" onPointerLeave={()=>onHover(null)}
     onPointerDownCapture={e=>{
       if(e.button!==1&&isTutorialAuthorInput(e.nativeEvent))return;
       if(sweep.current||pan.current)return;
@@ -293,13 +382,20 @@ export default function DiagramCPInteractive({tutorialScope,changes,diagnosticHi
         const face=(e.target as Element).closest('[data-cp-face]')?.getAttribute('data-cp-face');
         const start:Point=[e.clientX,e.clientY];
         const firstFace=face==null?null:Number(face),mode=startsOnSelectedFace(e.currentTarget,firstFace,point)?'remove':'add';
-        sweep.current={id:e.pointerId,start,last:start,firstFace,mode,dragging:false,visited:new Set(firstFace===null?[]:[firstFace])};
+        const node=e.currentTarget;
+        const end=startGesture(e,'precise',{cancel:()=>cancelSweep(node)});
+        sweep.current={id:e.pointerId,end,start,last:start,firstFace,mode,dragging:false,visited:new Set(firstFace===null?[]:[firstFace])};
         blockClick.current=true;e.currentTarget.setPointerCapture(e.pointerId);e.preventDefault();return;
       }
       if(onDetach&&!disabled&&e.button===0)detachStart.current={id:e.pointerId,x:e.clientX,y:e.clientY};
-      if(!expanded||(e.button!==1&&!(dragToPan&&e.button===0)))return;if(e.button===1)e.preventDefault();const inverse=svg.current?.getScreenCTM()?.inverse();if(!inverse)return;pan.current={id:e.pointerId,x:e.clientX,y:e.clientY,camera,inverse};if(e.button===1)e.currentTarget.setPointerCapture(e.pointerId);onHover(null);
+      if(e.button===1||dragToPan&&e.button===0)beginPan(e);
     }}
-    onPointerMoveCapture={e=>{if(sweep.current?.id===e.pointerId){extendSweep(e.nativeEvent);e.stopPropagation();return;}const p=pan.current;if(!p||p.id!==e.pointerId||!e.buttons)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(!blockClick.current&&Math.hypot(dx,dy)<3)return;blockClick.current=true;e.currentTarget.setPointerCapture(e.pointerId);e.stopPropagation();setCamera({...p.camera,x:p.camera.x-p.inverse.a*dx-p.inverse.c*dy,y:p.camera.y-p.inverse.b*dx-p.inverse.d*dy});}}
+    onPointerMoveCapture={e=>{
+      if(sweep.current?.id===e.pointerId){extendSweep(e.nativeEvent);e.stopPropagation();return;}
+      const p=pan.current;if(!p||p.id!==e.pointerId)return;
+      if(!(e.buttons&(p.button===1?4:1))){finishPan(true);return;}
+      movePan(e);
+    }}
     onClickCapture={e=>{
       if(isTutorialAuthorInput(e.nativeEvent))return;
       if(blockClick.current){e.stopPropagation();blockClick.current=false;return;}
@@ -312,16 +408,18 @@ export default function DiagramCPInteractive({tutorialScope,changes,diagnosticHi
     onPointerUp={e=>{
       const active=sweep.current;
       if(active?.id===e.pointerId){
-        extendSweep(e.nativeEvent);sweep.current=null;setSweptFaces([]);
+        extendSweep(e.nativeEvent);sweep.current=null;active.end();setSweptFaces([]);
         if(active.dragging){if(active.visited.size)onSweepScopeFaces?.([...active.visited],active.mode);}
         else if(active.firstFace!==null)onSelect({kind:'face',index:active.firstFace},pointerPoint(e));
       }
-      if(pan.current?.id===e.pointerId)pan.current=null;
+      if(pan.current?.id===e.pointerId){movePan(e);finishPan(true);}
       if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
     }}
-    onPointerCancel={e=>{if(pan.current?.id===e.pointerId)pan.current=null;if(sweep.current?.id===e.pointerId){sweep.current=null;setSweptFaces([]);}}}
-    onLostPointerCapture={e=>{if(pan.current?.id===e.pointerId)pan.current=null;if(sweep.current?.id===e.pointerId){sweep.current=null;setSweptFaces([]);}}} onAuxClick={e=>{if(expanded)e.preventDefault();}}
-    onKeyDown={e=>{if(!expanded||e.target!==e.currentTarget)return;if(e.key==='Home'){e.preventDefault();setCamera({x:0,y:0,size:256});}else if(e.key==='+'||e.key==='='||e.key==='-'){e.preventDefault();zoom(e.key==='-'?1.25:.8);}}}>
+    onPointerCancel={e=>{if(pan.current?.id===e.pointerId)finishPan(false);if(sweep.current?.id===e.pointerId)cancelSweep(e.currentTarget);}}
+    onLostPointerCapture={e=>{if(pan.current?.id===e.pointerId)finishPan(false);if(sweep.current?.id===e.pointerId)cancelSweep(e.currentTarget);}} onAuxClick={e=>{if(expanded)e.preventDefault();}}
+    onKeyDown={e=>{if(!expanded||e.target!==e.currentTarget)return;if(e.key==='Home'){e.preventDefault();finishPan(false);setCamera({x:0,y:0,size:256});}else if(e.key==='+'||e.key==='='||e.key==='-'){e.preventDefault();finishPan(true);zoom(e.key==='-'?1.25:.8);}}}>
+    {/* Keep the captured root's changing cursor out of the geometry subtree. */}
+    <g cursor="auto">
     {faces.map((face,index)=>{const hit:DiagramCPHit={kind:'face',index};return <g key={index} className={`diagram-cp-face ${state(hit)}`} style={{'--cp-face-stroke':Math.min(1.5,face.clearance*.4)} as CSSProperties} data-cp-face={index} data-teach-cp-x={face.label?project(face.label)[0]:undefined} data-teach-cp-y={face.label?project(face.label)[1]:undefined} {...interaction(hit)}>
       <title>{`纸面 F${index+1}${equal(fixed,hit)?' · 固定纸面':''}`}</title>
       <path d={face.path} fillRule="evenodd" className="diagram-cp-face-region"/>
@@ -359,5 +457,7 @@ export default function DiagramCPInteractive({tutorialScope,changes,diagnosticHi
       const [x,y]=project(label.point);return <text key={label.text} x={x} y={y} dominantBaseline="central">{label.text}</text>;
     })}</g>}
     <DiagnosticMarks doc={doc} marks={diagnosticHighlights} project={project} units={units}/>{junctions&&<JunctionMarks issues={junctions} units={units} project={project}/>}
-  </svg>{localHover&&!disabled&&doc.segments.length>=800&&<DenseCPHover key={cameraKey} svg={svg} doc={doc}/>} {tutorialScope&&!disabled&&<TutorialCPPicker key={JSON.stringify([tutorialScope.documentRef,tutorialScope.businessStepId,tutorialScope.branchId,tutorialScope.stateId,tutorialScope.phase,tutorialScope.viewportId])} scope={tutorialScope} doc={doc} svg={svg} project={project} scale={scale} selection={!scopePicking&&!pickSinkCrease} policy={!scopePicking&&!pickSinkCrease} focusView={expanded?focusView:undefined} startPan={e=>{const node=svg.current,inverse=node?.getScreenCTM()?.inverse();if(!expanded||!node||!inverse)return;e.preventDefault();blockClick.current=false;pan.current={id:e.pointerId,x:e.clientX,y:e.clientY,camera,inverse};node.setPointerCapture(e.pointerId);}}/>}{expanded&&!dragToPan&&<div className="diagram-cp-zoom" role="group" aria-label="对照 CP 缩放"><span>滚轮缩放 · 中键平移</span><button type="button" aria-label="缩小对照 CP" onClick={()=>zoom(1.25)}>−</button><button type="button" onClick={()=>setCamera({x:0,y:0,size:256})}>适配 CP</button><button type="button" aria-label="放大对照 CP" onClick={()=>zoom(.8)}>＋</button><output>{Math.round(256/camera.size*100)}%</output></div>}</>;
+    </g>
+  </svg>;
+  return <>{expanded?<div className="diagram-cp-viewport">{board}</div>:board}{localHover&&!disabled&&doc.segments.length>=800&&<DenseCPHover key={JSON.stringify([cameraKey,expanded])} svg={svg} doc={doc}/>} {tutorialScope&&!disabled&&<TutorialCPPicker key={JSON.stringify([tutorialScope.documentRef,tutorialScope.businessStepId,tutorialScope.branchId,tutorialScope.stateId,tutorialScope.phase,tutorialScope.viewportId])} scope={tutorialScope} doc={doc} svg={svg} project={project} scale={scale} selection={!scopePicking&&!pickSinkCrease} policy={!scopePicking&&!pickSinkCrease} focusView={expanded?focusView:undefined} startPan={beginPan}/>}{expanded&&!dragToPan&&<div className="diagram-cp-zoom" role="group" aria-label="对照 CP 缩放"><span>滚轮缩放 · 中键平移</span><button type="button" aria-label="缩小对照 CP" onClick={()=>zoom(1.25)}>−</button><button type="button" onClick={()=>setCamera({x:0,y:0,size:256})}>适配 CP</button><button type="button" aria-label="放大对照 CP" onClick={()=>zoom(.8)}>＋</button><output>{Math.round(256/camera.size*100)}%</output></div>}</>;
 }

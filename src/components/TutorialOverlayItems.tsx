@@ -1,7 +1,7 @@
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {Fields,Resolution} from '../tutorial/contracts';
 import type {DrawLease} from '../tutorial/localPlayback';
-import {guideRoute,placeText,type Box,type ScreenShape} from '../tutorial/overlayGeometry';
+import {type guideLayout,placeText,type Box,type ScreenShape} from '../tutorial/overlayGeometry';
 import {bounds} from '../tutorial/targets/cp';
 import type {Affine} from '../tutorial/targets/shapes';
 import type {Point} from '../core/types';
@@ -27,21 +27,32 @@ export function Marker({row}:{row:RenderRow}){
     symbol==='dashed-line'?<path d={`M${-size/2} 0h${size}`} strokeDasharray="5 4"/>:<path d={`M${-size/2} 0h${size}l${-size/4} ${-size/5}m${size/4} ${size/5}l${-size/4} ${size/5}`}/>}
   </g>)}</g>;
 }
-export function Guide({row,motion}:{row:RenderRow;motion:boolean}){
-  const {spec:s}=row;
-  const points=guideRoute(row.targets,s.path as Point[],row.guideOrigin);
+export function Guide({spec:s,points,motion,layout}:{spec:Fields;points:Point[];motion:boolean;layout:ReturnType<typeof guideLayout>}){
   if(!points.length)return null;
   const end=points[points.length-1],route=points.map((p,i)=>(i?'L':'M')+p.join(' ')).join(' '),color=String(s.color);
   const duration=Number(s.duration),hold=Number(s.hold),repeat=s.loop?'indefinite':'1';
+  const travel=points.length>1,drag=s.gesture==='drag',arrival=1-hold/duration;
   return <g data-guide={String(s.gesture)} data-guide-motion={motion?'animated':'static'}>
-    {points.length>1&&<path d={route} fill="none" stroke={color} strokeDasharray="4 4" strokeWidth="1.5"/>}
-    {points.slice(0,-1).map(([x,y],i)=><circle key={i} cx={x} cy={y} r="3" fill={color} stroke="white"/>)}
-    {points.length>1&&<circle cx={end[0]} cy={end[1]} r="7" fill="none" stroke={color} strokeWidth="1.5"/>}
-    <g transform={motion&&points.length>1?undefined:`translate(${end.join(' ')})`}>
-      {motion&&points.length>1&&<animateMotion path={route} dur={duration+'ms'} repeatCount={repeat} fill="freeze" calcMode="linear" keyPoints={hold?'0;1;1':'0;1'} keyTimes={hold?'0;'+(1-hold/duration)+';1':'0;1'}/>}
-      <circle r="11" stroke={color} fill="none">{motion&&<animate attributeName="r" values="3;3;15" keyTimes="0;0.65;1" dur={duration+'ms'} repeatCount={repeat} fill="freeze"/>}</circle>
-      <path d="M0 0l4 16 4-6 7-2Z" fill={color} stroke="white"/>
-    </g></g>;
+    {travel&&<>
+      <path d={route} fill="none" stroke="white" opacity=".8" strokeWidth="3.5"/>
+      <path d={route} fill="none" stroke={color} strokeDasharray={drag?undefined:'5 4'} strokeWidth="1.8"/>
+      {points.slice(0,-1).map(([x,y],i)=>i?
+        <path key={i} data-guide-stop="via" d={`M${x} ${y-4}l4 4-4 4-4-4Z`} stroke="white" fill={color}/>:
+        <rect key={i} data-guide-stop="start" x={x-5} y={y-5} width="10" height="10" rx={drag?2:5} stroke={color} strokeWidth="2" fill="white"/>)}
+      <circle data-guide-stop="end" cx={end[0]} cy={end[1]} r="7" fill="none" stroke={color} strokeWidth="2"/>
+    </>}
+    {layout.labels.map(({x,y,width,height,text})=><g key={text} data-guide-action={text}>
+      <rect x={x} y={y} width={width} height={height} rx="5" fill="#203638" stroke="white"/>
+      <text x={x+width/2} y={y+height/2} dominantBaseline="central" textAnchor="middle" fontSize="12" fill="white">{text}</text>
+    </g>)}
+    <g data-guide-tip="" transform={motion&&travel?undefined:`translate(${end.join(' ')})`}>
+      {motion&&travel&&<animateMotion path={route} dur={duration+'ms'} repeatCount={repeat} fill="freeze" calcMode="linear" keyPoints={hold?'0;1;1':'0;1'} keyTimes={hold?'0;'+arrival+';1':'0;1'}/>}
+      <circle r="11" stroke={color} strokeWidth="1.5" fill={drag?color:'none'} fillOpacity=".16">
+        {motion&&<animate attributeName="r" values="5;5;14" keyTimes={`0;${travel&&hold?arrival:.65};1`} dur={duration+'ms'} repeatCount={repeat} fill="freeze"/>}
+      </circle>
+      <path transform={`scale(${layout.flip.join(' ')})`} d="M0 0L4 17l4-5 4 6 3-2-4-6 6-1Z" fill={color} stroke="white" strokeWidth="1.4" strokeLinejoin="round" paintOrder="stroke"/>
+    </g>
+  </g>;
 }
 export function TextCards({rows,view,control,emphasis}:{rows:RenderRow[];view:Box;control?:Box;emphasis:Box[]}){
   const root=useRef<HTMLDivElement>(null),dismissed=useRef(new WeakSet<Fields>()),[,redraw]=useState(0);

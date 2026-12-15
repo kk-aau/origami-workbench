@@ -41,16 +41,6 @@
 .workspace-context-help p{position:absolute;bottom:30px;left:0;margin:0;width:360px;max-width:calc(100vw - 140px);max-height:220px;overflow:auto;padding:12px;background:var(--paper);box-shadow:0 5px 20px #233b2921;outline:1px solid var(--line);border-radius:5px;line-height:1.8}
 .chrome-workbench .inspector .chrome-paper-settings{padding:12px;border-bottom:1px solid var(--line)}
 .chrome-workbench .inspector .chrome-paper-settings h2{font-size:12px}
-.chrome-workbench .inspector .left-dock-controls{padding:10px 12px;border-bottom:1px solid var(--line)}
-.chrome-workbench .inspector .dock-grid-row{display:flex;flex-wrap:wrap;gap:5px}
-.chrome-workbench .inspector .dock-grid-row .number-field{flex:1;min-width:95px}
-.chrome-workbench .inspector .dock-grid-row .number-input{width:64px}
-.chrome-workbench .inspector .dock-grid-row .number-field>span{display:none}
-.chrome-workbench .inspector .dock-grid-options,.chrome-workbench .inspector .dock-toggle-row{flex-wrap:wrap;gap:6px}
-.chrome-workbench .inspector .left-dock-controls .checkbox{font-size:11px;line-height:1.6;white-space:normal}
-.chrome-workbench .compact-inspector{overflow-y:auto;overflow-x:hidden}
-.chrome-workbench .compact-inspector>*{flex-shrink:0}
-.chrome-workbench .compact-inspector>.construction-rail{flex:0 0 auto;max-height:55vh;overflow:auto}
 .chrome-workbench .statusbar{min-height:24px;flex-shrink:0;padding:2px 12px;gap:12px;font-size:11px}
 .chrome-workbench .statusbar>span{white-space:nowrap}
 .chrome-workbench .app-content>.recovery-bar,.chrome-workbench .app-content>.error-bar{flex-shrink:0;flex-wrap:wrap;max-height:160px;overflow:auto}

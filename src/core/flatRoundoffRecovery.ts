@@ -3,6 +3,7 @@ import {distance,polygonArea} from './geometry';
 import {hasWeakMaterialRings} from './materialWeak';
 import {makeFlatFaceMatrices} from './flatFaceMatrices';
 import {fitFlatContacts} from './flatContactFit';
+import {fitPlanarIsometry,materialArithmeticBudget} from './planarIsometry';
 import {acceptsRigidBoundaryGaps} from './flatRigidBoundaryGaps';
 import type {FlatFoldResult,FoldGraph,Point} from './types';
 
@@ -57,7 +58,7 @@ function stationaryFrame(cp:Point[],raw:Point[],face:number[],eps:number):number
   return m;
 }
 
-function materialLengthError(cp:Point[],placed:Point[],faces:number[][]):number {
+export function materialLengthError(cp:Point[],placed:Point[],faces:number[][]):number {
   let maximum=0;
   // Include diagonals: a sheared quadrilateral can keep every edge length.
   for(const face of faces)for(let a=0;a<face.length;a++)for(let b=a+1;b<face.length;b++){
@@ -141,6 +142,46 @@ export function flatFittedContactCandidate(input:FlatFoldResult,epsilon:number,s
   calibratedSource.set(geometry,source);
   return {...input,geometry,layers:{status:'unknown',message:'正在复核按材料等距条件校准的接触。'},
     warnings:[...input.warnings,`已按各纸面的等距变换校准折后接触，最大位移 ${moved.toExponential(2)} 毫米，材料长度最大偏差 ${strain.toExponential(2)} 毫米。`]};
+}
+
+/** Use one material frame for all choices of fixed face. The reference is
+ * computed from the source, never from a saved layer certificate. Only the
+ * final rigid placement depends on the chosen face or restored view. */
+export function flatArithmeticContactFrame(input:FlatFoldResult,epsilon:number,source:FoldGraph,
+  reference:()=>FlatFoldResult,closure?:number):FlatFoldResult|null {
+  const geom=input.geometry,raw=geom.vertices;
+  if(source.zhezhi_flatCreases!=='marks'||geom.modified||geom.status!=='ready'||!(epsilon>0)||!Number.isFinite(epsilon)||
+    raw.length!==source.vertices_coords.length||!sameTopology(geom,source))return null;
+  const {unit,limit}=materialArithmeticBudget(source.vertices_coords,epsilon);
+  if(!(limit>0)||!Number.isFinite(unit))return null;
+  const restored=closure===undefined;
+  if(restored){
+    if(JSON.stringify(raw)!==JSON.stringify(geom.graph!.vertices_coords))return null;
+  }else if(!(closure>8*unit&&closure<=limit))return null;
+
+  const base=reference();
+  if((base.geometry.startingFace??0)!==0||base.geometry.modified)return null;
+  const fitted=flatFittedContactCandidate(base,limit,source);
+  if(!fitted||fitted.geometry.vertices.some((p,i)=>distance(p,base.geometry.vertices[i])>limit))return null;
+  const candidate=base===input?fitted:placeVerifiedMaterial(input,fitted.geometry.vertices,source,limit,0,restored?raw:source.vertices_coords);
+  if(!candidate)return null;
+  const vertices=candidate.geometry.vertices;
+  // The common frame already passed a strict decrease in material error.
+  // Re-registering it must not introduce strain beyond rounding the isometry.
+  if(materialLengthError(source.vertices_coords,vertices,geom.faces)>materialLengthError(source.vertices_coords,raw,geom.faces)+8*unit||
+    !acceptsRigidBoundaryGaps(source,vertices,limit))return null;
+  return candidate;
+}
+
+/** Independent local recovery when a canonical frame could not be established.
+ * The contact solver and exact verifier retain the original CP precision. */
+export function flatArithmeticContactCandidate(input:FlatFoldResult,epsilon:number,source:FoldGraph):FlatFoldResult|null {
+  if(source.zhezhi_flatCreases!=='marks'||input.geometry.modified||!(epsilon>0)||!Number.isFinite(epsilon)||
+     input.layers.selfDiagnosis?.status!=='conflict'||input.layers.selfDiagnosis.stage!=='遗漏关系补全')return null;
+  const {limit}=materialArithmeticBudget(source.vertices_coords,epsilon);
+  const candidate=flatFittedContactCandidate(input,limit,source);
+  if(!candidate||candidate.geometry.vertices.some((p,i)=>distance(p,input.geometry.vertices[i])>limit))return null;
+  return candidate;
 }
 
 /** Only join coordinates supported by overlapping closure estimates of the
@@ -248,32 +289,24 @@ export function flatPlacedContactCandidate(input:FlatFoldResult,reference:FlatFo
   return placeVerifiedMaterial(input,ref.vertices,source,epsilon,closureResidual);
 }
 
-function placeVerifiedMaterial(input:FlatFoldResult,reference:Point[],source:FoldGraph,epsilon:number,closureResidual:number):FlatFoldResult|null{
+function placeVerifiedMaterial(input:FlatFoldResult,reference:Point[],source:FoldGraph,epsilon:number,closureResidual:number,
+  stationary=source.vertices_coords):FlatFoldResult|null{
   const raw=input.geometry,cp=source.vertices_coords;
   const face=source.faces_vertices?.[raw.startingFace??0];
   if(raw.modified||raw.status!=='ready'||!raw.graph||!face?.length||!(epsilon>0)||!Number.isFinite(epsilon)||
     raw.vertices.length!==cp.length||!Number.isFinite(closureResidual)||closureResidual<0||closureResidual>20*epsilon||!sameTopology(raw,source))return null;
-  const parity=Math.sign(polygonArea(face.map(i=>reference[i]))*polygonArea(face.map(i=>cp[i])));
+  const parity=Math.sign(polygonArea(face.map(i=>reference[i]))*polygonArea(face.map(i=>stationary[i])));
   if(!parity)return null;
   // Try to register only the stationary face first. When its material
   // corners carry different closure errors, fit all vertices and enforce
   // the same strict stationary-face tolerance afterwards.
   for(const local of [true,false]){
     const indices=local?face:raw.vertices.map((_,i)=>i);
-    const target=local?cp:raw.vertices;
-    let u=0,v=0,x=0,y=0;
-    for(const i of indices){u+=reference[i][0];v+=reference[i][1];x+=target[i][0];y+=target[i][1];}
-    u/=indices.length;v/=indices.length;x/=indices.length;y/=indices.length;
-    let dot=0,cross=0;
-    for(const i of indices){
-      const a=reference[i][0]-u,b=parity*(reference[i][1]-v),c=target[i][0]-x,d=target[i][1]-y;
-      dot+=a*c+b*d;cross+=a*d-b*c;
-    }
-    const norm=Math.hypot(dot,cross);
-    if(!norm)continue;
-    const cosine=dot/norm,sine=cross/norm;
-    const vertices=reference.map(([a,b]):Point=>[x+(a-u)*cosine-parity*(b-v)*sine,y+(a-u)*sine+parity*(b-v)*cosine]);
-    if(!face.every(i=>distance(cp[i],vertices[i])<=epsilon))continue;
+    const target=local?stationary:raw.vertices;
+    const register=fitPlanarIsometry(reference,target,indices,parity);
+    if(!register)continue;
+    const vertices=reference.map(register);
+    if(!face.every(i=>distance(stationary[i],vertices[i])<=epsilon))continue;
     let moved=0;
     for(let i=0;i<vertices.length;i++)moved=Math.max(moved,distance(raw.vertices[i],vertices[i]));
     // A different traversal may already yield multiple positions for one

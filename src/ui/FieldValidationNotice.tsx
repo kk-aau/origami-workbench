@@ -1,4 +1,5 @@
 import {useEffect} from 'react';
+import {controlTitle} from './tooltips';
 import './fieldValidation.css';
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -23,7 +24,7 @@ function describeProblem(field: Field) {
     }
     if (valid.typeMismatch && field.type === 'url') return '请输入完整的网址。';
     if (valid.typeMismatch && field.type === 'email') return '请输入有效的电子邮箱地址。';
-    if (valid.patternMismatch) return field.title || '请按字段要求的格式填写。';
+  if (valid.patternMismatch) return controlTitle(field) || '请按字段要求的格式填写。';
   }
   return field.validationMessage;
 }

@@ -1,0 +1,178 @@
+/* Keep existing workspaces and document colors unchanged until a skin is chosen.
+   Never use these roles for the paper, the mountain/valley palette or exports. */
+:root {
+  --wb-tip-bg: #243930;
+  --wb-tip-fg: #f7fbf8;
+  --wb-tip-radius: 6px;
+  --wb-ui-dim: #56675e;
+  --wb-corner-square: 2px;
+  --wb-corner-round: 10px;
+}
+:root[data-theme="dark"] {
+  --wb-tip-bg: #e0ece6;
+  --wb-tip-fg: #1b3026;
+  --wb-ui-dim: #b9cabc;
+}
+html:root[data-accent] {
+  --accent: var(--skin-day);
+  --surface: color-mix(in srgb, var(--accent) 4%, #fff);
+  --tint: color-mix(in srgb, var(--accent) 12%, #fff);
+  --line: color-mix(in srgb, var(--accent) 18%, #eeeff1);
+  --ui-dialog-primary: var(--accent);
+  --ui-dialog-on-primary: var(--on-accent);
+  --ui-dialog-focus: var(--accent);
+  --wb-tip-bg: color-mix(in srgb, var(--accent) 50%, #17202a);
+}
+html:root[data-accent][data-theme="dark"] {
+  --accent: var(--skin-night);
+  --surface: color-mix(in srgb, var(--accent) 7%, #191e22);
+  --tint: color-mix(in srgb, var(--accent) 15%, #192126);
+  --line: color-mix(in srgb, var(--accent) 20%, #323b44);
+  --ui-dialog-surface: color-mix(in srgb, var(--accent) 7%, #20272b);
+  --ui-dialog-header: var(--surface);
+  --ui-dialog-line: var(--line);
+  --ui-dialog-tint: var(--tint);
+  --wb-tip-bg: color-mix(in srgb, var(--accent) 20%, #f5f6f9);
+}
+html:root[data-corners="square"] {
+  --radius: var(--wb-corner-square);
+  --ui-dialog-radius: 4px;
+  --wb-tip-radius: 3px;
+}
+html:root[data-corners="round"] {
+  --radius: var(--wb-corner-round);
+  --ui-dialog-radius: 17px;
+  --wb-tip-radius: 10px;
+}
+:root[data-corners] :is(.ui-dialog,.composer,.app-header,.document-window-actions,.tool-rail,.workspace-options,.document-window-menus,.document-pane-tools,.chrome-workbench .workspaces)
+  :is(button:not(.color-picker-swatch):where(:not([data-corner])),select,textarea,input:is([type="text"],[type="search"])) {
+  border-radius: var(--radius);
+}
+:root[data-accent] .composer button:is([aria-pressed="true"],:hover:enabled) {
+  background-color: color-mix(in srgb, var(--skin-night) 18%, #18212a);
+  border-color: var(--skin-night);
+}
+:root[data-accent] .composer :is(button,input,select,textarea):focus-visible {
+  outline-color: var(--skin-night);
+}
+:root[data-accent] .composer {accent-color: var(--skin-night)}
+:root[data-accent] .document-window-tab[data-selected="true"] {box-shadow: inset 0 -2px var(--accent)}
+:root[data-accent] .toast {background: var(--wb-tip-bg);color: var(--wb-tip-fg)}
+:root[data-corners] .toast {border-radius: var(--wb-tip-radius)}
+
+.appearance-settings {
+  padding: 0 0 18px;
+  margin: 0 0 20px;
+  border-bottom: 1px solid var(--ui-dialog-line);
+}
+.appearance-heading,.appearance-row,.appearance-actions,.appearance-custom {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.appearance-heading {justify-content: space-between;margin-bottom: 12px}
+.appearance-heading h3 {font-size: 14px;margin: 0}
+.appearance-heading label.checkbox {display: flex;align-items: center;gap: 5px;margin: 0;color: var(--ui-dialog-ink);font-size: 13px}
+.appearance-heading label span,.appearance-actions>span,.appearance-custom>span {font-size: 12px;color: var(--wb-ui-dim)}
+.appearance-heading label span {margin-left: 3px}
+.appearance-row {margin-top: 8px}
+.appearance-row>span {min-width: 48px;color: var(--ui-dialog-ink)}
+.ui-dialog .appearance-row>button,.ui-dialog .appearance-actions>button {
+  border: 1px solid var(--ui-dialog-line);
+  color: var(--ui-dialog-ink);
+  padding: 5px 10px;
+  font-size: 13px;
+  min-height: 32px;
+}
+.ui-dialog .appearance-row>button[aria-pressed=true] {
+  background: var(--ui-dialog-tint);
+  border-color: var(--ui-dialog-primary);
+  color: var(--ui-dialog-primary);
+}
+.appearance-row i {width: 13px;height: 13px;border-radius: 50%}
+.appearance-row button[data-corner] {min-width: 72px}
+.ui-dialog .appearance-row>button[data-corner="square"] {border-radius: var(--wb-corner-square)}
+.ui-dialog .appearance-row>button[data-corner="standard"] {border-radius: 5px}
+.ui-dialog .appearance-row>button[data-corner="round"] {border-radius: var(--wb-corner-round)}
+.appearance-custom {margin-left: 4px}
+.appearance-actions {margin-top: 15px;justify-content: flex-end}
+.appearance-actions>span {margin-right: auto}
+.ui-dialog.ui-dialog .appearance-settings button:disabled {
+  color: var(--wb-ui-dim);
+  background: var(--ui-dialog-header);
+  border-color: var(--ui-dialog-line);
+  opacity: 1;
+  cursor: default;
+}
+.appearance-settings [role="alert"] {color: var(--ui-dialog-danger);margin: 8px 0 0}
+@media(max-width:550px) {
+  .appearance-actions>span,.appearance-row>span {flex-basis:100%}
+  .appearance-heading h3 {flex-basis:100%}
+}
+@media(forced-colors:active) {
+  .appearance-row i {forced-color-adjust:none}
+  .appearance-row button[aria-pressed=true] {outline: 2px solid Highlight}
+}
+
+.wb-control-hint {
+  position: fixed;
+  inset: auto;
+  z-index: 2147483500;
+  box-sizing: border-box;
+  width: max-content;
+  margin: 0;
+  padding: 6px 10px;
+  max-width: min(340px, calc(100vw - 12px));
+  max-height: min(16em, calc(100dvh - 8px));
+  border: 0;
+  border-radius: var(--wb-tip-radius);
+  box-shadow: 0 3px 11px #0b201a24;
+  background: var(--wb-tip-bg);
+  color: var(--wb-tip-fg);
+  font: 12px/1.6 var(--ui-dialog-font);
+  white-space: pre-line;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  user-select: none;
+}
+.wb-control-hint[data-shell] {
+  padding: 3px 8px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: calc(100vw - 12px);
+}
+.wb-control-hint[data-author] {background: #e0ecf3;color: #172630}
+@media(forced-colors:active) {.wb-control-hint {border:1px solid CanvasText}}
+@media print {.wb-control-hint {display:none}}
+
+.ui-dialog.wb-decision {
+  --ui-dialog-width: 448px;
+}
+.wb-decision[data-author] {
+  color-scheme: dark;
+  --ui-dialog-surface: #1b2833;
+  --ui-dialog-header: #253642;
+  --ui-dialog-ink: #edf4f8;
+  --ui-dialog-muted: #c1d0db;
+  --ui-dialog-line: #506473;
+  --ui-dialog-tint: #344954;
+  --ui-dialog-primary: var(--skin-night, #91e2d1);
+  --ui-dialog-on-primary: #14272a;
+  --ui-dialog-focus: var(--ui-dialog-primary);
+  --ui-dialog-danger: #ffb5a9;
+  --ui-dialog-on-danger: #351712;
+}
+.wb-decision.ui-dialog>header {min-height: 54px;padding: 10px 14px 10px 20px}
+.wb-decision.ui-dialog>header h2 {font-size: 17px}
+.wb-decision.ui-dialog .ui-dialog-body {padding: 18px 20px 21px}
+.wb-decision.ui-dialog>footer {padding: 12px 18px}
+.wb-decision.ui-dialog>footer button {min-width: 74px}
+.wb-decision.ui-dialog>footer button.is-discard {color: var(--ui-dialog-danger)}
+.wb-decision.ui-dialog>footer button:focus-visible {outline: 2px solid var(--ui-dialog-focus);outline-offset: 2px}
+.wb-decision .ui-dialog-detail {margin-top: 9px}
+@media(max-width:420px){
+  .wb-decision.ui-dialog>footer {padding: 12px;gap: 7px}
+  .wb-decision.ui-dialog>footer button {padding: 6px 10px;min-width: 0}
+}

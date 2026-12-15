@@ -17,13 +17,10 @@ import type {SinkCrease} from '../app/diagramSinkSelection';
 import type {Assignment,Doc,Point,Segment} from '../core/types';
 import {drawDiagramCPStroke} from '../app/diagramCPStroke';
 import type {DiagramCPPresentationContext} from '../app/diagramCPPresentation';
-import type {DiagramFaceSweep} from '../app/diagramFoldTransactions';
+import type {CPOperation} from '../app/diagramWorkspaceCP';
 import './diagramCPPreview.css';
 
-type CPOperation={type:'drawLine';stroke:Segment;previous?:string}|{type:'edit';doc:Doc}|{type:'undo'|'redo';historyVersion:number}|({type:'scope';sourceRevision:number}&({face:number|null}|DiagramFaceSweep))|{type:'sink';checked:boolean;closed?:boolean;sourceRevision:number}|{type:'sinkCrease';edge:number;connected?:boolean;sourceRevision:number}|{type:'preDraw';checked:boolean;sourceRevision:number}|{type:'applyPreDraw';sourceRevision:number}|{type:'selectAllPreDraw';sourceRevision:number};
-export type CPPreviewEdit=CPOperation & {
-  stepId:string;stateId:string;revision:number;documentVersion:number;generation:number;request:string;
-};
+export type {CPPreviewEdit} from '../app/diagramWorkspaceCP';
 const lineTypes=[['V','谷线'],['M','峰线'],['F','已有折痕'],['B','边界'],['A','辅助线']] as const;
 export interface CPPreviewData {
   tutorialScope?:CPScope;

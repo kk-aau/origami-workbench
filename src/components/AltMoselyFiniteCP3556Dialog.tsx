@@ -61,7 +61,7 @@ function CoordinatesPlot({points,doc,selected=0,onSelect,onMove,onGesture,resetK
   {doc&&<DocumentJunctionMarks doc={doc} flipY spatial/>}</svg>
  </div>;
 }
-export default function AltMoselyFiniteCP3556Dialog({initial,onAdoptCP,onClose}:{initial?:AltMoselyFiniteRecipe;onAdoptCP:(doc:Doc)=>boolean;onClose:()=>void}){
+export default function AltMoselyFiniteCP3556Dialog({initial,onAdoptCP,onClose}:{initial?:AltMoselyFiniteRecipe;onAdoptCP:(doc:Doc)=>boolean|Promise<boolean>;onClose:()=>void}){
  const [draft,setDraft]=useState<TextRecipe>(()=>texts(initial??ALT_MOSELY_FINITE_PRESET)),[selected,setSelected]=useState(0),
   [state,setState]=useState<'checking'|'ready'|'error'>('checking'),[error,setError]=useState(''),
   [snapshot,setSnapshot]=useState<{key:string;doc:Doc}|null>(null),[plotReset,setPlotReset]=useState(0);
@@ -84,9 +84,9 @@ export default function AltMoselyFiniteCP3556Dialog({initial,onAdoptCP,onClose}:
  const field=(label:string,value:string,change:(v:string)=>void,min:number,max:number,step:any='any')=><label className="alt3556-number"><span>{label}</span>
   <input type="number" aria-label={label} value={value} min={min} max={max} step={step} aria-invalid={!value.trim()||!Number.isFinite(Number(value))}
    onChange={e=>change(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/></label>;
- const adopt=()=>{if(!current||!snapshot)return;const next=structuredClone(snapshot.doc);
+ const adopt=async ()=>{if(!current||!snapshot)return;const next=structuredClone(snapshot.doc);
   if(!altMoselyFiniteCPSourceMatches(next)){setError('当前纸面与源参数不一致，未采用。');setState('error');return;}
-  if(onAdoptCP(next)!==false)onClose();};
+  if(await onAdoptCP(next)!==false)onClose();};
  const stats=snapshot?Object.entries(snapshot.doc.segments.reduce((o,s)=>(o[s.assignment]=(o[s.assignment]??0)+1,o),{} as Record<string,number>)).map(([k,n])=>k+' '+n).join(' · '):'尚无可采用纸面';
  return <div className="alt3556-backdrop"><div className="alt3556-dialog ui-dialog" role="dialog" aria-modal="true" aria-label="交替 Mosely 有限二维纸面" data-testid="alt3556-dialog" data-state={state} data-source-key={key}>
   <header><div><span>原 In[3556]</span><h2>交替壶体 · 二维纸面</h2></div><button type="button" aria-label="关闭交替壶体" onClick={onClose}>×</button></header>

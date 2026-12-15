@@ -1,7 +1,7 @@
 import type {Point} from '../core/types';
 import {validateDiagramPaperBinding,type DiagramPaperBinding} from './diagramPaperBindingTypes';
 import {cadPropertyDefinitions,cadAttributeDefinitions} from './diagramCadSymbols';
-import {validateDiagramZoomArea,type DiagramZoomArea} from './diagramStepZoom';
+import {validateDiagramZoomArea,type DiagramZoomArea} from './diagramZoomGeometry';
 
 /** Step illustration objects use millimetres; they never modify the source CP. */
 export type DiagramLineStyle='valley'|'mountain'|'crease'|'auxiliary'|'boundary';

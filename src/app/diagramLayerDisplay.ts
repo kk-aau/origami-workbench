@@ -1,5 +1,5 @@
 import type {FlatFoldResult} from '../core/types';
-import {startFlatLayerReanalysis,type FlatFoldTask} from '../core/workerClient';
+import {startFlatLayerReanalysis,type FlatFoldTask} from './flatWorkerClient';
 import {exportDiagramProject,type DiagramPose,type DiagramProject,type DiagramStep} from './diagramProject';
 import {applyDiagramStepLayerAnalysis,diagramPaperLayerAnalysisReason,diagramStepLayerAnalysisKey,requestedDiagramLayerSolutionIndex,validDiagramLayerCertificate} from './diagramLayerAnalysis';
 import {diagramLocalSurface,diagramLocalSurfaceIssue} from './diagramLocalSurface';

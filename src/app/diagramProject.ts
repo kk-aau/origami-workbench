@@ -2,6 +2,8 @@ import {followDiagramDepthAnnotations} from './diagramPaperFollow';
 import type {DiagramSnapshotValidation} from './diagramSnapshotValidation';
 import {repairDiagramPaperStatesInPlace} from './diagramPaperPose';
 import {validateDoc,type Doc,type FlatFoldResult,type Point} from '../core/types';
+import {validateDocHeader} from '../core/projectValidation.mjs';
+import {hasDeferredDiagramDoc} from './diagramIndexedFile';
 import {exportModelSnapshot,importModelSnapshot,checkedSnapshotModel} from '../core/modelSnapshot';
 import type {RestoreContactSolution} from './diagramSpatialPose';
 import {DiagramPortableContacts} from './diagramPortableContacts';
@@ -600,7 +602,7 @@ export function addDiagramBranch(project:DiagramProject,parentStepId:string,idFa
       added.pose={sourceStateId:boundary.id,sourceRevision:boundary.revision,sourceDoc:boundary.doc,
         result:pose.result,view:getDiagramStepInitialView(next,added.id),
         ...(pose.layerSolutionIndex!==undefined?{layerSolutionIndex:pose.layerSolutionIndex}:{}),
-        ...(pose.result.layers.faceOrder?{displayOrder:[...pose.result.layers.faceOrder]}:{})};
+        ...(pose.result.layers.status==='solved'&&pose.result.layers.faceOrder?{displayOrder:[...pose.result.layers.faceOrder]}:{})};
       delete added.pendingView;
     }
     return next;
@@ -966,14 +968,27 @@ export function removeDiagramStep(project:DiagramProject,stepId:string):DiagramP
   syncStepViewsInPlace(next,project);validateProject(next,false);return syncDiagramReturnLabels(next);
 }
 
+// This protects edits to already-open history. Import and persistence still
+// validate entire documents; navigating must not inflate unopened CP blocks.
+function checkLiveDiagramRoute({steps,states}:DiagramProject){
+  if(!steps.length||states.length!==steps.length+1)throw Error('折序工程必须为 N 个步骤对应 N＋1 个 CP 状态。');
+  for(let i=0;i<states.length;i++){
+    const state=states[i];
+    if(!state||!natural(state.revision)||i>0&&steps[i-1]?.afterId!==state.id||i<steps.length&&steps[i]?.beforeId!==state.id)
+      throw Error(`CP${i} 与折序步骤的绑定或修订号无效。`);
+    if(!hasDeferredDiagramDoc(state))validateDocHeader(state.doc);
+  }
+}
+
 /** Navigation retains the immutable CP/illustration snapshots without copying them. */
 export function selectDiagramStep(project:DiagramProject,stepId:string):DiagramProject {
+  checkLiveDiagramRoute(project);
   requireStep(project,stepId);
   return project.activeStepId===stepId?project:{...project,activeStepId:stepId};
 }
 
 export function updateDiagramStep(project:DiagramProject,stepId:string,patch:{title?:string;description?:string;insideReverseSpine?:'open'|'closed'}):DiagramProject {
-  requireStep(project,stepId);
+  checkLiveDiagramRoute(project);
   record(patch,[],['title','description','insideReverseSpine'],'步骤修改');
   if(patch.insideReverseSpine!==undefined&&patch.insideReverseSpine!=='open'&&patch.insideReverseSpine!=='closed')throw Error('内翻折的中间折痕设置无效。');
   if(patch.title!==undefined&&typeof patch.title!=='string'||patch.description!==undefined&&typeof patch.description!=='string')throw new Error('步骤标题与说明必须为文本。');
@@ -1182,7 +1197,9 @@ export function adoptDiagramPose(project:DiagramProject,stepId:string,stateId:st
     if(!sameOrientation(copiedView,inherited))step.viewMode='manual';
   }
   step.pose={sourceStateId:source.id,sourceRevision:source.revision,sourceDoc:structuredClone(source.doc),result:structuredClone(result),view:copiedView,...(spatial?{spatial:structuredClone(spatial)}:{}),
-    ...(result.layers.faceOrder?{displayOrder:[...result.layers.faceOrder]}:{}),
+    // A failed self-check may retain the rejected order for diagnostics.
+    // Do not convert that order into a manually authored solid drawing.
+    ...(result.layers.status==='solved'&&result.layers.faceOrder?{displayOrder:[...result.layers.faceOrder]}:{}),
     ...(result.layers.status==='solved'&&natural(result.layers.solutionIndex)?{layerSolutionIndex:result.layers.solutionIndex}:{})};
   if(spatial)validateDiagramSpatialPose(step.pose,true);
   delete step.pendingView;syncStepViewsInPlace(next,project);

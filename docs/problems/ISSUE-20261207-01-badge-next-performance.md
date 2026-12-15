@@ -36,3 +36,8 @@
 最终类型检查通过。包含旧实验在内的求解器专项共 111 项，110 项通过。P37 的独立凹面三角剖分对照仍在实验脚本调用 Rabbit Ear 时读到空包围盒，在修改前源码上也复现同一异常。该实验对照待单独修复。见 `.runtime/badge35-perf-solver/p37-before.log` 和 `timeout-regressions.txt`。
 
 桌面阶段和逐项比较记录位于 `.runtime/badge35-perf-ui/`，核心枚举与继承对照位于 `.runtime/badge35-perf-solver/`、`.runtime/badge35-perf-pref/`。前端工作区、几何任务入口、继承模块修改前 SHA256 分别为 `699A48B84A6774CAC301EEFACB5F09783CBCFC7244E66054F2FEEC7D7D069BB2`、`3E16F3BE87E6661F46593E32505B85E4D574C1C6419ECFBF96AE392C8D2D05B7`、`BBF4B052165BDF08DFFCA062DA3F5DFB131361C1C23B708D40FA73207BE93AF5`。核心修改前哈希见 `.runtime/badge35-perf-solver/pre.txt`。
+
+
+## 2026-12-13 固定纸面复核
+
+同样保留固定侧放置后实际覆盖复核。复测折序和编辑器中的校徽原 CP 与已保存接触恢复用例。其他沉折演示的耗时和未通过条件另见 [叠层求解记录](ISSUE-20261213-14-stacked-recording-cost.md)。 详见 [固定面与接触误差](ISSUE-20261213-18-fold-contact-frames.md)。

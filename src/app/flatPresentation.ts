@@ -2,7 +2,8 @@ import type { FlatFoldResult, Point } from '../core/types';
 import { polygonArea } from '../core/geometry';
 import {modelProjection} from './modelProjection';
 
-export type FlatSide = 'front' | 'back';
+import type {FlatSide} from '../core/modelSurfaceProtocol';
+export type {FlatSide} from '../core/modelSurfaceProtocol';
 export interface FlatPresentation {
   vertices: Point[];
   /** Original face IDs in paint order; never renumber faces after reversing. */

@@ -4,7 +4,7 @@ import {fetchGenericMatched,GENERIC_MATCHED_CIRCLE_QUERY,GENERIC_MATCHED_PRESET,
   type GenericMatchedQuery,type GenericMatchedResult} from '../app/curvedGenericMatchedPair';
 import type {MatchedPairSample,MatchedPoint2,MatchedPoint3} from '../app/curvedMatchedPair';
 import {TessDialog} from './TessellationEditor';
-import {PairDrawing} from './CurvedMatchedPairDialog';
+import {PairDrawing} from './CurvedPairDrawing';
 import './CurvedGenericMatchedPairDialog.css';
 
 const draftFor=(q:GenericMatchedQuery)=>({cx:q.flatCurve[0],cy:q.flatCurve[1],ccx:q.spaceCurve[0],ccy:q.spaceCurve[1],ccz:q.spaceCurve[2],

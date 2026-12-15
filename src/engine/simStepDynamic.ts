@@ -7,6 +7,8 @@ import {certifySimulationStepFlexPath} from './simStepFlexCollision';
 import {evaluateSimulationContactStep} from './simContact';
 import {createClosedHingeTracker,closedHingesDuring,coincidentStepCoordinates} from './simStepClosedHinges';
 import {findSimulationStepCoincidentLayers} from './simStepCoincidentLayers';
+import {createStackRecordingBatch} from './simStepStackRecording';
+import {reopenSimulationStepFoldedComponents} from './simStepRefold';
 
 export interface SimulationStepDynamicKeyframe {progress:number;positions:number[]}
 /** A deterministic recording of the ordinary dynamic simulator. These are
@@ -141,6 +143,28 @@ export function pressMergedLayers(prepared:PreparedOrigamiModel,animation:Simula
   return frames;
 }
 
+function hingeAngle(prepared:PreparedOrigamiModel,positions:ArrayLike<number>,normals:V[],i:number){
+  const c=prepared.creaseParams[i],[a,b]=prepared.edgesVertices[c.edge];
+  const axis=unit(sub(point(positions,b),point(positions,a))),n1=normals[c.face1],n2=normals[c.face2];
+  return Math.atan2(dot(cross(n1,axis),n2),dot(n1,n2));
+}
+
+/** Measure the signed turns in the actual validated recording. Coincident
+ * flat endpoints at +180° and -180° alone cannot prove an inversion. */
+export function followsSimulationStepTurns(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation,recording:SimulationStepDynamicMotion){
+  const unwrapped=animation.ranges.map(r=>r.fromAngle);
+  for(const {positions} of recording.keyframes){
+    const normals=prepared.facesVertices.map(([a,b,c])=>unit(cross(sub(point(positions,b),point(positions,a)),sub(point(positions,c),point(positions,a)))));
+    for(let i=0;i<unwrapped.length;i++){
+      const angle=hingeAngle(prepared,positions,normals,i)*180/Math.PI;
+      const next=angle+360*Math.round((unwrapped[i]-angle)/360);
+      if(!Number.isFinite(next)||Math.abs(next-unwrapped[i])>=180-1e-6)return false;
+      unwrapped[i]=next;
+    }
+  }
+  return unwrapped.every((v,i)=>Math.abs(v-animation.ranges[i].toAngle)<.001);
+}
+
 function inspect(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation,positions:ArrayLike<number>,progress:number,rest:number[],areas:number[],foldEnd=1){
   if(positions.length!==prepared.vertexCount*3||Array.from(positions).some(v=>!Number.isFinite(v)||Math.abs(v)>1e4))throw Error('数值步骤动画发生发散，未播放无效纸面。');
   let maxEdgeStrain=0,maxAreaStrain=0,maxFixedDisplacement=0,maxAngleError=0,worstTriangle=0;
@@ -159,8 +183,7 @@ function inspect(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation
     // Real mountain/valley hinges and active precreases retain their targets.
     const range=animation.ranges[i];
     if(animation.materialMode==='bendable'&&prepared.edgesAssignment[c.edge]==='F'&&range.fromAngle===0&&range.toAngle===0&&!range.viaAngle)return;
-    const [a,b]=prepared.edgesVertices[c.edge],axis=unit(sub(point(positions,b),point(positions,a))),n1=normals[c.face1],n2=normals[c.face2];
-    const actual=Math.atan2(dot(cross(n1,axis),n2),dot(n1,n2)),difference=actual-target[i]*Math.PI/180;
+    const difference=hingeAngle(prepared,positions,normals,i)-target[i]*Math.PI/180;
     maxAngleError=Math.max(maxAngleError,Math.abs(Math.atan2(Math.sin(difference),Math.cos(difference)))*180/Math.PI);
   });
   const limits=materialLimits(animation);
@@ -235,6 +258,38 @@ export function validateSimulationStepDynamicMotion(prepared:PreparedOrigamiMode
 /** Record the same CPU spring solver available in the three-dimensional
  * workspace. The rest mesh, material topology and all user pins stay intact. */
 export function planSimulationStepDynamic(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation,options:SimulationStepDynamicOptions={}):SimulationStepDynamicMotion{
+  const start=Date.now();
+  const guide=planDynamicRecording(prepared,animation,options);
+  // A welded old spine can leave the tip on its original branch even though
+  // every frame met the strain limits. Never reopen an authored closed hinge.
+  if(!guide.mergedLayers||guide.settleStart!==undefined||guide.endAngleError<.001)return guide;
+  const opened=rawInsideReverseRetry(prepared,animation);
+  if(!opened||!certifiedEndpoint(prepared,animation))return guide;
+  const remaining=(options.maxTimeMs??Infinity)-(Date.now()-start);
+  if(remaining<100)return guide;
+  options.onProgress?.('内翻未到达目标，正在打开相邻旧折脊后重新求解…');
+  const retry=planDynamicRecording(prepared,opened,{...options,maxTimeMs:remaining});
+  if(retry.settleStart===undefined||retry.endAngleError>=.001)return guide;
+  // Measure the excursion against the original request, not the retry's vias.
+  return validateSimulationStepDynamicMotion(prepared,animation,retry);
+}
+
+function rawInsideReverseRetry(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation){
+  const target=animation.targetCreases;
+  if(!target||animation.insideReverseSpine||animation.timings?.length||animation.motion||animation.dynamic||
+    animation.layerTimeline||animation.temporaryCreases?.length||animation.retainedCreases?.length||
+    animation.materialMode||animation.collisionPolicy!=='allow')return null;
+  // One reversed tip, one unchanged spine and two new hinges at one vertex.
+  const active=animation.ranges.filter(r=>r.fromAngle!==0||r.toAngle!==0||r.viaAngle!==undefined);
+  if(active.length!==4||active.some(r=>Math.abs(r.toAngle)!==180||target[r.edge]!== (r.toAngle<0?'M':'V')))return null;
+  const reverse=active.find(r=>r.fromAngle===-r.toAngle&&r.viaAngle===0);
+  if(!reverse||!active.some(r=>r.fromAngle===r.toAngle&&r.fromAngle===reverse.fromAngle)||
+    active.filter(r=>r.fromAngle===0&&r.toAngle===reverse.fromAngle).length!==2||
+    !prepared.edgesVertices[reverse.edge].some(v=>active.every(r=>prepared.edgesVertices[r.edge].includes(v))))return null;
+  return reopenSimulationStepFoldedComponents(prepared,animation);
+}
+
+function planDynamicRecording(prepared:PreparedOrigamiModel,animation:SimulationStepAnimation,options:SimulationStepDynamicOptions):SimulationStepDynamicMotion{
   const started=Date.now(),budget=Math.max(100,options.maxTimeMs??Infinity);
   let groups=animation.materialMode!=='bendable'&&animation.collisionPolicy==='allow'
     ?findSimulationStepCoincidentLayers(prepared,animation).vertexGroups:[];
@@ -332,14 +387,31 @@ function planSimulationStepDynamicAttempt(prepared:PreparedOrigamiModel,animatio
   let contactStop:SimulationStepDynamicMotion['contactStop'];
   const source=animation.ranges.map(r=>r.fromAngle);
   const tracker=holdClosed?createClosedHingeTracker(prepared,new Set(animation.fixedVertices),true,groups):undefined;
-  let advance=(steps:number)=>solver.step(steps);
+  let stack:ReturnType<typeof createStackRecordingBatch>|undefined;
   let project:ReturnType<ReturnType<typeof createClosedHingeTracker>>;
+  // The last frame has a much longer relaxation. Report completed solver
+  // iterations, not elapsed time or an estimate of the remaining trajectory.
+  const totalIterations=(steps-1)*iterations+finalIterations;
+  const round=strength===1?1:strength===4?2:3;
+  let integrated=0,lastReport=Date.now();
+  const reportIterations=(checkpoint=false)=>{
+    if(!options.onProgress)return;
+    const now=Date.now();
+    if(!checkpoint&&now-lastReport<800)return;
+    lastReport=now;
+    const stage=integrated>(steps-1)*iterations?'正在精调折叠终态':`正在生成${bendable?'曲面':'数值'}折叠动画`;
+    options.onProgress(`${stage} · 第 ${round} 轮 · ${Math.floor(integrated*1000/totalIterations)/10}%…`);
+  };
   const run=(count:number)=>{
     for(let left=count;left>0;left-=80){
       checkDynamicDeadline(deadline);
-      advance(Math.min(80,left));
-      if(project)solver.projectEulerPositions(project);
+      const batch=Math.min(80,left);
+      const recording=stack??solver;
+      recording.step(batch);
+      if(project)recording.projectEulerPositions(project);
       if(!Number.isFinite(solver.maxVelocity()))throw Error('数值步骤动画发生发散，未启动播放。');
+      integrated+=batch;
+      if(integrated<totalIterations)reportIterations();
     }
   };
   try{
@@ -349,7 +421,10 @@ function planSimulationStepDynamicAttempt(prepared:PreparedOrigamiModel,animatio
     }
     solver.setInitialPositions(Float32Array.from(animation.initialPositions),source);
     for(const v of animation.fixedVertices)solver.setVertexConstraint(v,point(animation.initialPositions,v));
-    if(groups.length)advance=solver.coincidentEulerStepper(groups);
+    // Ordinary and welded diagram recordings both have a fixed integration
+    // topology and a complete hinge profile. Contact and bending keep their
+    // existing solver paths.
+    if(groups.length||!contact&&!bendable&&animation.targetCreases)stack=createStackRecordingBatch(solver,groups);
     progression:for(let i=1;i<=steps;i++){
       if(tracker)project=tracker(closedHingesDuring(animation,(i-1)/steps,i/steps),Array.from(model.positions));
       const progress=i/steps,angles=simulationStepDynamicAngles(animation,progress,1);
@@ -357,10 +432,11 @@ function planSimulationStepDynamicAttempt(prepared:PreparedOrigamiModel,animatio
       // the complete profile, not just the instantaneous target. Retain a
       // nonzero authored endpoint when unfolding a real crease to zero;
       // otherwise its motor becomes the weak panel spring at the endpoint.
-      solver.setFoldProfile({ranges:prepared.creaseParams.map((c,j)=>({edge:c.edge,
+      const ranges=prepared.creaseParams.map((c,j)=>({edge:c.edge,
         fromAngle:animation.ranges[j].fromAngle||animation.ranges[j].viaAngle||animation.ranges[j].toAngle,
-        toAngle:angles[j]}))});
-      solver.setFoldPercent(100);
+        toAngle:angles[j]}));
+      if(stack)stack.profile(ranges);
+      else{solver.setFoldProfile({ranges});solver.setFoldPercent(100);}
       const count=i===steps?finalIterations:iterations;
       // A long terminal relaxation may cross a configuration branch. Record
       // its real intermediate poses too; a single final jump would make
@@ -388,7 +464,7 @@ function planSimulationStepDynamicAttempt(prepared:PreparedOrigamiModel,animatio
         }
         inspect(prepared,animation,positions,at,rest,areas);keyframes.push({progress:at*foldEnd,positions});
       }
-      if(i===1||i%8===0||i===steps)options.onProgress?.(`正在生成${bendable?'曲面':'数值'}折叠动画 · ${Math.round(progress*100)}%…`);
+      if(i===1||i%8===0||i===steps)reportIterations(true);
     }
   }finally{solver.dispose();}
   const before=keyframes.at(-1)!.positions;
@@ -406,6 +482,7 @@ function planSimulationStepDynamicAttempt(prepared:PreparedOrigamiModel,animatio
     // branch; its warning must continue to describe an approximate endpoint.
     for(const frame of keyframes)frame.progress/=foldEnd;
   }
+  options.onProgress?.('正在校验折角和纸面变形…');
   return validateSimulationStepDynamicMotion(prepared,animation,{version:1,method:'dynamic',keyframes,...(groups.length?{mergedLayers:true}:{}),...(pressed?{settleStart:foldEnd}:{}),...(contactStop?{contactStop}:{})});
 }
 

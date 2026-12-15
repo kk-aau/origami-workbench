@@ -1,0 +1,61 @@
+.diagram-workspace .diagram-workflow-guide {
+  --guide-accent:var(--diagram-accent, #24674f);
+  display:flex;
+  flex:0 0 auto;
+  margin-inline-end:var(--diagram-inspector-cover,0px);
+  align-items:center;
+  gap:8px;
+  padding:5px 8px 5px 12px;
+  min-width:0;
+  color:var(--diagram-ink, #203f35);
+  background:color-mix(in srgb,var(--guide-accent) 8%,var(--diagram-sheet, white));
+  border-block-end:1px solid color-mix(in srgb,var(--guide-accent) 26%,transparent);
+  box-shadow:inset 3px 0 var(--guide-accent);
+  font-size:13px;
+  line-height:1.5;
+}
+.diagram-workflow-message {
+  flex:0 1 auto;
+  display:flex;
+  column-gap:10px;
+  flex-wrap:wrap;
+  align-items:baseline;
+  min-width:min(140px,45%);
+}
+.diagram-workflow-message strong {font-weight:650}
+.diagram-pinned-crease {flex:none;padding:7px 8px;background:var(--diagram-sheet);border-bottom:1px solid var(--diagram-line)}
+.diagram-pinned-crease .diagram-selected-type {display:flex;align-items:center;gap:5px;margin:0}
+.diagram-pinned-crease .diagram-selected-type label {display:flex;flex:auto;align-items:center;gap:6px;min-width:0}
+.diagram-pinned-crease .diagram-selected-type label span {flex:none;font-size:12px;font-weight:600}
+.diagram-pinned-crease select {min-width:0;flex:auto;font:inherit}
+.diagram-pinned-crease small {display:block;margin-top:4px;font-size:11px;color:var(--diagram-muted,#536759)}
+.diagram-pinned-crease button {min-width:28px}
+.diagram-workflow-options {display:flex;gap:6px;max-width:52%;overflow-x:auto;scrollbar-width:thin}
+.diagram-workspace .diagram-workflow-guide button {flex:none;min-height:30px;white-space:nowrap;font-size:12px;padding:4px 10px}
+.diagram-workspace .diagram-workflow-guide .diagram-workflow-dismiss {background:transparent;color:inherit;font-size:19px;padding:0 6px;border-color:transparent}
+.diagram-workspace .diagram-workflow-guide .diagram-workflow-dismiss:hover {border-color:currentColor}
+.diagram-main[data-fixed-pick="paper"] .diagram-model-surface,
+.diagram-main[data-fixed-pick="cp"] .diagram-cp-card[data-teach="cp-after"] .diagram-cp-interactive {
+  outline:2px solid var(--diagram-accent,#24674f);
+  outline-offset:-2px;
+}
+@container diagram-main (max-width:680px) {
+  .diagram-workspace .diagram-workflow-guide {gap:4px;flex-wrap:wrap;font-size:12px;padding-inline:9px 4px}
+  .diagram-workflow-message {flex:1 1 calc(100% - 42px)}
+  .diagram-workflow-options:not(:empty) {order:3;max-width:100%}
+}
+.diagram-workflow-options:empty {display:none}
+.diagram-workspace .diagram-workflow-guide[data-diagram-advice]:not([data-diagram-advice="running"]) {
+  --guide-accent:var(--warning-ink,#97641b);
+}
+.diagram-workflow-details p {overflow-wrap:anywhere;line-height:1.6}
+.diagram-workflow-details .flat-conflict-details {font-size:13px}
+.diagram-workflow-details .flat-conflict-faces {display:flex;gap:6px;flex-wrap:wrap}
+.diagram-workflow-details .flat-conflict-faces button {min-height:30px}
+.diagram-workflow-details .note {color:var(--muted,#50675b)}
+.app.web-tablet .diagram-workflow-guide {margin-inline-end:0}
+@media (max-width:720px) {
+  .app.web-tablet .diagram-workflow-guide {flex-wrap:wrap}
+  .app.web-tablet .diagram-workflow-message {flex:1 1 calc(100% - 54px)}
+  .app.web-tablet .diagram-workflow-options {order:3;max-width:100%}
+}

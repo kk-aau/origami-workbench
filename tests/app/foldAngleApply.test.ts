@@ -14,9 +14,10 @@ import {inspectMaterialCurveModel} from '../../src/core/materialCurveModel';
 import {editMaterialFaces} from '../../src/core/materialFaceEdit';
 import {computeFlatFold} from '../../src/core/flatFold';
 import {normalizeDiagramCP} from '../../src/app/diagramCP';
-import {createDiagramProject,adoptDiagramPose,updateDiagramFoldLink,defaultDiagramCanvas,resyncDiagramStepViews,type DiagramProject} from '../../src/app/diagramProject';
-import {diagramPoseView} from '../../src/app/diagramDrawing';
-import {reconcileDiagramFoldAnnotations,refreshDiagramFoldDrawing} from '../../src/app/diagramFoldTransactions';
+import {createDiagramProject,adoptDiagramPose,updateDiagramFoldLink,type DiagramProject} from '../../src/app/diagramProject';
+import {commitDiagramEdit} from '../../src/app/diagramWorkspaceCommit';
+import {emptyDiagramHistory,moveDiagramHistory} from '../../src/app/diagramWorkspaceHistory';
+import {reconcileDiagramFoldAnnotations} from '../../src/app/diagramFoldTransactions';
 import {isolateDiagramLineEdits} from '../../src/app/diagramLineEditScope';
 import {editDiagramCPEdge,findDiagramCPEdge,diagramCPEdgeSegment,diagramCPEdgeFoldAngle} from '../../src/app/diagramCPEdgeEdit';
 import type {DiagramLineAnnotation} from '../../src/app/diagramAnnotations';
@@ -113,19 +114,13 @@ function projectFixture(folded=false){
   project=adoptDiagramPose(project,project.activeStepId,project.steps[0].beforeId,computeFlatFold(doc));
   return updateDiagramFoldLink(project,project.activeStepId,settings);
 }
-function diagramHistory(project:DiagramProject){
-  const projectRef={current:project},past={current:[] as DiagramProject[]},future={current:[] as DiagramProject[]};
-  const noOp=()=>{};
-  const environment={projectRef,past,future,HISTORY_LIMIT:60,setProject:noOp,setHistoryVersion:noOp,recordActivity:noOp,cancelTask:noOp,resetDrawingSelection:noOp,setSelection:noOp,emptySelection:()=>({group:[],selected:[]}),
-    defaultDiagramCanvas,resyncDiagramStepViews,poseView:diagramPoseView,refreshDiagramFoldDrawing,
-  };
-  const handlers=componentFunctions('components/DiagramWorkspace.tsx',['refreshChangedViewDrawings','keepCurrentViews','commit','undo','redo'],environment);
-  return {commit:handlers.commit as (next:DiagramProject)=>void,undo:handlers.undo as ()=>void,redo:handlers.redo as ()=>void,projectRef,past,future};
-}
 function assertDiagramUndo(before:DiagramProject,next:DiagramProject){
-  const history=diagramHistory(before);history.commit(next);assert.equal(history.past.current.length,1);assert.deepEqual(history.projectRef.current,next);
-  history.undo();assert.deepEqual(history.projectRef.current,before);assert.equal(history.future.current.length,1);
-  history.redo();assert.deepEqual(history.projectRef.current,next);assert.equal(history.past.current.length,1);
+  const edited=commitDiagramEdit(before,emptyDiagramHistory(),next)!;
+  assert.equal(edited.history.past.length,1);assert.deepEqual(edited.project,next);
+  const undone=moveDiagramHistory(edited.project,edited.history,'undo')!;
+  assert.deepEqual(undone.project,before);assert.equal(undone.history.future.length,1);
+  const redone=moveDiagramHistory(undone.project,undone.history,'redo')!;
+  assert.deepEqual(redone.project,next);assert.equal(redone.history.past.length,1);
 }
 
 test('an existing main-diagram fold updates its physical angle and precrease excursion in one reversible transaction',()=>{

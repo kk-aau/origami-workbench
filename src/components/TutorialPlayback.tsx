@@ -1,3 +1,4 @@
+import {confirmWorkbench} from '../ui/decisions';
 import {useEffect,useLayoutEffect,useReducer,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {type Control,type LearningGrant} from '../tutorial/runtime';
@@ -49,7 +50,7 @@ export default function TutorialPlayback({targets,surface,disabled,onOpen,launch
   },[launch]);
   const closing=useRef(false);
   const close=async(discard=false)=>{if(closing.current)return;closing.current=true;
-    if(discard&&!window.confirm('退出且放弃本次未确认的操作？下次从磁盘上最后确认的步骤开始。')){closing.current=false;return;}
+    if(discard&&!await confirmWorkbench('本次未确认的操作会丢失。下次学习将从最后保存的步骤开始。',{title:'退出教学？',accept:'放弃并退出',cancel:'继续学习',danger:true})){closing.current=false;return;}
     launch?.cancelNavigation?.();
     if(launch?.learning&&!discard){const snap=session.current?.runtime.snapshot;
       if(snap?.status==='saving'||snap?.diagnostics.at(-1)?.code==='save'&&snap.status==='blocked'){closing.current=false;setError('请先确认或重试当前进度提交');return;}
@@ -118,6 +119,9 @@ export default function TutorialPlayback({targets,surface,disabled,onOpen,launch
         {number!==undefined&&snap&&!finished&&<div className="tutorial-player-track" aria-hidden="true">
           {snap.stepCount<=12?Array.from({length:snap.stepCount},(_,i)=><i key={i} data-reached={i<number}/>):<i data-reached="true" style={{flexBasis:number/snap.stepCount*100+'%'}}/>}
         </div>}
+        <div className="tutorial-player-feedback">
+          {status==='active'&&current&&[...current.port.layers].filter(l=>l.spec.kind==='feedback').map(l=><Feedback key={l.binding.moduleId} port={current.port} lease={l} entry={snap?.address?.stepEntryId}/>)}
+        </div>
         <div className="tutorial-player-actions">
       {launch?.mode==='learn'&&!launch.learning&&<small>草稿试播 · 不记录正式进度</small>}
       {!launch&&(!current||status==='finished')&&<><label>模式<select value={mode} onChange={e=>setMode(e.target.value as Mode)}><option value="debug">本地调试</option><option value="preview">仅预览</option><option value="learn">本次学习</option></select></label>
@@ -140,7 +144,6 @@ export default function TutorialPlayback({targets,surface,disabled,onOpen,launch
       {(error||status==='blocked')&&<p role="alert">{error||snap?.diagnostics.at(-1)?.message}</p>}
       {importantHint&&stepTitle&&<small role="status">{hint}</small>}
       {current?.port.restricted&&<small role="status">{current.port.policyConflict?'允许集合无交集，暂停或退出可解除':'当前仅允许选择指定目标'}</small>}
-      {status==='active'&&current&&[...current.port.layers].filter(l=>l.spec.kind==='feedback').map(l=><Feedback key={l.binding.moduleId} port={current.port} lease={l} entry={snap?.address?.stepEntryId}/>)}
       {current&&launch?.mode==='debug'&&snap&&<details className="tutorial-debug-summary"><summary>调试状态 · {snap.modules.length} 个模块</summary>
         {launch.initial&&<p>从「{current.names.get(launch.initial)}」起步。先前步骤的动作和视觉效果从空状态开始。</p>}
         {snap.graph&&<details><summary>实际访问与路由</summary><ol>{snap.graph.transitions.slice(-20).map((t,i)=><li key={i}>{current.names.get(t.from)??t.from} · {({completed:'完成',skipped:'跳过','debug-skipped':'调试跳过',error:'业务错误',retry:'重试',back:'返回',replay:'重播'})[t.action]} → {'stepId' in t.to?current.names.get(t.to.stepId)??t.to.stepId:t.to.end==='exited'?'纠错退出':'完成'}{t.errorCode&&' · '+t.errorCode}</li>)}</ol></details>}

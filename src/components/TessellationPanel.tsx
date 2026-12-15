@@ -1,10 +1,22 @@
+import {
+  CurvedAcrossRightLinearAngleDialog,
+  ConicCircleCPDialog,
+  ConicNoncircleCPDialog,
+  PlanarRuledCP4040Dialog,
+  ConeFourPlaneCP4039Dialog,
+  NonuniformSpiralCP3968Dialog,
+  UniformHelixCP3951Dialog,
+  SpiralRefoldCP3980Dialog,
+  UniformHelixGeneralCP3951Dialog,
+  NonuniformHelixGeneralCP3966Dialog,
+  HuffmanFiniteCPDialog,
+  AltMoselyFiniteCP3556Dialog,
+  EllipseAcrossFiniteCPDialog,
+} from './parameterDialogs';
 import CustomMeshEditorDialog from './CustomMeshEditorDialog';
 import SpaceConstructionMenu from './SpaceConstructionMenu';
-import HuffmanFiniteCPDialog from './HuffmanFiniteCPDialog';
-import AltMoselyFiniteCP3556Dialog from './AltMoselyFiniteCP3556Dialog';
-import EllipseAcrossFiniteCPDialog from './EllipseAcrossFiniteCPDialog';
 import {HUFFMAN_PAIRED_CP_EXAMPLES} from '../app/huffmanFiniteCP';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {Doc} from '../core/types';
 import NestedMotherEditorDialog from './NestedMotherEditorDialog';
 import {flagstoneParamsFromMother,type NestedMotherParent} from '../app/nestedMotherParams';
@@ -52,7 +64,6 @@ import CurvedConeCylinderDialog from './CurvedConeCylinderDialog';
 import CurvedSpaceCurveDialog from './CurvedSpaceCurveDialog';
 import CurvedTrefoilSavedDialog from './CurvedTrefoilSavedDialog';
 import CurvedSavedPairDialog from './CurvedSavedPairDialog';
-import CurvedAcrossRightLinearAngleDialog from './CurvedAcrossRightLinearAngleDialog';
 import CurvedGenericCylinderReshapeDialog from './CurvedGenericCylinderReshapeDialog';
 import CurvedGenericConeFlattenDialog from './CurvedGenericConeFlattenDialog';
 import CurvedNativeFoldFlattenDialog from './CurvedNativeFoldFlattenDialog';
@@ -61,15 +72,6 @@ import CurvedNativeCanonicalDialog from './CurvedNativeCanonicalDialog';
 import CurvedNativeSpaceCurveFoldDialog from './CurvedNativeSpaceCurveFoldDialog';
 import CurvedNativeRibbonDialog from './CurvedNativeRibbonDialog';
 import CurvedNativeConicSectionDialog from './CurvedNativeConicSectionDialog';
-import ConicCircleCPDialog from './ConicCircleCPDialog';
-import ConicNoncircleCPDialog from './ConicNoncircleCPDialog';
-import PlanarRuledCP4040Dialog from './PlanarRuledCP4040Dialog';
-import ConeFourPlaneCP4039Dialog from './ConeFourPlaneCP4039Dialog';
-import NonuniformSpiralCP3968Dialog from './NonuniformSpiralCP3968Dialog';
-import UniformHelixCP3951Dialog from './UniformHelixCP3951Dialog';
-import SpiralRefoldCP3980Dialog from './SpiralRefoldCP3980Dialog';
-import UniformHelixGeneralCP3951Dialog from './UniformHelixGeneralCP3951Dialog';
-import NonuniformHelixGeneralCP3966Dialog from './NonuniformHelixGeneralCP3966Dialog';
 import PlanarFunctionsDialog from './PlanarFunctionsDialog';
 import CurvedNativeSystemHelpersDialog from './CurvedNativeSystemHelpersDialog';
 import CurvedNativeSurfaceSystemDialog from './CurvedNativeSurfaceSystemDialog';
@@ -127,8 +129,9 @@ const PAPER_ARCH_VERIFIED=new Set([
   'pgg','2uniform','cairo','double-cairo',
 ]);
 
-export default function TessellationPanel({motherEditor,onOpenStrainTQDesign,onOpenRotationalPleats,onOpenBasicPaperModels,onOpenSavedDevelopablePaper,onOpenFlutedMultiSliceCone,onOpenGenericSpacePaper,onOpenBistableTwistTube,onOpenFlatTroublewitStrip,onOpenLinearSpace,onOpenGeneralSpacer,onOpenSemiGeneralMiura,onOpenArray,onOpenLinkedBands,params,onChange,result,busy,stale,generationError,tileLayerCheck,onCancel,savedParameters,onUseDrawing,onPreview,onCancelPreview,curveDesign,onApplyCurveDesign,curveEditRequest=0,onPreviewCurveDesign,onCancelCurvePreview,onAdoptAltMoselyFiniteCP,onAdoptEllipseOpticalCP,onAdoptAcrossDescendingCP,onAdoptHuffmanFiniteCP,onAdoptAcrossCP,onAdoptConicCircleCP,onAdoptConicNoncircleCP,onAdoptPlanarRuled4040CP,onAdoptConeFourPlane4039CP,onAdoptNonuniformSpiral3968CP,onAdoptUniformHelix3951CP,onAdoptSpiralRefold3980CP,onAdoptUniformHelixGeneral3951CP,onAdoptNonuniformHelixGeneral3966CP}:{motherEditor?:{families:TessFamily[];hidePaper:boolean};onOpenStrainTQDesign?:()=>void;onOpenRotationalPleats?:()=>void;onOpenBasicPaperModels?:()=>void;onOpenSavedDevelopablePaper?:()=>void;onOpenFlutedMultiSliceCone?:()=>void;onOpenGenericSpacePaper?:()=>void;onOpenBistableTwistTube?:()=>void;onOpenFlatTroublewitStrip?:()=>void;onOpenLinearSpace?:()=>void;onOpenGeneralSpacer?:()=>void;onOpenSemiGeneralMiura?:()=>void;onOpenArray?:(kind:OriginalArrayKind)=>void;onOpenLinkedBands?:()=>void;params:TessParams;onChange:(p:TessParams)=>void;result:TessResult|null;busy:boolean;stale:boolean;generationError?:string;tileLayerCheck?:TilePatchLayerCheck|null;onCancel:()=>void;savedParameters?:unknown;onUseDrawing:()=>void;onPreview?:(params:TessParams)=>void;onCancelPreview?:()=>void;curveDesign?:CurveDesign|null;onApplyCurveDesign?:(design:CurveDesign)=>boolean|void;curveEditRequest?:number;onPreviewCurveDesign?:(design:CurveDesign)=>void;onCancelCurvePreview?:()=>void;onAdoptAltMoselyFiniteCP?:(doc:Doc)=>boolean;onAdoptEllipseOpticalCP?:(doc:Doc)=>boolean;onAdoptAcrossDescendingCP?:(doc:Doc)=>boolean;onAdoptHuffmanFiniteCP?:(doc:Doc)=>boolean;onAdoptAcrossCP?:(doc:Doc)=>boolean;onAdoptConicCircleCP?:(doc:Doc)=>boolean;onAdoptConicNoncircleCP?:(doc:Doc)=>boolean;onAdoptPlanarRuled4040CP?:(doc:Doc)=>boolean;onAdoptConeFourPlane4039CP?:(doc:Doc)=>boolean;onAdoptNonuniformSpiral3968CP?:(doc:Doc)=>boolean;onAdoptUniformHelix3951CP?:(doc:Doc)=>boolean;onAdoptSpiralRefold3980CP?:(doc:Doc)=>boolean;onAdoptUniformHelixGeneral3951CP?:(doc:Doc)=>boolean;onAdoptNonuniformHelixGeneral3966CP?:(doc:Doc)=>boolean}){
+export default function TessellationPanel({onParameterDialogExit,motherEditor,onOpenStrainTQDesign,onOpenRotationalPleats,onOpenBasicPaperModels,onOpenSavedDevelopablePaper,onOpenFlutedMultiSliceCone,onOpenGenericSpacePaper,onOpenBistableTwistTube,onOpenFlatTroublewitStrip,onOpenLinearSpace,onOpenGeneralSpacer,onOpenSemiGeneralMiura,onOpenArray,onOpenLinkedBands,params,onChange,result,busy,stale,generationError,tileLayerCheck,onCancel,savedParameters,onUseDrawing,onPreview,onCancelPreview,curveDesign,onApplyCurveDesign,curveEditRequest=0,onPreviewCurveDesign,onCancelCurvePreview,onAdoptAltMoselyFiniteCP,onAdoptEllipseOpticalCP,onAdoptAcrossDescendingCP,onAdoptHuffmanFiniteCP,onAdoptAcrossCP,onAdoptConicCircleCP,onAdoptConicNoncircleCP,onAdoptPlanarRuled4040CP,onAdoptConeFourPlane4039CP,onAdoptNonuniformSpiral3968CP,onAdoptUniformHelix3951CP,onAdoptSpiralRefold3980CP,onAdoptUniformHelixGeneral3951CP,onAdoptNonuniformHelixGeneral3966CP}:{onParameterDialogExit?:()=>void;motherEditor?:{families:TessFamily[];hidePaper:boolean};onOpenStrainTQDesign?:()=>void;onOpenRotationalPleats?:()=>void;onOpenBasicPaperModels?:()=>void;onOpenSavedDevelopablePaper?:()=>void;onOpenFlutedMultiSliceCone?:()=>void;onOpenGenericSpacePaper?:()=>void;onOpenBistableTwistTube?:()=>void;onOpenFlatTroublewitStrip?:()=>void;onOpenLinearSpace?:()=>void;onOpenGeneralSpacer?:()=>void;onOpenSemiGeneralMiura?:()=>void;onOpenArray?:(kind:OriginalArrayKind)=>void;onOpenLinkedBands?:()=>void;params:TessParams;onChange:(p:TessParams)=>void;result:TessResult|null;busy:boolean;stale:boolean;generationError?:string;tileLayerCheck?:TilePatchLayerCheck|null;onCancel:()=>void;savedParameters?:unknown;onUseDrawing:()=>void;onPreview?:(params:TessParams)=>void;onCancelPreview?:()=>void;curveDesign?:CurveDesign|null;onApplyCurveDesign?:(design:CurveDesign)=>boolean|void|Promise<boolean>;curveEditRequest?:number;onPreviewCurveDesign?:(design:CurveDesign)=>void;onCancelCurvePreview?:()=>void;onAdoptAltMoselyFiniteCP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptEllipseOpticalCP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptAcrossDescendingCP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptHuffmanFiniteCP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptAcrossCP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptConicCircleCP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptConicNoncircleCP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptPlanarRuled4040CP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptConeFourPlane4039CP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptNonuniformSpiral3968CP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptUniformHelix3951CP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptSpiralRefold3980CP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptUniformHelixGeneral3951CP?:(doc:Doc)=>boolean|Promise<boolean>;onAdoptNonuniformHelixGeneral3966CP?:(doc:Doc)=>boolean|Promise<boolean>}){
   const [dialog,setDialog]=useState<'custom-source'|'help'|'checks'|'mesh'|'dual'|'json'|'polygon'|'assembly'|'twist-analysis'|'spherical'|'lff-reduction'|'tile-decoration'|'tile-twists'|'circular-twist'|'rigid-quad'|'flagstone-tilted-star'|'curved-helix'|'curved-nonuniform-helix'|'planar-functions-native'|'curved-system-helpers-native'|'curved-surface-system-native'|'curved-surface-normal-native'|'curved-match-speed-native'|'curved-nonuniform-helix-native'|'curved-helix-refold'|'curved-conic-optical'|'curved-conic-native'|'conic-circle-cp'|'conic-noncircle-cp'|'planar-ruled-cp-4040'|'cone-four-plane-cp-4039'|'nonuniform-spiral-cp-3968'|'uniform-helix-cp-3951'|'spiral-refold-cp-3980'|'uniform-helix-general-cp-3951'|'nonuniform-helix-general-cp-3966'|'curved-conic-ellipse-fold'|'curved-near-constant-width'|'curved-planar-reflection-sequence'|'curved-planar-sequence-native'|'curved-across-refold-3988'|'curved-canonical-developable'|'curved-canonical-tangent-general'|'curved-darboux-normal-saved'|'curved-circle-smooth-motion'|'curved-cone-cylinder'|'curved-surface-to-cone-native'|'curved-surface-to-cylinder-native'|'curved-space-curve'|'curved-trefoil-3944'|'curved-saved-pair'|'curved-linear-across'|'curved-generic-reshape'|'curved-canonical-native'|'curved-space-fold-native'|'curved-ribbon-native'|'curved-fold-3d-native'|'curved-saved-circle'|'curved-fold-flatten-native'|'curved-generic-cone-flatten'|'curved-cone-reshape'|'curved-special-cone-native'|'curved-ribbon-pair'|'curved-matched-pair'|'curved-uncurl-native'|'curved-discretization-native'|'discrete-curve-source'|'curved-discretization'|'curved-tangent-developable'|'curved-special-tandev-native'|'curved-constant-width'|'curved-linked-first-band'|'flasher-x-saved'|'flasher-yz-saved'|'alt-mosely-pot'|'radial-pot-cw'|'twisted-pot-smooth'|'huffman-circle4'|'huffman-parabola'|'huffman-circle-cp'|'huffman-parabola-cp'|'alt-mosely-cp-3556'|'ellipse-optical-cp-4034'|'across-descending-cp-3988'|null>(null),[json,setJson]=useState(''),[error,setError]=useState('');
+  useLayoutEffect(()=>dialog?onParameterDialogExit:undefined,[dialog,onParameterDialogExit]);
   const [motherSession,setMotherSession]=useState<NestedMotherParent|null>(null);
   const [dualSession,setDualSession]=useState<{params:TessParams;initial:XY[];edges:[number,number][];mother:TessResult['mother']}|null>(null);
   const [dualPaperMode,setDualPaperMode]=useState<GeometryPaperMode>('inscribed'),dualDraft=useRef<XY[]>([]);
@@ -226,8 +229,8 @@ export default function TessellationPanel({motherEditor,onOpenStrainTQDesign,onO
       {!ringOriginal&&(canPrune||canDual||!!restored||busy)&&<div className="tess-actions">{canPrune&&!motherEditor&&<button className="text-button" onClick={()=>onChange(flagstoneParamsFromMother(params))}>用于铺石</button>}{canPrimalDualSource&&!motherEditor&&<button className="text-button" onClick={()=>onChange({...tessPreset('primal-dual'),motherParams:{...structuredClone(params),paper:undefined},paper:undefined})}>用于原始—对偶</button>}{canDual&&<button className="text-button" aria-label="编辑对偶点" title="编辑对偶点" onClick={()=>{if(result?.dual){setDualPaperMode('inscribed');setDualSession({params:structuredClone(params),initial:structuredClone(('dualTargets' in params&&params.dualTargets?.length===result.dual.vertices_coords.length)?params.dualTargets:result.dual.vertices_coords),edges:result.dual.edges_vertices,mother:result.mother});setDialog('dual');}}}>编辑对偶</button>}{restored&&<button className="text-button" aria-label="读取工程参数" title="读取工程参数" onClick={()=>onChange(restored)}>读取参数</button>}{busy&&<button className="text-button tess-cancel" aria-label="取消本次计算" onClick={onCancel}>取消计算</button>}</div>}
       {'dualTargets' in params&&params.dualTargets&&<button className="text-button" onClick={()=>change({dualTargets:undefined})}>清除对偶修改</button>}
     </section>
-    {!motherEditor&&<section><div className="tess-section-title"><h2>{tilingOnly?'排布检查':'候选检查'} {stale&&<small>待更新</small>}</h2><button disabled={!result||stale} onClick={()=>setDialog('checks')}>详情</button></div>
-      {result&&!stale?<><div className="tess-checks">
+    {!motherEditor&&<section><div className="tess-section-title"><h2>{tilingOnly?'排布检查':'候选检查'} {stale&&<small>待更新</small>}</h2><button disabled={!result||stale||!!generationError} onClick={()=>setDialog('checks')}>详情</button></div>
+      {result&&!stale&&!generationError?<><div className="tess-checks">
         {([['几何',result.stats.checks.geometry.status],[params.family==='rigid-quad'?'静态等距':spatialFamily?'局部平折':'局部条件',result.stats.checks.local.status]] as const).map(([name,status])=><span key={name} data-good={status==='passed'}>{status==='passed'?'✓':status==='not_applicable'?'—':'!'} {status==='not_applicable'&&spatialFamily?'局部平折不适用':status==='not_applicable'&&tilingOnly?'母结构 · 未构造折痕':status==='not_applicable'&&result.stats.checks.local.interiorVertices===0?'无内部顶点':name+(status==='passed'?'通过':'未通过')}</span>)}
         {spatialFamily&&<span data-good={result.source.staticGlobalIsometryChecked===true}>{result.source.staticGlobalIsometryChecked===true?'✓':'!'} 静态三维等距{result.source.staticGlobalIsometryChecked===true?'已验':'未验'}</span>}
         {requiresLayerCheck&&<span data-good={layerStatus==='solved'} title={tileLayerCheck?.message??'当前整片层序仍在检查。'}>{layerStatus==='solved'?'✓':layerStatus==='checking'?'…':'!'} {layerLabel}</span>}

@@ -1,5 +1,6 @@
 import {initialStep} from '../routePolicy';
-import {hashPattern,type Release} from './repository';
+import type {Release} from './repository';
+import {hashPattern} from './identity';
 import type {Condition,Step,TutorialDocument} from '../contracts';
 export interface PracticeSource{workspace:'edit'|'diagram';document:string;hash:string;viewports:string[];from?:string}
 function provesTransfer(step:Step){

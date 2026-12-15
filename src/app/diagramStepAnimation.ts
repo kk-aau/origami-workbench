@@ -61,7 +61,13 @@ function faceMatrix(source:Point[],target:Point[],face:number[],eps:number):Diag
 
 /** One undeformed material mesh carries both endpoint poses. CP indices and
  * segment IDs are deliberately not matched across separately rebuilt states. */
-export function buildDiagramStepAnimation(project:DiagramProject,stepId:string,options:{allowStill?:boolean}={}):DiagramStepAnimationClip {
+interface StepClipOptions {
+  allowStill?:boolean;
+  /** Previous zero-angle contact boundaries in the private playback mesh. */
+  contactSeams?:ReadonlyArray<Pick<Segment,'a'|'b'>>;
+}
+
+export function buildDiagramStepAnimation(project:DiagramProject,stepId:string,options:StepClipOptions={}):DiagramStepAnimationClip {
   const step=project.steps.find(s=>s.id===stepId);if(!step)throw Error('找不到要播放的折序步骤。');
   const clip=buildMaterialStepClip(project,step,options);
   if(step.insideReverseSpine==='closed'){
@@ -71,7 +77,7 @@ export function buildDiagramStepAnimation(project:DiagramProject,stepId:string,o
   return clip;
 }
 
-function buildMaterialStepClip(project:DiagramProject,step:DiagramStep,options:{allowStill?:boolean}):DiagramStepAnimationClip {
+function buildMaterialStepClip(project:DiagramProject,step:DiagramStep,options:StepClipOptions):DiagramStepAnimationClip {
   const stepId=step.id;
   const before=project.states.find(s=>s.id===step.beforeId),after=project.states.find(s=>s.id===step.afterId);
   if(!before||!after)throw Error('步骤前后 CP 不完整，无法生成动画。');
@@ -102,6 +108,12 @@ function buildMaterialStepClip(project:DiagramProject,step:DiagramStep,options:{
   const authoredPrecreases=step.foldLink?.precreases??[];
   const inferredPrecreases=authoredPrecreases.length?[]:inferDiagramPrecreaseActions(before.doc,after.doc);
   const precreases=[...authoredPrecreases,...inferredPrecreases];
+  // Preserve disjoint local contact orders when a removed hinge would
+  // coarsen them to a single contradictory pair. Only the endpoint CPs
+  // below supply assignments, actions, retained marks and target creases.
+  for(const seam of options.contactSeams??[]){
+    if(!raw.some(s=>covers(seam,s,eps)))raw.push({a:seam.a,b:seam.b,id:'contact-seam',assignment:'F',angle:0});
+  }
   if(raw.length+precreases.length>4000)throw Error('步骤动画预览暂限操作前后合计 4,000 条材料线段，请简化本步折痕。');
   raw.forEach(angle);
   precreases.forEach(s=>{if(s.assignment!=='M'&&s.assignment!=='V')throw Error('预折动作缺少明确的山谷方向。');angle(s);});

@@ -1,5 +1,5 @@
 import {coverWorkbench} from './PracticeContext';
-import {lazy,Suspense,useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {Doc} from '../../core/types';
 import type {DiagramProject} from '../../app/diagramProject';
@@ -15,7 +15,7 @@ export function useAuthorWorkspace(draft:string,original:string,enabled:boolean,
  const [area,show]=useState<'edit'|'diagram'>(),edit=useRef<Doc>(undefined),fold=useRef<DiagramProject>(undefined),handle=useRef<DiagramWorkspaceHandle>(null);
  const picker=useRef<HTMLInputElement>(null),generation=useRef(0);
  const reset=()=>{generation.current++;edit.current=undefined;fold.current=undefined;show(undefined);};
- useEffect(()=>{reset();},[draft]);
+ useLayoutEffect(()=>{reset();},[draft]);
  useEffect(()=>{if(!enabled)show(undefined);},[enabled]);
  function navigate(next:string){
    if(next===original){show(undefined);return;}

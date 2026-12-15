@@ -1,0 +1,1804 @@
+{
+  "baseline": "efc065d3d1b980df5c12c3e7256d1057812c1d08138fa99f61e2f97040afb138",
+  "byArea": {
+    "docs": {
+      "changed": 36,
+      "added": 41
+    },
+    "package.json": {
+      "changed": 1,
+      "added": 0
+    },
+    "scripts": {
+      "changed": 0,
+      "added": 1
+    },
+    "src": {
+      "changed": 122,
+      "added": 71
+    },
+    "tests": {
+      "changed": 7,
+      "added": 17
+    }
+  },
+  "changes": [
+    {
+      "path": "docs/evidence/architecture-20261213//README.md",
+      "mode": "added",
+      "before": null,
+      "after": "f2cbf42fe98dafda923cd34de03ea0e4330b3a8262ac1b66c5ddea6c1bbff633"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//architecture.json",
+      "mode": "added",
+      "before": null,
+      "after": "15044c474b97a99b745e7d51bcf5d4d24633d47422e39e1cf3b9bfce35817478"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//commands-review.png",
+      "mode": "added",
+      "before": null,
+      "after": "39dfdfd78c8cf209d38ad24d39702b845be6a360015a61f811f1f95bb4a1fd25"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//compared-files.txt",
+      "mode": "added",
+      "before": null,
+      "after": "b35fbd56c8608a21dca0c1a1554278bba966750975d44f37efbdcde368cd68df"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//desktop.json",
+      "mode": "added",
+      "before": null,
+      "after": "28de449b932747e5622a2eb22272ba54075fb751c5a2a8b29973f10a001b0b12"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//flow-connect.png",
+      "mode": "added",
+      "before": null,
+      "after": "fd21e4dfaeae7ca2c226110389c743dbc27b35e5c923b07540f0ea4ece25e043"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//guide-points.png",
+      "mode": "added",
+      "before": null,
+      "after": "ad21b8b74b04259b47b758314929936693e63c559656f8adbf6faaa661a346ca"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//learn-target.png",
+      "mode": "added",
+      "before": null,
+      "after": "6c5d00bf68a337b1d5410e83ed72df6ec9a5bab6e12713c54af32a7bdc200c78"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//performance-all.json",
+      "mode": "added",
+      "before": null,
+      "after": "8a4cd7b52d37aa758cbbfc9598bd2ee7e1ace5efb05eb23f13036904ac48359e"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//performance-intermediate.json",
+      "mode": "added",
+      "before": null,
+      "after": "e84769f152575fffa4992948d310329bf9b691378f4cc1216f8e465df5ed0bd6"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//performance.json",
+      "mode": "added",
+      "before": null,
+      "after": "138e19621196db9dd224cc9e80e161e1d6c115d7bebcd86c27de7f567bd0b08a"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//recover-parameters.png",
+      "mode": "added",
+      "before": null,
+      "after": "e6284eb5d9b5877b5da533f9917fa6facf63e2891adcff98b3174ff9e6065781"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//restored-cp.png",
+      "mode": "added",
+      "before": null,
+      "after": "ff222906cbd16d7e7f534135c8ca13f0e7aade14310388e97287df933b1b98d8"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//tested-files.txt",
+      "mode": "added",
+      "before": null,
+      "after": "af1207c8f71a1fbe10f7133f9bf0644506f4b39b36217e11a3cc44b96d1651aa"
+    },
+    {
+      "path": "docs/evidence/architecture-20261213//tests.json",
+      "mode": "added",
+      "before": null,
+      "after": "736062f6eecf80611a8166807bbc4abd2f90b76b56a455d63372789c7d542569"
+    },
+    {
+      "path": "docs/problems/INDEX.md",
+      "mode": "changed",
+      "before": "f484ef0b44a4cfa78d947be8b90ca573a1b72c96dfa60ed16e463caf12bbb5b0",
+      "after": "038562c3420102e8dd200b61e4fd7d844956928b82895ec13fd952eb8c4a3a70"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261121-01-pdf-preview.md",
+      "mode": "changed",
+      "before": "ea98fd9f9ae5058a3b6d93a6b056aa7384f2383f0f4ad65875af042979004e4e",
+      "after": "3052fe8f2faea66a17656d24e30ef03c3c44b466ae7204f18aad135d7188ceac"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261121-04-layer-overlap.md",
+      "mode": "changed",
+      "before": "0990d9a0a208462645bb9c021eddc753439c08f59637dd4eb7f3b6ceed3510e0",
+      "after": "c3556bacec7a112e2c55236a1924f9c740993f63da7c99d65c65574533a557d2"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261122-05-ribbon-routing.md",
+      "mode": "changed",
+      "before": "f144e50d67df377d3068ab1a2630ed921f5666c90d2d84fe1f2c9ca11c0b7e30",
+      "after": "12a29b90e3f151ee24dfbd25c5af4e36e840a219a672f127be4ad8f79a7de7c8"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261122-07-sequential-branch-reading.md",
+      "mode": "changed",
+      "before": "4b4685b7233b0d94af844207c8bf28893db8a5792ba52ab9edb47f2747dbf8c8",
+      "after": "9e301e2ae73f2ca0ba66d009032d90d374df4033afe045a0384c5a7692782967"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261122-08-zoom-selection-progress.md",
+      "mode": "changed",
+      "before": "5bcbcc0d222af71ff584489e0cda7c6260359834e21810049bb96770f66a808b",
+      "after": "b29d3f84edc9125b4c1d278e1578cb7d09373fa0eff62c8244372a8652eb259e"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261122-09-unified-file-opening.md",
+      "mode": "changed",
+      "before": "7b8037fa293aad1c8aba782cbb2e63e922cca433a341cccc81965c3d66029767",
+      "after": "a065caa0d7afbbc44da950fca1f662e5f4ac6f0950a2730b9cefafe0ae4169b7"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261123-04-longyin-layer-completion.md",
+      "mode": "changed",
+      "before": "508dec192b10dc635a78d0400d6c8297860918d3e67d58db4cf0c9ccc7c4b618",
+      "after": "fa6912965a2e9316d5775f36e8e4b92f603bd515bf17d897e165a96e93080933"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261123-06-gentleman-out-of-memory.md",
+      "mode": "changed",
+      "before": "894e147c97d4e677ccccfde319b6428eac315bda65ebc45335edad565b4ec043",
+      "after": "34cb89edef3934029e5d955e7150d597d89a9bb8118e65565540c1a515ead0b4"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261123-10-library-memory-peak.md",
+      "mode": "changed",
+      "before": "bf430d552211e3a05105cacd58d576c7d6da724870b7a40adfb11bf73e04c5c5",
+      "after": "9517efeb101156507e795a8b361c787ced40c8c05e0e84a63c60c2d39a0244b5"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261201-01-cp-apply-return.md",
+      "mode": "changed",
+      "before": "b046ef8f65d1c1ca0379cecd29067e10f1bbf7d380611d87a7bec87792f36e45",
+      "after": "b8e86c7b25e41f4ed2aa7fdb56690010c59a65528cf98ac66d737b32d86ed401"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261201-03-shell-chrome.md",
+      "mode": "changed",
+      "before": "df208a58ea132a7b37086d780ca0349bff2add83b02ce40ec99795eaea1a18bf",
+      "after": "dff12cbd18142cb937f62b7361cf3de476669a9a8b921c9d6d813aaf01925cae"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261201-05-entry-failures.md",
+      "mode": "changed",
+      "before": "ba719f81c8687178e0ff31a6018c85a9f9b8ca6f821dc7dd392c0b12ecf2d647",
+      "after": "188858872718ffa72a5371b359c2aaeee0b773ea5cf4164a65caf094eeb12e27"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261201-06-step-insertion.md",
+      "mode": "changed",
+      "before": "4a18c9de7c5763af8ee3b2e9a0b006e4243f43370e520743a542c8f563f609a1",
+      "after": "49d315c9c70371f2ca34a80d479906856696b0e368d25265ce493d87b72fe619"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261201-13-workspace-paper-appearance.md",
+      "mode": "changed",
+      "before": "5accdfa9d10f90437572f1935ebb1ee91da529cd95e0a7870292156ec85be8a6",
+      "after": "2f48d73e9c2bcf6e746283a6929c16ea71245ea48b8da21ea95398e8fbf85fa3"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261202-04-seam-assembly.md",
+      "mode": "changed",
+      "before": "3b117a9bf654ffd25a02725213dd0162372f06364529b3711256bff372d9cac6",
+      "after": "38703984e2a70ec87f1d0cb33a3d4c16a9038115312dfe11cad670cb1b461852"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261204-01-local-cp.md",
+      "mode": "changed",
+      "before": "595ce5f2dd01988d2f56c953ff983b00a527acaedc301fb92339d4dfdfa0a436",
+      "after": "cc45f133edd4e4757950b290d87b6b6e6e8a5b62f40662118e9510f6db94f560"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261206-04-cp-popout-strokes.md",
+      "mode": "changed",
+      "before": "11c6d6bb2de00aea29bcaff7733c05a7bcf8b3a47edd85b13b8e4a83b2a14df3",
+      "after": "89b67f378c91c25d2acf9f70c6d355cb2124176efe010d175b03d640456a1cbc"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261207-04-subdivided-hinges.md",
+      "mode": "changed",
+      "before": "cd1e454c642c43dd5c5aab82d6036cceb88bf13e3c50e0a93411fa76f5cecfed",
+      "after": "66d0d398c1fd9a368b728e542f95645c77b87a59761a285b8f4e3c38bc1c47f8"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261208-02-wide-pdf-baseline.md",
+      "mode": "changed",
+      "before": "0ce409df2fcea25f2de19814ead0a060eb0cbdfb7ea3c883fd7fe7806b905a6c",
+      "after": "eb74a89de7acf0e1c58cb5ba3242281d9fd3bb2e13ffb86592267c853df437f7"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261208-07-bird-base-count.md",
+      "mode": "changed",
+      "before": "da5ed3fe860a199555a16b22c6a1058ff225921c56d8345e27d073c1d31964df",
+      "after": "07b58797acf8646ac7f7bbd587bcf1f4eb7538cf795f7f9a1a3e029e524d850f"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261208-08-practice-and-relay.md",
+      "mode": "changed",
+      "before": "67305036ebeaada030a4eb434596efbfaa72b6ea74b28028dfb3af535d705b19",
+      "after": "dbaf00dd754fd5492a323f672a65efa1299e35d2db4ac4b4f5228a48f2269a91"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261209-04-semantic-picking.md",
+      "mode": "changed",
+      "before": "3132a166d27dc378ba37c7906c23bd85c9710f14f822a932088268ee46f11f90",
+      "after": "ef5a756a6b679c15e5584261976a66f46d85f679c553716e17cda4af1ca202fb"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261209-05-graph-visit-and-crease.md",
+      "mode": "changed",
+      "before": "0c9de1899d3b46f926c0b0f79cca8b147a20e84d865429227268e83625e4e5e1",
+      "after": "0d14259ed49b8749969a5e421cf79a86e261d6798321118f5a54c8a8c026de88"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261209-06-author-recording.md",
+      "mode": "changed",
+      "before": "1d20bd527eb81f690546e4d927cb1ed742453a3d593472aac1e5d3bbde33a9ba",
+      "after": "c21556e2cca0b2de4663504b9822446237fc24991cd7a814a7247d93d0605e13"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-01-material-curve-thin-layer.md",
+      "mode": "changed",
+      "before": "03a62bc1cd53e1fd5fbe8821bb6e837a00a305ad875aca702e9aaa859e52715d",
+      "after": "88cdd75eabac29a37a669428229abe238b09ea5a8cedbc70b0e360da0ff0e663"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-04-tutorial-interaction.md",
+      "mode": "changed",
+      "before": "6279fb7a5a20fd7dd3954e1aef9b2a06adaf31a7b539d132a9f01cffb6596737",
+      "after": "fbb9aef29eeb48faa7fcff036e5d2446d2bdf11ceebb78e97fa2981ae3f86ef1"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-05-resume-active-drawing.md",
+      "mode": "changed",
+      "before": "c80dd12ce4b361b1bd92973af632a829d2c88635c12582a250c6c02c43246491",
+      "after": "a95f033916e05652de6f23c7ae7718c729a2803437be63d951b87953a5c8cf32"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-06-sink-animation.md",
+      "mode": "changed",
+      "before": "33771efee7481d46f814ecb93bfde92fdba40b17d2062ba0bb2662808522898a",
+      "after": "1fecf38f42c6c8783b8a31c175bf31ab136a4609ed45793c8c39e7fb3eaad064"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-07-first-fold-guidance.md",
+      "mode": "changed",
+      "before": "ee20f4ad8b49223b4ea97699d6e48adb163adb52976227f00ebe1f9f1849d4a7",
+      "after": "b5c14727677cb81a3a32a893e49d023f4d7f76d1987561218c4b8a19996f8ce4"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-13-compact-author-overlay.md",
+      "mode": "changed",
+      "before": "b9fb14c8c8c17d0f188e83464f95fadc61bdec46687a7d6410a1350ec7e7bd78",
+      "after": "74ceb32b0066416f31af071a5549b5b8a3228273346fe1faeaa9c4277dcdc6c1"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-14-stacked-recording-cost.md",
+      "mode": "changed",
+      "before": "3ec6423aae49ef9450b4ff4b4f5864fd1597fede193ab9c91d66fbedbaa0222c",
+      "after": "67026caedd49bc8007f16df88b0f77db64c0c1590d27abba879f807d22a980c1"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-16-workbench-appearance.md",
+      "mode": "changed",
+      "before": "4b0fbc8024e6d69133d2eb73a56046992ee3ca31032964147ac9a9b3f1252a69",
+      "after": "a4b7b9a9a4a4e0d18a03a4e1cb40ca72f17c182e7b62f5626352fbbb4dcff474"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-17-reported-sink-continuity.md",
+      "mode": "changed",
+      "before": "0c625653babffc8dd6cbb100656782899ae2b9d6b0941088e3c6e2ca3bc8cbdf",
+      "after": "693dada2d58ee47786e464fb15b21e87cf2d9773b319ba6e0c00b7d08b04e900"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-18-fold-contact-frames.md",
+      "mode": "changed",
+      "before": "2c51556f7fea078fc2e7782b5e63891cdd4548e62e203b730d009bb098c679b9",
+      "after": "5678b23337c39e76ae8fc1af5c0621de80eee75dca2d8b56aa7c88591ec811c4"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-19-architecture-check.md",
+      "mode": "added",
+      "before": null,
+      "after": "ab4de5afd805630495f026aed1a1602730c7dd55d01dd1f479b4420c6b6df466"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-20-material-boundaries.md",
+      "mode": "added",
+      "before": null,
+      "after": "0e89aaa8e53f0da1c79cd3aaa06ab0281f45909339bd3f47bcbca3c670f9cc53"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-21-diagram-transactions.md",
+      "mode": "added",
+      "before": null,
+      "after": "d4dc4d39fc9a1956cf6053ac9d371d0711b05da21d3607bd631fc077518864ff"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-22-editor-commands.md",
+      "mode": "added",
+      "before": null,
+      "after": "8291d3e2d0b3482917a13f6d9c0cd80ca9a50bacc42e3fe2deeceb6b74159e24"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-23-workspace-resources.md",
+      "mode": "added",
+      "before": null,
+      "after": "b7b6afdac3247b768f2daa53744a6359a2e9657f1acf7607e5164a0d082793fc"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-24-flat-worker-lifecycle.md",
+      "mode": "added",
+      "before": null,
+      "after": "88e62a7d21be080c87f76613dc3f0d735ce2d607de16af6a5ba687a6fcfe21cf"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-25-surface-subscriptions.md",
+      "mode": "added",
+      "before": null,
+      "after": "138b2be84a65c695d07aa0ce89463755364bf142fcbaaa2a3dcbde805f46b6a6"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-26-p36-diagnostic.md",
+      "mode": "added",
+      "before": null,
+      "after": "0dc07a9d8ff3614acab633e6de3dd86e92fd4d686ab058679c9f8a6f6cbbaa67"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-27-p37-independent-triangulation.md",
+      "mode": "added",
+      "before": null,
+      "after": "5b74dc20c012951a6d627b349a12787d39b3b7492a1b4180dd13edba10c4030f"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-28-coverage-preview.md",
+      "mode": "added",
+      "before": null,
+      "after": "5176f5a05efd1b3478c85ba2577878b7df9fc4239d63b3511f2050ab39f7df70"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-29-command-catalog.md",
+      "mode": "added",
+      "before": null,
+      "after": "494d97667b6a40a3b162c17e563c122682f17831d57afe34c141ea4b9619e17c"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-30-p36-contact-basis.md",
+      "mode": "added",
+      "before": null,
+      "after": "c95ab8dd5bf58766714dde2ac341ce15cd688282f6d0b84f94bfbd50af10887b"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-31-workspace-ssr-contracts.md",
+      "mode": "added",
+      "before": null,
+      "after": "6aa102acebb803155cd0e335e32142b538b5d148327d4e1a8b292f50f4d79371"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-32-author-directory-focus.md",
+      "mode": "added",
+      "before": null,
+      "after": "a4c9c0fed4838852814dc5bf01b09bacd77a622e2e46f66c26dbb1a6b5ca8d2d"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-33-tess-continuation-certificate.md",
+      "mode": "added",
+      "before": null,
+      "after": "1b012592cd2cd80e5f850ccdf315af2730b00c7f3d874faad180eb6e66ebf068"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-34-workspace-theme-sync.md",
+      "mode": "added",
+      "before": null,
+      "after": "8d6e2ddfd16b55b8eb79877377afd3bcfcdad041a7683d93e3068308f56b41de"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-35-cp-return-branch.md",
+      "mode": "added",
+      "before": null,
+      "after": "dc1438177ecca54a0a796a6bd21b6ce45b4c93bc15fa16d0bb69aff6b1193fac"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-36-parameter-cp-transfer.md",
+      "mode": "added",
+      "before": null,
+      "after": "abf672078ee6d42165749c0383c49dfe094e20838aaf2924b01e994c89cbe5bf"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-37-tessellation-busy-retry.md",
+      "mode": "added",
+      "before": null,
+      "after": "809d3b2aa2c4915767dfb0ea62268794b566221ba48c55c0abb1e558fc09cb01"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-38-unplaced-material-components.md",
+      "mode": "added",
+      "before": null,
+      "after": "3766c367eda42570adf39844df30b1cbc2cfb151de691d028e5ad6cddbe361cd"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-39-parameter-window-history.md",
+      "mode": "added",
+      "before": null,
+      "after": "efccfcb709a2848646dc7ef2ab415778e5462e4f5aae3606493d1658a3c5f132"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-40-command-dock-visibility.md",
+      "mode": "added",
+      "before": null,
+      "after": "a8a8b030d76be6b3fd69404377a0990f3e1359cfbfb1ca0089583f4a71b83918"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-41-source-adoption-session.md",
+      "mode": "added",
+      "before": null,
+      "after": "5f6b18d61060a8cca8d1948d53455904757d33531f6037b6eaab9bccf724ee85"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-42-migration-count.md",
+      "mode": "added",
+      "before": null,
+      "after": "557f22863c056b2ef0570b38cc9afd8d98e58e757bed309472cbe7dba47510e4"
+    },
+    {
+      "path": "docs/problems/ISSUE-20261213-43-refold-budget.md",
+      "mode": "added",
+      "before": null,
+      "after": "38bf47abe9f2aee8c0e15120518e395836e8d0677528c82f5d21ddc1e80e0f26"
+    },
+    {
+      "path": "docs/折纸工坊软件架构审查-20261213.md",
+      "mode": "changed",
+      "before": "9ff5ff5e13188ed6dcfbb43b7514140041302784c7353438de8c40447603feff",
+      "after": "9b176fd17caefd4244393964e65d47675bb66db7b3d28928af5647930f73fef4"
+    },
+    {
+      "path": "docs/软件架构整改与桌面复验-20261213.md",
+      "mode": "added",
+      "before": null,
+      "after": "4f88e74cab0be4144e863157e31ba585d8c88540b4262efc4e0d001660ca5934"
+    },
+    {
+      "path": "package.json",
+      "mode": "changed",
+      "before": "04978bbc85661065e869ef14afb6917910595df21313cdc7ab3f14fd8076e307",
+      "after": "514971e4314527253f996f36185328288673cc52e9cfdac507b9569d7b715915"
+    },
+    {
+      "path": "scripts/check-architecture.mjs",
+      "mode": "added",
+      "before": null,
+      "after": "53bacf8ba96141a3a817472b47750f0c509a4fdb35e977292c061da7988bceb8"
+    },
+    {
+      "path": "src/App.tsx",
+      "mode": "changed",
+      "before": "c5365f5ce2922fb956b73eb0bfa5f94121f1f0e2792c5e7a86887267094ea5f4",
+      "after": "0b9081e2469673dae1a797f629ca5a0ee7f9924e745b4970a691367335de76d5"
+    },
+    {
+      "path": "src/app/browserDrawingMigration.ts",
+      "mode": "added",
+      "before": null,
+      "after": "1726fc9f3fdb5c3f604ebd08b4c8652ba86b7497a464b8b86529aca98d9406a4"
+    },
+    {
+      "path": "src/app/browserPreferenceMigration.ts",
+      "mode": "changed",
+      "before": "cf35257b9ad141f13e5f48dbed0acb12ea318ad11eedbd094daf6b5e2eccc342",
+      "after": "caf774ab97653f68e588bfd496e3d9dc70f976d453812326da1b5323ac025762"
+    },
+    {
+      "path": "src/app/curvedCurve2DSystems.ts",
+      "mode": "changed",
+      "before": "d4fc8905e353696a1884fdc170631029c846357fd511e1c3925df91ec5d8aca7",
+      "after": "8f836b24cad2c6281324c76161550ab376f7173c195f8a3b4f61c9aab855d3da"
+    },
+    {
+      "path": "src/app/curvedGenericLinked.ts",
+      "mode": "changed",
+      "before": "31071f4357f870be3ee790e60bc9f4ed40772599a90628a1e098405002fd8bdf",
+      "after": "a46b55c68f2dff85b0f14af429fe14ae6d2eb6af311e06b589a9ceb7305862c6"
+    },
+    {
+      "path": "src/app/curvedScalarExpression.ts",
+      "mode": "added",
+      "before": null,
+      "after": "1776b37c34fb7106819b78a0cef75e6e76817213cf1dddfdbb1ca6b8a590cbb6"
+    },
+    {
+      "path": "src/app/diagramAnnotations.ts",
+      "mode": "changed",
+      "before": "4c045ea21e2d6e9fdd29f74f6b993ea408f49c0c0ebe8c3647aaa79e5ea24489",
+      "after": "157379f5248d35f5fc6b728c6b3954389f157ca61caae563baa3a2ed919d1304"
+    },
+    {
+      "path": "src/app/diagramBranchTree.ts",
+      "mode": "added",
+      "before": null,
+      "after": "29ccb43cf84c41c0c5c2112fb9136d7bedde99ada6b8ae3c70eca7287e6c151c"
+    },
+    {
+      "path": "src/app/diagramBranches.ts",
+      "mode": "changed",
+      "before": "98f188dfac4add79b67540b09534d5888c0d3065cef0d5a97a4a8a28af6567c8",
+      "after": "d7b29474f370a99a2b63bea513597984ab9cec77a63568d746ba12722f32daa7"
+    },
+    {
+      "path": "src/app/diagramCPLabels.ts",
+      "mode": "added",
+      "before": null,
+      "after": "d8f25655eafd71d4f5e9ff8e25638db318082f9c493c70e7d364bf40a1bc82f5"
+    },
+    {
+      "path": "src/app/diagramExportPanel.ts",
+      "mode": "changed",
+      "before": "9df2a938b13e6307251e35a24ee61f320a5e30b29f65b0db563da129a85fc97e",
+      "after": "065ab999f1b4fc1cf8c34126014e1297d5f18e5d94615c0ef1838097ec3f62a8"
+    },
+    {
+      "path": "src/app/diagramExportSettings.ts",
+      "mode": "changed",
+      "before": "9c36dd6235eaa260b27f30c729c9ae604e8bfc8e5aca958885fd447336942201",
+      "after": "2235340d085971ce9f5b8383e395bc05e29da635f105fbb4b61a091f27960885"
+    },
+    {
+      "path": "src/app/diagramGallerySettings.ts",
+      "mode": "added",
+      "before": null,
+      "after": "4c097cef5479e68ec54da10a1cb975d138b3fa90de388f13412aade86915f38a"
+    },
+    {
+      "path": "src/app/diagramLayerDisplay.ts",
+      "mode": "changed",
+      "before": "3103cab957d7a5221a3dadf7e8a3882a5d59e2c624e593f3904918f763950028",
+      "after": "ae78adb749b04038138fde5ff3a06722159b9bb52f6af54da7bc289782d71b64"
+    },
+    {
+      "path": "src/app/diagramLibrary.ts",
+      "mode": "changed",
+      "before": "f62b0d8a0bdde2a41222a36290b779d8c789ef2a5d6ed324a51690cb255e86c3",
+      "after": "ffe64cf7194dad1b4ca50197b14aa3685116865a91b70c87834b7d324a1f11ec"
+    },
+    {
+      "path": "src/app/diagramLibraryKeys.ts",
+      "mode": "added",
+      "before": null,
+      "after": "a12b199eee5e51460ecf856f0ecda4c4c13e68e7c4075a6269e15d46d331f815"
+    },
+    {
+      "path": "src/app/diagramPDF.ts",
+      "mode": "changed",
+      "before": "4bdcdd5cf7fae90a8b155fdaf802087f61be56300306dc65bab03b8b81b52c86",
+      "after": "5dd03aede7e40058ea127f6d797b0f6bef3ae95c2c4a1a6fdfe8adb0ba31fc37"
+    },
+    {
+      "path": "src/app/diagramPDFArtwork.ts",
+      "mode": "added",
+      "before": null,
+      "after": "0151003bb04098b4a28017c234fddadfb73979416769fd497e383ff0cc04fef7"
+    },
+    {
+      "path": "src/app/diagramPDFBranchCrossings.ts",
+      "mode": "changed",
+      "before": "17280f3753106bb3af8540b99de2cbb9326ff0577d5b8044914a08880cf4678c",
+      "after": "3e42188dbe2d5d60a2f3cd3332c80252f5ada4d87998ef37ad7f278568ac8301"
+    },
+    {
+      "path": "src/app/diagramPDFBranchLayout.ts",
+      "mode": "changed",
+      "before": "f9420d338d69e1e2776920da9a9fc5af046f5043626f82e54711142d838cc2df",
+      "after": "660cefce3c03d5b4369cafc4f2b966f018fe1a5aa47b77b90a532a84f4c4ec86"
+    },
+    {
+      "path": "src/app/diagramPDFBranchPath.ts",
+      "mode": "added",
+      "before": null,
+      "after": "263321c5a136afeff26f0f024974429aba2f8acdadb22fb58b76ef0bb94de042"
+    },
+    {
+      "path": "src/app/diagramPDFGallery.ts",
+      "mode": "changed",
+      "before": "e66f761e1104f85240b4f25f8a4e7b4a35806b6d333656676f411a039409f594",
+      "after": "6cae0d528adc67e0c79b3a4d628a5ff07c25d48628ce87a4f54caa1882e3b879"
+    },
+    {
+      "path": "src/app/diagramPDFLayout.ts",
+      "mode": "changed",
+      "before": "2b80dff5ba72d0a4aac81679be4778eb142a3b33cbd748c7c7ca038bb018700a",
+      "after": "1979fe0f16fe37f71bf7db01d1fbac084093c2ad782c317a621bcd6ba4e5e214"
+    },
+    {
+      "path": "src/app/diagramPDFOptions.ts",
+      "mode": "added",
+      "before": null,
+      "after": "825c74aa4d599396c5101c9d58d082f3675d51f30dbcea39b78acaeeb0aeac74"
+    },
+    {
+      "path": "src/app/diagramPDFPage.ts",
+      "mode": "changed",
+      "before": "d7ed0ea40f38f72972ba67b532808ecdd69d76559fb2403c1ead225e9801ea41",
+      "after": "9493a7aef6e47538e9d831d9629196a1bbe3d09f93976c6bab71e47b9259f10f"
+    },
+    {
+      "path": "src/app/diagramPaperDeformation.ts",
+      "mode": "changed",
+      "before": "2fa7357906299076f0f679746195531e253bab0df159bc2db7a15eab88ee2f3b",
+      "after": "1c32a40d477c2e075cb317188e51700295d1e9e31ad226054ced2aa9e9119c9c"
+    },
+    {
+      "path": "src/app/diagramPaperGeometry.ts",
+      "mode": "added",
+      "before": null,
+      "after": "2f6af317ecb3c06b832c5d036373a59c7061f99c6e5e1d518398bb1be087b052"
+    },
+    {
+      "path": "src/app/diagramPaperPose.ts",
+      "mode": "changed",
+      "before": "2ea5569180331f6cb6d5a04784b948e9c41132b968712f8b3cc2350390c61367",
+      "after": "7bf0695f1c03967307a83d0aa658c0db22ade93a07328652e18c73e9482e5c68"
+    },
+    {
+      "path": "src/app/diagramReturnReference.ts",
+      "mode": "changed",
+      "before": "77df3f2a00420a2143ffaabec7a7969d9a1099b9f29c72dd13294accfd564ee3",
+      "after": "d4d7cf66a9f2ceb347955e5a78d91f622682e5195adfaffb995f981302f015ae"
+    },
+    {
+      "path": "src/app/diagramSpatialCamera.ts",
+      "mode": "added",
+      "before": null,
+      "after": "175c269181430edd3804ebdc9507f9e85600c0f53183e475a543cda0afd060e7"
+    },
+    {
+      "path": "src/app/diagramSpatialEdgeOnProof.ts",
+      "mode": "changed",
+      "before": "c0f864da71e75433044c89abc30ed9ce62fc74302abc7a5e3ca11d55d7a41db4",
+      "after": "47bc8836c24f7b4b306e56f45ac80d4f4a26daefb0d7edf396918a4dc780a5ea"
+    },
+    {
+      "path": "src/app/diagramSpatialPose.ts",
+      "mode": "changed",
+      "before": "d04b2afb18903fb45b1f60990786464bd2fade7a5ebba050d4d4b1fa4c98d14e",
+      "after": "1454133a6b9a266b3184cf706185b6cc8c762659a8af431d6343df15608269e4"
+    },
+    {
+      "path": "src/app/diagramStepZoom.ts",
+      "mode": "changed",
+      "before": "643642e319db0c6baaccfe114851e964d353c58d80681bf577d495baecd5e450",
+      "after": "c8c0ee0f98b3a2d5bfaf75c394bab4ca715391c853b7a7778d6e53d43aab201c"
+    },
+    {
+      "path": "src/app/diagramWorkspaceCP.ts",
+      "mode": "added",
+      "before": null,
+      "after": "c2d5ff7045e1bb0b8a0ef731b7c19644a72c376bea79432948f482b6aff2d46e"
+    },
+    {
+      "path": "src/app/diagramWorkspaceCommit.ts",
+      "mode": "added",
+      "before": null,
+      "after": "95e42a7b33188ce8d8fbc91e25c6e06926c278e018e4a9efad1cf1fdfc0d8f5d"
+    },
+    {
+      "path": "src/app/diagramWorkspaceFileSave.ts",
+      "mode": "added",
+      "before": null,
+      "after": "b8ae503811c5ba6082989ef86b2b8bb10809ad534c84fb86290b04fc93b0b349"
+    },
+    {
+      "path": "src/app/diagramWorkspaceHistory.ts",
+      "mode": "added",
+      "before": null,
+      "after": "2a425743c10d75f0d1080de68a54cd514fda3f43a81f5745e862bed6132aaa01"
+    },
+    {
+      "path": "src/app/diagramWorkspaceSave.ts",
+      "mode": "added",
+      "before": null,
+      "after": "7a4797967e380e3ccbf55f6bb7ae2f9833abee5211c3681384c0f8abe20fa4ca"
+    },
+    {
+      "path": "src/app/diagramZoomGeometry.ts",
+      "mode": "changed",
+      "before": "f7eff82d44de05e88774c39aef35acdaaa7c4a1e9bbbfa121c8d744d645d77f8",
+      "after": "58beac0c7bb395a37a22e761b23265c254227ac6416881bf57c01e75dd53d518"
+    },
+    {
+      "path": "src/app/drawOverlay.ts",
+      "mode": "changed",
+      "before": "ca6d45efa2041590b6752e93000aaeb200275040f095cb5330a1f58e0e06f50d",
+      "after": "264c4d7a6bf873b9b77743f323c0b7aac31ddfbc87cd7679015a459840a0f433"
+    },
+    {
+      "path": "src/app/editorCommands.ts",
+      "mode": "added",
+      "before": null,
+      "after": "7ef6fbe3fe319a23ac1629dc8841f81f5b48e10fb96ebb71f4683ef5a7e893a1"
+    },
+    {
+      "path": "src/app/flatExactProof.ts",
+      "mode": "changed",
+      "before": "fec82ab9d3cedc902e793b7d9f9358c13ea8f9ff435e6a8454b6e6ca76cfc73d",
+      "after": "60d0ea9e99b8638caa2be18feb3981a28e9570b328fda4f99a4d4d0cc4f0c25b"
+    },
+    {
+      "path": "src/app/flatFoldPublication.ts",
+      "mode": "changed",
+      "before": "1ed3988ffff777cc0f670b17e9ba48fc63791ec1c39e6a66718bb4f43f984e55",
+      "after": "e0b1d5939c1f610fbb24a60fb198406afea5561573b6b80e39122ffc8e891c2e"
+    },
+    {
+      "path": "src/app/flatFoldSettings.ts",
+      "mode": "changed",
+      "before": "d096e7a3af32343736de2c154c0bb81a7532de77c908f546ff2a5b01b087ca3a",
+      "after": "7adb33891932bca08a240ffb694f1f419f970bb1f6cd2f0904efe56ec8b1e309"
+    },
+    {
+      "path": "src/app/flatPresentation.ts",
+      "mode": "changed",
+      "before": "90c1578fb6a3cb23a96a8f7f99a0dffb72b285b8f33732ede1dd7b6525b0946c",
+      "after": "fc6790ad433c37e3888870a0090213d2a21270120d1f11a3931f7dcacbdbe0ae"
+    },
+    {
+      "path": "src/app/flatWorkerClient.ts",
+      "mode": "added",
+      "before": null,
+      "after": "b26bda3a9b6bd3664b16415f833858114d44706bbc64ec627b12f816a1583a4a"
+    },
+    {
+      "path": "src/app/generatedSourceBinding.ts",
+      "mode": "changed",
+      "before": "acddd7bee5d9a42ca231dd8e4499fc79e1233ec3d26c7f31b38845743ae174a9",
+      "after": "97572efe7b432e81c45902219bf1f154257e42c95a35f8ccbf0b1ae7d0a0647f"
+    },
+    {
+      "path": "src/app/layerBatch.ts",
+      "mode": "changed",
+      "before": "a2ab95ee63de7d7ad3fe45e06007bd424c464c483cff433dcb59951ea2c7ee8b",
+      "after": "75edd17cfe69c63b3639b150973241980318d1ad8a0e91baaf8bc2e41517cf1c"
+    },
+    {
+      "path": "src/app/materialClipboard.ts",
+      "mode": "changed",
+      "before": "520f9b17c850aa7ab523b9b2e3798187b5c876b3c00d93b4b2e10e71f1eb5008",
+      "after": "468a4db7c4168054e8cb02e4e498c31fcc5ca55697d13a4c5991bccc55a6575f"
+    },
+    {
+      "path": "src/app/materialConstructionCopy.ts",
+      "mode": "changed",
+      "before": "55b88b229002a06aa10508df9a8616bf364f9ab8cf421110078af236b394f433",
+      "after": "81da80bdf9879f48397eafed19177c1008d77d67e843b18e12874c47e76e32c2"
+    },
+    {
+      "path": "src/app/materialConstructionMove.ts",
+      "mode": "changed",
+      "before": "f463af0b3b392e1373793120e44b0d12b02516f01be8df694af486b388d8f6c3",
+      "after": "45e797dc64f568801e0c7d19d95b5b7b30f114d4ca4858fcd2ba783048b32b38"
+    },
+    {
+      "path": "src/app/materialEdit.ts",
+      "mode": "changed",
+      "before": "f1afba3cf3651609e00c3c6f2eacabdd0730e83d37ba583182843f0b696eb36a",
+      "after": "9fb3cd614074ca39ab3d948df0a42ddd51d0209e7235c3d01de8a77036ea06a0"
+    },
+    {
+      "path": "src/app/materialFrame.ts",
+      "mode": "changed",
+      "before": "91889e33272fc18bb43b570243fc5e4f2ab80e7579a2f4b4eb44869de2fa5b6e",
+      "after": "fa6a5c3a1cf2d5c29d9f7f33766f41cb6321cce95abf96ec219359fe4ff6096a"
+    },
+    {
+      "path": "src/app/mirror.ts",
+      "mode": "changed",
+      "before": "98611190da82a21874a1c84caab95132dd4a678e65e7525691bb5ad3d9c52b44",
+      "after": "dfb97559d58a079533c23801cbcc0b1c06f2c54a0cdfd47ead1e4e98e7ca29d1"
+    },
+    {
+      "path": "src/app/modelExactArithmetic.ts",
+      "mode": "changed",
+      "before": "40171f16fa88c6b71d9537f8fa8d2f3123602e93ed22feff4bc126d1e5c5bb4e",
+      "after": "62a8000bbeb4d85a08ce80cdcd0d4b087baa74fd4c9fe289c935da6241af1575"
+    },
+    {
+      "path": "src/app/modelExactFaceNormals.ts",
+      "mode": "changed",
+      "before": "c63cf7664b9983ca311dde2e85fd590931bb0fbd1498637eb080b287fa292349",
+      "after": "ac48759d1230c9dc70cd86df49fc1ffab7a559c3a265d7c4c01fc9ce53373619"
+    },
+    {
+      "path": "src/app/modelExactSurface.ts",
+      "mode": "changed",
+      "before": "a725bac22c3829ef05bcf7c7911571d2b791964c4c3311382d53176a49765046",
+      "after": "44742559d2fe2d1cf229d65371adfde6bbee1c7f05622edbe38beb6220c7e879"
+    },
+    {
+      "path": "src/app/modelExactSurfaceData.ts",
+      "mode": "changed",
+      "before": "76bf36c53a6cacb20037c399aa9998806dff0fe26ec27b2db785ace53a46733e",
+      "after": "05d55a9b70a0ba30e5d99f887c80b9043a58307c02db06ebed157f0aa3991923"
+    },
+    {
+      "path": "src/app/modelExactTopology.ts",
+      "mode": "changed",
+      "before": "6502f28e18b06a9bfe6680eaea24571b8671af65dcd281ad6d86e5fbdbb5392e",
+      "after": "5dec741c25c76e313b736dbb601ce5118d8d800051cdb4e3213e33155924fd02"
+    },
+    {
+      "path": "src/app/modelOverlapRegions.ts",
+      "mode": "changed",
+      "before": "d445899132e94f323414b9191aab692e68df77cb79e9b6e06f0f9ad6a4a2c83e",
+      "after": "c974b6ccc74ca30c14645995c5f425fbcaa7e062b2a237dd8f8d2cddfa104ba7"
+    },
+    {
+      "path": "src/app/modelOverlapTask.ts",
+      "mode": "changed",
+      "before": "77a4ab053ffc31759ea0350949d9494e36343c9307e093ccb67e48c00678e7cb",
+      "after": "0909f98ba116df002474b0351ed97826be9c2bff945860bde579d98df9402ad5"
+    },
+    {
+      "path": "src/app/modelRegionBoundaries.ts",
+      "mode": "changed",
+      "before": "863a4f0b193e5293c0565472ef17dd84223dbaaba12b99ecb7d222ad5b141f26",
+      "after": "5014b664a74a321419abbd751ceddd1a0667de2a182eb4bc6a1432ebd17074a9"
+    },
+    {
+      "path": "src/app/modelRegionLayers.ts",
+      "mode": "changed",
+      "before": "02c1f17889ec1bfe3888334c12b0f291c4af23e9375720c5b8eb082dfe0b0cad",
+      "after": "17b3363626d48b65e9dd6936942d40e56483f3831d20adffda511e7d2c5ff3d4"
+    },
+    {
+      "path": "src/app/modelRegionShadows.ts",
+      "mode": "changed",
+      "before": "0843b16e74ffea689420a79a61c626904a866b51a051ef92348cb3f80bdde664",
+      "after": "58361bb588d7b33c97042700db2c6c8be559ddf9d03ca19675fd3050ff1a9696"
+    },
+    {
+      "path": "src/app/modelRings.ts",
+      "mode": "changed",
+      "before": "20150dbf53e43b5f1860e285f28d0325e5a29805e48f46af83e0ded29b223700",
+      "after": "d4a352768539ae3acc505da13358e0da9323bc706af836ce2d46320254d53d1c"
+    },
+    {
+      "path": "src/app/modelSurfaceAnalysis.ts",
+      "mode": "changed",
+      "before": "23edbcc630c65317482b79a8b838e036cefb9d29bbb8608c74249f026c029557",
+      "after": "294a8da8125bf7220cdcee854e1d89f0a7ce266f1619f181882f56048b314555"
+    },
+    {
+      "path": "src/app/p36In3088DiagnosticData.json",
+      "mode": "changed",
+      "before": "f21c75eda415b4010fb46f58236642d061e78ebc33c054486f2eb856cdcfe58b",
+      "after": "6576163119d362c881c1a113f8efff15b85675cf8df6894b82699f1f81fb3a29"
+    },
+    {
+      "path": "src/app/paper.ts",
+      "mode": "changed",
+      "before": "c94aba5e4ba98852405480122534e90c44ba7e34ee2adff0297c1c61c3815ac0",
+      "after": "6d3348b43ab7ca8ff2f4687a17b2cf48f7da550d3da0022a6a386827d68b1fc6"
+    },
+    {
+      "path": "src/app/parameterSources.ts",
+      "mode": "added",
+      "before": null,
+      "after": "ccfb80404fdaf1ff726b4fd96811ae576ec7d417be55cfd17a2eae1f0542a64d"
+    },
+    {
+      "path": "src/app/planarize.ts",
+      "mode": "changed",
+      "before": "42693c2746d467c164ddf38ace07ff0438067e3e067c6ccff82841bd37b3a144",
+      "after": "283bc2de82dfb5e2f6169579f259d7b6cad279a8a23b035e319060c4414b9c94"
+    },
+    {
+      "path": "src/app/polygonTileParams.ts",
+      "mode": "changed",
+      "before": "f9d17e92381869b23c7b1c4eddc47c61a8655d8badaa7e5311c7e30d75e7c405",
+      "after": "63371ea9ee48571e8475fa700bdfd180c7dc9fb80d85fd428945f1abe5e32954"
+    },
+    {
+      "path": "src/app/reciprocalMinTotalPleat.ts",
+      "mode": "changed",
+      "before": "9f11b584e15acde64e610abf05a7b25689dee38d3629d4165944e7aa5064c1f5",
+      "after": "8c3bc99fe6b396c8c744d7e80bcaf17eee09e50386128cf54583c8d1fd68e9d0"
+    },
+    {
+      "path": "src/app/reciprocalPleatInput.ts",
+      "mode": "added",
+      "before": null,
+      "after": "be1cc493ff377bc70e67737b2453585aff0689965dcdf0e1ff43e86168923d2f"
+    },
+    {
+      "path": "src/app/regularTileContacts.ts",
+      "mode": "added",
+      "before": null,
+      "after": "0d53e4fecc963dd779ab45b414adef8f1189dd6799981ef360f07a1997e19fed"
+    },
+    {
+      "path": "src/app/selectionTransform.ts",
+      "mode": "changed",
+      "before": "6f19a2144ae2e7ce498d8b7a400a007b716e3b7e547ab36e31bef9b1b4190efa",
+      "after": "86c18f30f19c50118f3bba76420d04766df480623ddf7457a7725784a7b971e5"
+    },
+    {
+      "path": "src/app/state.ts",
+      "mode": "changed",
+      "before": "e53a5869a64f4db9c4d5cf54be546f1bb045a773ca7bbcd4193a6800206b4d3d",
+      "after": "48ebdfd3d18c51ad428a0be94fcdd671cde438c98581c531a68003f5315de36c"
+    },
+    {
+      "path": "src/app/tessellation.ts",
+      "mode": "changed",
+      "before": "768f99d29c983004e187a705e0abdabecd9795e3ae64002b3a7b669566e5150d",
+      "after": "29d7757a68ac03cb4b2b53dbbadc21d83ae792de4eb48936657931dee52432d1"
+    },
+    {
+      "path": "src/app/tessellationDrawing.ts",
+      "mode": "added",
+      "before": null,
+      "after": "1a7238b11d3e0e866ebe3f6fb912a1a9e76e0de2ff040fc4836aa91094037f60"
+    },
+    {
+      "path": "src/app/tessellationFlat.ts",
+      "mode": "changed",
+      "before": "11388dc9fb3e5189ea39f0d35ddf6e9da5e18d97b6f09fa2c536b8407b6f027f",
+      "after": "3e06f35dd4dd54d7ddee0b6c4e4fc157d24acf0acd11df41344ecf3549b57128"
+    },
+    {
+      "path": "src/app/tessellationFlatGeometry.ts",
+      "mode": "changed",
+      "before": "4adf78f5d97dd9793a177d7e979c69b9c369acc3ec30b63024650f65ec579015",
+      "after": "6fc6bbbc729146d11af0efd6817da63f2c56f28491514bc5c8eb9514459f2b58"
+    },
+    {
+      "path": "src/app/tessellationGeometry.ts",
+      "mode": "added",
+      "before": null,
+      "after": "22e213c53426999c7c81fb7fe973b578cd24045db848f6f9eb5d52552dd6cbfe"
+    },
+    {
+      "path": "src/app/tessellationParameters.ts",
+      "mode": "added",
+      "before": null,
+      "after": "e2b9c998d2cc3b93734a00f1bc1f893f274dcdff0e7ad3615a0c9ae330cdd37c"
+    },
+    {
+      "path": "src/app/tessellationRequest.ts",
+      "mode": "added",
+      "before": null,
+      "after": "80b3a003d8bb576cbce7ada5552c09302d80b97be63d51328cd2c3d79a4be666"
+    },
+    {
+      "path": "src/app/textLayout.ts",
+      "mode": "changed",
+      "before": "2163688cfc9060f3b1d0702b84747092178f3097e411a6a13ffbe28d6b54f90a",
+      "after": "2e3b519e3d80817867d346d0e6b0e5f238bf14fb3565569579dde016cd9dda1a"
+    },
+    {
+      "path": "src/app/tileAssembly.ts",
+      "mode": "changed",
+      "before": "de653eb2db6ca3ce75a532b44669e99c6fa4ce080ce68a7df3d998881d45a68e",
+      "after": "be235c434fa8f76bb32469f62ae1adbf2b4cb932fe74555a9ffff7a15928de06"
+    },
+    {
+      "path": "src/app/useConstructionWorkspace.ts",
+      "mode": "added",
+      "before": null,
+      "after": "099b3d0ba093f508286547d41975f2e5c8f65fbeec997a5dded78ee393783cc9"
+    },
+    {
+      "path": "src/app/useTilePatchLayerCheck.ts",
+      "mode": "changed",
+      "before": "48a5a5997885097b6568a8e6998aadcb6ff91664cdc9e069c75a3a664db75176",
+      "after": "05efcd935d601daa936fc4caab46d8d922c8a076e292fb19e0a366d535915fc3"
+    },
+    {
+      "path": "src/app/workspaceFileWindow.ts",
+      "mode": "changed",
+      "before": "20580675fd9fa0105f90f366430fa336f9fb2bc33338b007be05e5af681ed5ac",
+      "after": "af70f10f77912f170e318cfdfe67a4cc0ca086fea126561355ca7955859f7d78"
+    },
+    {
+      "path": "src/app/workspaceThemeSync.ts",
+      "mode": "added",
+      "before": null,
+      "after": "84c784bf3b53f8acad92e97888b2272b1c384aed1213a789ad8350c9dc94309a"
+    },
+    {
+      "path": "src/app/wovenGraph.ts",
+      "mode": "changed",
+      "before": "b535f8ebd5587a939a8698c8d51c7a82bd440ab72c9ef2e29c4ec1cd5e98c25e",
+      "after": "1722291ee1765bb2bb90e0859c8742063a87ed66741f2dfbc8fd4d8d88cebc8d"
+    },
+    {
+      "path": "src/app/wovenGraphTopology.ts",
+      "mode": "added",
+      "before": null,
+      "after": "eb819cc7be72a2d2a12a24fa841610868c024ff4e37ed00e9997784506c97a30"
+    },
+    {
+      "path": "src/app/wovenMotherRings.ts",
+      "mode": "changed",
+      "before": "4e979d94e7475a61efa8bc7f37db04b4cbb40aca0c8ab28cd3b97e5ce7d6ba94",
+      "after": "8cc8148757d8aedaa520f2874feadd6754fd62c0aef9a29c002387c41fa97667"
+    },
+    {
+      "path": "src/components/CreaseCanvas.tsx",
+      "mode": "changed",
+      "before": "ebfd357826bf038278d31fc8aefa6a1064179268fa8da7c8c8d37198a58367a2",
+      "after": "a4d0a98c4387e95ccda6bd636b9039ba7bd9885171eb12cb8c1af9a895e21c32"
+    },
+    {
+      "path": "src/components/CurvedGenericLinkedDialog.tsx",
+      "mode": "changed",
+      "before": "f1bc3fbed5a84d986d7bc90281878e715fead48c92b82de0315e0c0539e5ca1b",
+      "after": "680a146479604b527b8082c4288c2e2485fbb02800e6e1c8059aef4ca54439a6"
+    },
+    {
+      "path": "src/components/CurvedGenericMatchedPairDialog.tsx",
+      "mode": "changed",
+      "before": "6dc9fa8c9ffb971a6d782508f1f9e3ea748ca6f0052bc3ce0b97b87e19b4e97c",
+      "after": "dc73ab9cf9fc560acd1d09d136a5143c7e6595f2953adcf738cd2949a85dc441"
+    },
+    {
+      "path": "src/components/CurvedLinkedCommonParameterDialog.tsx",
+      "mode": "changed",
+      "before": "dc0a84578f048ce3f024254018784c74ce45b13f939e2cd76a98bf7aa9611fa8",
+      "after": "2a1bcf42bf73fd7d4d72d39932f10fa9d3fd81bd79ff5755010e68cddd6cd1db"
+    },
+    {
+      "path": "src/components/CurvedLinkedDrawing.tsx",
+      "mode": "added",
+      "before": null,
+      "after": "4041346512d99708426e9c200faee9b769f09d915c451a50302924d6d2492739"
+    },
+    {
+      "path": "src/components/CurvedMatchedPairDialog.tsx",
+      "mode": "changed",
+      "before": "02fcef694225369f8a2699a0898ceab750457f5ca227095841a8dc7c93760453",
+      "after": "4ee9663a5be78db5ad45f903845c48c6c048b028c21c6ccbd3d9c01809cc90bc"
+    },
+    {
+      "path": "src/components/CurvedPairDrawing.tsx",
+      "mode": "added",
+      "before": null,
+      "after": "a4c05a41b14da6369a1ee1814f6662c598bb0a64b227d89d7b75a0485c57d445"
+    },
+    {
+      "path": "src/components/DiagramCPInteractive.tsx",
+      "mode": "changed",
+      "before": "88ba35dff26f6dd532d66a1ce56b735634320e2cf8614b7fafc1afc7515808fd",
+      "after": "b9cd58ec22515e827104398a3b0d97441fefa026a54d8b10fe786618170a01cd"
+    },
+    {
+      "path": "src/components/DiagramCPPreviewWindow.tsx",
+      "mode": "changed",
+      "before": "360fbb806f31696e5d758f069e6188e4b63ca5ba8905737ea242b95b040cb169",
+      "after": "9d5a78d8f9cae3ea63bde2ec6b59efba7e1b7a1824d965ffd0d55401aacc45fc"
+    },
+    {
+      "path": "src/components/DiagramCPWorkspace.tsx",
+      "mode": "changed",
+      "before": "518d69db1811ecb082de37eeb9a50895db4495fd5bddd82bdc148c3566dfb7a0",
+      "after": "0966e41499babea8df9170b192395fbba7817e150f53ca2312d7d5ac70eb03a9"
+    },
+    {
+      "path": "src/components/DiagramRotationGizmo.tsx",
+      "mode": "changed",
+      "before": "25ea77ad3bfda486d72850a07db16d1eed507c87dae5cb144c68cddd236eaa81",
+      "after": "d9112f5b1e6711b0e774e6e1030480f7f7b5dc2a6fac6cbeaf38324b95af8ab3"
+    },
+    {
+      "path": "src/components/DiagramStepAnimation.tsx",
+      "mode": "changed",
+      "before": "054271bf6c96984115c8f7d556a92e15ade4995844724e1af20bd4a0eabaeb32",
+      "after": "6db9b269b53057dade051f864ebe525b2b656a088385ffb80c48684a65322350"
+    },
+    {
+      "path": "src/components/DiagramWorkspace.tsx",
+      "mode": "changed",
+      "before": "f4b2438f3da77ca5e9c99fe0aee25edbf4dab699c3d1e4a6457d7bba1da2be1b",
+      "after": "fceeb815721918acd715a4d11d2eb69ffad768702f61f5510cc5fa15d2c8c45d"
+    },
+    {
+      "path": "src/components/DocumentWindowShell.tsx",
+      "mode": "changed",
+      "before": "edfe78ea65b030795152d2106068f783fa4070782bcc3c3810c61587e876c98c",
+      "after": "1c6f2eb45559ac3a6b787fc0a71fc5e68fcfd4a8759a23075de61af492a164bf"
+    },
+    {
+      "path": "src/components/TessFlatPane.tsx",
+      "mode": "changed",
+      "before": "0b434535d13c315f54381a4ac3edb049e4b1074b0178c8b5b4b8905aaea31c6f",
+      "after": "678f7d0bc9c5fc4deadbe2b5e9c0b0ac40e005c7f212b933bd57028cd186027a"
+    },
+    {
+      "path": "src/components/TessellationPanel.tsx",
+      "mode": "changed",
+      "before": "5905f2719a4d31b895434fee7c05270d0369dfbc0e2c5e0dbfe45653ff113866",
+      "after": "83f2f220fc0988af374b382755489ec7d0a441dc2b66a48b560053394d04ae14"
+    },
+    {
+      "path": "src/components/ToolCommandBar.tsx",
+      "mode": "changed",
+      "before": "b5aa8216f38e550c22e19132afc6c2562f44a1f5b4c808b1dec74554ea694626",
+      "after": "866867b220f0fea38aaf6f8136d291c84dc766a8b999c5f6f609bbbe25028f37"
+    },
+    {
+      "path": "src/components/deferredTool.tsx",
+      "mode": "added",
+      "before": null,
+      "after": "407746e7d1cc09bfc3c7c97fbe51d55546ee0bc87c7a7b9923dd5a9ff689b264"
+    },
+    {
+      "path": "src/components/diagramCPLabels.ts",
+      "mode": "changed",
+      "before": "d8f25655eafd71d4f5e9ff8e25638db318082f9c493c70e7d364bf40a1bc82f5",
+      "after": "3797df704392e957a76a736479dd47cb2b8d7a53bda37253b854995fa9a5d784"
+    },
+    {
+      "path": "src/components/parameterDialogs.ts",
+      "mode": "added",
+      "before": null,
+      "after": "300a026d1c25856e87896f70a2ed59c7260ded67a1398c8a569aae63e13ec25d"
+    },
+    {
+      "path": "src/components/toolCommandBar.css",
+      "mode": "changed",
+      "before": "b821a1eb2a38c702b6429d3fa94d8f096a08ad5f43f6f1d535661361c3f731a4",
+      "after": "ac7818db9bad4c4fa0f12465651d5002c59323994ddd24dd8ed3c3834c21ffa7"
+    },
+    {
+      "path": "src/components/tutorialAuthor/AuthorEditor.tsx",
+      "mode": "changed",
+      "before": "0c1fd0197133c6534e165252cb87a228a40f18ba786eaff6e886dc30b8dad29d",
+      "after": "c46c7bff369ab084eec62bd85142d468f451f4ab23fbd68f2d9aa346ae590661"
+    },
+    {
+      "path": "src/components/tutorialAuthor/ComposerLauncher.tsx",
+      "mode": "changed",
+      "before": "611f226f7f4b42c4dbf78b190fb5bb3d5a33904f7008a5de033cd44abfb0bea9",
+      "after": "0884c5b3a73b64fbf9ee0a597400dd9d78ad0342fe90ab361f1e7bc8d70eca7f"
+    },
+    {
+      "path": "src/components/tutorialAuthor/EditPractice.tsx",
+      "mode": "changed",
+      "before": "2e801abbb70748104045b8ec400f770ee32348486e04ac84ed6caecc935ab5ce",
+      "after": "b15df2f29fc9d8c169b6874d61a01a41de424ae9e958b52c841444e83337701a"
+    },
+    {
+      "path": "src/components/tutorialAuthor/RecordingPractice.tsx",
+      "mode": "changed",
+      "before": "2270cb01716403940f457e3ac4f7192ea82dff1fea2aff1210eee82c00b8db08",
+      "after": "77f7cbfc4a662e8fa7064eb33b8663e61b5a7a2617c173e437369922abae49ae"
+    },
+    {
+      "path": "src/components/tutorialAuthor/practiceCommand.ts",
+      "mode": "added",
+      "before": null,
+      "after": "2733cea2c5962e81915ab55b5673acf492643c3036ac5a0994cba71e47d688ec"
+    },
+    {
+      "path": "src/components/tutorialAuthor/recordingGeometry.ts",
+      "mode": "changed",
+      "before": "5181641f268197a3f5a8911ccab35e7679ecda1a898ab5330d9f02576d358cb7",
+      "after": "42111072eabbf3afc5e80c32e1212988af77f174fa9a6f417f31b37f78556917"
+    },
+    {
+      "path": "src/components/tutorialAuthor/useEditBusiness.ts",
+      "mode": "changed",
+      "before": "8b56a171ef638237e59322e19518be2bab2d49aa97c83c34f46f17fd8ff8b132",
+      "after": "bc85ed6ef27a351e372a50d006a5c0dc871d80857722b1556477d8852e8008af"
+    },
+    {
+      "path": "src/components/useEditorCommands.ts",
+      "mode": "added",
+      "before": null,
+      "after": "078d8395ec4b5c61e05f8a4057facf3206f1c224fcc2dca240656fd5db7179e4"
+    },
+    {
+      "path": "src/components/useParameterTools.tsx",
+      "mode": "added",
+      "before": null,
+      "after": "d031f810442676dca538fbd5599e096609da0cfe9e0a177b453fc2a0339f5cca"
+    },
+    {
+      "path": "src/components/useWorkspaceAppearance.ts",
+      "mode": "added",
+      "before": null,
+      "after": "7fc921509c199b50aebbdbb4a4b9097a9e7d7769d1ceb459c131c79d4c0eed7a"
+    },
+    {
+      "path": "src/core/boundaryRegions.ts",
+      "mode": "changed",
+      "before": "b772be363bd1b3097e110efd154a57dfc553e15af13157a8f05e283205c242a2",
+      "after": "d24c57919e203af2ba6c212481c60856f6792eece3a908d56341d21e949e3c78"
+    },
+    {
+      "path": "src/core/cpProcessingExport.ts",
+      "mode": "changed",
+      "before": "903f0b3a6b8a6dd0a8d33965ea5e1e006e5a84adc5b7334812730bc7afa8127a",
+      "after": "cff3ae2e43c7231f831c349caf50d5e94a443ea20536e3437808a390ed564852"
+    },
+    {
+      "path": "src/core/drawingBounds.ts",
+      "mode": "added",
+      "before": null,
+      "after": "0284006a5dc865019915813c529632e19a6c00b636440fed5f9da70f7a7eeddb"
+    },
+    {
+      "path": "src/core/flatExactProof.ts",
+      "mode": "added",
+      "before": null,
+      "after": "d7cfb6fa39104f3183e9b7a52dc2abd478ce2ca0e4a226019562797b68212e1d"
+    },
+    {
+      "path": "src/core/flatFold.ts",
+      "mode": "changed",
+      "before": "3d2807b191719ca18a3e981cad474db6c4ff13d995f0f9cb8c848ce294441f7b",
+      "after": "51805a3e7484212282da63a9c07f1bee1a87c229fa34b91ee3c3275bc5855858"
+    },
+    {
+      "path": "src/core/flatLayerSelfDiagnosis.ts",
+      "mode": "changed",
+      "before": "a933a636c405150d78078f47b2417cbd0877ecbd5ea4dbcce56666a6107ddfd2",
+      "after": "b90f7dc665c0a945bd1f63beda0f1e99cca872913002b7461b85d1804775d1a4"
+    },
+    {
+      "path": "src/core/flatRayContacts.ts",
+      "mode": "added",
+      "before": null,
+      "after": "14fd43b921fa25a1ec125e00d5822b9b34b7b0ac55cc65ad04b3c1584180c5f7"
+    },
+    {
+      "path": "src/core/flatRoundoffRecovery.ts",
+      "mode": "changed",
+      "before": "c63213fe9ad8df78040458b6a49b9b0415f419147996c2cb0b823336340ef3d5",
+      "after": "70977bab181d059e4a8f9149382a8503dafd18f05f7b06e778d2460df53bea1f"
+    },
+    {
+      "path": "src/core/geometry.ts",
+      "mode": "changed",
+      "before": "3d8f0835b7415519e5f67bd7b6c464da7884a58fdaacc3b0f47ef1e0509ee0eb",
+      "after": "7ec9846583b521d37867f9a672257f7db432e481b52568ff0af0ec43c748dd47"
+    },
+    {
+      "path": "src/core/materialAuxiliary.ts",
+      "mode": "changed",
+      "before": "932734771ff5f60e45e602b15ac9e1ebca49a89285f0cfe646fd7621026429c2",
+      "after": "501201dbb5ef7df1da2091f55c3b70c26ebfdd90d55d3f953215859635404d0a"
+    },
+    {
+      "path": "src/core/materialClipboardRecipe.ts",
+      "mode": "changed",
+      "before": "62b23346833ed14ea5d4a697120d35f09d8dcabc91150fec515fbe07bd12d47c",
+      "after": "2d455556a50f3b566e5cc2c160258f8c9e3755903f9468a410481e0b82aab06a"
+    },
+    {
+      "path": "src/core/materialComponentTransform.ts",
+      "mode": "changed",
+      "before": "fd5f4c054a05d3f1f7527b299bf1b6be394290b96abbcaaf497ba57ed2eb960e",
+      "after": "a60019619078b0ced0d226ea94e4111f6d0f9b90d443455854f0c4f7be569a67"
+    },
+    {
+      "path": "src/core/materialConstructionCopyRecipe.ts",
+      "mode": "changed",
+      "before": "3f0cefcaa1af94a280267cee653b3e1ef7f779ff5c4a8bc904f68003dfdc77c3",
+      "after": "b7019645785fe9d28bc3bcc19399d528201d727c83f6caa76436a9af08b9cee7"
+    },
+    {
+      "path": "src/core/materialConstructionMoveRecipe.ts",
+      "mode": "changed",
+      "before": "fb7d1c8d9d100f13b058cd21d09f273f08daf2ba9367e7bc2baad52f5b598a97",
+      "after": "3152c33a61ab1650dba3ecda95b99c6b757ac91307c32d5386c31b7b049d2328"
+    },
+    {
+      "path": "src/core/materialCopy.ts",
+      "mode": "changed",
+      "before": "57a4fb385fafd68cee9ad6e09306dabc5a8c4bec460120a9935bf549113accb8",
+      "after": "23debc95245791d7c0d3f958a49fff003c5bc4ece5d9a9ee16ea6fbe8cd758f9"
+    },
+    {
+      "path": "src/core/materialCopyRecipe.ts",
+      "mode": "changed",
+      "before": "4bcf56ca875199e237600904b6b653899703b1cc36d80e533685aa9aa9f8d0cd",
+      "after": "ad69a36ff205dad844d0f72b6cb8fcf567c0906fdb793e98ae4e5895d5c4453b"
+    },
+    {
+      "path": "src/core/materialCurveModel.ts",
+      "mode": "changed",
+      "before": "5d84518e0f3f50d6e244a00546cbf98a5ab198aab7ba9e336d6ea7799e1c85b3",
+      "after": "f2922df37969c9887220924f120ec1ef6b9975d5868d6633a0a62b71bc032a8e"
+    },
+    {
+      "path": "src/core/materialCurveSources.ts",
+      "mode": "changed",
+      "before": "a4aaa952b469c06780e11e2a9b0d245e83a1d8fc4c2e6c731347892d242ec9b4",
+      "after": "1bbeb05c2d52b317ed8edea988f0335c4b8d6061e64bba6e7fb7aa3f322e0a3e"
+    },
+    {
+      "path": "src/core/materialCurves.ts",
+      "mode": "changed",
+      "before": "36d24a5448490007b0f876b3e976badbfc448f215def974a148ec4f3f05ad9a9",
+      "after": "e12cf18b40fd91ac3f3bc3a898dbf836630bf99cee619de7a0eb23ce8016688f"
+    },
+    {
+      "path": "src/core/materialCut.ts",
+      "mode": "changed",
+      "before": "3aa821823ffce8ac7fe897b840c54e3fbe098ed8a350487f9b9b003bac8637ff",
+      "after": "0c122ef678b0fe825db08edec75e4678ac0f4685bf4e79480d993897c129d8b4"
+    },
+    {
+      "path": "src/core/materialEdit.ts",
+      "mode": "added",
+      "before": null,
+      "after": "5a6063edefd0722d0ac165abbcfa15444a4d1ed50b48ed208f462fdcdd435902"
+    },
+    {
+      "path": "src/core/materialFaceCommon.ts",
+      "mode": "changed",
+      "before": "3e8022ccf154aa428af63bef00b7d4a65a3744d3ebae5bd300fd10f228cae33c",
+      "after": "8aa7983525e0fbe07de5991958d7beeef5f45816557f3af0add8aa49b2058b50"
+    },
+    {
+      "path": "src/core/materialFaceEdit.ts",
+      "mode": "changed",
+      "before": "937ac9c56ae22aad7e8cdaf1936b323202ae6519f864a314d702597db12e6d02",
+      "after": "df05a9792624b0b38a8c81a76987602efea8d5da2b1aa2bfcbd34ec157802c1b"
+    },
+    {
+      "path": "src/core/materialFormat.ts",
+      "mode": "changed",
+      "before": "4f56d2083dc274296c7a8124130088493741a1626742f0f934d119dedc7bbf8a",
+      "after": "5630292d8bcf35d3dad8b331699914cf5c2db092a1bcbfcd45b45bfdd7bbcf8d"
+    },
+    {
+      "path": "src/core/materialFrame.ts",
+      "mode": "added",
+      "before": null,
+      "after": "860ec1b313d62435eb632f05dc79b6d12fff926f1e969959c4156a94e524a15e"
+    },
+    {
+      "path": "src/core/materialJoin.ts",
+      "mode": "changed",
+      "before": "377849a819f1f4eddee939178eaf69d4fa22e4f8515c6bc07484115a44990979",
+      "after": "308e22353836534f2d35363e3a79c538456ea64ac53087ce23208729a70ea5bd"
+    },
+    {
+      "path": "src/core/materialLineProperties.ts",
+      "mode": "changed",
+      "before": "ec2a4abb41e79fe35c01ab50682e1d9631fdf76bb8ca8edf2bcd01f6199d2d60",
+      "after": "4c2702f0cd73413fd7ffde13d85211cb014a1ac64d987bf0f3964b377b72e35a"
+    },
+    {
+      "path": "src/core/materialNetwork.ts",
+      "mode": "changed",
+      "before": "0ca0a0e3c56d31846b14aa7866d5e05b3411b1061ee92b4bc470bb494305ecbd",
+      "after": "0c1fd238c894f53d66cbd17c834b6e6b8a1a94ef7828d7287a57e7d9a0424c84"
+    },
+    {
+      "path": "src/core/materialOperations/auxiliary.ts",
+      "mode": "added",
+      "before": null,
+      "after": "0b33c621ea0b9018e1cedeb74330e575911c00cea6c44d1537410b33e5c059fd"
+    },
+    {
+      "path": "src/core/materialOperations/clipboard.ts",
+      "mode": "added",
+      "before": null,
+      "after": "7deea713309b52a7fa5f0ee7480f975f2156857a2d9424080390a572a11db62a"
+    },
+    {
+      "path": "src/core/materialOperations/componentTransform.ts",
+      "mode": "added",
+      "before": null,
+      "after": "6dcb9dea1e94f172099d84c21b15ceaabf6d9f2c1585f23635b0e08bee7e456f"
+    },
+    {
+      "path": "src/core/materialOperations/constructionCopy.ts",
+      "mode": "added",
+      "before": null,
+      "after": "0e87e60e80f30d55033fc90a444721ec01fce7d1124e8844fe979b5d9d997d78"
+    },
+    {
+      "path": "src/core/materialOperations/constructionMove.ts",
+      "mode": "added",
+      "before": null,
+      "after": "ad25808b97ea0d4947b487208ed0c44632d90d4738a0559e2ead57dc04a784e2"
+    },
+    {
+      "path": "src/core/materialOperations/copy.ts",
+      "mode": "added",
+      "before": null,
+      "after": "9d36c18d683d4868882f3451b323e5ce503c4a5b6c2971bdc9f05fb15b30b3e0"
+    },
+    {
+      "path": "src/core/materialOperations/curves.ts",
+      "mode": "added",
+      "before": null,
+      "after": "af153e39006b2222e125711bb7031c4bd4fc1f3a40fe8313ae7436cc13d70caf"
+    },
+    {
+      "path": "src/core/materialOperations/cut.ts",
+      "mode": "added",
+      "before": null,
+      "after": "70d1cae99e4e56cbc3d0e3fb7dc2b8021b8021f833fbca83028442d916eb6a07"
+    },
+    {
+      "path": "src/core/materialOperations/faceEdit.ts",
+      "mode": "added",
+      "before": null,
+      "after": "53e61e8cafaac52e9d5e4222a4957438f12d966ca7ab05cdb6d98f227fcfda85"
+    },
+    {
+      "path": "src/core/materialOperations/join.ts",
+      "mode": "added",
+      "before": null,
+      "after": "600b3ddc6042d4c6ef805eef6b95ee9d46cff27030799327c95bb9949ee072bd"
+    },
+    {
+      "path": "src/core/materialOperations/lineProperties.ts",
+      "mode": "added",
+      "before": null,
+      "after": "6fa63422c0fedb3c4fb6da29d8a7a54a7b995b01324899a2e5a2aa5f6d0f647b"
+    },
+    {
+      "path": "src/core/materialOperations/network.ts",
+      "mode": "added",
+      "before": null,
+      "after": "230550188e12b8e9f4538a32b3960370caee7b91ad29ba951dd895ab985861b5"
+    },
+    {
+      "path": "src/core/materialOperations/referenceFace.ts",
+      "mode": "added",
+      "before": null,
+      "after": "d39807e95a98f7169ba141d41457ed3b3038edc7270ef025e9e65d71d6f353fe"
+    },
+    {
+      "path": "src/core/materialOperations/reflect.ts",
+      "mode": "added",
+      "before": null,
+      "after": "2e8c9de910275945628382e5ace469c5040861a4c368f3e18ca9d452cad16e04"
+    },
+    {
+      "path": "src/core/materialOperations/trace.ts",
+      "mode": "added",
+      "before": null,
+      "after": "8d06893b69205d24cf3e41dbf8290e1aab496fe55931de38d1ebff2341bdf889"
+    },
+    {
+      "path": "src/core/materialOperations/traceBatch.ts",
+      "mode": "added",
+      "before": null,
+      "after": "3f2d417bb600ceb57d3e26ccf6ad55cf06968d1ca6d0bc1fb138e2fb65af885e"
+    },
+    {
+      "path": "src/core/materialRecipeExecution.ts",
+      "mode": "added",
+      "before": null,
+      "after": "7e2da7dd39b95e7333c98441be8927ee3adf0b5b46715dabc1042e703230e61e"
+    },
+    {
+      "path": "src/core/materialReferenceFace.ts",
+      "mode": "changed",
+      "before": "2480ae0d2bf04e3747bdd808b714a13afadda31695908b784df7f1d350bea2a6",
+      "after": "b7eb13830c9035427a818bd1b86ae1ffdece05409d27bd27e22c3ec9220a9287"
+    },
+    {
+      "path": "src/core/materialReflect.ts",
+      "mode": "changed",
+      "before": "b8b2e3b55ead79295c81d7e86210f3476fc72f4aa0b08dba9c4afe2947080846",
+      "after": "ce103a3fd2dc0cb463de848a6d47e7d07d6a37fbb9f0e6286a851083883ced79"
+    },
+    {
+      "path": "src/core/materialReflectRecipe.ts",
+      "mode": "changed",
+      "before": "cba0006406ddff388f62cbb69355e1e6c19f313f9745c57a204c89dd524a8a66",
+      "after": "54d9eb21187b88c0a59589479da812895501d5879ea5cff732a5beab99cf8834"
+    },
+    {
+      "path": "src/core/materialTopology.ts",
+      "mode": "changed",
+      "before": "2ae39f459a38e1bf2e271f9d59463f480551e4d8254aad5d10c5e60b89b6ca7e",
+      "after": "d82f4d0dafbed38efb81a562bcba7a8e188941e33062bcbe3186c0a7d8b3f280"
+    },
+    {
+      "path": "src/core/materialTopologyRecipe.ts",
+      "mode": "changed",
+      "before": "34af990cf1e080553e4d4222fef1eaf52c310059ec5ad15085182376f0bf22e1",
+      "after": "ecd543e53042b057d44f95b0a1e5ee80c9dfae10d5ab0f980ea772c9dbc113e8"
+    },
+    {
+      "path": "src/core/materialTrace.ts",
+      "mode": "changed",
+      "before": "42a16dde0579374999b8d6df0453008610db11a613ae371d5d69cc2928ea9108",
+      "after": "8b4a1d8239f14d7e4eb16e84ac118b9d750d17bfad7a0dcc39211ffa1c0bcb0e"
+    },
+    {
+      "path": "src/core/materialTraceBatch.ts",
+      "mode": "changed",
+      "before": "10eed2989c185e9a752fe0262d4ee6e96ca29ab90f3583df430cd1d18b8438c7",
+      "after": "72c7219a35eb732e379ece4ddfaf9e3bf704101c6e831d3b600c8d03926560f8"
+    },
+    {
+      "path": "src/core/modelExactArithmetic.ts",
+      "mode": "added",
+      "before": null,
+      "after": "4c679e3924800c012d40407b0d4a78ac948063d13f70e2ee9a6aff411973f3e8"
+    },
+    {
+      "path": "src/core/modelExactFaceNormals.ts",
+      "mode": "added",
+      "before": null,
+      "after": "a08c29df1e9dba27e8cdf217f993923c2764738ddaabf6deaae86d8f203ab502"
+    },
+    {
+      "path": "src/core/modelExactSurfaceData.ts",
+      "mode": "added",
+      "before": null,
+      "after": "03c2e439fe047c82fd0cf316a68ee3cb8ac2b40cf7f3bac1f6344a6eede53803"
+    },
+    {
+      "path": "src/core/modelExactTopology.ts",
+      "mode": "added",
+      "before": null,
+      "after": "23228332c303822256660c77bd0ad21ad1a938878c6a33917013eecbf0a6b637"
+    },
+    {
+      "path": "src/core/modelRings.ts",
+      "mode": "added",
+      "before": null,
+      "after": "a1233c80c170408e83615a9902f7a57c2ae2bc40123764ffd5d762c0070252a6"
+    },
+    {
+      "path": "src/core/modelSurfaceCache.ts",
+      "mode": "added",
+      "before": null,
+      "after": "d7b020d1224001d298732a134e1aa22dbef1b8d33bb0c3cbafa01821b50cb6f0"
+    },
+    {
+      "path": "src/core/modelSurfaceProtocol.ts",
+      "mode": "added",
+      "before": null,
+      "after": "b93e9386d51c8eb427cc7a4d03e688c28903ce1e259d428c4e6621ace9472ef3"
+    },
+    {
+      "path": "src/core/planarize.ts",
+      "mode": "added",
+      "before": null,
+      "after": "95e71508fd9d056d361afb613989a888d0e84536f3a46e4d17911ba59fd96a28"
+    },
+    {
+      "path": "src/core/pointTransform.ts",
+      "mode": "added",
+      "before": null,
+      "after": "8dd4b3ca7a612cb7b2f6a3d4ddc075f835ed7b8ec870f5b122afa4e268ec9e1e"
+    },
+    {
+      "path": "src/core/polygonArea.ts",
+      "mode": "added",
+      "before": null,
+      "after": "b59bbc70c99e5ef61d5d12d007efd21d14b604db35ead2b2261d39979fb3a2bc"
+    },
+    {
+      "path": "src/core/regionParallelProtocol.ts",
+      "mode": "changed",
+      "before": "34486a75f18ca78d47cd149e565ffc6fb80f63dd0acc7f24bfc13f4674a83250",
+      "after": "92038cc675d506ff55a9dfe447cab16e9cdbb24b6494bdf7454fe4788f4b33f6"
+    },
+    {
+      "path": "src/core/segmentAssignments.ts",
+      "mode": "added",
+      "before": null,
+      "after": "ee49ac3b693dd2b6d36ab50929b71c30a4a6bc8bef4ec2ca7fa315f60a81ac61"
+    },
+    {
+      "path": "src/core/startingFace.ts",
+      "mode": "added",
+      "before": null,
+      "after": "5e3211ab8e48b1a05ba939e7ec85c7540693922b90e547f9bf21329697596f4c"
+    },
+    {
+      "path": "src/core/textLayout.ts",
+      "mode": "added",
+      "before": null,
+      "after": "0919e5628673be2bb8ea561e093d332756157797ce2c667ba7be8707b5050c18"
+    },
+    {
+      "path": "src/core/workerClient.ts",
+      "mode": "changed",
+      "before": "d57a00dd08b72c6c49b674c0bc03ed8e2346663f38f7f06d28c66c7ab36e1aea",
+      "after": "272f13351503bb71dbe0d7b7f5b6d079c8b3a6926a960d77a0773d81a93b0512"
+    },
+    {
+      "path": "src/tutorial/business.ts",
+      "mode": "changed",
+      "before": "ccf758e73374f6d69748b3d6baf3c0d1416da53a4916653f41cb71fc17c9cddf",
+      "after": "53085f1c3352b9a8a30e897ce11e8846143eb464f0d9617e2b9d4a2e987cd85d"
+    },
+    {
+      "path": "src/tutorial/targets/cp.ts",
+      "mode": "changed",
+      "before": "3cf351e767c70460788d06e5581af87952b087e63a2dce5aa56162456243a59d",
+      "after": "47c88243b4a056c697f490e5ea9a4c2e4ed54a37f48391bed197823787a2a6c9"
+    },
+    {
+      "path": "src/workers/tessellationFlat.worker.ts",
+      "mode": "changed",
+      "before": "1b24be0b64989e50e1a8e9a977ad6a63c512053384634b9e6c36270efbcff233",
+      "after": "7eab113447e9f4b2de8fc6daa46cc325c96155b301b1b102f3065097e53ac452"
+    },
+    {
+      "path": "tests/app/browserPreferenceMigration.test.ts",
+      "mode": "changed",
+      "before": "39b993269b2e18929fb64a505be7d4249aa3e2f302026ea43ea30f579b826f85",
+      "after": "c1c327ed209eeca4d4dff8f52aacdda60346ce0d243a164b1849269e0fe295e8"
+    },
+    {
+      "path": "tests/app/customToolCommands.test.ts",
+      "mode": "changed",
+      "before": "4f4a10e1d7904a065abc405d44172d363c2db951a840168abbd0f2523cd59c38",
+      "after": "2604abf5ab30aaf2a12ea62453cca6c062483844e35ebfa00b7438f163cd9b92"
+    },
+    {
+      "path": "tests/app/diagramLayerVisibility.test.ts",
+      "mode": "changed",
+      "before": "7b18cf7e22f28b98dc00829bcdebeaa45c91495bb228085016c7abd4cd61c293",
+      "after": "d521dad070e7dbac7b2c1702944bcc127e75b750c1d74228bf9fad8c6c9dbe87"
+    },
+    {
+      "path": "tests/app/diagramWorkspaceCP.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "a9daa1bcf9264d0fac6279dc1e1d83e13c0e246329b66c4e1187fcc262145adf"
+    },
+    {
+      "path": "tests/app/diagramWorkspaceSave.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "8945782253986f69303d3aaed284afbf90cf82f7e86ba62a4a936d2537c0b836"
+    },
+    {
+      "path": "tests/app/diagramWorkspaceTransactions.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "f1a11fd1890833e4b53beb5ee2b8eef3763ea740d9c6b37283d6fe2482e2a29f"
+    },
+    {
+      "path": "tests/app/editorCommands.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "9be4ae5a9720d0f223a47a70023105dcd2481dbe3074f55c317e8d0cb8cbe3fb"
+    },
+    {
+      "path": "tests/app/foldAngleApply.test.ts",
+      "mode": "changed",
+      "before": "3f1022e282a0fd76545862c5c3bf9259f3c12fd44b4cb67328cb4cf89c7de3b5",
+      "after": "da6cbb00fcaee57ab9861fa612af75d2399ddf8928ccd38626d22030d6d0323a"
+    },
+    {
+      "path": "tests/app/modelCoveragePreview.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "2f0b8e57850c5f87fcea107784e4995f850809a6d45e16556a0648d026782262"
+    },
+    {
+      "path": "tests/app/modelSurfaceSubscriptions.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "e345121c1b5ed999e3eec7256fd6cbc2fb3683df4643b9618e166cc7aa3573bb"
+    },
+    {
+      "path": "tests/app/p36In3081Saved.test.ts",
+      "mode": "changed",
+      "before": "615d35328e279839d172e4fd9878d7b3010fe91f192c84f72e189a8c45264ae2",
+      "after": "2e311f098236cd4cd9ed1b69550a993a669905ab42b2b3ba3ede33a4a9e3918c"
+    },
+    {
+      "path": "tests/app/parameterSources.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "5bf77d307a2e1e20a932a129cb47b2b889d92abe6669e01515fdb3e7e5b23e83"
+    },
+    {
+      "path": "tests/app/spatialTileEmbedding.test.ts",
+      "mode": "changed",
+      "before": "f8d9118e218443436fe1060f6390bc88e43a63e95f6326d6e393422b10e3b8e9",
+      "after": "50b9bb148a56c0515fa2ed6b27fd77bc19c83d25014c6cef2eebdc559b7212cf"
+    },
+    {
+      "path": "tests/app/tessContinuationCertificate.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "57b572369130e736d3013884de6907889d5f2042b48ea2c0cf729991f09aaca8"
+    },
+    {
+      "path": "tests/app/tessellationRequest.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "1323016eb3a3727f3cc71b8a220281015f058308393bbba147d07ddaf37cfe5a"
+    },
+    {
+      "path": "tests/app/workspaceThemeSync.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "cb69d5b67db37c658cdf4b8d3a1d3f58fb4719ea65bb3778a9ec69e2e55cca31"
+    },
+    {
+      "path": "tests/architecture.test.mjs",
+      "mode": "added",
+      "before": null,
+      "after": "ab1e6c1efeef57cfd9e1dd45feb033838b2fdb0c67d690731fc217e585730858"
+    },
+    {
+      "path": "tests/core/concaveLayers.test.ts",
+      "mode": "changed",
+      "before": "8b4148d44f5bf6a43288551a2f957cb11fd9c9ee77e9b0e551eb3265c1ea4789",
+      "after": "64db7319643b82549f99e1b8d0a2a7f579f1372a8670b8c7fc94eef4e200b24b"
+    },
+    {
+      "path": "tests/core/flatWorkerLifecycle.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "9cb617d6d40517d243f658b38e6470f84c5fc02c9d033506c400ccee838ce2f5"
+    },
+    {
+      "path": "tests/core/materialExecutionBoundary.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "48513cddf73014d9b4567fdc02d26f3378bd9569e600a7ee163d6eba28b9b818"
+    },
+    {
+      "path": "tests/core/materialReplayCoverage.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "af43a5a88cbe8fb325375d01ac73791ab271b355e846bf72fde580586cbafe25"
+    },
+    {
+      "path": "tests/core/unplacedMaterialComponents.test.ts",
+      "mode": "added",
+      "before": null,
+      "after": "22e0cd9888d98d5580b12b8c11856054f20d6d6b93f1b8b13a84d0c13b6d6099"
+    },
+    {
+      "path": "tests/fixtures/crease-command-aliases-20261014.json",
+      "mode": "added",
+      "before": null,
+      "after": "12ac2ecb926b3229e9d07a071c9f9eec747c2173c92061e13e701d713b688a39"
+    },
+    {
+      "path": "tests/fixtures/tessContinuationThread.mjs",
+      "mode": "added",
+      "before": null,
+      "after": "c5f517d236ffd3022b346d2233235e81f8c015b2a4448e0487495ff4007eacda"
+    }
+  ],
+  "removed": []
+}

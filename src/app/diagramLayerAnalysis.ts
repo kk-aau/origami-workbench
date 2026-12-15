@@ -1,3 +1,4 @@
+import type {DiagramLayerFailure} from './diagramWorkflowAdvice';
 import {followDiagramDepthAnnotations} from './diagramPaperFollow';
 import {relativeLayerConstraintsMatch,validateRelativeLayerConstraints} from '../core/relativeLayerConstraints';
 import type {FlatFoldResult,FlatLayerPreference} from '../core/types';
@@ -8,6 +9,38 @@ import {alignDiagramPaperAnchors,validateDiagramPaperDeformation} from './diagra
 
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const derivedGraphKeys=new Set(['faceOrders','faces_normal','faces_matrix','faces_matrix2']);
+
+/** A rejected certificate can belong to the current paper. The solver retains
+ * conflicting orders for diagnostics, never as a surface that can be applied. */
+export function diagramLayerRejection(layers:FlatFoldResult['layers'],samePose:boolean){
+  if(!samePose)return '纸面已变化，本次层序结果未应用。请重新分析。';
+  if(layers.status!=='solved')return layers.message||'本次层序未能确认。请检查折痕与纸面关系后重新分析。';
+  return '本次层序未通过纸面校验，原有结果已保留。请检查折痕与纸面关系后重新分析。';
+}
+
+/** A rejected attempt may explain a particular paper; never cache its
+ * orders or attach face indices to a different geometry. */
+export function diagramLayerFailure(current:FlatFoldResult,attempt:FlatFoldResult):DiagramLayerFailure|undefined {
+  const {status,message,selfDiagnosis,conflicts}=attempt.layers;
+  if(status==='solved')return;
+  const failure:DiagramLayerFailure={status,message,selfDiagnosis};
+  if(status==='no-solution'&&conflicts?.length){
+    const identity=geometryIdentity(current);
+    if(identity&&identity===geometryIdentity(attempt))failure.conflicts=conflicts;
+  }
+  return failure;
+}
+
+export function diagramLayerNotice(result:FlatFoldResult,stepLabel:string,calibration:string,inheritance:string){
+  const {layers,geometry}=result;
+  if(layers.status==='solved'){
+    return (layers.faceOrder?.length===geometry.faces.length?'本步平折计算完成。':'本步平折几何已生成，层序按局部区域确定。')+calibration+inheritance;
+  }
+  const reason=layers.message||'已取得平折几何，层序尚未确认。';
+  const detail=inheritance.endsWith(reason)?inheritance.slice(0,-reason.length):inheritance;
+  const action=layers.selfDiagnosis?.status==='conflict'?'请检查本步的折痕和纸面关系，再到「纸层顺序」点「分析层序」。':'';
+  return `第 ${stepLabel} 步 · ${reason}${calibration}${detail}${action}`;
+}
 
 /** The worker analyses only the base model. Added nodes are covered by that
  * result only while they interpolate the same material surface unchanged.

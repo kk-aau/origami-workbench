@@ -1,6 +1,7 @@
 import type {FoldGraph,Point} from '../core/types';
 import {flatHingeGroups} from './diagramSpatialLayerSolver';
-import {projectDiagramSpatialPoint,type DiagramSpatialPose} from './diagramSpatialPose';
+import {projectDiagramSpatialPoint} from './diagramSpatialCamera';
+import type {DiagramSpatialPose} from './diagramSpatialPose';
 
 const closureLimitMm=1e-10;
 

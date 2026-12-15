@@ -7,26 +7,12 @@ import {diagramIllustrationMesh} from './diagramIllustrationMesh';
 import {diagramDepthActive} from './diagramDepth';
 import type {DiagramSimulationSurface} from './diagramSimulationSurface';
 import {diagramSimulationSurfaceBounds} from './diagramSimulationSurfaceRender';
-import {validateDiagramZoomBounds,validateDiagramZoomRegion,type DiagramZoomRegion,type DiagramZoomBounds} from './diagramZoomGeometry';
+import {validateDiagramZoomArea,type DiagramZoomArea,validateDiagramZoomBounds,validateDiagramZoomRegion,type DiagramZoomRegion,type DiagramZoomBounds} from './diagramZoomGeometry';
 
-/** The glyph and the illustrated crop are independent: moving the arrow never
- * silently chooses another part of the paper. No physical CP identity is added. */
-export interface DiagramZoomArea {region:DiagramZoomRegion;basis:DiagramZoomBounds}
+export {validateDiagramZoomArea,type DiagramZoomArea} from './diagramZoomGeometry';
 export interface DiagramStepZoom {region:DiagramZoomRegion;sourceStepId:string;symbolId?:string}
 
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
-function record(value:unknown,keys:readonly string[]):value is Record<string,unknown> {
-  return !!value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
-}
-
-/** Imported selections are data only; neither SVG paths nor cached clipping
- * results are accepted as saved instructions. */
-export function validateDiagramZoomArea(value:unknown):asserts value is DiagramZoomArea {
-  if(!record(value,['region','basis']))throw new Error('局部放大区域字段不完整或版本不支持。');
-  validateDiagramZoomBounds(value.basis);
-  validateDiagramZoomRegion(value.region);
-}
-
 /** Stable artwork bounds deliberately exclude arrows, callouts, text and the
  * temporary pan/zoom camera. Curves use the saved projection without rasterizing
  * an image; image-only steps use their actual raster corners. */

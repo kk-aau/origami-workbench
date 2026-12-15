@@ -41,9 +41,15 @@ function bindTarget(d:Draft,t:TargetRef,name:string){
  const {id,...shape}=t,found=d.targets.find(other=>{const {id:unused,...rest}=other;return JSON.stringify(rest)===JSON.stringify(shape);});
  if(found)return found.id;const key=crypto.randomUUID();d.targets.push({...t,id:key});d.names[key]=name;return key;
 }
+export const maxRecordingCandidates=500;
+export function recordingSummary(rows:Candidate[]){
+ const chosen=rows.filter(r=>r.include);
+ return {chosen:chosen.length,steps:chosen.filter(r=>!r.group).length,
+  pending:chosen.filter(r=>r.issue&&!r.manual).length,excluded:rows.length-chosen.length};
+}
 export function generateRecording(d:Draft,rows:Candidate[],status:RecordingStatus,graph:boolean,edgeId?:string){
  if(status.phase!=='review')throw Error('必须先停止并审阅录制');
- const chosen=rows.filter(r=>r.include);if(!chosen.length||chosen.length>500)throw Error('请选择 1 至 500 个候选');
+ const chosen=rows.filter(r=>r.include);if(!chosen.length||chosen.length>maxRecordingCandidates)throw Error(`请选择 1 至 ${maxRecordingCandidates} 个候选`);
  const originalFlow=d.flow,entry=originalFlow?.transitions.find(t=>t.id===edgeId&&t.trigger==='completed'&&!t.guard&&!t.onExhausted&&'end' in t.to&&t.to.end==='completed');
  if(originalFlow&&!entry)throw Error('请选择一个无条件的正常终点出口用于追加');
  const originalCount=d.steps.length;

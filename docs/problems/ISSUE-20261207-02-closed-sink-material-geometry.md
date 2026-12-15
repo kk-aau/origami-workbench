@@ -24,3 +24,7 @@
 | 生成、联动及选线回归 | `diagramSinkFold.test.ts`、`diagramSinkFoldTransaction.test.ts`、`diagramSinkSelection.test.ts` 共 23 项通过，覆盖拆成多段的竖线、真实斜线、封口换型、窄缝候选和仅覆盖一部分的长线。 |
 
 原始源码 SHA256：`diagramSinkFold.ts` 为 `A6E2979D8CEC125FBC7BCC9EC65A3C2C1DE36768B3BBEA4C87CC5FB5BC5C517F`，`tests/app/diagramSinkFold.test.ts` 为 `898EE43D8FE198AA24CDE4E536EB384E9EE9BBA3880194B81AE7C1D944C615BC`。本机开发证据在 `.runtime/badge35-perf-pref/rim-before.log`、`rim-final.log`、`rim-tests.log`。本修复在重新生成沉折时生效。此次未迁移已保存的工程，也未打包。
+
+## 2026-12-13 关联复核
+
+[沉折后等待](ISSUE-20261213-06-sink-animation.md)和[叠层数值录制](ISSUE-20261213-14-stacked-recording-cost.md)使用另一份 35 步校徽修正版。第 33 步为开放沉折，第 34 步为闭合沉折，后者在进度 84.9% 仍因材料变形拒绝。`scope-end.log` 第 665–670 项通过材料端点与封口交点回归，未据动画结果认定端点偏移复发。[多层纸角案例](ISSUE-20261213-12-sink-guide-history.md)处理的是开放沉折中间图接触来源。

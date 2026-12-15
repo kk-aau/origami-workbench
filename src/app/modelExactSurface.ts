@@ -5,23 +5,8 @@ import type {ExactModelTopology} from './modelExactTopology';
 /** These endpoints must come from completed local-order certification. -1 is
  * empty; initialize unfinished cells to -2, never a guessed face number. */
 export interface ExactCellSurfaceOrder {front:Int32Array;back:Int32Array}
-export interface ExactModelShadowStrip {
- /** Index in the compact surface's boundary arrays, not in the full topology. */
- edge:number;upperFace:number;lowerFace:number;clipFill:number;inward:Point;
-}
-export interface ExactModelSurfaceShadows {strips:ExactModelShadowStrip[];ambiguousEdges:0}
-/** Only visible contours cross the worker boundary. There is one compound
- * nonzero-fill path per visible original face, retaining its picking identity. */
-export interface ExactModelSurface {
- kind:'exact';side:FlatSide;cellCount:number;coveredCellCount:number;
- vertexXY:Float64Array;
- faceIds:Uint32Array;faceCellCounts:Uint32Array;
- faceRingOffsets:Uint32Array;ringVertexOffsets:Uint32Array;ringVertices:Uint32Array;
- boundaryVertices:Uint32Array;boundaryFaces:Int32Array;
- /** Provenance and certified a→b direction survive collapsed display endpoints. */
- sourceEdgeIds:Uint32Array;sourceLineIds:Uint32Array;boundaryDirectionXY:Float64Array;
- shadows?:ExactModelSurfaceShadows;
-}
+import type {ExactModelShadowStrip,ExactModelSurfaceShadows,ExactModelSurface} from '../core/modelSurfaceProtocol';
+export type {ExactModelShadowStrip,ExactModelSurfaceShadows,ExactModelSurface} from '../core/modelSurfaceProtocol';
 /** Worker-only queries. A coverage walk fills answers[slots[i]] with 0 or 1.
  * Unanswered slots begin at 2. These per-cell arrays must not reach the UI. */
 export interface ExactSurfaceShadowQueries {cellOffsets:Uint32Array;faces:Uint32Array;slots:Uint32Array;answers:Uint8Array}

@@ -1,4 +1,5 @@
-import {wovenGraphComponents,wovenGraphFaceCycles,type WovenGraph} from './wovenGraph';
+import {wovenGraphComponents,wovenGraphFaceCycles} from './wovenGraphTopology';
+import type {WovenGraph} from './wovenGraph';
 import {materialPointInside} from '../core/materialTraceGeometry';
 
 /** Derive ring ownership from the user's source indices, never backend flags. */

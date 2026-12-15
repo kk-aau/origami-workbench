@@ -1,9 +1,19 @@
 import type {DiagramCPState,DiagramPose,DiagramProject,DiagramStep} from './diagramProject';
 import {diagramFoldStartingFace} from './diagramFoldLink';
 import {spatialFaceMatrix} from './diagramSpatialPose';
-import {findAutomaticSinkPattern,isDiagramSinkDisplayStep,type AutomaticSinkPattern,type createAutomaticSinkGuide} from './diagramSinkGuide';
+import {diagramSinkGuide,findAutomaticSinkPattern,isDiagramSinkDisplayStep,type AutomaticSinkPattern,type createAutomaticSinkGuide} from './diagramSinkGuide';
 
 export interface AutomaticSinkOperation {index:number;pattern:AutomaticSinkPattern}
+export type DiagramSinkRoute={kind:'guide';first:number;last:number}|{kind:'automatic';operation:AutomaticSinkOperation};
+
+/** Discover a replay route on the existing preparation worker. Return indices
+ * in the authored project, never indices relative to the worker's small slice. */
+export function discoverDiagramSink({project,offset}:{project:DiagramProject;offset:number}):DiagramSinkRoute|undefined{
+  const guide=diagramSinkGuide(project,project.activeStepId);
+  if(guide)return {kind:'guide',first:guide.startIndex+offset,last:guide.guideIndex+offset};
+  const operation=automaticSinkOperation(project,project.activeStepId);
+  if(operation)return {kind:'automatic',operation:{...operation,index:operation.index+offset}};
+}
 
 /** A finished illustration with unchanged CP may replay the preceding fold. */
 export function automaticSinkOperation(project:DiagramProject,stepId:string):AutomaticSinkOperation|undefined {

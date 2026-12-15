@@ -209,3 +209,24 @@ test('a successful settings retry after import failure activates disk preference
   const local=repo(['a']),disk=repo(['b']);local.library.save(project('A'),{kind:'saved'});disk.library.save(project('B'),{kind:'saved'});local.backing.setItem('zhezhi.theme.v1','local');disk.backing.setItem('zhezhi.theme.v1','disk');disk.backing.reject(key=>key===DIAGRAM_LIBRARY_KEY);
   await withBrowserService(local.backing,disk.backing,async()=>{await assert.rejects(initializeStoragePreferences());assert.equal(preferenceStorage.getItem('zhezhi.theme.v1'),'local');assert.ok(storageBootstrapError());disk.backing.reject(null);const result=await applyStorageDirectories({});assert.equal(result.configured,true);assert.equal(storageBootstrapStatus()!.configured,true);assert.equal(storageBootstrapError(),'');assert.equal(preferenceStorage.getItem('zhezhi.theme.v1'),'disk');assert.deepEqual(names(disk.backing),['B','A']);});
 });
+
+test('mixed drawing imports count successful ordinary CAS writes and do not count retained values',async()=>{
+  const source=repo(['source']),target=repo();
+  source.library.save(project('迁移写入计数'),{kind:'saved'});
+  source.backing.setItem('zhezhi.theme.v1','dark');
+  source.backing.setItem('zhezhi-panel-layout-v1','new');
+  target.backing.setItem('zhezhi-panel-layout-v1','existing');
+  const original=[...source.backing.values],keys=[...source.backing.values.keys()];
+  const start=target.backing.writes.length;
+  const result=await migrateBrowserPreferenceStorage(source.backing,target.backing,{keys});
+  const writes=target.backing.writes.slice(start);
+  assert.equal(result.importedDocuments,1);
+  assert.equal(writes.at(-1)?.key,DIAGRAM_LIBRARY_KEY);
+  assert.equal(target.backing.getItem('zhezhi.theme.v1'),'dark');
+  assert.equal(target.backing.getItem('zhezhi-panel-layout-v1'),'existing');
+  assert.equal(result.copiedValues,writes.length);
+  const again=await migrateBrowserPreferenceStorage(source.backing,target.backing,{keys});
+  assert.equal(again.copiedValues,0);
+  assert.equal(target.backing.writes.length,start+writes.length);
+  assert.deepEqual([...source.backing.values],original);
+});

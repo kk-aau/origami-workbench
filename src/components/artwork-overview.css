@@ -1,3 +1,5 @@
+.artwork-overview .artwork-export-scope{margin:0 0 10px;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.artwork-overview td{overflow-wrap:anywhere}
 .artwork-overview table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.6}
 .artwork-overview th,.artwork-overview td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
 .artwork-overview th{font-weight:600;white-space:nowrap}.artwork-overview thead{color:var(--muted)}

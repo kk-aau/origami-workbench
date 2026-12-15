@@ -9,3 +9,5 @@
 | 交付范围 | 本地源码、网页构建和真实界面验证；修改前文件与结果位于 `.runtime/tutorial-main-view/`。 |
 
 [同次反馈的主图绑定](ISSUE-20261209-01-tutorial-main-view.md) · [历史播放栏遮挡](ISSUE-20261208-04-practice-controls.md)。后者涉及学习者练习面积，当前变更只调整作者面板。
+
+2026-12-13 追记。[面板手势](ISSUE-20261213-03-pointer-gestures.md)复用捕获、取消和限位，WebView2 验证选取条与教学卡拖动、键盘和复位。[同页编排器被遮挡](ISSUE-20261213-13-compact-author-overlay.md)与停靠坐标无关，调整页面层级后，网页拾取取消和预览结束均能返回主流程。

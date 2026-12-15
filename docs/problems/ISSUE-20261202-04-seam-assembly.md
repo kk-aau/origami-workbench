@@ -53,3 +53,5 @@
 匿名外边盒角夹具 SHA256 为 `2E03D3548DE68DF22A663ECEF49CA62BA91167C6763E32970F70B9D11DA1AA5C`。本机复现脚本为 `.runtime/seam-assembly/desktop.mjs`、`gizmo-desktop.mjs`、`hat-desktop.mjs`。本轮诊断、旋转环加入前及帽子初始化修复前的源码哈希分别记录在同目录的 `*-original-sha256.json`、`*-before-resume.json` 和 `geometry-before-hat-initial.json`。
 
 tauri.110 已完成安装版和便携版验收。该版本交付后，用户反馈了[三维纸面外观](ISSUE-20261202-05-seam-preview-paper.md)和[转轴角度的山谷方向](ISSUE-20261202-06-seam-fold-direction.md)两个独立问题。
+
+2026-12-13 的[空间图预览渲染复核](ISSUE-20261213-31-workspace-ssr-contracts.md)覆盖同一旋转环的 X、Y、Z 轴标题及样式导入，未改变转轴矩阵或接缝组装手势。

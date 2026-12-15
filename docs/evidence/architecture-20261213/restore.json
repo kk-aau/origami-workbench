@@ -1,0 +1,16 @@
+{
+  "baseline": "efc065d3d1b980df5c12c3e7256d1057812c1d08138fa99f61e2f97040afb138",
+  "manifestHash": "7794606396e9aebf3abf0a3dfbcb649cb178dcb62053b7a81236d83bf0f484ca",
+  "trial": "restore-validation-SOtLaD",
+  "counts": {
+    "original": 4335,
+    "same": 4169,
+    "modified": 166,
+    "verified": 4335,
+    "isolatedAdded": 130,
+    "missing": 0,
+    "errors": 0,
+    "sourceDriftAfterTests": 0
+  },
+  "method": "在独立临时目录复制原始清单内的当前文件，对改变过的文件取冻结版本还原，新增文件另放，重新读取并逐一核验原 SHA256。不覆盖真实开发树，未把用户工程和安装目录纳入。"
+}

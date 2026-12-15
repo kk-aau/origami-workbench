@@ -12,8 +12,8 @@ import {materialLayerRegions} from '../core/materialLayerRegions';
 import {modelPlanarize,type ModelArrangement} from './modelPlanarize';
 import {modelSurfaceEpsilon,modelSurfacePrecision} from './modelSurfacePrecision';
 
-export interface ModelOverlapCell {polygon:Point[];holes?:Point[][];faces:number[];area:number}
-export interface ModelOverlapRegions {cells:ModelOverlapCell[];maxDepth:number;omittedThinRegions:number;epsilon:number}
+import type {ModelOverlapCell,ModelOverlapRegions} from '../core/modelSurfaceProtocol';
+export type {ModelOverlapCell,ModelOverlapRegions} from '../core/modelSurfaceProtocol';
 type Bounds={minX:number;minY:number;maxX:number;maxY:number};
 type BoundsNode=Bounds&{ids?:number[];left?:BoundsNode;right?:BoundsNode};
 export const modelPolygonBounds=pointBounds;

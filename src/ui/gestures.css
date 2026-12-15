@@ -1,0 +1,50 @@
+/* A 33 px bitmap puts the hotspot on the exact middle pixel, even on dark paper. */
+:root {
+  --wb-precise: url('/cursors/precise.svg') 16 16, crosshair;
+  --wb-move: url('/cursors/diagram-move.svg') 16 16, move;
+  --wb-rotate: url('/cursors/rotate.svg') 16 16, crosshair;
+}
+[data-gesture="precise"] { cursor: var(--wb-precise) }
+[data-gesture="move"] { cursor: var(--wb-move) }
+[data-gesture="rotate"] { cursor: var(--wb-rotate) }
+[data-gesture="drag"], [data-gesture="pan"] { cursor: grab }
+[data-gesture="resize-x"] { cursor: ew-resize }
+[data-gesture="resize-y"] { cursor: ns-resize }
+[data-gesture="resize-nwse"] { cursor: nwse-resize }
+[data-gesture="resize-nesw"] { cursor: nesw-resize }
+
+/* Native capture keeps the owner under the pointer outside its box.
+   An inherited custom property on html invalidates the entire CP at release. */
+[data-active-gesture="drag"], [data-active-gesture="pan"] { cursor: grabbing !important }
+[data-active-gesture="move"] { cursor: var(--wb-move) !important }
+[data-active-gesture="precise"] { cursor: var(--wb-precise) !important }
+[data-active-gesture="rotate"] { cursor: var(--wb-rotate) !important }
+[data-active-gesture="resize-x"] { cursor: ew-resize !important }
+[data-active-gesture="resize-y"] { cursor: ns-resize !important }
+[data-active-gesture="resize-nwse"] { cursor: nwse-resize !important }
+[data-active-gesture="resize-nesw"] { cursor: nesw-resize !important }
+
+.wb-drag-label {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 2147483646;
+  padding: 5px 9px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 18px;
+  max-width: min(280px, 90vw);
+  color: #fff;
+  background: #36454c;
+  box-shadow: 0 2px 6px #001e2a24;
+  pointer-events: none;
+  user-select: none;
+}
+.wb-drag-label[data-valid="true"] { background: #11634f }
+[data-internal-drag]:enabled { cursor: grab }
+[data-gesture]:not(:disabled), [data-internal-drag]:not(:disabled) {
+  user-select: none;
+  touch-action: none;
+}
+[data-internal-drag], [data-internal-drag] :is(img, svg, image, a) {
+  -webkit-user-drag: none;
+}

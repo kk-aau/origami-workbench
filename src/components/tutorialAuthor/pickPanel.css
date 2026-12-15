@@ -1,0 +1,59 @@
+.semantic-pick-panel {
+  position: fixed;
+  z-index: 2147483646;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(744px, calc(100vw - 12px));
+  max-height: calc(100dvh - 12px);
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--ink);
+  font-size: 12px;
+  box-shadow: 0 5px 22px #09282124, 0 1px 4px #09282116;
+}
+.semantic-pick-panel[data-compact="true"] { width: min(500px, calc(100vw - 12px)) }
+.semantic-pick-panel[data-mode="prepare"] { border-color: #cb9350 }
+.semantic-pick-panel :is(.pick-main,.pick-selection) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.semantic-pick-panel :is(button,select) {
+  min-height: 29px;
+  padding: 4px 7px;
+  font-size: inherit;
+  flex: 0 0 auto;
+}
+.semantic-pick-panel button:not(.pick-commit) { background: transparent; border-color: transparent; color: var(--ink) }
+.semantic-pick-panel button:not(.pick-commit):hover:enabled { background: var(--surface); border-color: var(--line) }
+.semantic-pick-panel button.pick-grip { padding-inline: 4px; color: var(--muted); cursor: grab }
+.semantic-pick-panel button.pick-grip:active { cursor: grabbing }
+.semantic-pick-panel strong { margin-right: 6px; font-weight: 650; font-size: 13px; white-space: nowrap }
+.semantic-pick-panel strong::before { content: ''; display: inline-block; width: 7px; height: 7px; background: var(--accent); margin-right: 6px; border-radius: 50%; vertical-align: 1px }
+.semantic-pick-panel[data-mode="prepare"] strong::before { background: #cc7b16 }
+.semantic-pick-panel label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; margin: 0; color: var(--muted) }
+.semantic-pick-panel select { width: 110px; color: var(--ink); font-size: 12px }
+.semantic-pick-panel button.pick-commit { background: #185f4e; border-color: #185f4e; color: white; font-weight: 600 }
+.semantic-pick-panel button.pick-commit:hover:enabled { background: #104838 }
+.semantic-pick-panel .pick-spacer { flex: 1 1 auto }
+.semantic-pick-panel .pick-selection { margin-top: 4px; min-height: 30px; padding: 3px 0 0 8px; border-top: 1px solid var(--line) }
+.semantic-pick-panel .pick-summary { color: var(--muted); max-width: min(280px, 84vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.semantic-pick-panel .pick-selection button[aria-label="切换候选"] { color: var(--accent); background: color-mix(in srgb,var(--accent) 7%,transparent) }
+.semantic-pick-panel output:not(:empty) { display: block; padding: 5px 8px; margin-top: 3px; background: #e8a54e20; border-radius: 4px }
+.semantic-pick-panel output:empty { display: none }
+
+html body [data-author-aim] { cursor: var(--wb-precise,crosshair) !important }
+.author-pick-outlines { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none; overflow: hidden }
+.author-pick-outlines > span { position: absolute; box-sizing: border-box; border-radius: 4px; border: 2px solid #008275; box-shadow: 0 0 0 1px #fffe, inset 0 0 0 1px #fffe }
+.author-pick-outlines > [data-hovered] { border-style: dashed; border-color: #176ba3 }
+.author-pick-outlines b { position: absolute; top: -7px; right: -7px; font-size: 11px; line-height: 16px; min-width: 16px; color: white; background: #006e60; border: 1px solid white; text-align: center; border-radius: 10px }
+@media (max-width: 760px) {
+  .semantic-pick-panel :is(button,select) { padding-inline: 5px }
+  .semantic-pick-panel .pick-main, .semantic-pick-panel .pick-selection { gap: 2px }
+}

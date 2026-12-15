@@ -9,8 +9,13 @@ export function overlayDrawnSegments(doc:Doc,drawn:Segment[],lockBoundary=false)
 }
 
 /** Keep exact inserted descendants separate from old lines split by this operation. */
-export function overlayDrawnSegmentsWithIds(doc:Doc,drawn:Segment[],lockBoundary=false):{doc:Doc;drawnIds:string[]}{
-  if(!drawn.length)return {doc,drawnIds:[]};
+export function overlayDrawnSegmentsWithIds(doc:Doc,drawn:Segment[],lockBoundary=false){
+  const {doc:next,drawnIds}=overlayDrawnSegmentsWithMap(doc,drawn,lockBoundary);
+  return {doc:next,drawnIds};
+}
+
+export function overlayDrawnSegmentsWithMap(doc:Doc,drawn:Segment[],lockBoundary=false){
+  if(!drawn.length)return {doc,drawnIds:[] as string[],split:new Map<string,string[]>()};
   validateDoc(doc);
   validateDoc({...doc,segments:[...doc.segments,...drawn]});
   const eps=epsilonFor(doc);
@@ -23,5 +28,7 @@ export function overlayDrawnSegmentsWithIds(doc:Doc,drawn:Segment[],lockBoundary
   const newOrder=new Map(drawn.flatMap((line,index)=>(split.descendants.get(line.id)??[]).map(id=>[id,index] as const)));
   const segments=split.doc.segments.filter(piece=>!drawn.some((line,index)=>(line.assignment!=='A'||piece.assignment==='A')&&index>(newOrder.get(piece.id)??-1)&&collinearOverlap(piece,line,eps)));
   const result={...doc,segments};validateDoc(result);
-  return {doc:JSON.stringify(result)===JSON.stringify(doc)?doc:result,drawnIds:segments.filter(piece=>newOrder.has(piece.id)).map(piece=>piece.id)};
+  // This first split precedes coverage removal. Consumers must intersect it
+  // with the final commit map before retaining selected pieces.
+  return {doc:JSON.stringify(result)===JSON.stringify(doc)?doc:result,drawnIds:segments.filter(piece=>newOrder.has(piece.id)).map(piece=>piece.id),split:split.descendants};
 }

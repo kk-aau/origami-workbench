@@ -1,3 +1,4 @@
+import {captureGesture} from '../ui/gestures';
 import {useState,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react';
 import type {DiagramPDFOptions} from '../app/diagramPDFLayout';
 import {
@@ -24,7 +25,7 @@ function PaintEditor({label,value,onChange,alongRibbon=false}:{label:string;valu
     {value.kind==='solid'?<label className="diagram-paint-color">颜色<ColorPicker aria-label={label+'颜色'} value={value.color} onChange={color=>patch({color})}/><span>{value.color.toUpperCase()}</span></label>:<>
       <div className="diagram-gradient-bar" style={{background:gradient}} role="group" aria-label={label+'渐变色标'}>
         {value.stops.map((s,index)=><button type="button" key={s.id} data-stop={s.id} aria-label={label+'色标 '+(index+1)} aria-pressed={s.id===selected.id} title={s.offset+'%'} style={{left:s.offset+'%',background:s.color}} onClick={()=>setStopId(s.id)}
-          onPointerDown={event=>{event.preventDefault();setStopId(s.id);event.currentTarget.setPointerCapture(event.pointerId);}} onPointerMove={move} onPointerUp={event=>{move(event);if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);}}
+          onPointerDown={event=>{if(event.button!==0||!event.isPrimary)return;event.preventDefault();setStopId(s.id);captureGesture(event,'resize-x',()=>onChange(value));}} onPointerMove={move} onPointerUp={event=>{move(event);if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);}}
           onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();patch({stops:value.stops.map(item=>item.id===s.id?{...item,offset:Math.max(0,Math.min(100,item.offset+(event.key==='ArrowLeft'?-1:1)))}:item)});}}}/>)}
       </div>
       <div className="diagram-paint-stop-fields">

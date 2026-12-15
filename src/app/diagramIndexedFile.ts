@@ -174,6 +174,12 @@ export async function writeIndexedDiagram(project:DiagramProject,archive?:unknow
 }
 
 export function indexedDiagramStats(project:DiagramProject){return roots.get(project)?.reader.stats();}
+/** Only the original immutable block accessor qualifies. Assigning a new
+ * document replaces the getter, even when the state object stays the same. */
+export function hasDeferredDiagramDoc(state:DiagramProject['states'][number]){
+  const field=fields.get(state)?.get('doc');
+  return !!field&&Object.getOwnPropertyDescriptor(state,'doc')?.get===field.get;
+}
 export function hasIndexedDiagramData(project:DiagramProject){return project.steps.some(s=>fields.has(s))||project.states.some(s=>fields.has(s))||!!project.branchSteps?.some(b=>fields.has(b.step)||fields.has(b.after));}
 
 /** Compare independently restored content in bounded records, rather than

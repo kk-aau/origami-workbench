@@ -35,7 +35,7 @@ export function MiuraHuffmanCPPlot({doc}:{doc:Doc}){
  {doc&&<DocumentJunctionMarks doc={doc} flipY spatial/>}</svg>;
 }
 
-export default function MiuraHuffmanCPDialog({initial,onAdoptCP,onClose}:{initial?:MiuraHuffmanRecipe;onAdoptCP?:(doc:Doc)=>boolean;onClose:()=>void}){
+export default function MiuraHuffmanCPDialog({initial,onAdoptCP,onClose}:{initial?:MiuraHuffmanRecipe;onAdoptCP?:(doc:Doc)=>boolean|Promise<boolean>;onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),lastPreview=useRef<Doc|null>(null),[draft,setDraft]=useState(()=>draftFor(initial??miuraHuffmanPreset())),[cp,setCP]=useState<Doc|null>(null),
   [status,setStatus]=useState<'checking'|'ready'|'error'>('checking'),[error,setError]=useState(''),[adoptError,setAdoptError]=useState(''),[view,setView]=useState<'cp'|'static-3d'>('cp'),[camera,setCamera]=useState<OriginalArrayCamera>(()=>({...INITIAL_ORIGINAL_ARRAY_CAMERA}));
  const input=useMemo(()=>{try{return {recipe:parse(draft),error:''};}catch(e){return {recipe:null,error:(e as Error).message};}},[draft]);
@@ -50,7 +50,7 @@ export default function MiuraHuffmanCPDialog({initial,onAdoptCP,onClose}:{initia
   model=draft.model as MiuraHuffmanRecipe['model'],graph=(cp?.metadata?.materialTopology as any)?.graph,
   field=(key:keyof Draft,label:string,min:number,max:number,step='any')=><label key={key} className="mhcp-field"><span>{label}</span>
    {key==='minorFoldAngleDeg'?<div className="mhcp-fold-control"><input aria-label={label} type="number" value={draft[key]} min={min} max={max} step={step} onChange={e=>edit(key,e.target.value)}/><input aria-label="种子小折角滑条 / °" type="range" min={min} max={max} step="1" value={Number(draft[key])||0} onChange={e=>edit(key,e.target.value)}/></div>:<input aria-label={label} type="number" value={draft[key]} min={min} max={max} step={step} onChange={e=>edit(key,e.target.value)}/>}</label>,
-  adopt=()=>{if(!cp||!onAdoptCP)return;try{setAdoptError('');if(onAdoptCP(structuredClone(cp)))onClose();}catch(e){setAdoptError((e as Error).message);}};
+  adopt=async ()=>{if(!cp||!onAdoptCP)return;try{setAdoptError('');if(await onAdoptCP(structuredClone(cp)))onClose();}catch(e){setAdoptError((e as Error).message);}};
  return <dialog ref={dialog} className="mhcp-dialog ui-dialog" data-testid="miura-huffman-dialog" aria-labelledby="mhcp-title" onCancel={e=>{e.preventDefault();onClose();}}>
   <header><span>ORIGINAL DIRECT QUAD MESH</span><button aria-label="关闭原版四边网格" onClick={onClose}>×</button></header>
   <div className="mhcp-workspace"><aside className="mhcp-controls"><h2 id="mhcp-title">原版四边镶嵌</h2><p>调整种子和边长，生成可保存、编辑的有限纸面。</p>
