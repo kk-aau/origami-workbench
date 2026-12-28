@@ -9,6 +9,9 @@
 .overlay-scrollbar[data-scrollable=false]{visibility:hidden}
 .overlay-scroll-thumb{position:absolute;top:0;left:2px;width:6px;min-height:0;border-radius:4px;background:color-mix(in srgb,var(--accent,#416f5e) 60%,var(--surface,#f4f3ef));cursor:default;touch-action:none}
 .overlay-scroll-area:is(:hover,:focus-within,.is-scrolling,.is-dragging)>.overlay-scrollbar[data-scrollable=true]{opacity:1;pointer-events:auto}
+.overlay-scrollbar[data-scrollable=true][data-guide-scroll]{opacity:1;pointer-events:auto}
+.overlay-scrollbar[data-guide-scroll]>.overlay-scroll-thumb{background:var(--accent,#416f5e);cursor:grab}
+.overlay-scroll-area.is-dragging .overlay-scrollbar[data-guide-scroll]>.overlay-scroll-thumb{cursor:grabbing}
 .overlay-scroll-thumb:hover,.overlay-scroll-area.is-dragging .overlay-scroll-thumb{background:var(--accent,#416f5e)}
 @media(prefers-reduced-motion:reduce){.overlay-scrollbar{transition:none}}
 @media(forced-colors:active){.overlay-scroll-thumb{background:CanvasText;forced-color-adjust:none}.overlay-scroll-viewport:focus-visible{outline-color:Highlight}}

@@ -10,3 +10,7 @@
 | 边界 | 未覆盖所有系统主题、高对比度模式或第三方字体。未打包发布。 |
 
 旧窗口的测量方法见 `.runtime/gesture-overhaul-20261213/graph/dialog-history.md`。[新窗口截图](../../.runtime/gesture-overhaul-20261213/desk19-dialog/desktop.png) · [窄窗](../../.runtime/gesture-overhaul-20261213/desk19-dialog/compact.png) · [逐项颜色与边界](../../.runtime/gesture-overhaul-20261213/desk19-dialog/metrics.json)
+
+## 2026-12-24 关联复核
+
+在[浅色编排器的对比度复验](ISSUE-20261224-05-composer-readability.md)中覆盖了同一管理弹窗和作者确认框。

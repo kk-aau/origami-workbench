@@ -25,10 +25,26 @@ def make_fold(coords, edges, assignments, faces):
             "faces_vertices": faces}
 
 
-def canonical_fold(fold):
+def canonical_fold(fold, *, preserve_short_edges=False):
     """Stable serialization despite the upstream graph's set iteration order."""
     coords = [[round(x, 10) + 0.0 for x in p] for p in fold['vertices_coords']]
     order = sorted(range(len(coords)), key=lambda i: tuple(coords[i]))
+    if preserve_short_edges:
+        # Keep the ten-place sorting and preview keys. Use the fewest
+        # decimals that also preserve each edge vector to relative 1e-8.
+        raw = fold['vertices_coords']
+        keys = coords
+        for digits in range(10, 17):
+            if digits > 10:
+                coords = [[round(x, digits) + 0.0 for x in p] for p in raw]
+                if any(round(x, 10) != k for p, key in zip(coords, keys) for x, k in zip(p, key)):
+                    continue
+            errors = [(x - u, y - v) for (x, y), (u, v) in zip(raw, coords)]
+            if all(math.dist(errors[a], errors[b]) <= 1e-8 * math.dist(raw[a], raw[b])
+                   for a, b in fold['edges_vertices']):
+                break
+        else:
+            coords = raw
     remap = {old: new for new, old in enumerate(order)}
     edges = sorted((tuple(sorted((remap[a], remap[b]))), assignment)
                    for (a, b), assignment in zip(fold['edges_vertices'], fold['edges_assignment']))

@@ -53,3 +53,7 @@
 同一输入追加只读指针与失焦采样后，[第 1 轮](../../.runtime/gesture-overhaul-20261213/arcDesk12-drag0.log)、[第 2 轮](../../.runtime/gesture-overhaul-20261213/arcDesk12-drag1.log)、[第 3 轮](../../.runtime/gesture-overhaul-20261213/arcDesk12-drag2.log)、[第 4 轮](../../.runtime/gesture-overhaul-20261213/arcDesk12-drag3.log)全部完成。[arcDesk14 原脚本](../../.runtime/gesture-overhaul-20261213/arcDesk14-nodes.log)无额外采样也完成，坐标位移约 −130、−65 像素，连接从 3 条增至 4 条。保留最初超时记录，未放宽命中条件。
 
 2026-12-13 关联复核见[20261213-40 播放器首次布局瞬间遮挡工具命令框](ISSUE-20261213-40-command-dock-visibility.md)。
+
+## 2026-12-24 关联复核
+
+参见[自适应连线](ISSUE-20261224-02-adaptive-tutorial-edges.md)和[控件 ID 引导](ISSUE-20261224-06-control-access.md)。

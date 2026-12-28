@@ -1,5 +1,6 @@
 /** Display only. Never put native bindings, document names or paths in host messages. */
 const destinations = {
+  'generate-file': ['创作工具 · 选择位置', 'Ctrl+S 保存可编辑的设计。汉字网格可导出 SVG。数字设计和向心翻色板会保存纸层顺序，导出 CP 仅保留折痕。'],
   'crease-library': ['折痕 · 文档库', 'Ctrl+S 更新折痕文档库中的当前工程，不包含独立的折序与模型。'],
   'crease-file': ['折痕 · 原文件', 'Ctrl+S 写回当前绑定的折痕文件，沿用原格式。要保留其他工作区内容，请导出完整作品。'],
   'diagram-library': ['折序 · 文档库', 'Ctrl+S 保存当前绘图的步骤、CP、纸层、符号和图片到折序文档库。'],
@@ -23,10 +24,11 @@ export function describeSaveContext(value?: string): {label: string; detail: str
   return {label, detail};
 }
 
-export type SaveMode = 'edit'|'diagram'|'precrease'|'design'|'sim'|'tess';
+export type SaveMode = 'edit'|'diagram'|'precrease'|'design'|'sim'|'tess'|'generate';
 
 /** The same order is used by Ctrl+S, Save As and their scope indicator. */
 export function saveRoute(mode: SaveMode, boundArtwork: 'archive'|'json'|undefined, artworkHome: 'sim'|'tess'|null) {
+  if (mode==='generate') return {kind:'generate'} as const;
   if (mode==='precrease') return {kind:'precrease'} as const;
   if (boundArtwork) return {kind:'artwork',format:boundArtwork} as const;
   if (mode==='diagram'||mode==='design') return {kind:mode} as const;
@@ -36,6 +38,7 @@ export function saveRoute(mode: SaveMode, boundArtwork: 'archive'|'json'|undefin
 
 export function routeContext(route:ReturnType<typeof saveRoute>, target?: WorkspaceFileTarget):SaveContext|undefined {
   if (target==='practice') return 'practice';
+  if (route.kind==='generate') return target==='file'?'generate-file':undefined;
   if (route.kind==='artwork') return route.format==='archive'?'artwork-file':'artwork-json';
   if (route.kind==='collection') return 'artwork-library';
   if (!target) return undefined;

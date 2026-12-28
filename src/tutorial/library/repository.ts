@@ -10,7 +10,7 @@ import type {TutorialDocument} from '../contracts';
 import {sha,hashPattern,uuidPattern} from './identity';
 export {sha,hashPattern,uuidPattern};
 export class Conflict extends Error{constructor(){super('另一窗口已更新此记录，当前修改仍在。可重新载入、导出或另存副本。');}}
-export interface Release{sources?:PracticeSource[];id:string;number:number;digest:string;steps:number;created:string;draft:string;snapshot?:string;restartOnly?:boolean;isolated?:boolean;contentRevision?:string;capabilities?:string[]}
+export interface Release{baked?:string;sources?:PracticeSource[];id:string;number:number;digest:string;steps:number;created:string;draft:string;snapshot?:string;restartOnly?:boolean;isolated?:boolean;contentRevision?:string;capabilities?:string[]}
 export interface Entry{authorSources?:string;id:string;rev:number;title:string;tags:string[];archived:boolean;updated:string;draft:string;previous?:string;workspaces:string[];steps:number;releases:Release[];origin?:string;legacyEvidence?:string;compatibility?:string;raw?:string}
 interface Index{version:1;revision:number;entries:Entry[];builtinStarts?:Record<string,string>}
 type Head={text:string|null;epoch:string};
@@ -29,7 +29,7 @@ export function parseIndex(text:string|null):Index{
   for(const e of v.entries){
     if(!e||!uuidPattern.test(e.id)||ids.has(e.id)||!Number.isSafeInteger(e.rev)||e.rev<1||typeof e.title!=='string'||typeof e.archived!=='boolean'||typeof e.updated!=='string'||!Number.isSafeInteger(e.steps)||e.steps<0||[e.raw,e.previous,e.legacyEvidence,e.authorSources].some(x=>x!==undefined&&!hashPattern.test(x))||!hashPattern.test(e.draft)||!Array.isArray(e.tags)||!e.tags.every(t=>typeof t==='string')||!Array.isArray(e.workspaces)||!e.workspaces.every(w=>typeof w==='string')||!Array.isArray(e.releases))throw Error('教学目录条目损坏');
     ids.add(e.id);const versions=new Set<string>();
-    for(const r of e.releases){if(!r||!uuidPattern.test(r.id)||versions.has(r.id)||!Number.isSafeInteger(r.number)||r.number!==versions.size+1||!Number.isSafeInteger(r.steps)||r.steps<1||typeof r.created!=='string'||!hashPattern.test(r.digest)||!hashPattern.test(r.draft)||r.snapshot&&!hashPattern.test(r.snapshot))throw Error('正式版本索引损坏');versions.add(r.id);}
+    for(const r of e.releases){if(!r||!uuidPattern.test(r.id)||versions.has(r.id)||!Number.isSafeInteger(r.number)||r.number!==versions.size+1||!Number.isSafeInteger(r.steps)||r.steps<1||typeof r.created!=='string'||!hashPattern.test(r.digest)||!hashPattern.test(r.draft)||r.baked!==undefined&&(typeof r.baked!=="string"||!hashPattern.test(r.baked))||r.snapshot&&!hashPattern.test(r.snapshot))throw Error('正式版本索引损坏');versions.add(r.id);}
   }
   return v;
 }
@@ -83,13 +83,13 @@ export class Repository{
     const hash=await this.put(encodeDraft(d)),id=entry?.id??crypto.randomUUID();
     return this.change(id,entry?.rev??0,old=>({...old??{tags:[],archived:false,releases:[]},...extras,id,rev:0,title:d.title,draft:hash,previous:old?.draft,steps:d.steps.filter(s=>s.enabled).length,workspaces:[...new Set(d.steps.map(s=>s.workspaceId))],updated:''}));
   }
-  async publish(e:Entry,d:Draft,snapshot?:string,sources?:PracticeSource[]){
+  async publish(e:Entry,d:Draft,snapshot?:string,sources?:PracticeSource[],baked?:string){
     if(e.compatibility)throw Error('此旧版记录需在 V1 中运行');
     const encoded=encodeDraft(d),hash=e.draft;
     // A verified v1 blob can still be published without rewriting its index or bytes.
     if(await sha(encoded)!==hash&&encodeDraft(await this.draft(e))!==encoded)throw Error('请先保存当前草稿');
     const definition=compile(d),digest=await this.put(JSON.stringify(definition));
     if(sources)sourcePlan(definition,{sources,snapshot});
-    return this.change(e.id,e.rev,old=>({...old!,releases:[...old!.releases,{id:crypto.randomUUID(),number:old!.releases.length+1,digest,draft:hash,snapshot,...sources?{sources}:{},isolated:definition.steps.some(s=>s.practice==='isolated'),restartOnly:!!definition.dynamicSlots?.length||definition.steps.some(s=>s.modules.some(m=>['core.diagramLineStart','core.diagramLine','core.newCrease','core.toolState','core.solvedCP','core.cpTransfer'].includes(m.type))),created:new Date().toISOString(),steps:definition.steps.length}]}));
+    return this.change(e.id,e.rev,old=>({...old!,releases:[...old!.releases,{id:crypto.randomUUID(),number:old!.releases.length+1,digest,draft:hash,snapshot,...baked?{baked}:{},...sources?{sources}:{},isolated:definition.steps.some(s=>s.practice==='isolated'),restartOnly:!!definition.dynamicSlots?.length||definition.steps.some(s=>s.modules.some(m=>['core.diagramLineStart','core.diagramLine','core.diagramResult','core.layerOrder','core.paperScope','core.newCrease','core.toolState','core.solvedCP','core.cpTransfer'].includes(m.type))),created:new Date().toISOString(),steps:definition.steps.length}]}));
   }
 }

@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {spatialMeshScene} from './spatialMeshView';
 import {tessFlatInput,tessFlatRoot} from './tessellationFlat';
 import {canAdoptWovenCP} from './wovenCPDocument';
@@ -9,21 +9,34 @@ import {api} from './api';
 import {defaultModelView,type ModelViewState} from './modelViewState';
 import {defaultModelColors} from './modelColors';
 import {type CurveDesign} from './curveDesign';
-import {tessPreset,prepareTessResult,canAdoptTess,canAdoptTessWithTileLayers,needsTessellationLayerCheck,previewTessDocument,tessConstructionKey,type TessGraph,type TessParams,type TessResponse,type TessResult,type XY} from './tessellation';
+import {tessPreset,prepareTessResult,canAdoptTess,canAdoptTessWithTileLayers,hasWovenInternalBoundary,needsTessellationLayerCheck,previewTessDocument,tessConstructionKey,type TessGraph,type TessParams,type TessResponse,type XY} from './tessellation';
 import {unitQuadrilateralVertices} from './splitParams';
 import {decoratedMotherTiles,reframeTileDecorations,specializedTwistTileDecorations,twistDecoratedMotherTiles,twistTileDecorations,type TileDecorations} from './tileDecorations';
-import {snapshotTessellation,waitForTessellationRetry} from './tessellationRequest';
+import {currentPreview,paperExtensionError,rejectPreview,requestConstruction,type ConstructionPreview,type RequestInput} from './pattern/requestState';
+import {rigidQuadScene} from './rigidQuadView';
 
-interface ConstructionHost {active:boolean;online:boolean;fitCanvas:()=>void}
+interface ConstructionHost {active:boolean;online:boolean;fitCanvas:()=>void;controlled?:TessParams|null;scope?:string;settleChanges?:boolean}
 const errorText=(value:unknown)=>value instanceof Error?value.message:String(value);
 
 /** Owns the committed/draft construction, dependent previews and their jobs.
  * Document selection, persistence and the editor's undo stack stay in the host. */
-export function useConstructionWorkspace({active,online,fitCanvas}:ConstructionHost) {
-  const [tessCommittedParams,setTessCommittedParams]=useState<TessParams>(()=>tessPreset('twist')),[tessResult,setTessResult]=useState<TessResult|null>(null),[tessBusy,setTessBusy]=useState(false),[tessSignature,setTessSignature]=useState(''),[tessView,setTessView]=useState<'fold'|'mother'|'dual'>('fold');
-  const [tessRetryToken,setTessRetryToken]=useState(0);
+export function useConstructionWorkspace({active,online,fitCanvas,controlled,scope='',settleChanges=false}:ConstructionHost) {
+  const [tessCommittedParams,setTessCommittedParams]=useState<TessParams>(()=>tessPreset('twist')),[tessView,setTessView]=useState<'fold'|'mother'|'dual'>('fold');
+  const [preview,setPreview]=useState<ConstructionPreview>({});
+  const [pending,setPending]=useState<RequestInput|null>(null);
+  const tessAbort=useRef<AbortController|null>(null),tessAttempt=useRef<RequestInput|null>(null);
   const [tessDraft,setTessDraft]=useState<TessParams|null>(null),[curveDesign,setCurveDesign]=useState<CurveDesign|null>(null),[curveEditRequest,setCurveEditRequest]=useState(0);
-  const tessParams=tessDraft??tessCommittedParams;
+  const external=controlled!==undefined;
+  const tessParams=controlled??tessDraft??tessCommittedParams;
+  const tessParamKey=useMemo(()=>controlled===null?'':tessConstructionKey(tessParams),[controlled===null,tessParams]);
+  const preflight=paperExtensionError(tessParams);
+  const enabled=active&&online&&!curveDesign&&!!tessParamKey&&!preflight;
+  const input=useMemo(()=>({key:tessParamKey,scope:(external?'design:':'legacy:')+scope}),[tessParamKey,scope,external,enabled]);
+  const current=currentPreview(preview,input,external);
+  const {result:tessResult,signature:tessSignature}=current;
+  const tessBusy=pending===input;
+  const tessCancelled=!tessBusy&&current.cancelled;
+  const tessError=preflight||(tessBusy?'':current.error);
   const artworkConstruction=useRef({tessellation:tessParams,curve:curveDesign});artworkConstruction.current={tessellation:tessParams,curve:curveDesign};
   const constructionStateKey=useMemo(()=>JSON.stringify({tessellation:tessParams,curve:curveDesign}),[tessParams,curveDesign]),initialConstructionState=useRef(constructionStateKey);
   const hasConstructionChanges=constructionStateKey!==initialConstructionState.current;
@@ -32,11 +45,23 @@ export function useConstructionWorkspace({active,online,fitCanvas}:ConstructionH
   const curvePreviewSession=useRef<{design:CurveDesign|null}|null>(null);
   function previewCurveDesign(design:CurveDesign){if(!curvePreviewSession.current)curvePreviewSession.current={design:curveDesign};setCurveDesign(design);}
   function cancelCurvePreview(){const session=curvePreviewSession.current;if(!session)return;curvePreviewSession.current=null;setCurveDesign(session.design);}
-  const tessPreviewSession=useRef<{result:TessResult|null;signature:string;error:string}|null>(null);
+  const tessPreviewSession=useRef<ConstructionPreview|null>(null);
   function setTessParams(next:TessParams){tessPreviewSession.current=null;setTessDraft(null);setTessCommittedParams(next);setCurveEditRequest(0);curvePreviewSession.current=null;setCurveDesign(null);}
-  function previewTessParams(next:TessParams){if(!tessPreviewSession.current)tessPreviewSession.current={result:tessResult,signature:tessSignature,error:tessError};setTessDraft(next);}
-  function cancelTessPreview(){const session=tessPreviewSession.current;if(!session)return;tessPreviewSession.current=null;tessAbort.current?.abort();setTessDraft(null);const key=tessConstructionKey(tessCommittedParams);setTessError(tessSignature===key&&tessSignature!==session.signature?'':session.error);if(tessSignature===key&&tessResult){tessAttempt.current=key;}else{setTessResult(session.result);setTessSignature(session.signature);setTessError(session.error);tessAttempt.current=session.signature;if(session.signature!==key)setTessRetryToken(n=>n+1);}}
-  const tessParamKey=useMemo(()=>tessConstructionKey(tessParams),[tessParams]);const tessAbort=useRef<AbortController|null>(null);
+  function previewTessParams(next:TessParams){
+    tessPreviewSession.current??=preview;
+    setTessDraft(next);
+  }
+  function cancelTessPreview(){
+    const session=tessPreviewSession.current;
+    if(!session)return;
+    tessPreviewSession.current=null;
+    abortRequest();
+    setTessDraft(null);
+    if(tessSignature!==tessConstructionKey(tessCommittedParams)){
+      tessAttempt.current=null;
+      setPreview(session);
+    }
+  }
   const tessTilingOnly=(tessParams.family==='archimedean'&&['cairo','double-cairo'].includes(tessParams.tiling)&&tessParams.cairoOutput!=='twist')||(tessParams.family==='custom'&&tessParams.customOutput==='tiling')||(tessParams.family==='nonperiodic'&&tessParams.kind==='goldberg'&&tessParams.goldbergOutput==='tiling');
   const tessTileDecoration=useMemo(()=>{
     if(!tessResult?.mother||!tessResult.motherDoc||tessSignature!==tessParamKey)return null;
@@ -87,17 +112,35 @@ export function useConstructionWorkspace({active,online,fitCanvas}:ConstructionH
   },[tessParams,tessResult,tessTileDecoration,tessSignature,tessParamKey,tessPreview]);
   const [tessFlatView,setTessFlatView]=useState<ModelViewState>(()=>({...defaultModelView(),colors:defaultModelColors()}));
   const [tessFlatFit,setTessFlatFit]=useState(0),[tessFlatPaused,setTessFlatPaused]=useState(false),[tessFlatBudget,setTessFlatBudget]=useState(10),[tessFlatRetry,setTessFlatRetry]=useState(0);
-  const [tessFlatOpen,setTessFlatOpen]=useState(false),[tessRigidOpen,setTessRigidOpen]=useState(false),[tessError,setTessError]=useState('');
+  const [tessFlatOpen,setTessFlatOpen]=useState(false),[tessRigidOpen,setTessRigidOpen]=useState(false);
   const tessSpatialFamily=['radial-pot','gore-paper','rectangular-pot','twisted-pot','flasher','paraboloidal-flasher','curved-circle-polyhedral','linked-first-band-polyhedral','twist-joined-tube','double-joined-tube','closed-twist-topped-tube'].includes(tessParams.family);
   const tessHasSpatialView=tessParams.family==='rigid-quad'||tessSpatialFamily;
   const tessSpatialScene=useMemo(()=>tessSpatialFamily?spatialMeshScene(tessResult):null,[tessSpatialFamily,tessResult]);
   useEffect(()=>{setTessRigidOpen(tessHasSpatialView);},[tessHasSpatialView]);
-  const tileLayerMode=active&&needsTessellationLayerCheck(tessParams,tessTilingOnly);
-  const tileLayerCheck=useTilePatchLayerCheck(tessResult,tessSignature,tessParamKey,tileLayerMode,tessFlatBudget,tessFlatRetry,tessParams.family==='primal-dual'?tessParams.visibleTopFace:undefined,tessParams.family==='primal-dual'?tessParams.faceupFace:undefined);
-  const tileLayerActive=tileLayerMode&&tessSignature===tessParamKey;
-  const tessCPAdoptable=useMemo(()=>!tessError&&!tessDraft&&!curveDesign&&(canAdoptWovenCP(tessResult,tessBusy,tessSignature,tessParams)||canAdoptDiscreteCurveCP(tessResult,tessBusy,tessSignature,tessParams)),[tessError,tessDraft,curveDesign,tessResult,tessBusy,tessSignature,tessParams]);
-  const tessAdoptable=!tessError&&!tessDraft&&!curveDesign&&canAdoptTessWithTileLayers(tessResult,tessBusy,tessSignature,tessParams,tileLayerCheck?.status);
-  const tileLayerLabel=tileLayerCheck?.status==='solved'?(tileLayerCheck.solutionCountExact==='1'?'层序已解 · 唯一':'层序已解'):tileLayerCheck?.status==='no-solution'?'山谷无解':tileLayerCheck?.status==='invalid'?'平折几何失败':tileLayerCheck?.status==='unconfirmed'?'层序未确认':'层序检查中';
+  const validCandidate=active&&!tessBusy&&!tessError&&!tessCancelled&&!curveDesign&&!!tessResult&&tessSignature===tessParamKey;
+  const hasMV=useMemo(()=>!!tessResult?.doc.segments.some(s=>s.assignment==='M'||s.assignment==='V'),[tessResult]);
+  const flatCandidate=validCandidate&&!tessTilingOnly&&!tessHasSpatialView&&tessResult.source.output!=='tiling'&&hasMV;
+  const tileLayerActive=validCandidate&&(external?
+    flatCandidate&&tessResult.stats.checks.geometry.status==='passed'&&!tessResult.doc.segments.some(s=>s.assignment==='U'):
+    needsTessellationLayerCheck(tessParams,tessTilingOnly));
+  const {tileLayerCheck,canVerifyLayers,verifyLayers,cancelLayers}=useTilePatchLayerCheck(tessResult,tessSignature,tessParamKey,tileLayerActive,tessFlatBudget,tessFlatRetry,tessParams.family==='primal-dual'?tessParams.visibleTopFace:undefined,tessParams.family==='primal-dual'?tessParams.faceupFace:undefined);
+  const accepted=useMemo(()=>external&&validCandidate&&!tessDraft&&canAdoptTess(tessResult,false,tessSignature,tessParams),
+    [external,validCandidate,tessDraft,tessResult,tessSignature,tessParams]);
+  const tessCPAdoptable=useMemo(()=>{
+    if(!validCandidate||tessDraft||external&&!flatCandidate)return false;
+    if(tessParams.family==='discrete-curve-cp')return canAdoptDiscreteCurveCP(tessResult,false,tessSignature,tessParams);
+    if(tessParams.family==='woven-lines'&&tessParams.mode==='graph')return canAdoptWovenCP(tessResult,false,tessSignature,tessParams);
+    return external&&accepted&&!hasWovenInternalBoundary(tessResult);
+  },[validCandidate,tessDraft,external,flatCandidate,tessResult,tessSignature,tessParams,accepted]);
+  const tessAdoptable=useMemo(()=>{
+    if(!validCandidate||tessDraft)return false;
+    if(!external)return canAdoptTessWithTileLayers(tessResult,false,tessSignature,tessParams,tileLayerCheck?.status);
+    if(!accepted)return false;
+    if(tessTilingOnly)return tessResult.source.output==='tiling'&&tessResult.doc.segments.every(s=>s.assignment==='B'||s.assignment==='A');
+    if(tessHasSpatialView)return tessParams.family==='rigid-quad'?!!rigidQuadScene(tessResult):!!tessSpatialScene;
+    return tileLayerCheck?.status==='solved'&&tileLayerCheck.flat?.layers.status==='solved'&&tileLayerCheck.flat.geometry.status==='ready';
+  },[validCandidate,tessDraft,external,accepted,tessTilingOnly,tessHasSpatialView,tessParams,tessResult,tessSignature,tessSpatialScene,tileLayerCheck]);
+  const tileLayerLabel=tileLayerCheck?.status==='solved'?(tileLayerCheck.solutionCountExact==='1'?'层序已解 · 唯一':'层序已解'):tileLayerCheck?.status==='no-solution'?'山谷无解':tileLayerCheck?.status==='invalid'?'平折几何失败':tileLayerCheck?.status==='timeout'?'层序预览超时':tileLayerCheck?.status==='cancelled'?'层序检查已取消':tileLayerCheck?.status==='unconfirmed'?'层序未确认':'层序检查中';
   const tessFlat=useMemo(()=>{
     if(tessHasSpatialView||tessTilingOnly||tessResult?.source.output==='tiling'||!tessFlatOpen||!tessResult||!tessSignature||JSON.parse(tessSignature).family!==tessParams.family)return {input:null,message:''};
     try{const input=tessFlatInput(tessResult,tessPreview??tessResult.doc,tessPreview?tessParamKey:tessSignature,canAdoptTess(tessResult,false,tessSignature,tessParams));
@@ -106,55 +149,55 @@ export function useConstructionWorkspace({active,online,fitCanvas}:ConstructionH
       return {input,message:''};}
     catch(e){return {input:null,message:errorText(e)};}
   },[tessFlatOpen,tessResult,tessPreview,tessParamKey,tessSignature]);
-  const tessLatest=useRef({key:tessParamKey,active:active&&online&&!curveDesign}),tessAttempt=useRef('');
-  tessLatest.current={key:tessParamKey,active:active&&online&&!curveDesign};
+  function abortRequest(){
+    const job=tessAbort.current;
+    tessAbort.current=null;
+    job?.abort();
+    setPending(null);
+  }
+  // A→B→A has three owners, even where the first and third keys coincide.
+  // Clean up before the next paint so a pending retry cannot reclaim the UI.
+  const owner=useRef<RequestInput|null>(null);
+  useLayoutEffect(()=>{
+    owner.current=input;
+    return()=>{
+      owner.current=null;
+      const job=tessAbort.current;
+      tessAbort.current=null;
+      job?.abort();
+    };
+  },[input]);
   async function generateTess(){
-    // The backend serializes generation. Never publish a superseded preview.
-    if(!active||!online||curveDesign||tessAbort.current)return;
-    const ctrl=new AbortController(),key=tessParamKey;
-    tessAttempt.current=key;
+    if(!enabled||owner.current!==input||tessAbort.current)return;
+    const ctrl=new AbortController();
+    tessAttempt.current=input;
     tessAbort.current=ctrl;
-    setTessBusy(true);
-    setTessError('');
-    const current=()=>tessAbort.current===ctrl&&!ctrl.signal.aborted&&tessLatest.current.active&&tessLatest.current.key===key;
+    setPending(input);
     try{
-      const {snapshot,request}=snapshotTessellation(tessParams);
-      // A manual refresh may already have a matching preview. Retry the
-      // running request itself, keeping the same input and cancellation owner.
-      let response:TessResponse;
-      for(;;){
-        try{
-          response=await api<TessResponse>('tessellate',request,ctrl.signal);
-          break;
-        }catch(error){
-          if(!current())return;
-          if((error as {status?:number}|null)?.status!==429)throw error;
-          await waitForTessellationRetry(ctrl.signal);
-          if(!current())return;
-        }
-      }
-      if(!current())return;
-      setTessResult(prepareTessResult(response,snapshot));
-      setTessSignature(key);
+      const {response,snapshot}=await requestConstruction(tessParams,ctrl.signal,
+        (request,signal)=>api<TessResponse>('tessellate',request,signal));
+      if(tessAbort.current!==ctrl)return;
+      const result=prepareTessResult(response,snapshot);
+      setPreview({candidate:{...input,result}});
       if(!tessSignature||JSON.parse(tessSignature).family!==snapshot.family){
         setTessView('fold');
         fitCanvas();
       }
     }catch(e){
-      if(!current())return;
-      setTessError(errorText(e));
+      if(tessAbort.current===ctrl)setPreview(state=>rejectPreview(state,input,{error:errorText(e)||'构造失败。'}));
     }finally{
-      if(tessAbort.current===ctrl){setTessBusy(false);tessAbort.current=null;}
+      if(tessAbort.current===ctrl){setPending(null);tessAbort.current=null;}
     }
   }
-
   function stopConstruction(){
-    tessAttempt.current=tessParamKey;
-    tessAbort.current?.abort();
+    if(owner.current!==input)return;
+    tessAttempt.current=input;
+    abortRequest();
+    setPreview(state=>rejectPreview(state,input,{error:external?'':'本次计算已取消。请重新计算后采用。',cancelled:true}));
   }
   function resetConstructionDraft(design:CurveDesign|null,preserveCurveView=false) {
-    tessAbort.current?.abort();
-    tessAttempt.current='';
+    abortRequest();
+    tessAttempt.current=null;
     curvePreviewSession.current=null;
     tessPreviewSession.current=null;
     setTessDraft(null);
@@ -165,23 +208,21 @@ export function useConstructionWorkspace({active,online,fitCanvas}:ConstructionH
   function renameCommittedCurve(name:string){
     if(curveDesign&&!curvePreviewSession.current)setCurveDesign({...curveDesign,name});
   }
-  useEffect(()=>()=>{
-    const job=tessAbort.current;
-    tessAbort.current=null;
-    job?.abort();
-  },[]);
   useEffect(()=>{
-    if(!active||curveDesign||!online){
-      tessAttempt.current='';
-      tessAbort.current?.abort();
-      return;
+    if(!enabled||tessBusy||tessCancelled||tessAttempt.current===input||tessSignature===tessParamKey)return;
+    const submit=()=>{if(tessAttempt.current!==input)void generateTess();};
+    // Fast consecutive preset clicks can otherwise kill the same warm
+    // offline worker several times. The live view already tracks the input.
+    if(settleChanges&&preview.candidate?.scope===input.scope){
+      const timer=window.setTimeout(submit,150);
+      return()=>window.clearTimeout(timer);
     }
-    if(tessBusy||tessAttempt.current===tessParamKey||tessResult&&tessSignature===tessParamKey)return;
-    const frame=window.requestAnimationFrame(()=>void generateTess());
+    const frame=window.requestAnimationFrame(submit);
     return()=>window.cancelAnimationFrame(frame);
-  },[active,online,tessParamKey,tessBusy,curveDesign,tessRetryToken,tessResult,tessSignature]);
+  },[input,tessBusy,tessCancelled,tessSignature,settleChanges,preview.candidate]);
 
   return {
+    tessCancelled,canVerifyLayers,verifyLayers,cancelLayers,
     tessCommittedParams,tessResult,tessBusy,tessSignature,
     tessView,setTessView,curveDesign,setCurveDesign,
     curveEditRequest,setCurveEditRequest,tessParams,artworkConstruction,

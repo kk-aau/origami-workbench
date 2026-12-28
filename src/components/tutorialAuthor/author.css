@@ -1,12 +1,14 @@
 .tutorial-author-panel{position:fixed;z-index:1110;left:76px;top:52px;width:min(336px,40vw);max-height:calc(100dvh - 66px);overflow:auto;background:var(--paper,#fff);color:var(--ink,#213c31);border:1px solid #9aac9f;border-radius:7px;box-shadow:0 4px 18px #15342520;padding:10px;font-size:13px}
 .tutorial-center{z-index:1130;left:50%;top:6vh;transform:translateX(-50%);width:min(580px,92vw);max-height:86dvh}
 .tutorial-practice-workspace{position:fixed;inset:0 0 var(--tutorial-player-space,0px);z-index:1050;background:var(--panel,#fff);display:flex;flex-direction:column;overflow:hidden}.tutorial-practice-workspace>.diagram-workspace{flex:1;min-height:0}
-.guided-practice>.record-practice-controls{position:relative;z-index:1;display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.45rem .7rem;background:#173d36;color:#fff}
-.record-practice-controls~.guided-surface{isolation:isolate}
-.record-usage{font-variant-numeric:tabular-nums}
-.record-usage strong{display:block;color:#ffdc8b}
 #root[data-covered-by-practice]{display:none}.guided-practice{position:fixed;inset:0 0 var(--tutorial-player-space,0px);z-index:1050;display:flex;flex-direction:column;background:var(--panel,#fff)}.guided-workspaces,.guided-surface>.cp-return-bar{display:flex;flex:none;gap:8px;padding:4px 12px}.guided-workspaces button{display:flex;gap:4px;align-items:center}.guided-workspaces svg{width:18px;height:18px}.guided-surface:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column}.guided-surface[hidden]{display:none!important}.guided-surface>.practice-edit{position:relative;inset:auto;flex:1;min-height:0}.guided-surface>.diagram-workspace{flex:1;min-height:0}.guided-notice{position:fixed;bottom:var(--tutorial-player-space,0px);left:10px;z-index:1200;background:white;padding:4px}
-.practice-edit>.workbench-main{flex:1;display:flex;min-height:0}.practice-edit .editable-cp-pane{display:flex;flex:1;min-height:0;position:relative;padding-bottom:42px}.practice-edit .workspace{display:flex;flex:1;min-width:0}.practice-construction{width:clamp(135px,15vw,236px);overflow:auto}.practice-edit>.practice-coordinates{position:absolute;left:12px;bottom:4px;pointer-events:none;font-size:.75rem}.practice-focus-control{display:flex;justify-content:flex-end;flex:none;padding:0 6px}.practice-edit .canvas-wrap>.crease-canvas{inset:38px 0 0;height:calc(100% - 38px)}
+.practice-edit>.workbench-main{flex:1;display:flex;min-height:0}
+.practice-edit .editable-cp-pane{display:flex;flex:1;min-height:0;position:relative;padding-bottom:42px}
+.practice-edit .workspace{display:flex;flex:1;min-width:0}
+.practice-edit .practice-construction{width:clamp(188px,27vw,258px);overflow:auto}
+.practice-focus-control .practice-coordinates{align-self:center;pointer-events:none;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.practice-focus-control{display:flex;justify-content:flex-end;align-items:center;gap:12px;flex:none;padding:0 6px}
+.practice-edit .canvas-wrap>.crease-canvas{inset:38px 0 0;height:calc(100% - 38px)}
 .practice-edit .canvas-wrap>.canvas-tag.canvas-selection-actions{top:3px;bottom:auto;left:8px}
 .practice-layout-help{margin-right:auto;align-self:center;max-width:32rem}.practice-layout-help summary{cursor:pointer}.practice-layout-help p{margin:4px 0}
 .practice-focus-control .workspace-tab{background:var(--panel,#fff)}.practice-focus>.tool-rail,.practice-focus>.inspector,.practice-focus>aside{display:none}.practice-edit>output{padding:3px 12px}.tutorial-practice-workspace>.canvas-pane{flex:1;min-height:0}.tutorial-practice-workspace>nav{display:flex;gap:.4rem;padding:.5rem;align-items:center;background:var(--paper,white)}
@@ -29,29 +31,107 @@
 .tutorial-author-panel small{display:block;color:#51665a}
 .tutorial-author-panel pre{max-height:12em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 .author-tree{border-left:2px solid #b2c9b9;margin:4px 0;padding-left:6px}.author-color{display:flex;align-items:center;gap:4px}.author-color>input{width:6em}.author-color label{flex:1}.author-field input[type=range]{width:100%}
-.composer-playbar,.author-service-controls{display:flex;gap:6px;flex-wrap:wrap;padding:6px;background:#263642;color:#e8eff3}.composer-playbar details{position:relative;margin:0}.composer-playbar pre{position:absolute;bottom:100%;right:0;max-width:65vw;max-height:45vh;overflow:auto;background:#1b2833;padding:12px}.author-service-controls{position:fixed;right:12px;bottom:34px;z-index:1650;border-radius:6px;font-size:12px}.composer-in-practice>.composer{display:none}
+/* 作者界面独立使用工作台浅色。工作区本身及学员练习仍跟随原来的外观。 */
+.composer, .composer-library, .author-service-controls, .record-practice-controls {
+  --paper: #fffefb;
+  --surface: #fafbf7;
+  --ink: #263b31;
+  --muted: #516559;
+  --line: #d3ded2;
+  --accent: var(--skin-day, #1e6550);
+  --tint: #e1ede2;
+  --on-accent: white;
+  --danger: #a53e39;
+  --warn: #805316;
+  color-scheme: light;
+  color: var(--ink);
+  background-color: var(--paper);
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+  scrollbar-color: #879b8b var(--surface);
+}
+:root[data-accent] :is(.composer, .composer-library, .author-service-controls, .record-practice-controls) {
+  --tint: color-mix(in srgb, var(--accent) 11%, white);
+  --surface: color-mix(in srgb, var(--accent) 4%, white);
+}
 
-/* 同页编排时，工作区在背后保持挂载。拾取、预览、录制仍在前台操作真实工具。 */
-.composer-page{position:fixed;inset:0;z-index:1150;display:flex;flex-direction:column;background:#18212a}
-.composer-page>.composer{position:relative;z-index:auto;flex:1 1 0;min-height:0}
-.composer-page>.author-service-controls{position:static;z-index:auto;flex:none;align-items:center;max-height:20vh;overflow:auto;border-radius:0;border-top:1px solid #425666}
+/* 编排时将编辑页置于练习面上方。拾取、试播、录制期间让出工作区。 */
+.composer-page {
+  position: fixed;
+  inset: 0;
+  z-index: 1150;
+  display: flex;
+  flex-direction: column;
+  background: #fafbf7;
+  color: #263b31;
+}
+.composer-page > .composer { position: relative; z-index: auto; flex: 1 1 0; min-height: 0 }
+.composer-in-practice > .composer { display: none }
+.author-service-controls, .guided-practice > .record-practice-controls {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 5px 12px;
+  background: var(--surface);
+  font-size: 12px;
+  max-height: 25dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.author-service-controls {
+  position: fixed;
+  right: 12px;
+  bottom: 34px;
+  z-index: 1650;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 5px 20px #233b2921;
+}
+.composer-page > .author-service-controls {
+  position: static;
+  z-index: auto;
+  max-width: none;
+  max-height: 20dvh;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.composer-page:has(> .composer-library) > .author-service-controls {display:none}
+.author-service-controls label { display: inline-flex; gap: 5px; align-items: center }
+.guided-practice > .record-practice-controls {
+  position: relative;
+  z-index: 1;
+  padding-block: 7px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.record-practice-controls ~ .guided-surface { isolation: isolate }
+:is(.record-practice-controls, .author-service-controls) button {
+  min-height: 28px;
+  padding: 4px 8px;
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
+}
+:is(.record-practice-controls, .author-service-controls) button:hover:enabled {
+  background: var(--tint);
+  border-color: var(--accent);
+}
+:is(.record-practice-controls, .author-service-controls) button:disabled {
+  color: var(--muted);
+  background: #edf1ec;
+  opacity: 1;
+}
+.record-usage { font-variant-numeric: tabular-nums }
+.record-usage strong { display: block; color: var(--warn) }
 
-.composer .record-draft-preview{padding:10px 14px;border-left:3px solid var(--accent);background:#1c2d37;overflow-wrap:anywhere}
-.record-draft-count{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px;color:var(--muted)}
-.record-draft-count strong{font-size:18px;color:var(--accent)}
-.record-first-step,.record-skipped{margin-top:8px}
-.record-draft-preview p,.record-source p{margin:3px 0;white-space:pre-wrap}
-.record-first-step p{max-height:6em;overflow:auto}
-.record-skipped{color:var(--muted)}
-.record-skipped b{color:#f4cf99}
-.composer .record-author summary{cursor:pointer}
-.composer .record-author .record-confirm{position:static}
-.composer .record-author section[aria-label="录制候选审阅"]>ol{margin-block:4px;max-height:clamp(10rem,100dvh - 27rem,48dvh)}
-.composer .record-author [data-candidate]>label{display:inline-flex;align-items:center;gap:5px;margin:2px 0}
-.composer .record-author [data-candidate]>details{margin:3px 0}
-.composer .record-author [data-candidate] details:not([open]){padding:3px 6px}
-.composer .record-author .record-source{border:0;padding:4px 0;color:var(--muted)}
-.composer .record-source code{overflow-wrap:anywhere;white-space:normal}
-.composer .record-author .record-confirm:enabled,.composer .composer-playbar .composer-trial:enabled{background:#91e2d1;color:#14272a;border-color:#91e2d1;font-weight:600}
-.composer .record-author .record-confirm:enabled:hover,.composer .composer-playbar .composer-trial:enabled:hover{background:#b6f1e4}
-.composer .composer-playbar>small{flex-basis:100%;font-size:12px;color:#cfdee7}
+.composer-practice-view { margin: 6px 0 10px; line-height: 1.55; font-weight: 600 }
+.composer-practice-view small { display: block; margin-top: 3px; font-weight: 400 }
+
+@media (forced-colors: active) {
+  :is(.composer, .composer-library, .author-service-controls, .record-practice-controls) { scrollbar-color: auto }
+}

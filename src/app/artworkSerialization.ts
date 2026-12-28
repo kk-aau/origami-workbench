@@ -10,7 +10,10 @@ export function artworkSerializationInput(project:ArtworkProject):ArtworkProject
  return {...project,models:{...project.models,entries:project.models.entries.map(entry=>({
   ...entry,history:{...entry.history,past:[],future:[],present:entry.history.present?{
    geometry:entry.history.present.geometry,
-   layers:{status:entry.history.present.layers.status,message:'',...(Object.hasOwn(entry.history.present.layers,'constraints')?{constraints:entry.history.present.layers.constraints}:{})},
+   layers:{status:entry.history.present.layers.status,message:'',
+    ...(Object.hasOwn(entry.history.present.layers,'constraints')?{constraints:entry.history.present.layers.constraints}:{}),
+    ...(Object.hasOwn(entry.history.present.layers,'relativeConstraints')?{relativeConstraints:entry.history.present.layers.relativeConstraints}:{}),
+   },
    warnings:[],
   }:null},
  }))}};
@@ -39,15 +42,16 @@ function sameSnapshot(a:unknown,b:unknown):boolean {
  * that already passed the full source/topology validator and whose complete
  * validation inputs are unchanged; never trust a saved source graph as proof. */
 export function createArtworkSerializer(snapshotExport:typeof exportModelSnapshot=exportModelSnapshot){
- const snapshots:{source:Doc;geometry:FlatFoldResult['geometry'];constraints:unknown;text:string}[]=[];
+ const snapshots:{source:Doc;geometry:FlatFoldResult['geometry'];constraints:unknown;relativeConstraints:unknown;text:string}[]=[];
  let diagram:{input:DiagramProject;text:string}|undefined;
  return (project:ArtworkProject):string=>{
   let position=0;
   const snapshot:typeof exportModelSnapshot=(source,result)=>{
-   const slot=position++,prior=snapshots[slot],constraints=result.layers.constraints;
-   if(prior&&sameSnapshot(prior.source,source)&&sameSnapshot(prior.geometry,result.geometry)&&sameSnapshot(prior.constraints,constraints))return prior.text;
+   const slot=position++,prior=snapshots[slot],{constraints,relativeConstraints}=result.layers;
+   if(prior&&sameSnapshot(prior.source,source)&&sameSnapshot(prior.geometry,result.geometry)&&
+    sameSnapshot(prior.constraints,constraints)&&sameSnapshot(prior.relativeConstraints,relativeConstraints))return prior.text;
    const text=snapshotExport(source,result);
-   snapshots[slot]={...structuredClone({source,geometry:result.geometry,constraints}),text};return text;
+   snapshots[slot]={...structuredClone({source,geometry:result.geometry,constraints,relativeConstraints}),text};return text;
   };
   const serializeDiagram=(input:DiagramProject)=>{
    if(diagram&&sameSnapshot(diagram.input,input))return diagram.text;

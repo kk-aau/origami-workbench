@@ -59,7 +59,7 @@ def validate_advanced(data, *, allow_pruned_tile_twists=False):
     rules = {
         'archimedean': {'tiling', 'rings', 'starAngle', 'cairoAngle', 'repeatX', 'repeatY', 'cairoOutput'},
         'nonperiodic': {'kind', 'count', 'seed', 'depth', 'points', 'boundary', 'boundaryMode', 'penroseVersion', 'borderTriangles', 'goldbergVersion', 'goldbergOrder', 'goldbergRings', 'goldbergOffset', 'goldbergOutput'},
-        'custom': {'vertices', 'faces', 'repeatX', 'repeatY', 'lattice', 'range1', 'range2', 'customOutput', 'tileTwists', 'stationaryFace', 'monolithicOptions'},
+        'custom': {'vertices', 'faces', 'repeatX', 'repeatY', 'lattice', 'range1', 'range2', 'customOutput', 'tileTwists', 'stationaryFace', 'monolithicOptions', 'spiralSource'},
         'ring': {'sides', 'rings', 'growth', 'radii', 'includeCenter', 'ringMode', 'outerRadii', 'creaseRadii', 'offsetAngle', 'outerProfiles', 'creaseProfiles', 'outerExpressions', 'creaseExpressions', 'outerVectors', 'creaseVectors', 'outerLinearMaps', 'creaseLinearMaps', 'outerFourierCurves', 'creaseFourierCurves', 'outerSignedPowers', 'creaseSignedPowers', 'outerVectorExpressions', 'creaseVectorExpressions', 'outerVectorTemplate', 'creaseVectorTemplate', 'vectorFunctionDefinitions'},
         'flagstone': {'rows', 'columns', 'width', 'aspect', 'tiling', 'motherParams', 'dualTargets', 'shrinkage', 'junctionAssignment'},
         'woven': {'rows', 'columns', 'width', 'weave', 'phase'},
@@ -133,11 +133,16 @@ def validate_advanced(data, *, allow_pruned_tile_twists=False):
         if kind=='goldberg' and data.get('goldbergVersion')!='origamica' and out['depth']>2:
             raise ValueError('Goldberg 最多支持 2 次细分。')
     elif family == 'custom':
-        out['vertices'] = points(data.get('vertices'), -10, 10, 3, 96)
+        if 'spiralSource' in data:
+            from tessellation_spiral_source import validate_spiral
+            out['spiralSource'] = validate_spiral(data)
+            out['customOutput'] = data['customOutput']
+        limit = len(data['vertices']) if 'spiralSource' in out else 96
+        out['vertices'] = points(data.get('vertices'), -10, 10, 3, limit)
         output=data.get('customOutput','twist')
         if output not in ('twist','tiling','tile-twists'):raise ValueError('自定义拼块输出须为统一扭转、逐块扭转或母结构排布。')
         faces = data.get('faces')
-        if not isinstance(faces, list) or not 1 <= len(faces) <= 96:
+        if not isinstance(faces, list) or not faces or ('spiralSource' not in out and len(faces) > 96):
             raise ValueError('自定义网格需包含 1–96 个多边形面。')
         for face in faces:
             if not isinstance(face, list) or not 3 <= len(face) <= 24 or any(isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(out['vertices']) for i in face) or len(set(face)) != len(face):
@@ -234,7 +239,7 @@ def validate_advanced(data, *, allow_pruned_tile_twists=False):
             u,v=lattice
             if abs(u[0]*v[1]-u[1]*v[0])<1e-8:raise ValueError('两个周期向量不能为零或共线。')
             out['lattice']=lattice
-        if tile_count > 192:
+        if tile_count > 192 and 'spiralSource' not in out:
             raise ValueError('拼接后最多允许 192 个面。')
     elif family == 'ring':
         mode=data.get('ringMode','mesh')
@@ -456,7 +461,7 @@ def resch_star_mesh(order, tip_degrees, rings):
     return polygon_mesh(polygons)
 
 
-def assign_local_mv(fold, preferred=None, preserve=False):
+def assign_local_mv(fold, preferred=None, preserve=False, rotation=None):
     """Bounded binary solve for Maekawa and strict local-minimum sectors.
 
     This is an assignment search, NOT a global layer-order certificate.
@@ -482,6 +487,13 @@ def assign_local_mv(fold, preferred=None, preserve=False):
         for i,s in enumerate(sectors):
             if s+1e-7<min(sectors[i-1],sectors[(i+1)%d]):
                 rows.append({ids[ns[i][0]]:1,ids[ns[(i+1)%d][0]]:1});rhs.append(1)
+    # Equate the M/V decision of every edge to its rotated image. Keep every
+    # original vertex and all Maekawa/BLB constraints in this same problem.
+    if rotation is not None:
+        for e,i in ids.items():
+            other=ids[rotation[e]]
+            if i!=other:
+                rows.append({i:1,other:-1});rhs.append(0)
     n=len(active)+len(vertices);matrix=lil_matrix((len(rows),n))
     for i,row in enumerate(rows):
         for j,value in row.items():matrix[i,j]=value
@@ -596,12 +608,18 @@ def build_mother(params):
     face_limit = (600 if params.get('_paperExpansionInternal') and
                   family == 'archimedean' and params.get('tiling') in ('cairo', 'double-cairo')
                   else 256)
-    if len(mother['faces_vertices'])>face_limit or max(counts.values())>2 or len(mother['vertices_coords'])-len(mother['edges_vertices'])+len(mother['faces_vertices'])!=1 or check_geometry(mother)['status']!='passed':
-        raise ValueError(f'母结构必须是无交叉、无重叠、无孔洞的连续平面网格，且不超过 {face_limit} 个面。')
+    origin = params.get('motherParams', params)
+    spiral = origin['family'] == 'custom' and 'spiralSource' in origin
+    if (not spiral and len(mother['faces_vertices'])>face_limit) or max(counts.values())>2 or len(mother['vertices_coords'])-len(mother['edges_vertices'])+len(mother['faces_vertices'])!=1 or check_geometry(mother)['status']!='passed':
+        limit_text = '' if spiral else f'，且不超过 {face_limit} 个面'
+        raise ValueError(f'母结构必须是无交叉、无重叠、无孔洞的连续平面网格{limit_text}。')
     return mother,source
 
 
 def advanced_construct(params):
+    if params['family'] == 'custom' and params.get('customOutput') == 'field':
+        from tessellation_field import construct_field
+        return construct_field(params)
     if params['family']=='ring' and params.get('ringMode')=='origamica':
         from tessellation_ring_original import circular_ring_pattern
         from tessellate import check_geometry,check_local_conditions
@@ -787,6 +805,8 @@ def advanced_construct(params):
         if params.get('goldbergVersion')=='origamica' and 'dualTargets' not in params and any(math.dist(a,b)>1e-7 for a,b in zip(centers,targets)):
             raise ValueError('原版 Goldberg 外心对偶在此旋转阶发生交叉或退化；可查看母结构排布，不能将调整后的对偶冒充原版扭转。')
         for face,center in zip(sorted(graph.faces,key=lambda f:f['id']),centers):face['reciprocal_pos']=np.array(center)
+        from tessellation_spiral_symmetry import automatic_spiral, rotation_edges, matches_rotation
+        spiral=automatic_spiral(params)
         if family=='ring':
             orient_rotational_dual_edges(graph)
             source['assignmentMethod']='Origamica radial-major outward / axial CCW dual-edge ordering'
@@ -794,7 +814,12 @@ def advanced_construct(params):
             center=np.mean(np.array(mother['vertices_coords']),axis=0)
             anchor=min(graph.faces,key=lambda f:(round(float(np.linalg.norm(f['reciprocal_pos']-center)),10),f['id']))
             assign_this_way_by_bfs(graph,anchor)
-            if family=='primal-dual' and params.get('motherParams',{}).get('family')=='custom':
+            if spiral:
+                # Spiral vertex numbers are cyclic addresses, not authored
+                # directions. Sorting an edge across the zero arm reverses it.
+                source['assignmentMethod']='spiral center-face BFS / rotational orbits'
+            elif (family=='primal-dual' and params.get('motherParams',{}).get('family')=='custom'
+                    and 'spiralSource' not in params['motherParams']):
                 from tessellation_primal_dual_fold import orient_custom_primal_dual_edges
                 if orient_custom_primal_dual_edges(graph,mother,params['motherParams']):
                     source['assignmentMethod']='Origamica directed primal input edges / CCW dual pairs'
@@ -817,7 +842,8 @@ def advanced_construct(params):
                 else:raise ValueError('所选母结构内部边没有可翻转的对偶定向。')
             source['dualEdgeFlips']=params['dualEdgeFlips']
         result=shrink_rotate_pattern(graph,alpha=np.deg2rad(params['angle']),factor=params['scale'],simplify_boundary=False)
-        fold=canonical_fold(graph_to_fold(result))
+        fold=canonical_fold(graph_to_fold(result), preserve_short_edges=family=='custom' or
+                            'spiralSource' in params.get('motherParams',{}))
         # Pleat's BFS labels can satisfy Maekawa while putting the odd crease
         # outside the acute BLB sector of an irregular Voronoi vertex. Repair
         # those labels with the same bounded local solve used for unknowns;
@@ -829,9 +855,22 @@ def advanced_construct(params):
 
             repair_voronoi=(check_geometry(fold)['status']=='passed'
                             and analyze_lff_graph(fold,geometry_status='passed')['status']=='failed')
-        if 'U' in fold['edges_assignment'] or repair_voronoi:
-            fold=assign_local_mv(fold,preferred=fold['edges_assignment'].copy())
+        rotation=None
+        repair_spiral=False
+        if spiral:
+            from tessellation_lff import analyze_lff_graph
+            rotation=rotation_edges(fold,spiral['arms'])
+            repair_spiral=(not matches_rotation(fold,rotation) or
+                           analyze_lff_graph(fold)['status']=='failed')
+        if 'U' in fold['edges_assignment'] or repair_voronoi or repair_spiral:
+            fold=assign_local_mv(fold,preferred=fold['edges_assignment'].copy(),rotation=rotation)
+            if spiral:
+                source['assignmentMethod']='spiral rotational Maekawa / BLB'
             if repair_voronoi:source.update(version=2,assignmentMethod='bounded Maekawa/BLB correction with upstream M/V preference')
+        if spiral:
+            if not matches_rotation(fold,rotation):
+                raise ValueError('螺旋山谷和折角未通过旋转一致性检查。')
+            source['verifiedRotationOrder']=spiral['arms']
         from tessellation_preview import shrink_rotate_preview
         fold['zhezhi_preview']=shrink_rotate_preview(result,fold)
         source['algorithm']='perpendicular-reciprocal / Shrink-Rotate'

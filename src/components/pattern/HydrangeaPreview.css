@@ -1,0 +1,43 @@
+.hyd-cp-preview,.hyd-cp-thumb,.hyd-cp-panel svg {
+  display:block;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;
+}
+:root[data-theme=dark] :is(.hyd-cp-preview,.hyd-cp-thumb) {
+  --hyd-M:#fa8b88;--hyd-V:#85adff;--hyd-B:#e0ebe5;
+  --hyd-A:#5ad5ca;--hyd-U:#efbf8d;--hyd-F:#acbed0;
+}
+.hyd-cp-preview {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);
+  container:hyd-preview / inline-size;
+  color:var(--ink);background:var(--paper);font-size:12px;font-variant-numeric:tabular-nums;
+}
+.hyd-cp-stage {
+  display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0;
+}
+.hyd-cp-panel {
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;
+}
+.hyd-cp-fold {min-width:0;min-height:0;border-left:1px solid var(--cs-border)}
+.hyd-cp-panel strong {
+  padding:9px 10px 4px;line-height:32px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.hyd-cp-panel svg {cursor:grab;touch-action:none;user-select:none}
+.hyd-cp-panel svg:active {cursor:grabbing}
+.hyd-cp-panel svg g {pointer-events:none}
+.hyd-cp-tools,.hyd-cp-legend {
+  display:flex;align-items:center;justify-content:center;gap:5px 12px;padding:8px;
+}
+.hyd-cp-legend {flex-wrap:wrap;font-size:11px}
+.hyd-cp-legend span {display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.hyd-cp-legend i {width:12px;height:2px}
+.hyd-cp-tools {gap:6px;border-top:1px solid var(--cs-border)}
+.hyd-cp-tools span {min-width:48px;text-align:center}
+.hyd-cp-tools button {width:auto;min-width:28px;padding:3px 8px;font-size:12px}
+@container hyd-preview (max-width:360px) {
+  .hyd-cp-stage,.hyd-cp-fold {grid-column:1/-1}
+  .hyd-cp-fold {border-left:0;border-top:1px solid var(--cs-border)}
+}
+@container hyd-preview (max-width:520px) {
+  .hyd-cp-tools,.hyd-cp-legend {padding:3px;gap:4px 7px}
+  .hyd-cp-panel strong {padding:4px}
+  .hy-library .hyd-cp-tools button,.hy-library .hyd-fold-tools button {min-width:24px;padding-inline:4px}
+}

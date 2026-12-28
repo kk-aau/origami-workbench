@@ -5,7 +5,7 @@ import {appendCircle,circleGeometry} from './circleTools';
 import {overlayDrawnSegments} from './drawOverlay';
 import {applyDrawingFoldAngle} from './foldAngles';
 import type {Bounds} from './paper';
-import {gridLatticeNodes,gridToWorld,gridToLocal,type GridPattern} from './gridGeometry';
+import {gridLatticeNodes,gridToWorld,gridToLocal,triangularRowHeight,type GridPattern} from './gridGeometry';
 import {diagramGridLineIntersections} from './diagramDrawingTools';
 
 export interface RestrictedAnchors {
@@ -32,43 +32,30 @@ export function restrictedDrawingPoint(position:Point,radius:number,anchors:Rest
   if(anchors.grid){
     const {origin,step,bounds,contains}=anchors.grid;
     const triangular=anchors.grid.pattern==='triangular';
-    const stepY=triangular?step*Math.sqrt(3)/2:anchors.grid.stepY??step,steps=[step,stepY];
+    const stepY=triangular?triangularRowHeight(step,anchors.grid.stepY):anchors.grid.stepY??step,steps=[step,stepY];
     if(!valid(origin)||steps.some(n=>!Number.isFinite(n)||n<=0))throw new Error('受限网格的原点或格距无效。');
     if(bounds&&(![bounds.x,bounds.y,bounds.width,bounds.height].every(Number.isFinite)||bounds.width<0||bounds.height<0))throw new Error('受限网格范围无效。');
     const lattice={origin,stepX:step,stepY,pattern:anchors.grid.pattern,diagonal:anchors.grid.diagonal,diagonalAngle:anchors.grid.diagonalAngle,rotation:anchors.grid.rotation};
-    if(!triangular&&(anchors.grid.pattern==='square'||anchors.grid.rotation)){
+    if(triangular||anchors.grid.pattern==='square'||anchors.grid.rotation){
       const local=gridToLocal(position,lattice);
       const visible=(candidate:Point)=>(!bounds||candidate[0]>=bounds.x-1e-9&&candidate[0]<=bounds.x+bounds.width+1e-9&&candidate[1]>=bounds.y-1e-9&&candidate[1]<=bounds.y+bounds.height+1e-9)&&(!contains||contains(candidate));
       // Rotation preserves distances, but the world paper mask must not clamp
       // indices in the rotated local lattice. Enumerate only the pointer band.
-      const offsets=anchors.grid.pattern==='square'&&anchors.grid.diagonal&&anchors.grid.diagonalAngle===undefined?[0,.5]:[0];
+      // Two staggered rows form one rectangular triangle-grid tile.
+      const strideY=triangular?2*stepY:stepY;
+      const offsets=triangular||anchors.grid.pattern==='square'&&anchors.grid.diagonal&&anchors.grid.diagonalAngle===undefined?[0,.5]:[0];
       let count=0;
       for(const offset of offsets){
         const left=Math.ceil((local[0]-best)/step-offset-1e-10),right=Math.floor((local[0]+best)/step-offset+1e-10);
-        const top=Math.ceil((local[1]-best)/stepY-offset-1e-10),bottom=Math.floor((local[1]+best)/stepY-offset+1e-10);
+        const top=Math.ceil((local[1]-best)/strideY-offset-1e-10),bottom=Math.floor((local[1]+best)/strideY-offset+1e-10);
         count+=Math.max(0,right-left+1)*Math.max(0,bottom-top+1);if(count>10000)throw new Error('网格过密，请放大画布后选择可见网格点。');
         for(let x=left;x<=right;x++)for(let y=top;y<=bottom;y++){
-          const candidate=gridToWorld([(x+offset)*step,(y+offset)*stepY],lattice);
+          const candidate=gridToWorld([(x+offset)*step,(y+offset)*strideY],lattice);
           if(visible(candidate))consider(candidate);
         }
       }
-      if(anchors.grid.diagonal&&anchors.grid.diagonalAngle!==undefined){
+      if(!triangular&&anchors.grid.diagonal&&anchors.grid.diagonalAngle!==undefined){
         for(const candidate of gridLatticeNodes(position,lattice))if(visible(candidate))consider(candidate);
-      }
-    }else if(triangular){
-      let first=Math.ceil((position[1]-best-origin[1])/stepY),last=Math.floor((position[1]+best-origin[1])/stepY);
-      if(bounds){first=Math.max(first,Math.ceil((bounds.y-origin[1])/stepY));last=Math.min(last,Math.floor((bounds.y+bounds.height-origin[1])/stepY));}
-      if(last-first+1>10000)throw new Error('网格过密，请放大画布后选择可见网格点。');
-      let count=0;
-      for(let row=first;row<=last;row++){
-        const offset=row/2;
-        let left=Math.ceil((position[0]-best-origin[0])/step-offset),right=Math.floor((position[0]+best-origin[0])/step-offset);
-        if(bounds){left=Math.max(left,Math.ceil((bounds.x-origin[0])/step-offset));right=Math.min(right,Math.floor((bounds.x+bounds.width-origin[0])/step-offset));}
-        count+=Math.max(0,right-left+1);if(count>10000)throw new Error('网格过密，请放大画布后选择可见网格点。');
-        for(let column=left;column<=right;column++){
-          const candidate:Point=[origin[0]+(column+offset)*step,origin[1]+row*stepY];
-          if(!contains||contains(candidate))consider(candidate);
-        }
       }
     }else{
     if(anchors.grid.diagonal&&anchors.grid.diagonalAngle!==undefined){

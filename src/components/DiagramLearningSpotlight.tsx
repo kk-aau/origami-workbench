@@ -3,12 +3,15 @@ import {createPortal} from 'react-dom';
 import {learningMaskRegions} from '../app/learningMaskRegions';
 import type {DiagramProject} from '../app/diagramProject';
 import {learningBottomFace,learningFixedCPFace,learningDrawPoints,type LearningObservation,type LearningTask} from '../app/diagramLearning';
-import {findLearningControl} from '../app/learningDesignDom';
+import {findLearningControl,legacyCPCard} from '../app/learningDesignDom';
+import {remainingStroke} from '../tutorial/strokeHints';
+import {StrokeTarget} from './TutorialOverlayItems';
+import {useStrokeFeedback} from './useStrokeFeedback';
 import './DiagramLearningSpotlight.css';
 
 type Box={x:number;y:number;width:number;height:number};
-type Guide={key:string;label:string;box:Box;input?:Box;point?:[number,number];context?:Box;future?:[number,number]};
-export const LEARNING_TARGETS:Record<string,string>={compare:'[data-teach="compare"]',line:'[data-teach="line"]',fixed:'[data-teach="fixed"]',next:'[data-teach="next"]',symbols:'[aria-label="放置谷折箭头符号"]',title:'#diagram-step-title',description:'#diagram-step-description',layers:'[data-diagram-layer-stack]',flip:'[data-teach="flip"]','cp-before':'[data-teach="cp-before"]','cp-after':'[data-teach="cp-after"]'};
+type Guide={key:string;label:string;box:Box;input?:Box;point?:[number,number];context?:Box;future?:[number,number];chosen?:[number,number]};
+export const LEARNING_TARGETS:Record<string,string>={line:'[data-teach="line"]',fixed:'[data-teach="fixed"]',next:'[data-teach="next"]',symbols:'[aria-label="放置谷折箭头符号"]',title:'#diagram-step-title',description:'#diagram-step-description',layers:'[data-diagram-layer-stack]',flip:'[data-teach="flip"]','cp-before':'[data-teach="cp-before"]','cp-after':'[data-teach="cp-after"]'};
 const visible=(node:Element)=>!!node.getClientRects().length;
 const box=(node:Element,pad=6):Box=>{const r=node.getBoundingClientRect();return {x:r.x-pad,y:r.y-pad,width:r.width+2*pad,height:r.height+2*pad};};
 const screen=(node:SVGGraphicsElement,p:readonly number[]):[number,number]|undefined=>{const m=node.getScreenCTM();if(!m)return;const q=new DOMPoint(p[0],p[1]).matrixTransform(m);return [q.x,q.y];};
@@ -32,6 +35,7 @@ export default function DiagramLearningSpotlight({host,project,observation,lesso
     return {key,label,box:box(el),input:box(el,0)};
    };
    const panel=(name:string)=>find('.tablet-panel-bar')?Array.from(editor.querySelectorAll(' .tablet-panel-bar button')).find(n=>n.textContent?.trim()===name&&visible(n)):undefined;
+   const projectMenu=()=>elementGuide('project-menu','先展开“工程操作”。',find('.diagram-toolbar-end .header-menu-trigger[aria-expanded="false"]'));
    const anchor=(target:string,label:string)=>{
     const el=find(LEARNING_TARGETS[target]??'[data-no-learning-target]');if(el)return elementGuide(target,label,el);
     if(target==='symbols'){
@@ -46,11 +50,10 @@ export default function DiagramLearningSpotlight({host,project,observation,lesso
     if(['绘图工具','符号'].includes(name)&&!panel(name)){
      const drawer=find('.diagram-tools-drawer-rail button[aria-expanded="false"]');
      if(drawer)return elementGuide('open-drawing-drawer','点击左侧箭头，展开绘图工具。',drawer);
-     const tools=find('[data-teach="drawing-tools"][aria-pressed="false"]');
-     if(tools)return elementGuide('open-comparison-tools','展开“绘图与纸层”',tools);
     }
     return elementGuide('panel-'+name,'先展开“'+name+'”面板',panel(name));
    };
+   const openCP=()=>o.cpPanelOpen?null:elementGuide('cp-open','展开前后 CP 面板',find('[data-teach="cp-open"]')??panel('CP'));
    let next:Guide|null=null;
    if(t.design){
     const g=t.design.guide;
@@ -58,24 +61,26 @@ export default function DiagramLearningSpotlight({host,project,observation,lesso
     if(g.kind==='control'){
      const el=findLearningControl(editor,g.control);
      if(el instanceof HTMLButtonElement&&el.disabled||el?.matches('input,textarea,select')&&document.activeElement===el){onStage(el instanceof HTMLButtonElement?'正在处理，请等待。':t.goal);setGuide(null);return;}
-     next=elementGuide('design-control',t.goal,el);
+     const card=legacyCPCard(g.control);
+     next=card?openCP()??anchor(card,card==='cp-before'?'点击操作前 CP 卡片':'点击操作后 CP 卡片'):elementGuide('design-control',t.goal,el);
+     if(!next&&g.control.kind==='teach'&&g.control.value==='basic-info')next=projectMenu();
     }else if(g.kind==='point'||g.kind==='line'){
      if(g.tool!=='select'&&o.tool!==g.tool&&LEARNING_TARGETS[g.tool])next=anchor(g.tool,'先选择对应工具，再按指引操作');
      else{const svg=find('svg[data-diagram-model]') as unknown as SVGSVGElement|undefined,scene=svg?.querySelector<SVGGElement>('[data-diagram-viewport-scene]');
       if(svg&&scene){
        const pending=svg.dataset.teachLineStart?.split(',').map(Number),points=g.kind==='line'?g.points:[g.point],end=g.kind==='line'&&pending?.length===2&&Math.hypot(pending[0]-points[0][0],pending[1]-points[0][1])<=4;
-       const q=screen(scene,points[end?1:0]);if(q){next=pointGuide('design-'+(g.kind==='line'?(end?'line-end':'line-start'):'point'),g.kind==='line'?(end?'② 点击终点':pending?'起点不符，请按 Esc 后重新点击 ①':'① 点击起点'):t.goal,q,svg);if(g.kind==='line'&&!end)next.future=screen(scene,points[1]);}
+       const q=screen(scene,points[end?1:0]);if(q){next=pointGuide('design-'+(g.kind==='line'?(end?'line-end':'line-start'):'point'),g.kind==='line'?(end?'② 点击终点':pending?'起点不符，请按 Esc 后重新点击 ①':'① 点击起点'):t.goal,q,svg);if(g.kind==='line'&&!end)next.future=screen(scene,points[1]);if(end&&pending)next.chosen=screen(scene,pending);}
       }
      }
     }else if(g.kind==='cp-face'){
-     if(!o.comparison)next=anchor('compare','先打开“左右对照”');
-     else{const tab=find(`.diagram-comparison-cp [data-teach="cp-${g.phase}"]`);
-      if(tab?.getAttribute('aria-pressed')==='false')next=elementGuide('design-cp-tab',`切换到操作${g.phase==='before'?'前':'后'} CP`,tab);
-      else{const face=find(`.diagram-comparison-cp [data-cp-face="${g.face}"]`) as unknown as SVGGElement|undefined;
-       if(face){const q=screen(face,[Number(face.dataset.teachCpX),Number(face.dataset.teachCpY)]);if(q)next=pointGuide('cp-design-face',t.goal,q,face.closest('svg')!);}
-      }
+     next=openCP();
+     if(!next){
+      const face=find(`[data-teach="cp-${g.phase}"] [data-cp-face="${g.face}"]`) as unknown as SVGGElement|undefined;
+      if(face){const q=screen(face,[Number(face.dataset.teachCpX),Number(face.dataset.teachCpY)]);if(q)next=pointGuide('cp-design-face',t.goal,q,face.closest('svg')!);}
      }
     }
+   }else if(l==='cp'&&t.id==='compare'){
+    next=openCP()??anchor('cp-after','点击操作后 CP 的纸面内部');
    }else if((l==='fold'&&t.id==='line')||(l==='layers'&&t.id==='scoped-line')){
     if(o.tool!=='line')next=anchor('line','先选择“线段”');
     else{
@@ -83,33 +88,29 @@ export default function DiagramLearningSpotlight({host,project,observation,lesso
      if(svg&&scene){
       const shown=learningDrawPoints(p,l),a=screen(scene,shown[0]),b=screen(scene,shown[1]),pending=svg.dataset.teachLineStart?.split(',').map(Number);
       const validStart=pending?.length===2&&Math.hypot(pending[0]-shown[0][0],pending[1]-shown[0][1])<7;
-      if(a&&b){next=pointGuide(t.id+(validStart?'-end':'-start'),validStart?'② 点击终点，完成折痕':pending?'起点不对：按 Esc，再点击 ① 起点':'① 点击折痕起点',validStart?b:a,svg);next.future=validStart?undefined:b;}
+      if(a&&b){next=pointGuide(t.id+(validStart?'-end':'-start'),validStart?'② 点击终点，完成折痕':pending?'起点不对：按 Esc，再点击 ① 起点':'① 点击折痕起点',validStart?b:a,svg);if(validStart)next.chosen=screen(scene,pending!);else next.future=b;}
      }
     }
    }else if(l==='fold'&&t.id==='fixed'||l==='fixed'&&t.id==='anchor'){
-    if(!o.comparison)next=anchor('compare','点击“左右对照”，右侧会显示折痕图（CP）。');
+    const face=learningFixedCPFace(p),chosen=o.cpSelection?.stateId===s.afterId&&o.cpSelection.kind==='face'&&o.cpSelection.index===face;
+    if(chosen){
+     // This is the action on the selected CP face, not the drawing panel or orientation lock.
+     const button=find('button[data-teach="fix-cp-face"]'),styles=panel('样式');
+     if(button&&!button.matches(':disabled')){
+      next=elementGuide('cp-fix-confirm','点击“固定纸面”，让右上三角形保持原位。',button);
+     }else if(!button&&styles&&styles.getAttribute('aria-pressed')!=='true'){
+      next=elementGuide('cp-open-styles','打开“样式”，找到“固定纸面”。',styles);
+     }else{
+      onStage('当前无法固定纸面。请确认操作后 CP 的右上三角形已选中，等待计算完成。');
+      setGuide(null);return;
+     }
+    }
     else{
-     const afterTab=find('.diagram-comparison-cp [data-teach="cp-after"]');
-     if(afterTab?.getAttribute('aria-pressed')==='false')next=elementGuide('cp-after-tab','点击“操作后 CP”，查看刚画好的对角线。',afterTab);
-     else{
-      const face=learningFixedCPFace(p),chosen=o.cpSelection?.stateId===s.afterId&&o.cpSelection.kind==='face'&&o.cpSelection.index===face;
-      if(chosen){
-       // This is the action on the selected CP face, not the drawing panel or orientation lock.
-       const button=find('button[data-teach="fix-cp-face"]'),styles=panel('样式');
-       if(button&&!button.matches(':disabled')){
-        next=elementGuide('cp-fix-confirm','点击“固定纸面”，让右上三角形保持原位。',button);
-       }else if(!button&&styles&&styles.getAttribute('aria-pressed')!=='true'){
-        next=elementGuide('cp-open-styles','打开“样式”，找到“固定纸面”。',styles);
-       }else{
-        onStage('当前无法固定纸面。请确认操作后 CP 的右上三角形已选中，等待计算完成。');
-        setGuide(null);return;
-       }
-      }
-      else{
-       const region=find('.diagram-comparison-cp')??find('[data-teach="cp-after"]'),faceNode=region?.querySelector<SVGGElement>(`[data-cp-face="${face}"]`);
-       if(faceNode&&visible(faceNode)){const x=Number(faceNode.dataset.teachCpX),y=Number(faceNode.dataset.teachCpY),point=screen(faceNode,[x,y]);if(point)next=pointGuide('cp-face-'+face,`在右侧折痕图中，点击右上三角形内的圆点。`,point,faceNode.closest('svg')!);}
-       else next=anchor('cp-after','展开操作后 CP 面板，选择右上侧纸面');
-      }
+     next=openCP();
+     if(!next){
+      const region=find('[data-teach="cp-after"]'),faceNode=region?.querySelector<SVGGElement>(`[data-cp-face="${face}"]`);
+      if(faceNode&&visible(faceNode)){const x=Number(faceNode.dataset.teachCpX),y=Number(faceNode.dataset.teachCpY),point=screen(faceNode,[x,y]);if(point)next=pointGuide('cp-face-'+face,`在右侧折痕图中，点击右上三角形内的圆点。`,point,faceNode.closest('svg')!);}
+      else next=anchor('cp-after','展开操作后 CP 面板，选择右上侧纸面');
      }
     }
    }else if(l==='layers'&&t.id==='scope'){
@@ -158,7 +159,11 @@ export default function DiagramLearningSpotlight({host,project,observation,lesso
   body?.setAttribute('data-diagram-guide-next','');
   return()=>body?.removeAttribute('data-diagram-guide-next');
  },[host,liftNotice]);
+ const stroke=enabled&&!ready&&!task.question&&(guide?.future||guide?.chosen);
+ const {pointer}=useStrokeFeedback(stroke?host.current?.querySelector('[data-learning-editor] svg[data-diagram-model]'):null);
  if(!enabled||!guide||ready||task.question)return null;
+ const near=!!(stroke&&pointer&&guide.point&&Math.hypot(pointer[0]-guide.point[0],pointer[1]-guide.point[1])<=18);
+ const remaining=guide.chosen&&guide.point&&!near?remainingStroke(guide.chosen,guide.point,pointer??guide.chosen):[];
  const point=guide.point??[guide.box.x+guide.box.width/2,guide.box.y+guide.box.height/2],allowed=guide.context??guide.box,holes=[allowed,...(card?[card]:[])],inputHoles=[guide.context??guide.input??guide.box,...(card?[card]:[])],blockers=learningMaskRegions(innerWidth,innerHeight,inputHoles);
  // Point targets keep the exact model coordinate. Avoid writing over a button caption.
  const fromBelow=guide.input&&guide.input.y<64;
@@ -168,9 +173,15 @@ export default function DiagramLearningSpotlight({host,project,observation,lesso
   <svg width="100%" height="100%"><defs><mask id={'learning-mask-'+id}><rect width="100%" height="100%" fill="white"/>{holes.map((b,i)=><rect className="learning-spotlight-hole" key={i} {...b} rx={i===0?10:18} fill="black"/>)}</mask><marker id={'learning-arrow-'+id} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#ffd174"/></marker></defs>
    <rect width="100%" height="100%" fill="#152c22" fillOpacity=".56" mask={`url(#learning-mask-${id})`}/>
    {blockers.map((b,i)=><rect key={'block-'+i} {...b} className="learning-input-blocker" data-guide-blocker="true" fill="transparent" onPointerDown={e=>{e.preventDefault();e.stopPropagation();}} onPointerUp={e=>{e.preventDefault();e.stopPropagation();}} onClick={e=>{e.preventDefault();e.stopPropagation();}} onDoubleClick={e=>{e.preventDefault();e.stopPropagation();}} onContextMenu={e=>{e.preventDefault();e.stopPropagation();}}/>)}
-   <rect className="learning-spotlight-outline" {...guide.box} rx="9"/>
-   {guide.point&&<><circle className="learning-click-pulse" cx={point[0]} cy={point[1]} r="18"/><circle data-guide-click-target="true" cx={point[0]} cy={point[1]} r="5" fill="#ffc76c" stroke="#453314" strokeWidth="1.5"/>{guide.future&&<><line x1={point[0]} y1={point[1]} x2={guide.future[0]} y2={guide.future[1]} stroke="#fff0cd" strokeDasharray="5 5"/><circle cx={guide.future[0]} cy={guide.future[1]} r="9" fill="none" stroke="#fff0cd"/><text x={guide.future[0]+13} y={guide.future[1]-12} fill="#fff7e5" fontSize="14">②</text></>}</>}
-   <path d={`M${arrowStart.join(',')}L${arrowEnd.join(',')}`} className="learning-direction-arrow" markerEnd={`url(#learning-arrow-${id})`}/>
+   {!near&&<rect className="learning-spotlight-outline" {...guide.box} rx="9"/>}
+   {guide.chosen&&<StrokeTarget point={guide.chosen} cue={{chosen:true,hover:false}}/>}
+   {remaining.length===2&&<path data-stroke-remaining="" d={`M${remaining[0].join(' ')}L${remaining[1].join(' ')}`} fill="none" stroke="#b45309" strokeDasharray="5 5" strokeWidth="1.7"/>}
+   {guide.point&&(near?<StrokeTarget point={guide.point} cue={{chosen:false,hover:true}}/>:<>
+     <circle className="learning-click-pulse" cx={point[0]} cy={point[1]} r="18"/>
+     <circle data-guide-click-target="true" cx={point[0]} cy={point[1]} r="5" fill="#ffc76c" stroke="#453314" strokeWidth="1.5"/>
+   </>)}
+   {guide.future&&<>{!near&&<line x1={point[0]} y1={point[1]} x2={guide.future[0]} y2={guide.future[1]} stroke="#fff0cd" strokeDasharray="5 5"/>}<circle cx={guide.future[0]} cy={guide.future[1]} r="9" fill="none" stroke="#fff0cd"/><text x={guide.future[0]+13} y={guide.future[1]-12} fill="#fff7e5" fontSize="14">②</text></>}
+   {!near&&!guide.chosen&&<path d={`M${arrowStart.join(',')}L${arrowEnd.join(',')}`} className="learning-direction-arrow" markerEnd={`url(#learning-arrow-${id})`}/>}
   </svg>
   {compact&&<div className="learning-spotlight-caption" style={{left:Math.max(12,Math.min(innerWidth-310,guide.box.x)),top:Math.max(65,Math.min(innerHeight-70,guide.box.y-47))}}>{guide.label}</div>}
  </div>,document.body);

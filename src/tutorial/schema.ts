@@ -2,6 +2,7 @@ import {ModuleRegistry, TutorialError, type Completion, type Condition, type Fie
   type ModuleSpec, type Step, type TargetKind, type TargetRef, type TutorialDocument} from './contracts';
 
 import {acceptsSlot,checkSlots,checkProducers,slotPathDiagnostics} from './dynamicSlots';
+import {parseStepWork} from './workFrames';
 import {checkConditionShape,checkFlowShape,validateFlow} from './graphFlow';
 function invalid(path: string, message: string): never {
   throw new TutorialError({code: 'invalid-document', path, message});
@@ -72,6 +73,13 @@ export function parseTarget(value: Json, i: number): TargetRef {
   if(kind==='ui'&&target.locator.locatorVersion!==undefined&&(!validSemantic(target.locator)||t.phase!=='main'||target.viewportId!==target.workspaceId+'-window'))invalid(p,'整窗语义定位版本、类型或作用域不受支持');
   for (const key of ['businessStepId','branchId','stateId'] as const) if (key in t) target[key]=id(t[key],p+'.'+key);
   if ('phase' in t) target.phase=choice(t.phase,['before','after','main'] as const,p);
+  if('diagramStep' in t){
+    if(typeof t.diagramStep!=='number'||!Number.isSafeInteger(t.diagramStep)||t.diagramStep<1||
+      target.workspaceId!=='diagram'||target.phase!=='main'||target.viewportId!=='diagram-main'||
+      target.businessStepId||target.branchId||target.stateId||
+      !(kind==='region'||kind==='point'&&target.locator.drawingPoint==='model'))invalid(p,'折序步号仅用于主图模型点或区域，不能与固定步骤身份混用');
+    target.diagramStep=t.diagramStep;
+  }
   if ('geometryHint' in t) target.geometryHint=object(t.geometryHint,p);
   if (kind==='material-face' || kind==='cp-region') {
     const loc=target.locator;
@@ -132,7 +140,8 @@ export function loadTutorial(input: unknown, registry: ModuleRegistry): Tutorial
   const steps: Step[]=list(doc.steps,'steps').map((value,i)=>{
     const p='steps.'+i, s=object(value,p), detectors=new Set<string>();
     const workspaceId=id(s.workspaceId,p), documentRef=id(s.documentRef,p), viewportId=id(s.viewportId,p);
-    if(graph&&Object.keys(s).some(k=>!['id','name','workspaceId','documentRef','viewportId','modules','allowSkip','desktopSurface','navigation','practice','completion'].includes(k)))invalid(p,'未知图步骤字段');
+    if(s.resetPractice!==undefined&&(s.resetPractice!==true||s.practice!=='isolated'||s.work!==undefined))invalid(p,'重置练习仅适用于未绑定操作帧的隔离步骤');
+    if(graph&&Object.keys(s).some(k=>!['id','name','workspaceId','documentRef','viewportId','modules','allowSkip','desktopSurface','navigation','practice','completion','work','resetPractice'].includes(k)))invalid(p,'未知图步骤字段');
     const modules: ModuleSpec[]=list(s.modules,p+'.modules').map((raw,j)=>{
       const path=p+'.modules.'+j,m=object(raw,path),type=id(m.type,path),moduleId=id(m.id,path+'.id');
       if(graph&&Object.keys(m).some(k=>!['id','type','version','config','targetIds','lifecycle','after','delayMs','lifetime'].includes(k)))invalid(path,'未知图模块字段');
@@ -140,6 +149,12 @@ export function loadTutorial(input: unknown, registry: ModuleRegistry): Tutorial
       if (version!==definition.version) invalid(path,'模块版本不兼容');
       const rawConfig=object(m.config === undefined ? {} : m.config,path+'.config');
       const config={...definition.defaults?.(),...rawConfig};
+      // Preserve the exact execution digest of existing lessons and saved releases.
+      if(type==='core.diagramResult')for(const field of ['layerCount','requireStackTurn','requireTopLayer','foldedFaces'])if(!(field in rawConfig))delete config[field];
+      if(type==='core.layerOrder'||type==='core.paperScope'||type==='core.stepAnimation'||type==='core.diagramResult'){
+        if(workspaceId!=='diagram'||s.practice!=='isolated')invalid(path,'请使用折序绘图的隔离操作练习');
+        if(type==='core.diagramResult'&&config.result==='drawn'&&viewportId!=='diagram-main')invalid(path,'画线结果检测需要折序主图视口');
+      }
       if (definition.role==='detector') detectors.add(moduleId);
       if (m.targetIds!==undefined && rawConfig.targetIds!==undefined) invalid(path,'目标引用重复声明');
       const targetIds=strings(m.targetIds===undefined ? config.targetIds : m.targetIds,path+'.targetIds');
@@ -180,6 +195,8 @@ export function loadTutorial(input: unknown, registry: ModuleRegistry): Tutorial
     for (const m of modules) if (m.after && !detectors.has(m.after)) invalid(p,'启动依赖必须是检测器');
     if ('allowSkip' in s && typeof s.allowSkip!=='boolean') invalid(p,'allowSkip 需要布尔值');
     return {id:id(s.id,p),name:id(s.name,p),workspaceId,documentRef,viewportId,modules,allowSkip:s.allowSkip===true,
+      ...(s.resetPractice===true?{resetPractice:true as const}:{}),
+      ...(s.work===undefined?{}:{work:parseStepWork(s.work,workspaceId)}),
       ...(s.desktopSurface===undefined?{}:{desktopSurface:choice(s.desktopSurface,['independent-cp'] as const,p)}),
       ...(s.navigation===undefined?{}:{navigation:choice(s.navigation,['automatic','learner'] as const,p)}),
       practice:s.practice===undefined?'read-only':choice(s.practice,['read-only','isolated','current-document'],p),

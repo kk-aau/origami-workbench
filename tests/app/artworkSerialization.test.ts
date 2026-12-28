@@ -7,7 +7,8 @@ import {exportModelSnapshot} from '../../src/core/modelSnapshot';
 import {blankDoc} from '../../src/app/state';
 import {prepareProjectImport} from '../../src/app/prepareProjectImport';
 import {buildFold} from '../../src/core/geometry';
-import {computeFlatFold} from '../../src/core/flatFold';
+import {computeFlatFold,recomputeFlatLayers} from '../../src/core/flatFold';
+import {relativeLayerConstraintsMatch} from '../../src/core/relativeLayerConstraints';
 import {emptyFoldedModelCollection,foldedModelCollectionReducer as reduce} from '../../src/app/foldedModelCollection';
 import {createDiagramProject,adoptDiagramPose} from '../../src/app/diagramProject';
 import {tessPreset} from '../../src/app/tessellation';
@@ -36,6 +37,36 @@ test('worker projection preserves the complete export while omitting history and
  assert.equal(projected.models.entries[0].history.present!.layers.faceOrders,undefined);
  assert.equal(exportArtworkProject(projected),exportArtworkProject(project));
  assert.deepEqual(project,before);
+});
+
+test('worker preserves relative constraints through creation, reversal, clearing and validated reanalysis',()=>{
+ const project=fixture(),raw=blankDoc('两种层序',90,90);
+ for(const x of [30,60])raw.segments.push({id:String(x),a:[x,0],b:[x,90],assignment:'V',angle:180});
+ const doc=prepareProjectImport(raw),result=computeFlatFold(doc);
+ assert.equal(result.layers.solutionCount,2);
+ project.models=reduce(emptyFoldedModelCollection(),{type:'add',id:'m1',name:'三层',source:{doc,graph:buildFold(doc).graph},result});
+ const layers=project.models.entries[0].history.present!.layers;
+ let calls=0;
+ const serialize=createArtworkSerializer((...args)=>{calls++;return exportModelSnapshot(...args);});
+ serialize(artworkSerializationInput(project));
+ let expected=1;
+ for(const required of [[{above:0,below:2}],[{above:2,below:0}],[]]){
+  layers.relativeConstraints=required;
+  const projected=artworkSerializationInput(project),text=serialize(projected);
+  assert.equal(text,exportArtworkProject(project));
+  assert.equal(serialize(structuredClone(projected)),text);
+  assert.equal(calls,++expected);
+  const restored=prepareArtworkProject(text).models.entries[0].history.present!;
+  assert.equal(restored.layers.status,'unknown');
+  assert.equal(restored.layers.faceOrders,undefined);
+  assert.deepEqual(restored.layers.relativeConstraints??[],required);
+  const checked=recomputeFlatLayers(restored);
+  assert.equal(checked.layers.status,'solved',checked.layers.message);
+  assert.equal(checked.layers.solutionCount,required.length?1:2);
+  assert.ok(relativeLayerConstraintsMatch(checked.geometry.vertices,checked.geometry.faces,checked.layers.faceOrders!,required));
+ }
+ layers.relativeConstraints=[{above:0,below:0}];
+ assert.throws(()=>serialize(artworkSerializationInput(project)),/相对层序约束/);
 });
 
 test('unchanged validated models reuse topology work while current labels, views and editor are still exported',()=>{

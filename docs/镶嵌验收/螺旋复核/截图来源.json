@@ -1,0 +1,114 @@
+[
+  {
+    "file": "docs/镶嵌验收/螺旋复核/旧版五层中心.png",
+    "source": ".runtime/spiral-unlimit/ui/run-v6spvo/evidence/layer5-center.png",
+    "sha256": "6c730c5866716150a3a31e129f953a88654c7d4e25439b37ee8f5dcd024c5511",
+    "frontend": "d11ef328f6ee7be6c83d91f4c2a0ef337c3c73555dc6e4c92cf3d185178cf1f4",
+    "engine": "d16859dbb2119bbecbf70c1ee296666f4f1fc27a89c39c0dbd716812b4b6bf61",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/修复后五层中心.png",
+    "source": ".runtime/spiral-unlimit/ui/run-TWohbN/evidence/layer5-center.png",
+    "sha256": "de7f81879f00a4d89d480507ed7b5f57547f0edcbfff3367a7869eeaf517b857",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/八臂六层中心.png",
+    "source": ".runtime/spiral-unlimit/ui/run-TWohbN/evidence/layer6-center.png",
+    "sha256": "769b2e1308e1caee36c857e974509301c89372a3ce8df8df51184d5c5d061693",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/八臂六层折痕.png",
+    "source": ".runtime/spiral-unlimit/ui/run-OEJTLi/evidence/layer6-cp.png",
+    "sha256": "a52132c7140c170b16ddedeac3b72c0ccbf694e76e4e1288bb73b5db2d5f240e",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/八臂六层折后.png",
+    "source": ".runtime/spiral-unlimit/ui/run-OEJTLi/evidence/layer6-final.png",
+    "sha256": "631c34cff4892fadd82397b6acf85e65c212f98ff847ae9e0549932da3d79c4b",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/八臂十三层折痕.png",
+    "source": ".runtime/spiral-unlimit/ui/run-OEJTLi/evidence/layer13-cp.png",
+    "sha256": "0fac9645e343b600ac7b75a7172ee028ff34591450fecd32b31b6ab5c67fca2e",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/八臂十三层折后.png",
+    "source": ".runtime/spiral-unlimit/ui/run-OEJTLi/evidence/layer13-final.png",
+    "sha256": "0d58734f82ccbbb28ba7c9ae4902d9e2e04d396c3d30ff79fb7b39279bbaaf38",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/五百零五面折痕.png",
+    "source": ".runtime/spiral-unlimit/ui/run-i9LRDo/evidence/layer10-cp.png",
+    "sha256": "147a849f563b5c35ab819828a20603e1c9e71552e72ef3b6b001506cf62c6aea",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/五百零五面折后.png",
+    "source": ".runtime/spiral-unlimit/ui/run-i9LRDo/evidence/layer10-final.png",
+    "sha256": "d30ad79e73957d5dfc747f357705a1d3ab8863c3cbb9b88778be4d2c27f1e531",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/滑条与精确输入.png",
+    "source": ".runtime/spiral-unlimit/sliders/run-qSm83y/evidence/narrow.png",
+    "sha256": "e3340b8068373010fb488768bf7016d0448b885102ce719e375a2e6894293a44",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/窄窗口.png",
+    "source": ".runtime/spiral-unlimit/sliders/run-qSm83y/evidence/paper.png",
+    "sha256": "015928acfd7c379a17d995bc2112b2ad1e3786896237e8949fc8955317e11d19",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/公式驱动.png",
+    "source": ".runtime/spiral-unlimit/ui/run-tQeVRc/evidence/formula.png",
+    "sha256": "f5b6ca895132cffe81299602cddc1550dbae6cfe69ab94818d85e9b2e3329495",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/解耦拖动.png",
+    "source": ".runtime/spiral-unlimit/gesture/run-yJTvqY/evidence/drag.png",
+    "sha256": "9564e68d6c4714d99fe5147312c5f8e53dc77ff5dde44249dcceec802cd9c97b",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  },
+  {
+    "file": "docs/镶嵌验收/螺旋复核/解耦重开.png",
+    "source": ".runtime/spiral-unlimit/gesture/run-yJTvqY/restored/reopened.png",
+    "sha256": "b96fd2f3b0d35bae7bd2cc5d89896411a90f9036776b6274b5cdbee10c960786",
+    "frontend": "edc785a45b651eace49352ed990287a26091283dcb5d2d235efc63be3de9ca0e",
+    "engine": "2d1bcc7df14a29b8723295fa4987b1d5ef9f5ca30f689b9b72c1a044f6e396d7",
+    "host": "66320c1ba8a91f44190d96bc31576cd3cffa3ac3870225f6d75eb4a6ec913ae1"
+  }
+]

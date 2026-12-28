@@ -8,6 +8,7 @@
 ## 项目专属 skill
 
 - 本迁移版开发、排查和打包使用 [origami-workbench-dev](docs/skills/origami-workbench-dev/SKILL.md)，按任务读取其相关参考资料。该 skill 整理代码入口和历史回归边界；不覆盖本文件与用户当前指示，也不额外授权打包或发布。
+- 从目标图案反推平面折纸 CP、分析双色折法、设计独立翻色、优化纸层或整理新方法时，使用 [flat-origami-design](docs/skills/flat-origami-design/SKILL.md)，按[方法目录](docs/skills/flat-origami-design/references/catalog.md)取用。增补与纠错遵循[维护规范](docs/skills/flat-origami-design/references/maintenance.md)，修改同一份方法原文后重建并检查目录。普通界面排版和打包不触发设计技能。
 
 ## 问题记录与历史关联
 

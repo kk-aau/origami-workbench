@@ -38,6 +38,7 @@ class TestClock implements Clock {
   }
 }
 class Port implements WorkspaceAdapter {
+  waitForAccess?:WorkspaceAdapter['waitForAccess'];
   capabilities=new Set(['overlay','click','command.fold']);
   viewport='cp';
   window='diagram-window';
@@ -85,6 +86,57 @@ function fixture(steps:Step[],mode:'learn'|'preview'|'debug'='learn',extra:Modul
   return {run,port,registry,adapters,doc,clock,host,event,click,control,start:async()=>{run.start();await tick();}};
 }
 const clickSlot=(id:string,hit=id)=>slot(id,'click',{config:{hit}});
+
+test('折序切换期间不重新解析禁用按钮，失败可重试，迟到的成功回执无效',async()=>{
+ const f=disclosureFixture();
+ await f.start();
+ const finish=f.run.beginDeparture('a',{identity:'step',activation:'pointer'})!;
+ assert(finish);f.port.resolution={status:'not-ready',reason:'控件已禁用'};
+ f.run.refreshTargets();assert.equal(f.run.snapshot.status,'active');
+ finish(null);assert.equal(f.run.navigating,false);
+ const again=f.run.beginDeparture('b',{identity:'step',activation:'pointer'})!;
+ finish({});assert(f.run.navigating);
+ f.run.stop();again({});assert.equal(f.run.snapshot.status,'stopped');
+});
+
+function disclosureFixture(){
+  const viewportId='diagram-window',ref:TargetRef={id:'basic',kind:'ui',workspaceId:'diagram',documentRef:'sheet',viewportId,phase:'main',
+    locator:{locatorVersion:2,role:'control',anchor:'diagram.project.basic',windowRole:'workbench'}};
+  const row={...step('access',[slot('look','visual',{targetIds:[ref.id]}),clickSlot('right')],{mode:'condition',condition:leaf('right')}),viewportId};
+  const f=fixture([row],'learn',[],[ref]);
+  f.port.viewport=viewportId;
+  f.port.capabilities.add('target.semantic-ui.v2');
+  f.port.resolution={status:'resolved',kind:'ui',identity:'basic',revision:'r1',geometry:{space:'client',rect:[0,0,80,28]}};
+  return f;
+}
+test('a closed menu defers activation without consuming the engine timeout or a learner click',async()=>{
+  const f=disclosureFixture(),gate=deferred();
+  f.port.waitForAccess=()=>gate.promise;
+  await f.start();
+  assert.equal(f.run.snapshot.accessing,true);assert.equal(f.port.listeners.size,0);
+  f.clock.advance(90_000);f.click('right');assert.equal(f.run.snapshot.status,'entering');
+  gate.resolve();await tick();
+  assert.equal(f.run.snapshot.status,'active');assert.equal(f.port.listeners.size,1);
+  f.click('right');await tick();assert.equal(f.run.snapshot.status,'finished');
+});
+test('hiding an active control pauses its overlays and invalidates earlier input tickets',async()=>{
+  const f=disclosureFixture(),gate=deferred();
+  await f.start();const old=f.event('right');
+  f.port.waitForAccess=()=>gate.promise;f.run.refreshTargets();
+  assert.equal(f.run.snapshot.accessing,true);assert.equal(f.port.visible.size,0);assert.equal(f.port.listeners.size,0);
+  f.control('resume');assert.equal(f.run.snapshot.status,'paused');
+  f.port.waitForAccess=undefined;gate.resolve();await tick();
+  assert.equal(f.run.snapshot.status,'active');assert.equal(f.port.visible.size,1);
+  f.run.receive(old);assert.equal(f.run.snapshot.status,'active');
+  f.click('right');await tick();assert.equal(f.run.snapshot.status,'finished');
+});
+test('stopping a user disclosure releases the pending ticket and prevents late activation',async()=>{
+  const f=disclosureFixture(),gate=deferred();let signal:AbortSignal|undefined;
+  f.port.waitForAccess=(_refs,_ticket,cancel)=>{signal=cancel;return gate.promise;};
+  await f.start();f.run.stop();gate.resolve();await tick();
+  assert.equal(signal?.aborted,true);assert.equal(f.port.listeners.size,0);assert.equal(f.port.opened,0);
+  assert.equal(f.run.snapshot.status,'stopped');
+});
 const final=()=>step('end',[slot('end-mark')]);
 const cell:TargetRef={id:'cell',workspaceId:'diagram',documentRef:'sheet',viewportId:'cp',kind:'cp-region',
   phase:'after',businessStepId:'fold-1',stateId:'cp-1',locator:{outerSignature:'e1,e2,e3',holeSignatures:[],sourceIds:['e1','e2','e3'],materialId:'sheet-a'}};

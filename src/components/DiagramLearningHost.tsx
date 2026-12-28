@@ -13,10 +13,13 @@ import DiagramLearningDesigner,{type LearningDesignPick} from './DiagramLearning
 import DiagramLearningDesignPicker from './DiagramLearningDesignPicker';
 import DiagramLearningRecorder from './DiagramLearningRecorder';
 import {usePanelPosition} from '../ui/usePanelPosition';
+import {useWebTablet} from '../app/useWebTablet';
 import './DiagramLearning.css';
 
 type Props=DiagramWorkspaceProps&{Editor:ComponentType<DiagramWorkspaceProps&RefAttributes<DiagramWorkspaceHandle>>};
 export default forwardRef<DiagramWorkspaceHandle,Props>(function DiagramLearningHost({Editor,...props},ref){
+ // Isolated exercises can mount in a document portal outside the main app.
+ const tablet=useWebTablet();
  const main=useRef<DiagramWorkspaceHandle>(null),practice=useRef<DiagramWorkspaceHandle>(null),host=useRef<HTMLDivElement>(null),recoveryError=useRef('');
  const [designs,setDesigns]=useState<LearningDesign[]>(()=>{try{return loadLearningDesigns();}catch{recoveryError.current='本机教学方案无法读取，请从导出的教学文件恢复。';return [];}}),designsRef=useRef(designs);designsRef.current=designs;
  const lessons=useMemo(()=>[...DIAGRAM_LESSONS,...designs.map(compileLearningDesign)],[designs]);
@@ -29,7 +32,7 @@ export default forwardRef<DiagramWorkspaceHandle,Props>(function DiagramLearning
  const recordingBuffer=useRef<{before:DiagramProject;actions:LearningRecordedAction[];replaceId:string|null}|null>(null),[recording,setRecording]=useState(false),[recordCount,setRecordCount]=useState(0),[routeIndex,setRouteIndex]=useState(0);
  useEffect(()=>{const open=(event:Event)=>{if(props.active!==false&&host.current?.checkVisibility()){event.preventDefault();setCatalog(true);}};window.addEventListener('tutorial-open-v1',open);return ()=>window.removeEventListener('tutorial-open-v1',open);},[props.active]);
  const [manualReady,setManualReady]=useState(false);
- const [observation,setObservation]=useState<LearningObservation>({comparison:false,editCP:null,tool:'select',selectedLineCount:0,side:'front'});
+ const [observation,setObservation]=useState<LearningObservation>({cpPanelOpen:false,editCP:null,tool:'select',selectedLineCount:0,side:'front'});
  const [hint,setHint]=useState(0),[answer,setAnswer]=useState<number|null>(null),[collapsed,setCollapsed]=useState(false);
  const [guideEnabled,setGuideEnabled]=useState(true),[guideStage,setGuideStage]=useState('');
  const cardRef=useRef<HTMLElement>(null);
@@ -66,6 +69,7 @@ export default forwardRef<DiagramWorkspaceHandle,Props>(function DiagramLearning
  const returnToAuthor=()=>{if(!authorDesign||!authorProject.current)return;setSession({lesson:authorDesign.id,initial:authorProject.current,token:Date.now(),authoring:true});setDesignerOpen(false);setCollapsed(false);};
  const exit=()=>{practice.current?.checkpoint();recordingBuffer.current=null;setRecording(false);if(session?.preview&&authorId){returnToAuthor();return;}setSession(null);setCatalog(false);setCollapsed(false);setAuthorId(null);setDesignerOpen(false);setPicking(null);};
  const startLesson=(id:string,restart=false)=>{
+  if(props.learningPractice)throw Error('请先退出录制或教学，再开始练习。');
   const l=lessons.find(l=>l.id===id);if(!l||l.withdrawn)throw Error('此课程暂时不可用。');
   const design=designsRef.current.find(d=>d.id===id);
   if(design){const issues=learningDesignIssues(design);if(issues.length)throw Error(issues.join('\n'));}
@@ -85,10 +89,10 @@ export default forwardRef<DiagramWorkspaceHandle,Props>(function DiagramLearning
   if(main.current.status().busy)throw Error('折序绘图正在处理其他操作，请完成后再进入教学。');
   if(target==='catalog'){setCatalog(true);return;}
   if(recoveryError.current)throw Error(recoveryError.current);
-  startLesson('fold');
+  startLesson(target);
  }
- function openFirstFold(){
-  try{openDiagramGuide('fold');}catch(e){props.onMessage(e instanceof Error?e.message:'无法建立练习。');}
+ function openTutorialDirectory(){
+  window.dispatchEvent(new Event('tutorial-open-directory'));
  }
  const advance=(skip=false)=>{if(!lesson||!entry||!task||!skip&&!ready)return;
   try{const scene=lesson.tasks[entry.task+1]?.design?.scene,project=scene?importDiagramProject(scene):entry.project;persist({...progressRef.current,[lesson.id]:{...entry,task:entry.task+1,project,baseline:project,completed:skip?entry.completed:[...new Set([...entry.completed,task.id])],skipped:skip?[...new Set([...entry.skipped,task.id])]:entry.skipped}});if(scene&&session)setSession({...session,initial:project,token:Date.now()});}catch(e){setError(String(e));}
@@ -141,21 +145,18 @@ export default forwardRef<DiagramWorkspaceHandle,Props>(function DiagramLearning
   resumeCurrent:()=>sessionRef.current?false:main.current?.resumeCurrent()??false,
   tutorialCP:phase=>main.current?.tutorialCP(phase)??null,
   showTutorialViewport:view=>main.current?.showTutorialViewport(view),
-  photoIllustrationSteps:()=>sessionRef.current?null:main.current?.photoIllustrationSteps()??null,
-  insertPhotoIllustration:(image,key,stepId)=>{
-   if(sessionRef.current||!main.current)throw Error('请先打开要插入图片的折序工程。');
-   main.current.insertPhotoIllustration(image,key,stepId);
-  },
   currentCP:()=>(sessionRef.current?practice:main).current?.currentCP()??null,applyReturnedCP:(target,doc)=>{if(!main.current)throw Error('折序编辑器尚未就绪。');main.current.applyReturnedCP(target,doc);},newDrawing:()=>main.current?.newDrawing(),startFile:async(file)=>{await main.current?.startFile(file);},save:async()=>{await(sessionRef.current?practice:main).current?.save();},saveFile:async asCopy=>{await(sessionRef.current?practice:main).current?.saveFile(asCopy);},open:()=>{if(sessionRef.current){setError('先退出教学，再打开外部工程。');return;}main.current?.open();},export:()=>{(sessionRef.current?practice:main).current?.export();},print:()=>{(sessionRef.current?practice:main).current?.print();},library:async()=>{if(sessionRef.current)exit();else await main.current?.library();},enter:()=>{if(!sessionRef.current)main.current?.enter();},storageChanged:()=>main.current?.storageChanged(),capture:options=>main.current?.capture(options)??null,restore:(p,options)=>main.current?.restore(p,options)??Promise.resolve(false),undo:()=>{(sessionRef.current?practice:main).current?.undo();},redo:()=>{(sessionRef.current?practice:main).current?.redo();},status:()=>{const primary=main.current?.status(),learning=sessionRef.current?practice.current?.status():undefined;return {name:learning?.name??primary?.name??null,present:!!primary?.present||!!learning?.present,dirty:!!primary?.dirty||!!learning?.dirty,busy:!!primary?.busy||!!learning?.busy};},checkpoint:async()=>{if(sessionRef.current)await practice.current?.checkpoint();return await main.current?.checkpoint()??true;}}));
- return <div className="diagram-learning-host" ref={host} hidden={props.active===false} onClickCapture={trackDesignClick} onPointerDownCapture={trackDesignPointer}>
-  <div style={{display:session?'none':'contents'}}><Editor {...props} active={props.active!==false&&!session} ref={main} onLearning={()=>setCatalog(true)} onFirstFold={openFirstFold}/></div>
+ return <div className={tablet?'diagram-learning-host web-tablet':'diagram-learning-host'} ref={host} hidden={props.active===false} onClickCapture={trackDesignClick} onPointerDownCapture={trackDesignPointer}>
+  <div style={{display:session?'none':'contents'}}><Editor {...props} active={props.active!==false&&!session} ref={main} onLearning={openTutorialDirectory}/></div>
   {session&&<div data-learning-editor style={{display:'contents'}}><Editor key={session.token} {...props} doc={session.initial.states[0].doc} model={null} ref={practice} active={props.active!==false} incomingImage={null} onArtworkChange={undefined} onRevealCP={undefined} onLearning={()=>{if(session.authoring){if(!recording)setDesignerOpen(true);}else setCatalog(true);}} learningPractice={{initial:session.initial,onChange:observe,onExit:exit}}/></div>}
-  {catalog&&props.active!==false&&<AppDialog title="折序绘图 · 学习与引导" onClose={()=>setCatalog(false)} size="large" className="diagram-learning-catalog">
-   <p>用真实工具完成练习。原工作区保留，练习进度单独保存。</p>{error&&<p role="alert">{error}</p>}
+  {catalog&&props.active!==false&&<AppDialog title="折序绘图 · 旧版教程兼容" onClose={()=>setCatalog(false)} size="large" className="diagram-learning-catalog">
+   <p>{props.learningPractice?'当前仅可浏览课程。请先退出录制或教学，再开始练习或编辑教学方案。':'用真实工具完成练习。原工作区保留，练习进度单独保存。'}</p>{error&&<p role="alert">{error}</p>}
+   {!props.learningPractice&&<>
    <div className="learning-catalog-tools"><button className="diagram-primary" onClick={()=>startAuthor()}>设计自己的教学</button><button onClick={()=>void selectProjectFile(importInput.current,'diagram').then(f=>f&&readDesign(f)).catch(e=>setError(String(e)))}>导入教学方案</button></div>
    <p className="learning-catalog-note">自定义教学保存在本机。如需换机，请先导出教学方案。</p>
    <input hidden type="file" ref={importInput} accept=".learning.json,.json" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void readDesign(file);}}/>
-   <ol>{lessons.filter(l=>!l.withdrawn).map((l,i)=>{const design=designs.find(d=>d.id===l.id),saved=progress[l.id],updated=!!saved&&(saved.revision??1)!==(l.revision??1),done=!updated&&saved?.completed.length===l.tasks.length;return <li key={l.id}><div><strong>{i+1}. {l.title}</strong><p>{l.description}</p><small>{updated?'内容已更新，可重新开始练习':done?'已完成':saved?`已完成 ${saved.completed.length} / ${l.tasks.length} 项${saved.skipped.length?' · 含跳过任务':''}`:design?'自定义教学 · '+l.tasks.length+' 个环节':'尚未开始'}</small></div><div className="learning-custom-controls">{design&&<><button onClick={()=>startAuthor(design)}>编辑教学</button><button onClick={()=>void exportDesign(design)}>导出</button></>}<button onClick={()=>begin(l.id)}>{updated?'开始新版练习':saved?'继续练习':design?'预览教学':'开始练习'}</button>{saved&&!updated&&<button onClick={()=>begin(l.id,true)}>重新练习</button>}</div></li>;})}</ol>
+   </>}
+   <ol>{lessons.filter(l=>!l.withdrawn).map((l,i)=>{const design=designs.find(d=>d.id===l.id),saved=progress[l.id],updated=!!saved&&(saved.revision??1)!==(l.revision??1),done=!updated&&saved?.completed.length===l.tasks.length;return <li key={l.id}><div><strong>{i+1}. {l.title}</strong><p>{l.description}</p><small>{updated?'内容已更新，可重新开始练习':done?'已完成':saved?`已完成 ${saved.completed.length} / ${l.tasks.length} 项${saved.skipped.length?' · 含跳过任务':''}`:design?'自定义教学 · '+l.tasks.length+' 个环节':'尚未开始'}</small></div>{!props.learningPractice&&<div className="learning-custom-controls">{design&&<><button onClick={()=>startAuthor(design)}>编辑教学</button><button onClick={()=>void exportDesign(design)}>导出</button></>}<button onClick={()=>begin(l.id)}>{updated?'开始新版练习':saved?'继续练习':design?'预览教学':'开始练习'}</button>{saved&&!updated&&<button onClick={()=>begin(l.id,true)}>重新练习</button>}</div>}</li>;})}</ol>
   </AppDialog>}
   {session?.authoring&&authorDesign&&props.active!==false&&!designerOpen&&!picking&&<DiagramLearningRecorder design={authorDesign} selected={authorTask} onSelect={setAuthorTask} onChange={storeDesign} recording={recording} actionCount={recordCount} onStart={startRecording} onCommit={finishRecording} onCancel={()=>{recordingBuffer.current=null;setRecording(false);setRecordCount(0);}} onLoad={loadAuthorScene} onAdvanced={()=>setDesignerOpen(true)} onPreview={()=>begin(authorDesign.id,true)} onExport={()=>void exportDesign(authorDesign)} onExit={exit} error={error}/>}
   {session?.authoring&&authorDesign&&designerOpen&&props.active!==false&&<DiagramLearningDesigner design={authorDesign} selected={authorTask} onSelect={setAuthorTask} project={captureAuthor} observation={observation} onChange={storeDesign} onPick={(id,kind)=>{setDesignerOpen(false);setPicking({id,kind});}} onLoadScene={loadAuthorScene} onResume={()=>setDesignerOpen(false)} onPreview={()=>begin(authorDesign.id,true)} onExport={()=>void exportDesign(authorDesign)} onClose={exit} error={error}/>}
@@ -169,15 +170,14 @@ export default forwardRef<DiagramWorkspaceHandle,Props>(function DiagramLearning
    </header>
    {!collapsed&&<><div className="learning-task-content">{task?<>
     {!ready&&(!guideEnabled||!guideStage||task.question)&&<h3>{task.title}</h3>}
-    <p className="learning-chat-message" role="status">{ready?(task.question?'答对了。':lesson.id==='fold'&&task.id==='next'?'第一次对折完成了。主图中，两层纸叠成了一个三角形。':'这一步完成了。'):(guideEnabled&&guideStage?guideStage:task.goal)}</p>
+    <p className="learning-chat-message" role="status">{ready?(task.question?'答对了。':'这一步完成了。'):(guideEnabled&&guideStage?guideStage:task.goal)}</p>
     {ready&&lesson.tasks[entry.task+1]&&<p className="learning-chat-next">接下来，{lesson.tasks[entry.task+1].title}。</p>}
     {!ready&&task.question&&<div className="learning-answers">{task.question.answers.map((text,i)=><button key={i} aria-pressed={answer===i} onClick={()=>setAnswer(i)}>{text}</button>)}</div>}
     {!ready&&answer!==null&&task.question&&answer!==task.question.correct&&<p role="status">再想一下，或看看提示。</p>}
     {!ready&&hint>0&&<p className="learning-hint">{task.hints[Math.min(1,hint-1)]}</p>}
-   </>:<><p className="learning-chat-message" role="status">{entry.completed.length===lesson.tasks.length?'这课完成了！':'这课已经走完。'}</p>{lesson.id==='fold'&&entry.completed.length===lesson.tasks.length&&<p>继续折叠时，可以在新的操作后 CP 中重新选择固定纸面。</p>}{entry.skipped.length>0&&<p>还有 {entry.skipped.length} 项跳过的任务，可以重新练习。</p>}</>}
+   </>:<><p className="learning-chat-message" role="status">{entry.completed.length===lesson.tasks.length?'这课完成了！':'这课已经走完。'}</p>{entry.skipped.length>0&&<p>还有 {entry.skipped.length} 项跳过的任务，可以重新练习。</p>}</>}
    {error&&<p className="learning-error" role="alert">{error}</p>}</div>
     <footer>
-    {!task&&lesson.id==='fold'&&<button onClick={()=>begin('fold',true)}>再练一次</button>}
     {task?(ready?<button className="diagram-primary" onClick={()=>advance()}>继续</button>:<>{task.design?.rule.kind==='manual'&&routeFinished&&<button className="diagram-primary" onClick={()=>setManualReady(true)}>我已完成</button>}<button onClick={()=>setHint(v=>Math.min(2,v+1))}>{hint?'详细提示':'提示'}</button></>):<><button className="diagram-primary" onClick={()=>setCatalog(true)}>选择下一课</button><button onClick={exit}>{session.preview?'返回教学设计':'返回工作区'}</button></>}
     <details className="learning-more"><summary aria-label="更多教学操作">更多</summary><div>
      {task&&<><button onClick={()=>{const project=entry.baseline??session.initial;persist({...progressRef.current,[lesson.id]:{...entry,project}});setSession({...session,initial:project,token:Date.now()});}}>重试本任务</button><button onClick={()=>advance(true)}>跳过本任务</button></>}

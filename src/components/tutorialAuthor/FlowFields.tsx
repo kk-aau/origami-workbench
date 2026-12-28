@@ -1,6 +1,6 @@
 import {confirmWorkbench} from '../../ui/decisions';
 import {useState} from 'react';
-import {catalog,type Draft,type DraftStep,type DraftModule,makeModule,makeStep} from '../../tutorial/author/draft';
+import {catalog,type Draft,type DraftStep,type DraftModule,makeModule} from '../../tutorial/author/draft';
 import {presetAvailable,presetInfo} from '../../tutorial/author/presets';
 import {replaceDetector,moduleUses,move,insertPreset,presets,type Preset} from '../../tutorial/author/commands';
 import {labels} from '../../tutorial/author/draft';
@@ -8,8 +8,8 @@ import {enumNames} from './Properties';
 import {referenced} from '../../tutorial/author/graphChanges';
 import {Conditions} from './Conditions';
 import {editStructure,type StructureCommand} from '../../tutorial/author/structure';
-type Props={d:Draft;s:DraftStep;m?:DraftModule;change:(f:(v:Draft)=>void)=>void;select:(id:string)=>void;module:(id:string)=>void;capabilities:ReadonlySet<string>};
-export function FlowFields({d,s,m,change,select,module,capabilities}:Props){
+type Props={d:Draft;s:DraftStep;m?:DraftModule;change:(f:(v:Draft)=>void)=>void;select:(id:string)=>void;module:(id:string)=>void;capabilities:ReadonlySet<string>;insert:(at:number)=>void};
+export function FlowFields({d,s,m,change,select,module,capabilities,insert}:Props){
   const roles:Record<string,string>={visual:'视觉',guide:'引导',detector:'检测',feedback:'反馈',action:'工作区操作'};
   const [role,setRole]=useState('');
   const [visualTargets,setVisualTargets]=useState(true);
@@ -25,13 +25,14 @@ export function FlowFields({d,s,m,change,select,module,capabilities}:Props){
   const selected=defs.find(x=>x.type===type)??defs[0];
   return <>
     <label>步骤名称<input value={s.name} onChange={e=>update(v=>{v.name=e.target.value;})}/></label>
-    <label>练习数据<select value={s.practice} onChange={e=>update(v=>{v.practice=e.target.value as DraftStep['practice'];})}><option value="read-only">只读观察</option><option value="isolated">隔离操作练习</option>{s.practice==='current-document'&&<option value="current-document">原文档</option>}</select></label>
+    <label>练习数据<select value={s.practice} onChange={e=>update(v=>{v.practice=e.target.value as DraftStep['practice'];if(v.practice!=='isolated')delete v.resetPractice;})}><option value="read-only">只读观察</option><option value="isolated">隔离操作练习</option>{s.practice==='current-document'&&<option value="current-document">原文档</option>}</select></label>
+    {s.practice==='isolated'&&<label><input type="checkbox" disabled={!!s.work} checked={!!s.resetPractice} onChange={e=>update(v=>{if(e.target.checked)v.resetPractice=true;else delete v.resetPractice;})}/>进入本步时恢复随课初始快照{s.work?'（已绑定操作帧）':''}</label>}
     <details><summary>步骤操作</summary><div className="author-actions">
       {[-1,1].map(delta=><button key={delta} disabled={!d.steps[i+delta]} onClick={()=>structure({type:'move-step',stepId:s.id,delta})}>{delta<0?'上移步骤':'下移步骤'}</button>)}
       <label>移动到<select value={i} aria-label="移动到执行位置" onChange={e=>structure({type:'move-step',stepId:s.id,delta:Number(e.target.value)-i})}>{d.steps.map((st,index)=><option key={st.id} value={index}>{index+1} · {st.name}</option>)}</select></label>
-      <button onClick={()=>change(v=>{const next=makeStep({documentRef:s.documentRef,workspaceId:s.workspaceId,viewportId:s.viewportId});v.steps.splice(i+1,0,next);select(next.id);})}>在此步后插入</button>
+      <button onClick={()=>insert(i+1)}>在此步后插入</button>
       <button onClick={()=>structure({type:'copy-step',stepId:s.id})}>复制步骤</button>
-      <button onClick={()=>change(v=>{const next=makeStep({workspaceId:s.workspaceId,documentRef:s.documentRef,viewportId:s.viewportId});v.steps.splice(i,0,next);select(next.id);})}>在此步前插入</button>
+      <button onClick={()=>insert(i)}>在此步前插入</button>
       <button disabled={s.enabled&&referenced(d,s.id)} title={referenced(d,s.id)?'请先调整引用此步的路由、模板或动态槽':undefined} onClick={()=>update(v=>{v.enabled=!v.enabled;})}>{s.enabled?'禁用步骤':'启用步骤'}</button>
       <button onClick={async()=>{if(await confirmWorkbench('删除「'+s.name+'」及其 '+s.modules.length+' 个模块？目标仍保留在目标库。',{title:'删除步骤？',accept:'删除步骤',danger:true}))structure({type:'delete-step',stepId:s.id});}}>删除步骤</button>
       <button disabled={!m||pos<1} onClick={async()=>{if(await confirmWorkbench('将从「'+m!.label+'」起的 '+(s.modules.length-pos)+' 个模块移至新步骤，新步骤手动完成。',{title:'拆分步骤？',accept:'拆分'}))structure({type:'split',stepId:s.id,moduleId:m!.id});}}>从所选模块拆分</button>
@@ -50,7 +51,7 @@ export function FlowFields({d,s,m,change,select,module,capabilities}:Props){
     <label>模块分类<select aria-label="模块分类" value={role} onChange={e=>setRole(e.target.value)}><option value="">全部</option>{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     <label>查找模块<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
     <label>模块类型<select aria-label="模块类型" value={selected?.type??''} onChange={e=>setType(e.target.value)}>{defs.map(def=><option value={def.type} key={def.type} disabled={!!missing(def).length}>{labels[def.type]} · {roles[def.role]}{missing(def).length?'（视口缺少 '+missing(def).join('、')+'）':''}</option>)}</select></label>
-    <button disabled={!selected||!!missing(selected).length} onClick={()=>update(v=>{const next=makeModule(selected!.type);v.modules.push(next);module(next.id);})}>添加模块</button>
+    <button disabled={!selected||!!missing(selected).length} onClick={()=>update(v=>{const next=makeModule(selected!.type);if(next.type==='core.layerOrder'||next.type==='core.paperScope'||next.type==='core.diagramResult'||next.type==='core.stepAnimation')v.practice='isolated';v.modules.push(next);module(next.id);})}>添加模块</button>
     <div aria-label="本步模块" className="author-actions">{s.modules.map(row=><button data-author-module={row.id} key={row.id} aria-pressed={m===row} onClick={()=>module(row.id)}>{row.label}{row.enabled?'':'（停用）'}</button>)}</div>
     </fieldset>
     {m&&<details><summary>模块操作</summary><label>模块名称<input value={m.label} onChange={e=>update(v=>{v.modules[pos].label=e.target.value;})}/></label><div className="author-actions">

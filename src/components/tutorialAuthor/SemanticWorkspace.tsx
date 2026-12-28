@@ -5,32 +5,16 @@ import {PickOutlines} from './PickOutlines';
 import {usePanelPosition} from '../../ui/usePanelPosition';
 import {viewportNames} from './viewNames';
 import './pickPanel.css';
-import {cloneElement,createContext,useCallback,useContext,useEffect,useMemo,useRef,useState,type ReactElement,type Ref} from 'react';
+import {useEffect,useMemo,useRef,useState,type ReactElement} from 'react';
 import {createPortal} from 'react-dom';
-import {UIAnchors,type AnchorScope,type UIHit} from '../../tutorial/targets/ui';
-import {semanticLocator,validSemantic,type SemanticSpec} from '../../tutorial/targets/semantic';
+import {UIAnchors,type UIHit} from '../../tutorial/targets/ui';
+import {Registry} from './Semantic';
+export {Semantic} from './Semantic';
 import {captureAuthorInput} from '../../tutorial/targets/pickBarrier';
 import {geometrySurfaceAt,pickGeometry,useAuthorSurface,type AuthorSurface} from './surfaces';
 import type {Picked} from '../../tutorial/author/draft';
 import type {TargetRef} from '../../tutorial/contracts';
 
-interface Context {registry:UIAnchors;scope:AnchorScope}
-const Registry=createContext<Context|null>(null);
-type Child=ReactElement<{ref?:Ref<HTMLElement>}>;
-export function Semantic({anchor,role,label,itemKey,currentValue,children}:SemanticSpec & {currentValue?:Pick<SemanticSpec,'anchor'|'label'>;children:Child}){
-  const ctx=useContext(Registry),original=children.props.ref;
-  const valueAnchor=currentValue?.anchor,valueLabel=currentValue?.label;
-  const bind=useCallback((node:HTMLElement|null)=>{
-    if(!node)return;
-    const dispose=typeof original==='function'?original(node):undefined;if(original&&typeof original==='object')original.current=node;
-    const spec:SemanticSpec={anchor,role,label,...itemKey===undefined?{}:{itemKey}};
-    const unregister=ctx&&validSemantic(semanticLocator(spec))?ctx.registry.register(ctx.scope,anchor,node,spec):undefined;
-    // A selected control can also expose its group's current value for observation.
-    const unregisterValue=ctx&&valueAnchor&&valueLabel?ctx.registry.register(ctx.scope,valueAnchor,node,{anchor:valueAnchor,label:valueLabel,role:'parameter'}):undefined;
-    return ()=>{unregisterValue?.();unregister?.();if(typeof dispose==='function')dispose();else if(typeof original==='function')original(null);else if(original)original.current=null;};
-  },[ctx,original,anchor,role,label,itemKey,valueAnchor,valueLabel]);
-  return ctx?cloneElement(children,{ref:bind}):children;
-}
 type Mode='prepare'|'strict';
 interface Session {
   top?:boolean;

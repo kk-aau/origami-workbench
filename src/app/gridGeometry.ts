@@ -13,7 +13,7 @@ export function validateGridRotation(value:unknown):number{
   if(normalized< -180)normalized+=360;
   return normalized===0?0:normalized;
 }
-const gridRotation=(grid:Pick<GridLattice,'rotation'|'pattern'>)=>grid.pattern==='triangular'?0:validateGridRotation(grid.rotation??0);
+const gridRotation=(grid:Pick<GridLattice,'rotation'>)=>validateGridRotation(grid.rotation??0);
 function rotateVector(point:Point,angle:number):Point{
   if(angle===0)return [...point];
   const radians=angle*Math.PI/180,cosine=Math.cos(radians),sine=Math.sin(radians),c=Math.abs(cosine)<1e-15?0:cosine,s=Math.abs(sine)<1e-15?0:sine;
@@ -44,16 +44,21 @@ export function diagonalGridFamilies(grid:GridLattice):GridLineFamily[]{
   const rotation=gridRotation(grid);
   return [{normal:rotateVector([x,y],rotation),step,angle:-angle+rotation},{normal:rotateVector([-x,y],rotation),step,angle:angle+rotation}];
 }
-/** Width is the equilateral side length; paper height never stretches triangles. */
-export function triangularGridTile(grid:Pick<GridLattice,'stepX'>):{width:number;height:number;path:string}{
-  const width=grid.stepX,halfHeight=width*Math.sqrt(3)/2,height=2*halfHeight;
-  if(!Number.isFinite(width)||width<=0)throw new Error('网格间距无效。');
+/** Preserve exact paper-height divisions, without accepting a rectangular
+ * caller's unrelated vertical spacing as the altitude of a triangle. */
+export function triangularRowHeight(side:number,stepY?:number):number{
+  if(!Number.isFinite(side)||side<=0)throw new Error('网格间距无效。');
+  const height=side*Math.sqrt(3)/2;
+  return stepY!==undefined&&Math.abs(stepY-height)<=Number.EPSILON*side*2?stepY:height;
+}
+export function triangularGridTile(grid:{stepX:number;stepY?:number}):{width:number;height:number;path:string}{
+  const width=grid.stepX,halfHeight=triangularRowHeight(width,grid.stepY),height=2*halfHeight;
   return {width,height,path:`M0 0H${width}M0 ${halfHeight}H${width}M0 ${height}H${width}M0 0L${width} ${height}M${width} 0L0 ${height}`};
 }
 export function gridLineFamilies(grid:GridLattice):GridLineFamily[]{
   if(grid.pattern==='triangular'){
-    const step=triangularGridTile(grid).height/2,sine=Math.sqrt(3)/2;
-    return [{normal:[0,1],step,angle:0},{normal:[-sine,.5],step,angle:60},{normal:[sine,.5],step,angle:-60}];
+    const step=triangularRowHeight(grid.stepX,grid.stepY),sine=Math.sqrt(3)/2,rotation=gridRotation(grid);
+    return [{normal:rotateVector([0,1],rotation),step,angle:rotation},{normal:rotateVector([-sine,.5],rotation),step,angle:60+rotation},{normal:rotateVector([sine,.5],rotation),step,angle:-60+rotation}];
   }
   const rotation=gridRotation(grid);
   return [{normal:rotateVector([1,0],rotation),step:grid.stepX,angle:90+rotation},{normal:rotateVector([0,1],rotation),step:grid.stepY,angle:rotation},...diagonalGridFamilies(grid)];
@@ -92,10 +97,10 @@ export function triangularGridPaths(rect:Bounds,grid:GridLattice):string{
  * omit a custom angle retain their original rectangular node snapping. */
 export function gridLatticeNodes(point:Point,grid:GridLattice):Point[]{
   if(grid.pattern==='triangular'){
-    const step=grid.stepX,height=triangularGridTile(grid).height/2,row=Math.round((point[1]-grid.origin[1])/height),points:Point[]=[];
+    const [x,y]=gridToLocal(point,grid),step=grid.stepX,height=triangularRowHeight(step,grid.stepY),row=Math.round(y/height),points:Point[]=[];
     for(let j=row-1;j<=row+1;j++){
-      const offset=j/2,column=Math.round((point[0]-grid.origin[0])/step-offset);
-      for(let i=column-1;i<=column+1;i++)points.push([grid.origin[0]+(i+offset)*step,grid.origin[1]+j*height]);
+      const offset=j/2,column=Math.round(x/step-offset);
+      for(let i=column-1;i<=column+1;i++)points.push(gridToWorld([(i+offset)*step,j*height],grid));
     }
     return points;
   }
@@ -115,14 +120,61 @@ export function gridLatticeNodes(point:Point,grid:GridLattice):Point[]{
   return points;
 }
 
+/** A regular paper edge may be split at any number of crease endpoints.
+ * Find the turns, then verify each full side and all its intermediate points.
+ * Only a single validated paper loop is passed in. */
+function regularTriangleLattice(ring:readonly Point[]){
+  const corners:number[]=[],n=ring.length;
+  let winding=0;
+  for(let i=0;i<n;i++){
+    const a=ring[(i+n-1)%n],b=ring[i],c=ring[(i+1)%n];
+    const x=b[0]-a[0],y=b[1]-a[1],u=c[0]-b[0],v=c[1]-b[1],cross=x*v-y*u;
+    // A 60° or 120° turn has |sin| = √3/2. This only locates candidates.
+    if(Math.abs(cross)>.5*Math.hypot(x,y)*Math.hypot(u,v)){
+      if(corners.length===6)return;
+      corners.push(i);winding=Math.sign(cross);
+    }
+  }
+  const sides=corners.length;
+  if(sides!==3&&sides!==6)return;
+  // Reordering or reversing the CP segments must not change the selected
+  // anchor or the floating-point representation of the grid transform.
+  const top=corners.reduce((best,index,i)=>{
+    const p=ring[index],q=ring[corners[best]];
+    return p[1]<q[1]||p[1]===q[1]&&p[0]<q[0]?i:best;
+  },0);
+  const corner=(i:number)=>corners[(top+i*winding+sides)%sides];
+  const a=ring[corner(0)],b=ring[corner(1)],edge:Point=[b[0]-a[0],b[1]-a[1]];
+  const side=Math.hypot(...edge),epsilon=side*1e-8;
+  if(!(side>0))return;
+  for(let i=0;i<sides;i++){
+    const start=corner(i),end=corner(i+1),p=ring[start],q=ring[end];
+    const [dx,dy]=rotateVector(edge,360*i/sides);
+    if(Math.hypot(q[0]-p[0]-dx,q[1]-p[1]-dy)>epsilon)return;
+    for(let j=(start+winding+n)%n;j!==end;j=(j+winding+n)%n){
+      const x=ring[j][0]-p[0],y=ring[j][1]-p[1],along=(x*dx+y*dy)/side;
+      if(Math.abs(x*dy-y*dx)>epsilon*side||along< -epsilon||along>side+epsilon)return;
+    }
+  }
+  const opposite=ring[corner(3)];
+  const origin:Point=sides===6?[(a[0]+opposite[0])/2,(a[1]+opposite[1])/2]:[a[0],a[1]];
+  // A triangular lattice repeats after 60°. Keep axis-aligned templates exact.
+  const degrees=Math.atan2(edge[1],edge[0])*180/Math.PI;
+  const angle=degrees-60*Math.round(degrees/60);
+  const rotation=Math.abs(angle)<1e-10?0:Math.abs(Math.abs(angle)-30)<1e-10?30:angle;
+  return {side,origin,rotation};
+}
+
 /** Explicit square cells keep equal sides. Legacy callers without a pattern
  * retain rectangular subdivisions; square rotation is around the paper centre. */
-export function paperGridGeometry(bounds:Bounds,divisions:number,options:Pick<GridLattice,'pattern'|'diagonal'|'diagonalAngle'|'rotation'>={}){
+export function paperGridGeometry(bounds:Bounds&{baseRotation?:number},divisions:number,options:Pick<GridLattice,'pattern'|'diagonal'|'diagonalAngle'|'rotation'>={},ring?:readonly Point[]){
   const count=Number.isFinite(divisions)&&divisions>0?Math.min(1000,divisions):DEFAULT_GRID_DIVISIONS;
-  const stepX=bounds.width/count,stepY=options.pattern==='triangular'?stepX*Math.sqrt(3)/2:options.pattern==='square'?stepX:bounds.height/count;
+  const triangular=options.pattern==='triangular',aligned=triangular&&ring?regularTriangleLattice(ring):undefined;
+  const stepX=aligned?aligned.side/count:triangular?2*(bounds.height/count)/Math.sqrt(3):bounds.width/count;
+  const stepY=aligned?stepX*Math.sqrt(3)/2:options.pattern==='square'?stepX:bounds.height/count;
   if(options.diagonalAngle!==undefined)validateDiagonalGridAngle(options.diagonalAngle);
-  const rotation=options.pattern==='triangular'?0:validateGridRotation(options.rotation??0),center:Point=[bounds.x+bounds.width/2,bounds.y+bounds.height/2];
-  const offset=rotateVector([-bounds.width/2,-bounds.height/2],rotation),origin:Point=rotation===0?[bounds.x,bounds.y]:[center[0]+offset[0],center[1]+offset[1]];
+  const rotation=aligned?.rotation??validateGridRotation((bounds.baseRotation??0)+(triangular?0:validateGridRotation(options.rotation??0))),center:Point=[bounds.x+bounds.width/2,bounds.y+bounds.height/2];
+  const offset=rotateVector([-bounds.width/2,-bounds.height/2],rotation),origin:Point=aligned?.origin??(rotation===0?[bounds.x,bounds.y]:[center[0]+offset[0],center[1]+offset[1]]);
   const grid:GridLattice={origin,stepX,stepY,...options,rotation};
   return {...grid,snap:(p:Point):Point=>{
     if(grid.pattern!=='triangular'&&(!grid.diagonal||grid.diagonalAngle===undefined&&grid.pattern!=='square')){

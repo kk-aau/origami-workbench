@@ -1,0 +1,25 @@
+.hyd-layers-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,36%);gap:14px;height:min(65vh,610px);font-size:13px}
+.hyd-layers-grid .hyd-fold{border:1px solid var(--line);border-radius:8px}
+.hyd-layers-settings{overflow:auto;padding:4px 10px 12px 0;overflow-wrap:anywhere}
+.hyd-layers-settings [role=alert]{color:var(--ui-dialog-danger)}
+.hyd-layers-row{display:flex;align-items:center;gap:4px;margin:10px 0}
+.hyd-layers-row input{min-width:0;width:0;flex:1;text-align:center}
+.hyd-layers-settings .diagram-layer-solutions{padding-inline:0;font-size:13px}
+.hyd-layers-settings .diagram-layer-solutions p{font-size:12px}
+.hyd-layers-settings select{min-width:100px}
+.hyd-layers-settings :is(.diagram-layer-solutions,.diagram-relative-layers) {color:var(--ui-dialog-ink);border-color:var(--ui-dialog-line)}
+.hyd-layers-settings .diagram-layer-solutions :is(p,header>span,label) {color:var(--ui-dialog-muted)}
+.hyd-layers-settings :is(button,input,select) {border:1px solid var(--ui-dialog-line);padding:4px 7px;min-height:30px;font-size:12px}
+.hyd-layers-settings button[aria-pressed=true]{background:var(--ui-dialog-primary);color:var(--ui-dialog-on-primary)}
+.hyd-layers .hyd-fold-heading strong{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hyd-layers .model-layer-hint{font-size:12px;line-height:1.6;color:var(--ui-dialog-muted);margin-top:10px}
+.hyd-layers .diagram-layer-solutions .model-face-picker{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:0 0 6px;color:var(--ui-dialog-ink);font-size:13px;font-weight:600}
+.hyd-layers .model-face-picker select{width:auto;flex:1;min-width:0}
+.hyd-layers .hyd-fold-tools{flex-wrap:wrap}
+.hyd-layers .diagram-relative-layers select{min-width:0;color:var(--ui-dialog-ink);background-color:var(--ui-dialog-surface)}
+.hyd-layers .diagram-relative-layers li{color:var(--ui-dialog-ink)}
+.hyd-layers .hyd-fold-stage svg[data-can-locate=true] :is([data-tess-flat-face],[data-region-top]){cursor:pointer}
+.hyd-layers-settings .diagram-layer-solutions-actions {margin:8px 0}
+@media(max-width:710px){
+  .hyd-layers-grid{grid-template-columns:1fr;grid-template-rows:30vh auto;height:auto}
+}

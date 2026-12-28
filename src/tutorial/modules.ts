@@ -1,5 +1,7 @@
 import {strokeContributors,type StrokeReceipt} from './dynamicSlots';
 import {coversStroke,type segmentState} from './business';
+import {inside} from './targets/cp';
+import type {Point} from '../core/types';
 import {ModuleRegistry,type ModuleProperty,type ModuleDefinition,type ModuleContext,type ModuleInstance,type Fields,type TargetKind} from './contracts';
 
 const kinds:TargetKind[]=['point','edge','material-face','cp-region','region','collection','ui'];
@@ -20,7 +22,7 @@ const highlightFields={outline:bool('显示轮廓',true),color:color('轮廓颜�
 const textFields={title:text('标题',''),body:text('正文','观察目标'),layout:choice('文字位置','bubble','bubble','anchor','subtitle','card'),
   side:choice('首选方向','right','right','left','top','bottom'),offset:number('间距',10,0,80,'px'),maxWidth:number('最大宽度',240,100,640,'px'),
   fontSize:number('字号',14,10,32,'px'),color:color('文字颜色','#ffffff'),background:color('背景颜色','#263b3e'),dismissible:bool('允许关闭',false)};
-const mouseFields={gesture:choice('示范动作','click','click','drag'),duration:number('每轮时长',1500,300,20000,'ms'),
+const mouseFields={gesture:choice('示范动作','click','click','drag','hover'),duration:number('每轮时长',1500,300,20000,'ms'),
   hold:number('停留时长',200,0,5000,'ms'),loop:bool('重复示范',true),color:color('指针颜色','#cc6725'),
   path:{type:'points',label:'已有路径点',default:[]} as ModuleProperty};
 const clickFields={keyboard:bool('允许控件键盘激活',true),button:choice('鼠标按钮','primary','primary','middle','secondary'),count:number('完成轮数',1,1,100,undefined,true),
@@ -77,9 +79,9 @@ function clickCheck(ctx:ModuleContext,c:Fields):ModuleInstance{
     const candidates=targets.filter(t=>hits.includes(t));
     const id=c.strategy==='sequence'?candidates.find(t=>t===targets[slot]):
       candidates.find(t=>(c.repeat||!used.has(t))&&(c.strategy!=='all'||!matched.has(t)))??candidates[0];
-    if(!id||e.payload.button!==c.button||(!c.repeat&&used.has(id))||(c.strategy==='sequence'&&targets[slot]!==id)){
+    if(!id||e.payload.result===false||e.payload.button!==c.button||(!c.repeat&&used.has(id))||(c.strategy==='sequence'&&targets[slot]!==id)){
       if(c.onError==='reset'){rounds=slot=0;matched.clear();used.clear();}
-      ctx.feedback?.('mismatch',String(c.errorText));return;
+      ctx.feedback?.('mismatch',id&&e.payload.result===false?'控件已点到，但操作后的状态不符。请检查工具和选项，或重播本步。':String(c.errorText));return;
     }
     used.add(id);matched.add(id);slot++;
     if(c.strategy==='all'&&matched.size<new Set(targets).size||c.strategy==='sequence'&&slot<targets.length)return;
@@ -127,7 +129,10 @@ function diagramDrawingDetector(finish:boolean):ModuleDefinition{
       const [start,end]=ctx.targets();
       if(start?.status!=='resolved'||end?.status!=='resolved'||start.identity===end.identity)return false;
       const line=ctx.read('drawing.line/'+lineId);
-      return !!line&&typeof line==='object'&&!Array.isArray(line)&&line.style===c.style&&close(line.a,0)&&close(line.b,1)&&!close(line.a,1)&&!close(line.b,0);
+      if(!line||typeof line!=='object'||Array.isArray(line)||line.style!==c.style)return false;
+      const effect=ctx.work?.after?.foldAction;
+      if(effect&&(c.style==='valley'||c.style==='mountain')&&line.foldAction!==effect)return false;
+      return close(line.a,0)&&close(line.b,1)&&!close(line.a,1)&&!close(line.b,0);
     };
     return {activate(){},dispose(){},current,event(e){
       if(e.type!==(finish?'diagram.lineCommitted':'diagram.lineStarted'))return;
@@ -141,6 +146,147 @@ function diagramDrawingDetector(finish:boolean):ModuleDefinition{
     if((phase==='complete'?targets.length!==count:targets.length>count)||targets.some(t=>t.workspaceId!=='diagram'||t.viewportId!=='diagram-main')||new Set(targets.map(t=>t.id)).size!==targets.length)
       throw Error(finish?'依次绑定主图中的起点与终点':'请绑定一个折序主图顶点');
   }};
+}
+const diagramStepField=number('操作所在折序步号',1,1,100000,undefined,true);
+function diagramResultDetector():ModuleDefinition{
+  const coordinate=(label:string)=>number(label,0,-1e6,1e6,'mm');
+  const def=definition('diagramResult','detector',{
+    step:diagramStepField,result:choice('操作结果','solved','drawn','fixed-required','fixed','solved','deleted'),
+    checkLine:bool('核对本步绘线及实际折痕',false),style:choice('山谷类型','any','any','valley','mountain'),
+    layerCount:{...number('整条折线作用纸层数，0 为单面坐标检查',0,0,10000,undefined,true),visibleWhen:{field:'checkLine',equals:true}},
+    foldedFaces:{...text('指定参与翻折的面号，例如 F1、F3',''),visibleWhen:{field:'checkLine',equals:true}},
+    requireStackTurn:{...bool('核对重叠纸层一起翻折后的层序',false),visibleWhen:{field:'result',equals:'solved'}},
+    requireTopLayer:{...bool('只允许折当前可见的表层，检查下层保持原位',false),visibleWhen:{field:'layerCount',equals:1}},
+    effect:choice('折线效果','any','any','precrease','fold'),x1:coordinate('起点 X'),y1:coordinate('起点 Y'),
+    x2:coordinate('终点 X'),y2:coordinate('终点 Y'),tolerance:number('端点容差',1,0.001,20,'mm'),
+    checkSide:bool('核对固定侧',false),x:coordinate('固定侧内点 X'),y:coordinate('固定侧内点 Y'),
+    errorText:text('纠正提示','请核对折序步号、折线效果和固定纸面后重试。')
+  },0,(ctx,c)=>{
+    let attempted=false,lineId='';
+    const current=()=>{
+      if(!attempted)return false;
+      if(c.result==='drawn'){
+        const line=lineId&&ctx.read('drawing.line/'+lineId);
+        if(!line||typeof line!=='object'||Array.isArray(line)||
+          !['valley','mountain'].includes(String(line.style))||
+          (c.style!=='any'&&c.style!==line.style)||(c.effect!=='any'&&c.effect!==line.foldAction))return false;
+      }
+      return ctx.read('diagram.result',c)===true;
+    };
+    return {activate(){},dispose(){},current,event(e){
+      const action=c.result==='drawn'?'diagram.lineCommitted':c.result==='fixed'?'business.fixed':'ui.activated';
+      if(e.type!==action||action==='ui.activated'&&e.payload.operation!==c.result)return;
+      if(c.result==='drawn')lineId=typeof e.payload.id==='string'?e.payload.id:'';
+      attempted=true;
+      const ok=current();
+      ctx.feedback?.(ok?'satisfied':'mismatch',ok?'折序结果符合要求':String(c.errorText));
+      return ok;
+    }};
+  },['business.diagram']);
+  return {...def,detection:'state',validateBindings(c){
+    if(c.foldedFaces){
+      const faces=String(c.foldedFaces).trim().split(/[、,，\s]+/);
+      if(!c.checkLine||c.effect==='precrease'||faces.length!==c.layerCount||new Set(faces).size!==faces.length||
+        faces.some(id=>!/^F[1-9]\d*$/.test(id)))throw Error('请使用折叠效果，填写与作用纸层数一致且不重复的面号。');
+      if(c.result==='solved'&&!c.checkSide)throw Error('检测指定纸层的折后位置时，请同时核对固定侧。');
+    }
+    if(c.requireTopLayer&&(!c.checkLine||c.layerCount!==1))throw Error('只折表层需要开启绘线核对，并将作用纸层数设为 1');
+    if(c.checkLine&&Math.hypot(Number(c.x1)-Number(c.x2),Number(c.y1)-Number(c.y2))<=Number(c.tolerance))throw Error('画线检测的两个端点必须相隔超过容差');
+    if(c.result==='fixed-required'&&c.checkSide)throw Error('出现固定提示时尚未选面，请在下一步核对固定侧');
+  }};
+}
+function layerOrderDetector():ModuleDefinition{
+  const actions=['inspectLayers','openOrder','chooseAbove','chooseBelow','applyOrder','closeOrder','selectLayer','moveTop'];
+  const stack=(c:Fields)=>String(c.order).trim().split(/[\s,，、]+/).map(v=>Number(v.replace(/^F/i,'')));
+  const def=definition('layerOrder','detector',{
+    step:diagramStepField,action:choice('层序操作','inspectLayers',...actions),
+    order:{...text('从上到下的面号，例如 F1、F3、F2','F1、F2'),visibleWhen:{field:'action',equals:'inspectLayers'}},
+    face:number('要调到上方的纸面 F',1,1,100000,undefined,true),
+    under:number('下方纸面 F',2,1,100000,undefined,true),
+    errorText:text('纠正提示','请核对当前视角下的纸面编号和顺序。')
+  },0,(ctx,c)=>({activate(){},dispose(){},event(e){
+    const p=e.payload,inspect=c.action==='inspectLayers';
+    if(e.type!==(inspect?'diagram.layersObserved':'diagram.layerAction')||
+       p.stepId!==ctx.read('diagram.stepId')||p.step!==c.step)return;
+    let ok=false;
+    if(inspect){
+      const ref=ctx.targets()[0];
+      if(ref?.status!=='resolved'||ref.geometry.space!=='model'||!Array.isArray(p.point)||
+          p.point.length!==2||!p.point.every(Number.isFinite)||!Array.isArray(ref.geometry.rings)||
+          !inside(p.point as Point,ref.geometry.rings as Point[][]))return;
+      const wanted=stack(c);
+      ok=Array.isArray(p.order)&&p.order.length===wanted.length&&p.order.every((f,i)=>f===wanted[i]);
+    }else{
+      if(p.action!==c.action)return;
+      if(c.action==='chooseAbove'||c.action==='selectLayer')ok=p.face===c.face;
+      else if(c.action==='chooseBelow')ok=p.face===c.under;
+      else if(c.action==='applyOrder'||c.action==='moveTop')
+        ok=(c.action!=='moveTop'||p.face===c.face)&&ctx.read('diagram.layerOrder',c)===true;
+      else ok=true;
+    }
+    ctx.feedback?.(ok?'satisfied':'mismatch',ok?'已确认层序操作':String(c.errorText));
+    return ok;
+  }}),['business.diagram']);
+  return {...def,validateBindings(c,targets,phase='complete'){
+    if(c.action==='inspectLayers'){
+      const ids=stack(c);
+      if(ids.some(n=>!Number.isSafeInteger(n)||n<1)||new Set(ids).size!==ids.length)throw Error('请依次填写不同的纸面编号。');
+      if((phase==='complete'&&targets.length!==1)||targets.length>1||targets.some(t=>
+        t.kind!=='region'||t.viewportId!=='diagram-main'||!['circle','rectangle','polygon'].includes(String(t.locator.shape))))
+        throw Error('请在折序主图圈选一个悬停区域。');
+    }else if(c.face===c.under&&['applyOrder','moveTop'].includes(String(c.action)))throw Error('上方和下方需要两张不同的纸面。');
+  }};
+}
+function paperScopeDetector():ModuleDefinition{
+  const def=definition('paperScope','detector',{
+    step:diagramStepField,action:choice('教学动作','observeTop','openScope','observeTop','selectTop','selectSet'),
+    minLayers:number('至少重叠纸层数',2,1,10000,undefined,true),
+    followHover:{...bool('必须与前面观察到的表层一致',true),visibleWhen:{field:'action',equals:'selectTop'}},
+    errorText:text('纠正提示','请在操作后 CP 中只选中主图对应的表层。')
+  },0,(ctx,c)=>({activate(){},dispose(){},event(e){
+    if(c.action==='selectSet'){
+      if(e.type!=='diagram.scopeChanged')return;
+      const p=e.payload;
+      if(p.phase!=='after'||p.stepId!==ctx.read('diagram.stepId')||p.step!==c.step||typeof p.afterId!=='string')return;
+      const targets=ctx.targets(),indices=targets.map(t=>t.status==='resolved'&&t.kind==='material-face'?t.geometry.cpFace:null);
+      if(!indices.length||!indices.every(i=>typeof i==='number'&&Number.isSafeInteger(i)&&i>=0))return false;
+      const scope=ctx.read('diagram.scopeTargets',{indices,afterId:p.afterId});
+      const valid=scope&&typeof scope==='object'&&!Array.isArray(scope)&&Array.isArray(scope.expected)&&Array.isArray(scope.selected);
+      const expected=new Set(valid?scope.expected as number[]:[]);
+      const selected=new Set(valid?scope.selected as number[]:[]);
+      const extras=[...selected].filter(id=>!expected.has(id));
+      const ok=!!expected.size&&!extras.length&&expected.size===selected.size;
+      const hint=extras.length?'再点一次 '+extras.map(id=>'F'+(id+1)).join('、')+'，取消多选的纸面。':
+        selected.size?'已选 '+selected.size+' 面，请继续选中其余高亮纸面。':String(c.errorText);
+      ctx.feedback?.(ok?'satisfied':'mismatch',ok?'参与绘线的纸面已选好':hint);
+      return ok;
+    }
+    const action=c.action==='openScope'?'diagram.scopeOpened':c.action==='observeTop'?'diagram.surfaceObserved':'diagram.scopeSelected';
+    if(e.type!==action)return;
+    const p=e.payload,scope=p.step===c.step&&p.stepId===ctx.read('diagram.stepId')&&p.phase==='after';
+    const front=typeof p.face==='number'&&p.face===p.top&&Number(p.depth)>=Number(c.minLayers);
+    const selected=Array.isArray(p.selected)&&p.selected.length===1&&p.selected[0]===p.face;
+    const ok=scope&&(c.action==='openScope'?p.open===true:c.action==='observeTop'?front&&p.highlighted===true:
+      front&&selected&&(!c.followHover||p.observed===p.face));
+    const many=Array.isArray(p.selected)&&p.selected.length>1;
+    ctx.feedback?.(ok?'satisfied':'mismatch',ok?'已确认操作后的纸面':many?'选中了多层，点一下不需要的纸面取消选择，只留下表层。':String(c.errorText));
+    return ok;
+  }}),['business.diagram']);
+  return {...def,validateBindings(c,targets,phase='complete'){
+    if(c.action==='selectSet'&&((phase==='complete'&&!targets.length)||targets.some(t=>
+      t.kind!=='material-face'||t.workspaceId!=='diagram'||t.viewportId!=='card-after'||t.phase!=='after')))
+      throw Error('请在操作后 CP 中绑定需要参与绘线的材料面。');
+  }};
+}
+function stepAnimationDetector(){
+  return definition('stepAnimation','detector',{step:diagramStepField,
+    errorText:text('纠正提示','请打开本步动画，从头播放到结束，再关闭动画窗口。')},0,(ctx,c)=>({
+    activate(){},dispose(){},event(e){
+      if(e.type!=='business.animationClosed')return;
+      const ok=e.payload.complete===true&&e.payload.step===c.step&&ctx.read('diagram.stepId')===e.payload.stepId;
+      ctx.feedback?.(ok?'satisfied':'mismatch',ok?'已看完本步动画':String(c.errorText));return ok;
+    }
+  }),['business.diagram']);
 }
 export function coreModules(){
   const defs=[visual('highlight',highlightFields),visual('mask',{...maskFields,mask:choice('蒙版模式','dim','dim','spotlight')}),
@@ -174,6 +320,7 @@ export function coreModules(){
       return {activate(){baseline=new Set(lines().map(s=>s.id));sourceRevision=ctx.read('editRevision');},event(e){if(e.type!=='business.draw'||e.payload.tool!=='line')return;businessError=undefined;receipt=undefined;const added=new Set(e.payload.added as string[]),fresh=lines().filter(s=>added.has(s.id)&&!baseline.has(s.id));const previous=(ctx.read('priorSegments')??[]) as Lines;const ok=coversStroke(fresh,c)&&!coversStroke(previous.map(s=>({...s,assignment:c.assignment as Lines[number]['assignment']})),c);if(ok){const proof=ctx.read('drawReceipt') as unknown as StrokeReceipt|undefined;const origins=new Map<string,number>();for(const {pieces} of proof?.lineage??[])for(const id of pieces)origins.set(id,(origins.get(id)??0)+1);const parts=strokeContributors(fresh.filter(s=>origins.get(s.id)===1),previous,c);if(parts.length&&proof&&proof.actionId===e.actionId&&proof.sourceRevision===sourceRevision&&proof.resultRevision===ctx.read('editRevision'))receipt={...proof,surfaceRevision:e.revision,segments:structuredClone(parts)};matches=new Set((receipt?parts:fresh).map(s=>s.id));}else if(fresh.length&&e.actionId){businessError=coversStroke(fresh.map(s=>({...s,assignment:c.assignment as Lines[number]['assignment']})),c)?'wrong-assignment':'wrong-position';}ctx.feedback?.(ok?'satisfied':'mismatch',ok?'已提交指定折痕':String(c.errorText));return ok;},businessError:()=>businessError,strokeReceipt:()=>receipt,current:()=>coversStroke(lines().filter(s=>matches.has(s.id)),c),dispose(){}};
     },['business.edit']),detection:'state' as const,validateBindings(c:Fields){if(Math.hypot(Number(c.x1)-Number(c.x2),Number(c.y1)-Number(c.y2))<=Number(c.tolerance))throw Error('两端距离必须大于容差');}},
     diagramDrawingDetector(false),diagramDrawingDetector(true),
+    diagramResultDetector(),stepAnimationDetector(),paperScopeDetector(),layerOrderDetector(),
     definition('solvedCP','detector',{phase:choice('计算来源','before','before','after'),errorText:text('纠正提示','请从指定 CP 成功计算折图')},0,(ctx,c)=>({activate(){},event(e){if(e.type!=='business.solve')return;const ok=e.payload.phase===c.phase&&e.payload.solved===true;ctx.feedback?.(ok?'satisfied':'mismatch',ok?'已生成平折模型':String(c.errorText));return ok;},dispose(){}}),['business.diagram'])
   ];
   const registry=new ModuleRegistry();for(const def of [...defs,...software])registry.add(def);return {registry,definitions:defs,software};

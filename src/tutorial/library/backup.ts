@@ -3,7 +3,7 @@ import {Repository,parseIndex,sha,Conflict,type Entry} from './repository';
 import {limitedJSON,packageLimit,validateSnapshot} from './portable';
 import {compile} from '../author/draft';
 import {decodeDraft} from '../author/storage';
-const refs=(e:Entry)=>[e.draft,e.previous,e.raw,e.legacyEvidence,...e.releases.flatMap(r=>[r.draft,r.digest,r.snapshot])].filter((s):s is string=>!!s);
+const refs=(e:Entry)=>[e.draft,e.previous,e.raw,e.legacyEvidence,...e.releases.flatMap(r=>[r.draft,r.digest,r.snapshot,r.baked])].filter((s):s is string=>!!s);
 export async function definitionBackup(repo:Repository){
  const entries=await repo.list(),blobs:Record<string,string>={};let bytes=0;
  for(const e of entries){

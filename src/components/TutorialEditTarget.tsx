@@ -8,12 +8,12 @@ import {UIAnchors,uiReference,type AnchorScope} from '../tutorial/targets/ui';
 import type {Resolution,TargetRef} from '../tutorial/contracts';
 
 
-export function TutorialEditTarget({documentRef,windowId,revision,active,children,lineTool=false,compare=false,diagramLine=false}:{diagramLine?:boolean;compare?:boolean;lineTool?:boolean;documentRef:string;windowId:string;revision:string;active:boolean;children:(ref:RefCallback<HTMLButtonElement>)=>ReactNode}){
+export function TutorialEditTarget({documentRef,windowId,revision,active,children,lineTool=false,diagramLine=false}:{diagramLine?:boolean;lineTool?:boolean;documentRef:string;windowId:string;revision:string;active:boolean;children:(ref:RefCallback<HTMLButtonElement>)=>ReactNode}){
   const practice=useContext(PracticeContext);
-  const workspaceId=compare||diagramLine?'diagram':'edit';
-  const focusKey=diagramLine?'diagram.tool.line':compare?'diagram.view.compare':lineTool?'edit.tool.line':'edit.view.focus-canvas';
-  const viewportId=diagramLine?'diagram-line-tool':compare?'diagram-toolbar':lineTool?'edit-line-tool':'edit-toolbar';
-  const label=diagramLine?'线段':compare?'左右对照':lineTool?'绘制直线':'聚焦画布';
+  const workspaceId=diagramLine?'diagram':'edit';
+  const focusKey=diagramLine?'diagram.tool.line':lineTool?'edit.tool.line':'edit.view.focus-canvas';
+  const viewportId=diagramLine?'diagram-line-tool':lineTool?'edit-line-tool':'edit-toolbar';
+  const label=diagramLine?'线段':lineTool?'绘制直线':'聚焦画布';
   const registry=useMemo(()=>new UIAnchors(new Set([focusKey]),document),[focusKey]);
   const scope=useMemo<AnchorScope>(()=>({workspaceId,viewportId,documentRef,windowId,revision}),[documentRef,windowId,revision,viewportId]);
   const adapter=useMemo(()=>registry.adapter(scope),[registry,scope]);
@@ -71,7 +71,7 @@ export function TutorialEditTarget({documentRef,windowId,revision,active,childre
   const outline=mode!=='idle'&&rect&&(remote||hover||mode!=='pick')&&createPortal(<div aria-hidden="true" data-tutorial-anchor-outline="" style={{position:'fixed',pointerEvents:'none',zIndex:9999,left:rect[0],top:rect[1],width:rect[2],height:rect[3],outline:'3px solid #00899b',borderRadius:4}}/>,registry.owner.body);
   // 隔离工程也可能由作者打开。只向当前事务显示确认栏，避开工具栏的裁切和布局。
   if(active&&remote)return <>{children(bind)}{createPortal(panel,registry.owner.body)}{outline}</>;
-  return <>{children(bind)}{!practice&&active&&(author.diagnostics||mode!=='idle')&&(!(lineTool||compare||diagramLine)||mode!=='idle')&&<div className="tutorial-edit-target" data-tutorial-author-input={mode!=='idle'||undefined} onKeyDown={e=>{if(mode!=='idle'&&e.key==='Escape'){e.preventDefault();e.stopPropagation();reset();}}}>
+  return <>{children(bind)}{!practice&&active&&(author.diagnostics||mode!=='idle')&&(!(lineTool||diagramLine)||mode!=='idle')&&<div className="tutorial-edit-target" data-tutorial-author-input={mode!=='idle'||undefined} onKeyDown={e=>{if(mode!=='idle'&&e.key==='Escape'){e.preventDefault();e.stopPropagation();reset();}}}>
     <TutorialPlayback disabled={mode!=='idle'||author.active} targets={savedRef?[savedRef]:[]} onOpen={setPlaying} surface={getSurface}/>
     <button type="button" disabled={playing||author.active} ref={entry} aria-expanded={mode!=='idle'} onClick={()=>mode==='idle'?setMode('pick'):reset()}>选取教学控件</button>
     {panel}{outline}

@@ -10,6 +10,7 @@ import './components/applicationChrome.css';
 import './components/tabletLayout.css';
 import './ui/gestures.css';
 import './ui/appearance.css';
+import './ui/workbenchPanels.css';
 import {installAppearance} from './ui/appearance';
 import {installTooltips} from './ui/tooltips';
 import {DecisionHost} from './ui/decisions';

@@ -1,0 +1,165 @@
+/* The palette shares sizing and colors with the inspector. The layout editor
+   keeps its own drag geometry, group grips and explicit column settings. */
+.soft-workbench .oriedita-rail.compact-tool-rail{background:var(--paper)}
+.tool-rail .tool-layout-controls,.construction-rail .tool-layout-controls{
+  padding:6px 8px;background:var(--surface);border-color:var(--line);
+}
+.tool-layout-controls .tool-layout-picker{gap:3px;min-height:var(--cs-control)}
+.tool-layout-controls .tool-layout-picker.has-search>select{flex:1 1 0}
+.tool-layout-controls .tool-layout-picker.has-search>.tool-layout-search-field{flex:1.15 1 0}
+.tool-layout-controls .tool-layout-picker>select,.tool-layout-search-field{
+  flex:1 1 0;min-width:0;max-width:100%;height:var(--cs-control);border-radius:var(--radius);
+  background:var(--paper);color:var(--ink);border:1px solid var(--cs-border);
+}
+.tool-layout-controls .tool-layout-picker>select{
+  white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:2px 5px;cursor:pointer;font:inherit;
+}
+.tool-layout-search-field{display:flex;align-items:center;gap:3px;padding:0 4px;color:var(--muted)}
+.tool-layout-search-field .canvas-glyph{width:14px;height:14px;color:inherit}
+.tool-layout-search-field .tool-layout-search{
+  min-width:0;flex:1;background:transparent;border:0;padding:0;height:100%;color:var(--ink);font:inherit;
+}
+.tool-layout-search-field:focus-within{outline:2px solid var(--accent);outline-offset:0}
+.tool-layout-controls .tool-layout-search-field input:focus-visible{outline:0}
+.tool-layout-controls .tool-layout-picker>button{
+  flex:none;min-height:var(--cs-control);width:var(--cs-control);padding:0;gap:4px;
+  border-radius:var(--radius);background:transparent;border-color:transparent;
+}
+.tool-layout-controls .tool-layout-picker>button>span{display:none}
+.tool-layout-controls .tool-layout-picker>button>.canvas-glyph{color:var(--cs-label)}
+.tool-layout-controls .tool-layout-picker>button:enabled:is(:hover,[aria-expanded=true],[aria-pressed=true]){
+  background:var(--cs-pressed);color:var(--accent);
+}
+.tool-layout-controls .tool-layout-picker>button:enabled:hover>.canvas-glyph{color:inherit}
+.tool-layout-controls .tool-layout-picker>button.tool-layout-new .canvas-glyph{width:18px;height:18px}
+.tool-layout-controls .tool-layout-file-actions{gap:var(--cs-gap);margin-top:6px;padding:0;border:0}
+.tool-layout-controls .tool-layout-file-actions button{min-height:var(--cs-control);border-radius:var(--radius);padding:2px 3px}
+.tool-layout-controls .tool-layout-file-actions button:enabled:hover{background:var(--tint);color:var(--accent)}
+.compact-tool-rail .custom-tool-groups:not(.is-editing) .custom-tools-viewport{
+  padding:1px 10px 6px;background:var(--paper);scroll-padding-block:6px;
+}
+.compact-tool-rail .is-icon-palette .custom-tool-group{border-bottom:1px solid var(--cs-border)}
+.custom-tool-groups.is-icon-palette .custom-tool-group>header{justify-content:flex-start}
+.compact-tool-rail .is-icon-palette .tool-category-toggle,
+.inspector .custom-tool-groups.is-icon-palette .custom-tool-group h2{
+  display:flex;align-items:center;justify-content:flex-start;min-height:29px;
+  width:100%;min-width:0;padding:3px 2px;gap:6px;color:var(--ink);font-size:12px;font-weight:600;
+  text-align:left;border:0;border-radius:var(--radius);
+}
+.compact-tool-rail .is-icon-palette .tool-category-toggle:enabled:hover{color:var(--accent);background:var(--cs-field)}
+.compact-tool-rail .is-icon-palette .tool-category-toggle>span{overflow:hidden;text-overflow:ellipsis}
+.compact-tool-rail .tool-category-toggle>.canvas-glyph{
+  width:16px;height:16px;color:var(--accent);stroke:currentColor;stroke-width:1.7;transform:none;
+}
+.compact-tool-rail .tool-category-toggle>.glyph-expand{width:13px;height:13px;stroke-width:2;color:var(--muted)}
+.compact-tool-rail .tool-category-toggle[aria-expanded=false]>.glyph-expand{transform:rotate(-90deg)}
+.compact-tool-rail :is(.tool-category-leading,.tool-category-fallback) .type-buttons.compact{
+  grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:2px;
+  background:var(--cs-field);border-radius:var(--radius);
+}
+.compact-tool-rail :is(.tool-category-leading,.tool-category-fallback) .type-buttons.compact button{
+  background:transparent;min-width:0;min-height:24px;padding:2px 0;gap:3px;border:0;
+  border-radius:max(2px,calc(var(--radius) - 2px));font-weight:500;
+}
+.compact-tool-rail .type-buttons.compact button i{flex:none;width:7px;height:7px}
+.compact-tool-rail :is(.tool-category-leading,.tool-category-fallback) .type-buttons.compact button:enabled:hover{background:var(--tint)}
+.compact-tool-rail :is(.tool-category-leading,.tool-category-fallback) .type-buttons.compact button[aria-pressed=true]{
+  background:var(--paper);color:var(--accent);box-shadow:0 1px 3px #0a22151f,0 0 0 1px var(--cs-border);font-weight:600;
+}
+.compact-tool-rail .is-icon-palette .tool-category-leading{padding-bottom:7px}
+.compact-tool-rail .is-icon-palette .custom-tool-group .custom-tool-grid{grid-auto-rows:minmax(43px,auto);gap:3px;padding:1px 0 6px}
+.compact-tool-rail .is-icon-palette .custom-tool-group .custom-tool-grid:empty{padding:0}
+.custom-tool-groups.is-icon-palette .custom-tool-group .custom-tool-grid>button{
+  min-height:43px;justify-content:center;gap:2px;padding:2px;
+  color:var(--cs-label);border:1px solid transparent;border-radius:var(--radius);
+}
+.custom-tool-groups.is-icon-palette .custom-tool-grid>button>.icon:not(.icon-wide){width:20px;height:20px}
+.custom-tool-groups.is-icon-palette .custom-tool-group .custom-tool-grid>button:enabled:hover{
+  background:var(--cs-field);color:var(--ink);
+}
+.custom-tool-groups.is-icon-palette .custom-tool-group .custom-tool-grid>button[aria-pressed=true]{
+  background:var(--cs-pressed);border-color:color-mix(in srgb,var(--accent) 36%,var(--cs-border));color:var(--accent);
+}
+.tool-rail.compact-tool-rail .dock-rail-footer{
+  flex-wrap:nowrap;gap:4px;padding:7px 8px;background:var(--paper);border-top:1px solid var(--line);
+}
+.compact-tool-rail .dock-rail-footer>.dock-history-controls{flex:none;width:auto}
+.compact-tool-rail .dock-rail-footer .dock-line-presets{display:flex;gap:0}
+.compact-tool-rail .dock-rail-footer .button-pair{display:flex;margin:0}
+.compact-tool-rail .dock-rail-footer .button-pair button{width:var(--cs-control);height:var(--cs-control);padding:0}
+.compact-tool-rail .dock-rail-footer button{
+  min-height:var(--cs-control);border:0;background:var(--cs-field);border-radius:var(--radius);padding:2px;
+}
+.compact-tool-rail .dock-rail-footer button:enabled:hover,.compact-tool-rail .dock-rail-footer button[aria-pressed=true]{
+  color:var(--accent);background:var(--cs-pressed);
+}
+@container (max-width:225px){
+  .tool-rail .tool-layout-picker .tool-layout-search-field .canvas-glyph{display:none}
+  .compact-tool-rail .dock-rail-footer{padding-inline:5px;gap:3px}
+  .compact-tool-rail .dock-rail-footer>button{gap:2px;min-width:0}
+  .compact-tool-rail .dock-rail-footer>button:last-child{flex:1.5}
+  .compact-tool-rail .dock-rail-footer>button>.icon{width:13px;height:13px}
+  .compact-tool-rail :is(.tool-category-leading,.tool-category-fallback) .type-buttons.compact button{gap:2px;font-size:10px}
+}
+@container (min-width:325px){
+  .tool-layout-controls .tool-layout-picker>button:has(span){width:auto;padding-inline:6px}
+  .tool-layout-controls .tool-layout-picker>button>span{display:inline}
+}
+.app.web-tablet .compact-tool-rail .dock-rail-footer button,
+.app.web-tablet .tool-layout-controls .tool-layout-picker>button,
+.app.web-tablet .compact-tool-rail .tool-category-toggle,
+.app.web-tablet .compact-tool-rail .custom-tool-grid>button,
+.app.web-tablet .compact-tool-rail .type-buttons.compact button{min-height:44px}
+@media(forced-colors:active){
+  .compact-tool-rail button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}
+}
+
+.canvas-parameter-panel.wb-fields .construction-parameters{
+  padding:5px 8px;gap:var(--cs-gap);background:var(--paper);color:var(--cs-label);border-color:var(--cs-border);
+}
+.canvas-parameter-panel.wb-fields .construction-parameters button:not(.primary,.color-picker-trigger){
+  min-height:var(--cs-control);padding:2px 6px;border:1px solid transparent;border-radius:var(--radius);
+}
+.canvas-parameter-panel.wb-fields .construction-parameters button:is(:hover:enabled,[aria-pressed=true]){background:var(--cs-pressed);color:var(--accent)}
+.tool-command-bar.tool-command-floating{
+  background:var(--paper);border-radius:calc(var(--radius) + 2px);border-color:var(--line);box-shadow:0 3px 14px #142e2117;
+}
+.tool-command-bar.tool-command-floating .tool-command-input-wrap{background:var(--cs-field);padding-inline:5px;border-radius:var(--radius)}
+.tool-command-floating .tool-command-current{border-right:0;padding-right:0}
+.tool-command-floating :is(.tool-command-grip,.tool-command-help-button):hover{background:var(--tint);color:var(--accent)}
+dialog.tool-settings-dialog .tool-settings-content{padding:12px;gap:12px;background:var(--paper)}
+dialog.tool-settings-dialog .tool-settings-content .number-field{margin-block:5px}
+dialog.tool-settings-dialog .tool-settings-content section>h2{margin-bottom:6px}
+dialog.tool-library>header,.catalog-layout nav,.catalog-detail{background:var(--surface);border-color:var(--line)}
+dialog.tool-library>header{padding:10px 14px}
+dialog.tool-library>header h2{font-size:16px;letter-spacing:normal}
+dialog.tool-library .catalog-search{padding:8px 14px}
+.catalog-layout nav button{min-height:30px;padding:4px 7px;border-radius:var(--radius)}
+.catalog-layout .catalog-entry{min-height:52px;border-color:transparent;border-radius:var(--radius);padding:7px 8px;margin-bottom:3px}
+.catalog-layout .catalog-entry[aria-pressed=true]{background:var(--cs-pressed);color:var(--accent)}
+.catalog-layout .catalog-entry:hover{background:var(--cs-field)}
+.catalog-layout .catalog-detail code,.catalog-layout .spec-fields span{background:var(--paper);color:var(--ink);border-color:var(--line)}
+
+/* Keep the guidance hit box at its measured height, including on a white
+   sheet in a dark workbench. The detached popovers remain independently scrollable. */
+.soft-workbench .canvas-guidance-overlay summary.tool-guide{
+  background:var(--paper);color:var(--cs-label);text-shadow:none;border-radius:var(--radius);
+  padding-inline:6px;box-shadow:inset 0 0 0 1px var(--cs-border);
+}
+.soft-workbench .canvas-guidance-overlay summary.tool-guide:hover{background:var(--cs-pressed);color:var(--accent)}
+.soft-workbench .canvas-wrap .canvas-layers summary,
+.soft-workbench .canvas-tool-options>.header-menu-trigger{
+  min-height:var(--cs-control);border-radius:var(--radius);color:var(--cs-label);
+}
+.soft-workbench .canvas-layers[open] summary,.canvas-tool-options>.header-menu-trigger[aria-expanded=true]{color:var(--accent);background:var(--cs-pressed)}
+.soft-workbench .canvas-layer-options,.canvas-tool-options-panel{
+  background:var(--paper);border-color:var(--cs-border);border-radius:var(--radius);box-shadow:0 4px 14px #15271e1f;
+}
+.soft-workbench .canvas-layer-options{gap:var(--cs-gap);padding:9px 11px}
+.soft-workbench .canvas-layer-options label{
+  min-height:var(--cs-control);font-size:12px;flex-direction:row-reverse;justify-content:space-between;cursor:pointer;
+}
+.canvas-view-controls.zoom-controls{padding:3px;gap:2px;border-color:var(--cs-border);border-radius:var(--radius);color:var(--ink)}
+.canvas-view-controls.zoom-controls button{min-width:var(--cs-control);min-height:var(--cs-control);padding:2px 6px;font-size:11px}
+.canvas-view-controls .canvas-cursor-hint-toggle{padding:2px 4px;min-height:var(--cs-control)}
+.canvas-view-controls.zoom-controls .canvas-cursor-hint-toggle:last-of-type{border-right:1px solid var(--line);padding-right:8px}

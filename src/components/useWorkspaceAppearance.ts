@@ -19,7 +19,7 @@ export function useWorkspaceAppearance(mode:WorkspaceStyleScope,inform:(message:
   const reads=useRef<ReturnType<typeof workspaceThemeSync.subscribe>|null>(null);
   const [canvasStyles,setCanvasStyles]=useState(()=>({
     edit:readCanvasStyle('edit'),diagram:readCanvasStyle('diagram'),tess:readCanvasStyle('tess'),
-    precrease:readCanvasStyle('precrease'),design:readCanvasStyle('design'),sim:readCanvasStyle('sim'),
+    precrease:readCanvasStyle('precrease'),design:readCanvasStyle('design'),sim:readCanvasStyle('sim'),generate:readCanvasStyle('generate'),
   }));
   const {displayLayers,gridAppearance,creaseDisplay}=canvasStyles[mode];
   const geometryGrid=useMemo(()=>geometryGridStyle(gridAppearance),[gridAppearance]);

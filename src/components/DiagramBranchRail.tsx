@@ -1,3 +1,4 @@
+import {Semantic} from './tutorialAuthor/Semantic';
 import {Fragment,useId,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type RefObject} from 'react';
 import {diagramBranchStepCount,diagramBranchTree,type DiagramBranchTreeNode,type DiagramCPState,type DiagramProject,type DiagramStep} from '../app/diagramProject';
 import {diagramBranchNumbering,type DiagramBranchLabelMode} from '../app/diagramBranches';
@@ -129,14 +130,14 @@ export default function DiagramBranchRail({project,railRef,tabletHeading,actions
   const count=diagramBranchStepCount(project);
   return <aside className={'diagram-step-rail diagram-branch-rail'+(closed?' is-closed':'')+(branched?' has-branches':'')}
     style={{'--step-rail-width':width+'px'} as CSSProperties}>
-    {closed?<button className="diagram-restore-steps" type="button" ref={restoreButton} onClick={togglePanel} aria-expanded="false" aria-label="展开步骤栏" title="展开步骤栏">»<span>步骤</span></button>:<>
+    {closed?<Semantic anchor="diagram.step.expand" role="control" label="展开步骤栏"><button className="diagram-restore-steps" type="button" ref={restoreButton} onClick={togglePanel} aria-expanded="false" aria-label="展开步骤栏" title="展开步骤栏">»<span>步骤</span></button></Semantic>:<>
       {tabletHeading}
       <header><strong>{project.insertion?'插入的步骤':'折纸步骤'}</strong><small>{count} 步</small>
-        {!tabletHeading&&<button type="button" className="diagram-collapse-steps" ref={toggleButton} onClick={togglePanel} aria-expanded="true" aria-label="收起步骤栏" title="收起步骤栏">«</button>}
+        {!tabletHeading&&<Semantic anchor="diagram.step.collapse" role="control" label="收起步骤栏"><button type="button" className="diagram-collapse-steps" ref={toggleButton} onClick={togglePanel} aria-expanded="true" aria-label="收起步骤栏" title="收起步骤栏">«</button></Semantic>}
       </header>
       <div className="diagram-step-actions diagram-insert-actions">{actions}
-        {onAddBranch&&<button type="button" className="diagram-add-branch" disabled={disabled} onClick={onAddBranch} title="从当前步骤完成后的 CP 新建分支">添加分支</button>}
-        {branched&&<button type="button" className="diagram-edit-branch" disabled={disabled||!forkChoices.length} onClick={()=>setEditingFork(forkChoices[0])} title="设置当前分叉的编号或名称">分支编号</button>}
+        {onAddBranch&&<Semantic anchor="diagram.branch.add" role="control" label="添加分支"><button type="button" className="diagram-add-branch" disabled={disabled} onClick={onAddBranch} title="从当前步骤完成后的 CP 新建分支">添加分支</button></Semantic>}
+        {branched&&<Semantic anchor="diagram.branch.number" role="control" label="分支编号"><button type="button" className="diagram-edit-branch" disabled={disabled||!forkChoices.length} onClick={()=>setEditingFork(forkChoices[0])} title="设置当前分叉的编号或名称">分支编号</button></Semantic>}
       </div>
       <nav ref={railRef} aria-label={branched?'折序分叉树':'折序步骤列表'}>
         {tree?<div className={'diagram-branch-grid'+(Object.values(project.branchLabels??{}).some(setting=>setting.mode==='custom')?' has-custom-labels':'')}>
@@ -147,24 +148,24 @@ export default function DiagramBranchRail({project,railRef,tabletHeading,actions
             const number=numbering.stepLabels.get(item.id)!,title=item.title||(arm?'分支 '+arm.label:'未命名步骤');
             return <div key={item.id} className="diagram-branch-cell" style={{gridRow:node.depth+1,gridColumn:(column-tree.left+1)+' / span 2'}}>
               <div className={'diagram-branch-card'+(selected?' is-active':'')}>
-                <button type="button" className="diagram-branch-select" aria-current={selected?'step':undefined}
+                <Semantic anchor="diagram.step.select" role="control" label="选择步骤" itemKey={item.id}><button type="button" className="diagram-branch-select" aria-current={selected?'step':undefined}
                   onClick={()=>onSelect(item.id)} title={'第 '+number+' 步 · '+title} aria-label={'第 '+number+' 步，'+title}>
                   <div className="diagram-step-thumb">{renderThumbnail(item,states)}</div>
                   <span className="diagram-branch-caption"><small>第 {number} 步</small><strong>{title}</strong></span>
-                </button>
-                {hasFork&&<button type="button" className="diagram-branch-fold" aria-expanded={expanded}
+                </button></Semantic>
+                {hasFork&&<Semantic anchor="diagram.branch.toggle" role="control" label="展开或收起分支" itemKey={item.id}><button type="button" className="diagram-branch-fold" aria-expanded={expanded}
                   title={expanded?'收起子分支':'展开子分支'} aria-label={(expanded?'收起':'展开')+'第 '+number+' 步后的 '+node.children.length+' 条分支'}
-                  onClick={()=>toggleFork(item.id)}>{expanded?'▾':'▸'}</button>}
+                  onClick={()=>toggleFork(item.id)}>{expanded?'▾':'▸'}</button></Semantic>}
               </div>
               {figures(item,node.depth)}
             </div>;
           })}
         </div>:project.steps.map((item,index)=><Fragment key={item.id}>
-          <button type="button" className={'diagram-step-card'+(item.id===activeId?' is-active':'')} aria-current={item.id===activeId?'step':undefined} onClick={()=>onSelect(item.id)}>
+          <Semantic anchor="diagram.step.select" role="control" label="选择步骤" itemKey={item.id}><button type="button" className={'diagram-step-card'+(item.id===activeId?' is-active':'')} aria-current={item.id===activeId?'step':undefined} onClick={()=>onSelect(item.id)}>
             <span className="diagram-step-number">{String(index+1).padStart(2,'0')}</span>
             <div className="diagram-step-thumb">{renderThumbnail(item,project.states)}</div>
             <strong>{item.title||'未命名步骤'}</strong><small>CP{index} → CP{index+1}</small>
-          </button>{figures(item,index)}
+          </button></Semantic>{figures(item,index)}
         </Fragment>)}
       </nav>
       <footer><span className="diagram-status-dot"/>CP 连续衔接 <strong>N＋1</strong></footer>

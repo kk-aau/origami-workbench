@@ -1,4 +1,5 @@
 import type {Fields,Json} from '../contracts';
+import {parseStepWork} from '../workFrames';
 import {assertLinear,loadTutorial,parseTarget,tutorialByteLimit} from '../schema';
 import {checkBudget,catalog,labels,type Draft} from './draft';
 import {emptyPresentation,isAutomatic,validatePresentation} from './presentation';
@@ -43,6 +44,8 @@ export function decodeDraft(raw:string):Draft{
   for(const [i,t] of d.targets.entries()){const ref=parseTarget(t,i);unique(ref.id,'target');str(d.names[ref.id]);}
   Object.values(d.names).forEach(str);
   for(const s of d.steps){obj(s);if(s.authorIssue!==undefined)requireField(typeof s.authorIssue==='string'&&s.authorIssue.length<=512,'待配置说明无效');unique(s.id,'step');[s.name,s.workspaceId,s.documentRef,s.viewportId].forEach(str);
+    if(s.resetPractice!==undefined)requireField(s.resetPractice===true&&s.practice==='isolated'&&s.work===undefined,'重置练习仅适用于未绑定操作帧的隔离步骤');
+    if(s.work!==undefined)parseStepWork(s.work,String(s.workspaceId));
     requireField(typeof s.enabled==='boolean'&&typeof s.allowSkip==='boolean'&&['read-only','isolated','current-document'].includes(String(s.practice)),'步骤配置无效');
     array(s.modules);for(const m of s.modules){obj(m);unique(m.id,'module');str(m.type);str(m.label);const def=catalog.registry.get(m.type);
       requireField(m.version===def.version&&typeof m.enabled==='boolean'&&['step','tutorial'].includes(String(m.lifetime))&&typeof m.delayMs==='number','不支持的模块版本或启动配置');

@@ -82,13 +82,40 @@ function prepared(pose:DiagramPose,doc:Doc,result:FlatFoldResult){
   return {old,next,eps:Math.max(epsilonFor(pose.sourceDoc),epsilonFor(doc)),budget:new DiagramWorkCounter()};
 }
 
-/** Match source-material ownership, not face IDs or a previous solution index.
- * Only children that kept their full rigid placement retain layer relations;
- * newly folded/unfolded/moved pieces are left to the new CP's layer solver. */
+export interface DiagramLayerPlan {
+  stationary:DiagramLayerPreference[];
+  turned:DiagramLayerPreference[];
+}
+type Hinge={face:number;a:Point;b:Point;side:number};
+function handedness(m:DiagramFoldMatrix){return Math.sign(m[0]*m[3]-m[1]*m[2]);}
+
+// Two independently split material faces can share one drawn fold. Their
+// hinges must coincide over a positive length, not just cross at a vertex.
+function sameTurn(p:Hinge,q:Hinge,eps:number){
+  if(!p.side||p.side!==q.side)return false;
+  const length=distance(p.a,p.b);
+  if(length<=eps)return false;
+  const dx=(p.b[0]-p.a[0])/length,dy=(p.b[1]-p.a[1])/length;
+  const across=([x,y]:Point)=>Math.abs((x-p.a[0])*dy-(y-p.a[1])*dx);
+  if(across(q.a)>eps||across(q.b)>eps)return false;
+  const along=([x,y]:Point)=>(x-p.a[0])*dx+(y-p.a[1])*dy;
+  const u=along(q.a),v=along(q.b);
+  return Math.min(length,Math.max(u,v))-Math.max(0,Math.min(u,v))>eps;
+}
+
+/** Existing callers of this API request only the original stationary relations. */
 export function diagramStepLayerPreferences(pose:DiagramPose,doc:Doc,result:FlatFoldResult):DiagramLayerPreference[]{
-  if(pose.result.layers.status!=='solved'||!pose.result.layers.faceOrders?.length)return [];
+  return diagramStepLayerPlan(pose,doc,result,false).stationary;
+}
+
+/** Map via the original material, never a face index from the previous CP.
+ * Reflecting an entire stack reverses its internal order in world +Z. */
+export function diagramStepLayerPlan(pose:DiagramPose,doc:Doc,result:FlatFoldResult,allowTurns=true):DiagramLayerPlan{
+  const plan:DiagramLayerPlan={stationary:[],turned:[]};
+  if(pose.result.layers.status!=='solved'||!pose.result.layers.faceOrders?.length)return plan;
   const {old,next,eps,budget}=prepared(pose,doc,result),oldFaces=old.faces_vertices!,newFaces=next.faces_vertices!;
   const oldMatrices=oldFaces.map((_,f)=>faceMatrix(old,pose.result,f,eps,budget)),children=oldFaces.map(()=>[] as number[]);
+  const parents=new Map<number,number>(),reflected=new Set<number>(),hinges=new Map<number,Hinge[]>();
   const oldMaterial=oldFaces.map((face,i)=>{
     const coords=(ring:number[])=>ring.map(v=>old.vertices_coords[v]),outer=coords(face);
     return {outer,holes:(old.faces_holes?.[i]??[]).map(coords),bounds:pointBounds(outer)};
@@ -104,19 +131,45 @@ export function diagramStepLayerPreferences(pose:DiagramPose,doc:Doc,result:Flat
       parent=hits[0];
       if(!points.every(p=>inFace(p,oldMaterial[parent!],eps,budget))){valid=false;break;}
     }
-    if(valid&&parent!==undefined&&matricesMatch(oldMatrices[parent],matrix,eps))children[parent].push(f);
+    if(!valid||parent===undefined)continue;
+    const original=oldMatrices[parent];if(!original)continue;
+    if(matricesMatch(original,matrix,eps))children[parent].push(f);
+    else if(allowTurns&&!pose.spatial&&handedness(original)===-handedness(matrix))reflected.add(f);
+    else continue;
+    parents.set(f,parent);
   }
   const normals=oldFaces.map(face=>Math.sign(polygonArea(face.map(v=>pose.result.geometry.vertices[v]))));
-  if(normals.some(n=>!n))return [];
-  const nextTriangles=materialTriangles.map(face=>face.map(row=>row.map(v=>result.geometry.vertices[v]))),preferences:DiagramLayerPreference[]=[],seen=new Set<string>();
+  if(normals.some(n=>!n))return plan;
+  // A rigid daughter and a stationary daughter of the SAME parent share
+  // the fixed line of the reflection. An old hinge never qualifies.
+  if(reflected.size>1)next.edges_faces?.forEach((pair,i)=>{
+    budget.tick();
+    const assignment=next.edges_assignment[i];
+    if(pair.length!==2||!['M','V'].includes(assignment)||Math.abs(next.edges_foldAngle?.[i]??0)!==180)return;
+    const [moving,still]=reflected.has(pair[0])?pair:[pair[1],pair[0]];
+    const parent=parents.get(moving);
+    if(!reflected.has(moving)||reflected.has(still)||parent===undefined||parent!==parents.get(still))return;
+    const [a,b]=next.edges_vertices[i].map(v=>result.geometry.vertices[v]);
+    const side=(assignment==='V'?1:-1)*handedness(oldMatrices[parent]!);
+    const rows=hinges.get(parent)??[];rows.push({face:moving,a,b,side});hinges.set(parent,rows);
+  });
+  const nextTriangles=materialTriangles.map(face=>face.map(row=>row.map(v=>result.geometry.vertices[v]))),seen=new Set<string>();
+  function include(rows:DiagramLayerPreference[],below:number,above:number){
+    const key=`${below}:${above}`;if(seen.has(key))return;
+    for(const a of nextTriangles[below])for(const b of nextTriangles[above]){
+      budget.tick(9);
+      if(ear.math.overlapConvexPolygons(a,b,eps)){rows.push({below,above});seen.add(key);return;}
+    }
+  }
   for(const [bottom,top] of flatLayerEdges(pose.result.layers.faceOrders,normals)){
     if(!children[bottom]||!children[top])throw Error('来源纸层证书的纸面编号无效。');
-    for(const below of children[bottom])for(const above of children[top]){
-      let overlaps=false;
-      for(const a of nextTriangles[below]){for(const b of nextTriangles[above]){budget.tick(9);if(ear.math.overlapConvexPolygons(a,b,eps)){overlaps=true;break;}}if(overlaps)break;}
-      const key=`${below}:${above}`;if(overlaps&&!seen.has(key)){preferences.push({below,above});seen.add(key);}
+    for(const below of children[bottom])for(const above of children[top])include(plan.stationary,below,above);
+    const lower=hinges.get(bottom),upper=hinges.get(top);
+    if(lower&&upper)for(const a of lower)for(const b of upper){
+      budget.tick();
+      if(sameTurn(a,b,eps))include(plan.turned,b.face,a.face);
     }
-  }return preferences;
+  }return plan;
 }
 
 function simplifiedRing(graph:FoldGraph,ring:number[],eps:number):Point[]{

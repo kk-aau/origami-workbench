@@ -6,7 +6,7 @@ import {usePaperPixels} from './usePaperPixels';
 import {useSymbolDropArea} from './diagramSymbolDrag';
 import {projectedFoldInkSpans} from '../app/diagramProjectedInk';
 import DiagramDepthCamera from './DiagramDepthCamera';
-import {memo,useCallback,useContext,useEffect,useLayoutEffect,useId,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react';
+import {memo,useImperativeHandle,useCallback,useContext,useEffect,useLayoutEffect,useId,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react';
 import type {DiagramSimulationSurface} from '../app/diagramSimulationSurface';
 import {renderDiagramSimulationSurface} from '../app/diagramSimulationSurfaceRender';
 import type {Point,Doc,Segment} from '../core/types';
@@ -142,11 +142,13 @@ import TutorialCPPicker from './TutorialCPPicker';
 import {diagramMainTargets} from '../tutorial/targets/diagramMain';
 import type {CPScope,GeometryTargetIndex} from '../tutorial/targets/cp';
 import {useRightClickPair} from './useRightClickPair';
+import type {DiagramCameraHandle} from '../tutorial/diagramWorkState';
 
-export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tutorialProbe,onInkViewport,onQuickSelect,paperPatterns,symbolStyles,newSymbolPens,depthPreview,depthCameraVisible=false,onDepthPreview,onDepthCommit,onDepthViewport,adaptiveLineStyle,showCursorHint=true,onCursorHintChange,pose,simulationSurface,zoomRegion,zoomSelectionRegion,lineDefaults=readDiagramLineDefaults(),callouts=EMPTY_CALLOUTS,selectedCalloutId,onSelectCallout,onCalloutsChange,onCreateCallout,calloutCPMarkup=emptyCPMarkup,gridPaper,annotations,images=EMPTY_IMAGES,paperVisible=true,onImagesChange,onImageGestureChange,selectedImageId,onSelectImage,fitToken=0,canvas,tool,lineStyle,foldAction='fold',sinkDrawing=false,sinkCreases,previewLine,foldAngle=180,symbol,color,width,strokePattern,selection,onSelect,onMove,onViewChange,onDrawingRotationChange,orientationLocked=false,onAnnotationsChange,selectedIds,selectedLineFaces={},onSelectedIds,onClearSelection,onDeleteInBox,commandToken=0,mirrorSource=[],onMirrorCopy,onCancelMirrorCopy,onSymbolPlaced,onCancelSymbolPlacement,disabled,active,paperLocked=false,precision={ratioA:1,ratioB:1,expression:'√2-1'},onPrecisionPoint,showSymbolBaseline=false,foldLinkEnabled=false,foldLinkPreview=EMPTY_FOLD_PREVIEW,foldLinkCP,foldLinkFixed,drawingFoldFaces,selectedFoldFaces=[],onPickPaperFace,onPickFixed,onPickLayerPoint,scopeHover=false,cpHighlight,cpSelectedHighlight,cpFixedHighlight,onHoverPaper,creaseActions,creaseActionPoints}:{
+export default function DiagramDrawingCanvas({tutorialCamera,tutorialLineById,tutorialScope,tutorialProbe,onInkViewport,onQuickSelect,paperPatterns,symbolStyles,newSymbolPens,depthPreview,depthCameraVisible=false,onDepthPreview,onDepthCommit,onDepthViewport,adaptiveLineStyle,showCursorHint=true,onCursorHintChange,pose,simulationSurface,zoomRegion,zoomSelectionRegion,lineDefaults=readDiagramLineDefaults(),callouts=EMPTY_CALLOUTS,selectedCalloutId,onSelectCallout,onCalloutsChange,onCreateCallout,calloutCPMarkup=emptyCPMarkup,gridPaper,annotations,images=EMPTY_IMAGES,paperVisible=true,onImagesChange,onImageGestureChange,selectedImageId,onSelectImage,fitToken=0,canvas,tool,lineStyle,foldAction='fold',sinkDrawing=false,sinkCreases,previewLine,foldAngle=180,symbol,color,width,strokePattern,selection,onSelect,onMove,onViewChange,onDrawingRotationChange,orientationLocked=false,onAnnotationsChange,selectedIds,selectedLineFaces={},onSelectedIds,onClearSelection,onDeleteInBox,commandToken=0,mirrorSource=[],onMirrorCopy,onCancelMirrorCopy,onSymbolPlaced,onCancelSymbolPlacement,disabled,active,paperLocked=false,precision={ratioA:1,ratioB:1,expression:'√2-1'},onPrecisionPoint,showSymbolBaseline=false,foldLinkEnabled=false,foldLinkPreview=EMPTY_FOLD_PREVIEW,foldLinkCP,foldLinkFixed,drawingFoldFaces,selectedFoldFaces=[],onPickPaperFace,onPickFixed,onPickLayerPoint,scopeHover=false,cpHighlight,cpSelectedHighlight,cpFixedHighlight,onHoverPaper,creaseActions,creaseActionPoints}:{
   paperPatterns?:import('../app/paperPatterns').PaperPatterns;pose:DiagramPose|null;simulationSurface?:DiagramSimulationSurface;zoomRegion?:DiagramZoomRegion|null;zoomSelectionRegion?:DiagramZoomRegion|null;callouts?:DiagramCallout[];selectedCalloutId?:string;onSelectCallout?:(id:string|null)=>void;onCalloutsChange?:(callouts:DiagramCallout[])=>void;onCreateCallout?:(type:'paper'|'cp',point:Point)=>void;calloutCPMarkup?:(stateId:string,sourceUnits?:number,hideExistingCreases?:boolean)=>string;annotations:DiagramAnnotation[];canvas:DiagramCanvasSettings;tool:DiagramDrawingTool;
   depthPreview?:import('../app/diagramDepth').DiagramDepth;depthCameraVisible?:boolean;onDepthPreview?:(depth:import('../app/diagramDepth').DiagramDepth|null)=>void;onDepthCommit?:(depth:import('../app/diagramDepth').DiagramDepth)=>void;onDepthViewport?:(cameras:ModelViewState['cameras'])=>void;
-  tutorialLineById?:(id:string)=>Pick<DiagramLineAnnotation,'a'|'b'|'style'>|null;
+  tutorialCamera?:React.RefObject<DiagramCameraHandle|null>;
+  tutorialLineById?:(id:string)=>Pick<DiagramLineAnnotation,'a'|'b'|'style'|'foldAction'>|null;
   gridPaper?:Doc;tutorialScope?:CPScope;tutorialProbe?:ReturnType<typeof import('../app/diagramLocalLayerProbe').prepareDiagramLocalLayerProbe>|null;
   images?:DiagramImage[];paperVisible?:boolean;onImageGestureChange?:(moving:boolean)=>void;onImagesChange?:(images:DiagramImage[])=>void;selectedImageId?:string;onSelectImage?:(id:string|null)=>void;
   fitToken?:number;
@@ -174,7 +176,7 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
   foldLinkCP?:{before:DiagramCPState;after:Doc;precreases?:Segment[];openingDrawing?:ReturnType<typeof diagramOpeningDrawing>};
   onPickPaperFace?:(point:Point)=>void;onPickFixed?:(point:Point,clearance:number)=>void;onPickLayerPoint?:(point:Point)=>void;
   scopeHover?:boolean;cpHighlight?:DiagramCPHighlight;cpSelectedHighlight?:DiagramCPHighlight;cpFixedHighlight?:DiagramCPHighlight;
-  onHoverPaper?:(point:Point|null,clearance?:number)=>void;
+  onHoverPaper?:(point:Point|null,clearance?:number,event?:PointerEvent)=>void;
   creaseActions?:ReactNode;creaseActionPoints?:Point[];
 }) {
   const editLocked=paperVisible&&paperLocked;
@@ -441,6 +443,30 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
     const next=wheelView.current;wheelView.current=null;
     if(next){clearViewportPreview();updateView(next);}
   }
+  useImperativeHandle(tutorialCamera,()=>({
+    captureStroke(){
+      const current=line.current;
+      return current?.pointer===null?{a:current.a,incoming:current.incoming}:null;
+    },
+    restoreStroke({a,incoming}){
+      if(tool!=='line'&&tool!=='polyline')return;
+      line.current={a,incoming,pointer:null,client:[0,0]};
+      setLineDraft({id:'draft',kind:'line',a,b:a,style:lineStyle,color,width,strokePattern});
+    },
+    capture(){
+      const {side,rotation,xray,cameras}=viewRef.current;
+      return {side,rotation,xray,cameras:structuredClone(cameras)};
+    },
+    restore(view){
+      // The ordinary paper view lives in the practice project. Only blank
+      // drawings and zoom regions own a separate camera here. In particular,
+      // do not run prepareViewport(), which cancels a real pending stroke.
+      clearTimeout(wheelTimer.current);wheelView.current=null;
+      clearViewportPreview();
+      if(zoomRegion)setFocusCamera({key:zoomStateKey,cameras:view.cameras});
+      else if(!pose)setBlankView(view);
+    }
+  }));
   const viewportActions=useRef(flushWheelPreview);viewportActions.current=flushWheelPreview;
   useEffect(()=>{
     // Commit before navigation, saving or another edit can consume the project.
@@ -533,10 +559,10 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
     // Keep the layer picker on future strokes until the user picks a line.
     callbacks.current.onSelectedIds([]);return next;
   }
-  function recordDrawing(point:Point,event:Event,end?:Point){
+  function recordDrawing(point:Point,event:Event,end:Point){
     if(!tutorialScope)return;const send=recordingGesture(tutorialScope.documentRef,event,tutorialScope.viewportId);if(!send)return;
-    const pts=end?[point,end]:[point],targets=fixedEndpoints(tutorialScope.documentRef,pts,'diagram',tutorialScope.viewportId);
-    send({kind:end?'diagram-line':'diagram-start',a:point,...end?{b:end}:{},style:lineStyle},targets);
+    const targets=fixedEndpoints(tutorialScope.documentRef,[point,end],'diagram',tutorialScope.viewportId);
+    send({kind:'diagram-line',a:point,b:end,style:lineStyle},targets);
   }
   function completeLine(b:Point,continuous:boolean,event:PointerEvent){
     const current=line.current;if(!current)return;
@@ -801,7 +827,7 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
           return;
         }
         const p=point(e.clientX,e.clientY);if(!p)return;setHover(inZoom(p)?p:null);
-        onHoverPaper?.(!d&&!e.buttons&&active&&!disabled&&paperVisible&&inZoom(p)?p:null,fixedClearance);
+        onHoverPaper?.(!d&&!e.buttons&&active&&!disabled&&paperVisible&&inZoom(p)?p:null,fixedClearance,e.nativeEvent);
         if(d?.id===e.pointerId){
           if(d.kind==='pan')return;
           if(d.kind==='delete-box'?!(e.buttons&2):(e.buttons&2)||!(e.buttons&1)){cancel();return;}
@@ -862,7 +888,7 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
           if(e.button!==0||p&&!inZoom(p)){cancel();return;}if(moved&&p)completeLine(resolveDrawingLine(p,e,line.current.a).point,tool==='polyline',e.nativeEvent);
           else{
             line.current.pointer=null;
-            if(tool==='line'){playbackAt(svg.current)?.drawingEvent(e.nativeEvent,'diagram.lineStarted',{});recordDrawing(line.current.a,e.nativeEvent);}
+            if(tool==='line')playbackAt(svg.current)?.drawingEvent(e.nativeEvent,'diagram.lineStarted',{});
           }
         }
         release(e.pointerId);
@@ -964,7 +990,10 @@ export default function DiagramDrawingCanvas({tutorialLineById,tutorialScope,tut
       </g>
       {box&&(()=>{const a=rotateDiagramViewportPoint(box.a,viewportCenter,viewportAngle),b=rotateDiagramViewportPoint(box.b,viewportCenter,viewportAngle);return <rect data-diagram-box-selection={box.deleting?undefined:true} data-diagram-box-delete={box.deleting?true:undefined} x={Math.min(a[0],b[0])} y={Math.min(a[1],b[1])} width={Math.abs(b[0]-a[0])} height={Math.abs(b[1]-a[1])} fill={box.deleting?'#d45149':'#426f59'} fillOpacity={box.deleting?'.13':'.08'} stroke={box.deleting?'#c3433c':'#426f59'} strokeWidth={radius/4} strokeDasharray={`${radius} ${radius}`} pointerEvents="none"/>;})()}
     </svg>
-    {active&&tutorialScope&&gridPaper&&<div className="tutorial-main-target-tools"><TutorialCPPicker doc={gridPaper} scope={tutorialScope} svg={svg} modelScene={scene} modelIndex={mainIndex} drawing={tutorialLineById?{start:()=>line.current?.a??null,line:tutorialLineById}:undefined} project={p=>p} scale={1}/></div>}
+    {active&&tutorialScope&&gridPaper&&<div className="tutorial-main-target-tools"><TutorialCPPicker doc={gridPaper} scope={tutorialScope} svg={svg} modelScene={scene} modelIndex={mainIndex}
+      drawing={tutorialLineById?{start:()=>line.current?.a??null,line:tutorialLineById}:undefined}
+      strokeCursor={()=>line.current&&drawingPointer.current?lineDraft?.b??null:hoveredPoint?.point??null}
+      project={p=>p} scale={1}/></div>}
     {tool==='mirror-copy'&&active&&!disabled&&<div className="diagram-mirror-actions" data-diagram-mirror-controls="true" role="group" aria-label="镜像复制操作">
       <span role="status">{mirrorPreview.error||(!mirrorAxis?'点击镜像轴第一点 A':!mirrorAxis.b?'点击第二点 B，预览镜像副本':`将复制 ${mirrorSource.length} 个对象 · Enter 确认`)}<small>Shift 45° · Alt 暂停吸附 · 右键 / Esc 取消</small></span>
       <button type="button" className="diagram-mirror-confirm" disabled={!mirrorAxis?.b||!mirrorPreview.annotations.length||!!mirrorPreview.error} onClick={finishMirrorCopy}>确认镜像</button>

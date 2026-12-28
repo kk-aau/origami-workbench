@@ -72,3 +72,30 @@ test('real simulation changes after a captured save remain dirty without walking
   assert.equal(tracker.acknowledge(tracker.capture()),true);assert.equal(tracker.dirty(),false);
   tracker.simulationChanged();assert.equal(tracker.dirty(),true);
 });
+test('镶嵌撤销回已保存的源稿可清除本地改动，但不能掩盖其他工作区的编辑',()=>{
+  const base={},a={},b={},tracker=createArtworkSaveTracker(base,a);
+  const pending=tracker.capture();
+  tracker.observe(base,b);assert.equal(tracker.dirty(),true);
+  tracker.observe(base,a);assert.equal(tracker.designDirty(),false);assert.equal(tracker.dirty(),false);
+  assert.equal(tracker.isCurrent(pending),false);
+  tracker.observe({},a);assert.equal(tracker.dirty(),true);
+  tracker.acknowledge(tracker.capture());tracker.simulationChanged();
+  assert.equal(tracker.dirty(),true);
+});
+test('写入 B 期间撤回 A，回执到达后磁盘基线为 B，重做回 B 才干净',()=>{
+  const base={},a={},b={},tracker=createArtworkSaveTracker(base,a);
+  tracker.observe(base,b);const pending=tracker.capture();
+  tracker.observe(base,a);
+  assert.equal(tracker.acknowledge(pending),false);
+  assert.equal(tracker.designDirty(),true);assert.equal(tracker.dirty(),true);
+  tracker.observe(base,b);assert.equal(tracker.dirty(),false);
+  tracker.observe(base,undefined);assert.equal(tracker.designDirty(),true);
+});
+
+test('创作工具仅报告自己的设计状态，未创建设计时不采用隐藏折痕名称或修改标记',()=>{
+  assert.equal(documentWorkspaceCommand('workspace:generate'),'generate');
+  assert.equal(documentWorkspaceCommand('workspace:generate:other'),null);
+  const base={name:'隐藏折痕',workspace:'generate' as const,creaseDirty:true,modelDirty:true,simulationDirty:false,constructionDirty:false,busy:false,saving:false,ready:true};
+  assert.deepEqual(artworkDocumentStatus(base),{title:'创作工具',workspace:'generate',dirty:false,busy:false,saving:false,ready:true});
+  assert.deepEqual(artworkDocumentStatus({...base,generate:{name:'新设计',dirty:true,busy:true,present:true}}),{title:'新设计',workspace:'generate',dirty:true,busy:true,saving:false,ready:true});
+});

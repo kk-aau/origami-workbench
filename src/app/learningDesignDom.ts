@@ -2,7 +2,15 @@ import type {LearningControl} from './diagramLearningDesign';
 import type {LearningDesignGuide} from './diagramLearningDesign';
 export const learningVisible=(el:Element)=>!!el.getClientRects().length;
 const value=(el:Element,kind:LearningControl['kind'])=>kind==='teach'?el.getAttribute('data-teach'):kind==='id'?el.id:kind==='label'?el.getAttribute('aria-label'):el.textContent?.trim().replace(/\s+/g,' ');
+// Old recordings targeted toolbar and phase buttons. Require a click inside the corresponding card.
+export function legacyCPCard(control:LearningControl){
+ if(control.kind!=='teach')return;
+ if(control.value==='compare'||control.value==='cp-after')return 'cp-after';
+ if(control.value==='cp-before')return 'cp-before';
+}
 export function findLearningControl(root:Element,control:LearningControl):HTMLElement|undefined {
+ const card=legacyCPCard(control);
+ if(card)return Array.from(root.querySelectorAll<HTMLElement>(`section[data-teach="${card}"]`)).find(learningVisible);
  return Array.from(root.querySelectorAll<HTMLElement>('button,input,textarea,select')).filter(el=>el.tagName.toLowerCase()===control.tag&&learningVisible(el)&&value(el,control.kind)===control.value)[control.index];
 }
 export function learningControlFromElement(root:Element,target:Element):LearningControl|undefined {
@@ -21,6 +29,6 @@ export function matchesLearningGuide(root:Element,guide:LearningDesignGuide,even
  }
  if(guide.kind==='cp-face'){
   const face=event.target.closest('[data-cp-face]');if(face?.getAttribute('data-cp-face')!==String(guide.face))return false;
-  const comparison=face.closest('.diagram-comparison-cp');return comparison?comparison.querySelector(`button[data-teach="cp-${guide.phase}"]`)?.getAttribute('aria-pressed')==='true':!!face.closest(`[data-teach="cp-${guide.phase}"]`);
+  return !!face.closest(`[data-teach="cp-${guide.phase}"]`);
  }return false;
 }

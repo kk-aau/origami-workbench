@@ -1,3 +1,4 @@
+import {CanvasGlyph} from '../CanvasSectionTitle';
 import {lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useWorkbenchService,type OwnerProps} from './WorkbenchAuthorService';
@@ -50,7 +51,7 @@ export function ComposerLauncher({learning,onLaunch,onActivity,...props}:Launche
       setOpen(true);await new Promise<void>(r=>{release.current=r;});
     });
   }
-  return <>{host.ui}<button className="workspace-tab" aria-label="教学编辑 V2" disabled={learning||pending>0} onClick={()=>void enterAuthor(launch).catch(e=>setError(String(e)))}>教学编辑</button>{error&&<><output>{error}</output>{window.desktop?.documents&&<button disabled={learning||pending>0} onClick={()=>void enterAuthor(async()=>{const l=await native<{session:string}>('compact');compact.current=l.session;setError('');setOpen(true);}).catch(e=>setError(String(e)))}>打开紧凑作者窗口</button>}</>}
+  return <>{host.ui}<button className="workspace-tab workspace-guide" aria-label="教学编辑 V2" disabled={learning||pending>0} onClick={()=>void enterAuthor(launch).catch(e=>setError(String(e)))}><CanvasGlyph name="nodes"/><span>教学编辑</span></button>{error&&<><output>{error}</output>{window.desktop?.documents&&<button disabled={learning||pending>0} onClick={()=>void enterAuthor(async()=>{const l=await native<{session:string}>('compact');compact.current=l.session;setError('');setOpen(true);}).catch(e=>setError(String(e)))}>打开紧凑作者窗口</button>}</>}
     {open?createPortal(<Suspense fallback="载入教学编排器…">
       <div className={host.busy?"composer-in-practice":"composer-page"}><Composer client={client}/>{host.controls}</div>
     </Suspense>,document.body):host.controls&&createPortal(host.controls,document.body)}</>;

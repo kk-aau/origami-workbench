@@ -1,10 +1,21 @@
-import type {Doc} from '../core/types';
+import type {Doc,ImportResult} from '../core/types';
+import {creaseFileFormat,readProjectFile} from './importFile';
 import {PROJECT_IMPORT_CHUNK,validSavedProjectHead,type ProjectImportResult,type ProjectImportReply,type ProjectImportRequest,type SavedProjectImportInfo,type SavedArtworkInfo} from './projectImportProtocol';
 import {createArtworkTransferReceiver} from './artworkImportTransfer';
 import {registerPreparedArtworkImport,type PreparedArtworkImport} from './artworkImportPreparation';
 import {registerPreparedEditorImport,type PreparedEditorImportData} from './editorImportPreparation';
 export {PROJECT_IMPORT_CHUNK,type ProjectImportResult,type ProjectImportReply,type SavedProjectImportInfo} from './projectImportProtocol';
 export interface ProjectImportTask {promise:Promise<ProjectImportResult>;cancel():void}
+
+/** Standalone CP pickers also feed flat-fold diagnostics. SVG authors often
+ * draw uninterrupted lines across many junctions, so use the same preparation
+ * as opening the file in the editor before handing it to those consumers. */
+export async function readCreaseSource(file:File):Promise<ImportResult>{
+  if(creaseFileFormat(file.name)!=='svg')return readProjectFile(file);
+  const result=await startProjectImport(file,true).promise;
+  if(result.kind!=='crease')throw Error('SVG 未能生成可编辑的折痕图。');
+  return {doc:result.doc,warnings:result.warnings};
+}
 
 /** Parsing and intersection splitting are isolated so a large import can be cancelled. */
 export function startProjectImport(file:File,prepare:boolean|Doc=true,onStage?:(message:string)=>void,

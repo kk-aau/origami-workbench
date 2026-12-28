@@ -31,7 +31,7 @@ export function hasUnsavedModelEdits(state: FoldedModelHistory): boolean {
 }
 
 /** A layer calculation may change caches/status, never the editable model itself. */
-function sameModel(a: FlatFoldResult, b: FlatFoldResult): boolean {
+export function sameModel(a: FlatFoldResult, b: FlatFoldResult): boolean {
   const identity = (r: FlatFoldResult) => ({
     status: r.geometry.status,
     vertices: r.geometry.vertices,
@@ -47,6 +47,7 @@ function sameModel(a: FlatFoldResult, b: FlatFoldResult): boolean {
       // Parallel slit banks can share endpoints but belong to different faces.
       // Missing incidence on either side must not erase an existing identity.
       faceEdges: r.geometry.graph.faces_edges,
+      holes: r.geometry.graph.faces_holes,
       edgeFaces: r.geometry.graph.edges_faces,
       faceNeighbors: r.geometry.graph.faces_faces,
     },

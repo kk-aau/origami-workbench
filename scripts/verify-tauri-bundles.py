@@ -237,9 +237,9 @@ def normalized_manifest(data):
 
 
 def runtime_policy(rows):
-    video_plugins = [r['path'] for r in rows if re.search(r'(^|/)opencv_videoio_ffmpeg[^/]*\.dll$', r['path'], re.I)]
-    if video_plugins:
-        raise ValueError(f'Optional OpenCV video plugin entered runtime payload: {video_plugins}')
+    opencv_files = [r['path'] for r in rows if re.search(r'(^|/)(?:opencv[^/]*\.dll$|cv2(?:/|\.pyd$))', r['path'], re.I)]
+    if opencv_files:
+        raise ValueError(f'OpenCV entered runtime payload: {opencv_files}')
     banned_parts = {'node_modules', 'profile', '.runtime', '.toolchain', '.venv', 'target', '__pycache__'}
     bad = [r['path'] for r in rows if {p.casefold() for p in PurePosixPath(r['path']).parts} & banned_parts
            or r['path'].lower().endswith(('.map', '.pdb'))

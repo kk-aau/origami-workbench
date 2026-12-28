@@ -51,3 +51,7 @@
 Windows WebView2 的 1260 × 790 视口内启动“完成第一次对折”，拖动教学卡标题后按 Esc，再移动 60 × 18 像素松手。原位 (902,153)，途中 (777,267)，松手仍到了 (837,285)。见 `.runtime/gesture-overhaul-20261213/tutorial/first-fold/card-before.log`。原 DiagramLearningHost.tsx 单独存放拖动态、半窗比例限位，只处理了 pointerup 和 pointercancel。
 
 复用[面板定位](../../src/ui/usePanelPosition.ts)后，同目录 desk26-escape.log 记录松手回到 (902,153)，键盘、边界、双击复位及收起通过，并完成[第一次对折](ISSUE-20261213-07-first-fold-guidance.md)。与[作者面板](ISSUE-20261209-02-tutorial-author-panel.md)共享手势处理，教学卡相对工作区限位。
+
+## 2026-12-26 本轮补充
+
+[镶嵌解耦后悬停手势](ISSUE-20261226-08-spiral-size.md)复用统一捕获，仅根据真实可移动状态更新新画布悬停。旧工作区手势未改。

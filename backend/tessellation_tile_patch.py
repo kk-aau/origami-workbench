@@ -17,10 +17,18 @@ def _face_order(polygon, source, types, base_vertex=None):
             dy = polygon[0][1] - source[start][1]
             if all(abs(polygon[j][0] - source[(start+step*j) % n][0] - dx)<1e-7 and
                    abs(polygon[j][1] - source[(start+step*j) % n][1] - dy)<1e-7 for j in range(n)):
-                ordered = [types[(start+j) % n] if step == 1 else types[(start-j-1) % n] for j in range(n)]
+                edge_order = [(start+j if step == 1 else start-j-1) % n for j in range(n)]
                 base = None if base_vertex is None else (step * (base_vertex-start)) % n
-                return ordered, base
+                return [types[i] for i in edge_order], base, edge_order
     raise ValueError('逐块扭转无法对应原始拼块的边赋型。')
+
+
+def _inside_segment(point, a, b):
+    dx, dy = b[0]-a[0], b[1]-a[1]
+    x, y = point[0]-a[0], point[1]-a[1]
+    length = math.hypot(dx, dy)
+    eps = 1e-9 * length
+    return eps < x*dx+y*dy < length*length-eps and abs(x*dy-y*dx) <= eps
 
 
 def _inside_convex_polygon(point, polygon):
@@ -81,43 +89,73 @@ def construct_tile_patch(mother, tile_twists, source_vertices, source_faces,
     if len(faces) > 36:
         raise ValueError('逐块扭转当前最多支持 36 个拼块，请减少重复或修剪单元。')
     coords, vertex_buckets, edge_uses, tile_polygons = [], {}, defaultdict(list), []
+    seams = defaultdict(list)
+    edge_sources = defaultdict(list)
     for face, source_index in zip(faces, original):
         options = tile_twists[source_index]
         polygon = [mother['vertices_coords'][i] for i in face]
         tile_polygons.append(polygon)
         source = [source_vertices[i] for i in source_faces[source_index]]
-        types, base = _face_order(polygon, source, options['centralTypes'], options.get('baseVertex'))
-        centered_angle = options.get('angleMode') == 'twist'
-        if centered_angle:
-            from tessellation_split_exact import centered_tilt
-            tilt = centered_tilt(options['width'], options['twistAngle'])
-        else:
-            tilt = options['tilt']
-        if options.get('construction') == 'split':
-            from tessellation_split_exact import exact_split
+        try:
+            types, base, edge_order = _face_order(polygon, source, options['centralTypes'], options.get('baseVertex'))
+            centered_angle = options.get('angleMode') == 'twist'
+            if centered_angle:
+                from tessellation_split_exact import centered_tilt
+                tilt = centered_tilt(options['width'], options['twistAngle'])
+            else:
+                tilt = options['tilt']
+            if options.get('construction') == 'split':
+                from tessellation_split_exact import exact_split
 
-            tile, _, _ = exact_split(polygon, options['width'], options['offset'],
-                                     tilt, base, options['connection'], types,
-                                     options['twistAngle'] < 90 if centered_angle else options['ccw'])
-        else:
-            # In[2872]/[2896] fix both pleat rays from their central edge.
-            # Plain numeric recipes have no explicit ccw field: use the
-            # corresponding centered/Alt or perpendicular-offset delegate.
-            clockwise = (options['twistAngle'] >= 90 if centered_angle else
-                         options['offset'] <= 0 if tilt == 90 and options['offset'] != 0 else
-                         tilt >= 90)
-            tile, _, _ = polygon_pleat_tile(polygon, options['width'], options['offset'],
-                                            tilt, types, clockwise,preserve_source=True)
-        local = []
-        for point in tile['vertices_coords']:
-            local.append(merge_point(point, coords, vertex_buckets, same_tolerance))
-        for (a, b), assignment in zip(tile['edges_vertices'], tile['edges_assignment']):
-            if local[a] == local[b]:
-                raise ValueError('并点容差使拼块折痕塌缩；请调小容差。')
-            key = tuple(sorted((local[a], local[b])))
-            edge_uses[key].append(assignment)
-    if any(len(uses) > 2 or len(uses) == 2 and uses != ['B', 'B'] for uses in edge_uses.values()):
-        raise ValueError('逐块扭转的共享边折痕不相容，请统一接缝褶宽和偏置。')
+                tile, _, _ = exact_split(polygon, options['width'], options['offset'],
+                                         tilt, base, options['connection'], types,
+                                         options['twistAngle'] < 90 if centered_angle else options['ccw'])
+            else:
+                # In[2872]/[2896] fix both pleat rays from their central edge.
+                # Plain numeric recipes have no explicit ccw field: use the
+                # corresponding centered/Alt or perpendicular-offset delegate.
+                clockwise = (options['twistAngle'] >= 90 if centered_angle else
+                             options['offset'] <= 0 if tilt == 90 and options['offset'] != 0 else
+                             tilt >= 90)
+                tile, _, _ = polygon_pleat_tile(polygon, options['width'], options['offset'],
+                                                tilt, types, clockwise,preserve_source=True)
+            local = []
+            for point in tile['vertices_coords']:
+                local.append(merge_point(point, coords, vertex_buckets, same_tolerance))
+            for (a, b), assignment in zip(tile['edges_vertices'], tile['edges_assignment']):
+                if local[a] == local[b]:
+                    raise ValueError('并点容差使拼块折痕塌缩；请调小容差。')
+                key = tuple(sorted((local[a], local[b])))
+                edge_uses[key].append(assignment)
+                edge_sources[key].append(source_index+1)
+        except ValueError as exc:
+            if 'zhezhi_custom_face_index' not in mother:
+                raise
+            raise ValueError(f'源面 {source_index+1}：{exc}') from exc
+        for a, b, edge in zip(face, face[1:]+face[:1], edge_order):
+            seams[tuple(sorted((a,b)))].append((source_index+1, edge+1))
+
+    def locate(points, message, sources=None):
+        # Only interior points of an actual two-sided mother edge identify
+        # a seam unambiguously. Corners and unmapped legacy meshes stay bare.
+        if 'zhezhi_custom_face_index' not in mother:
+            return message
+        for point in points:
+            matches = [owners for (a,b), owners in seams.items()
+                       if len(owners) == 2 and (sources is None or sorted(i for i, _ in owners) == sources)
+                       and _inside_segment(point, mother['vertices_coords'][a],
+                                                               mother['vertices_coords'][b])]
+            if len(matches) == 1:
+                (i, e), (j, f) = sorted(matches[0])
+                faces_label = str(i) if i == j else f'{i}、{j}'
+                return f'源面 {faces_label}（分别为第 {e}、{f} 边）：{message}'
+        return message
+
+    for (a,b), uses in edge_uses.items():
+        if len(uses) > 2 or len(uses) == 2 and uses != ['B', 'B']:
+            sources = sorted(edge_sources[(a,b)])
+            midpoint = [(x+y)/2 for x,y in zip(coords[a],coords[b])]
+            raise ValueError(locate([midpoint], '逐块扭转的共享边折痕不相容，请统一接缝褶宽和偏置。', sources))
     # Origamica's MonolithicEmbedTiling defaults to KillMergedEdges -> True.
     # First try removing glued tile borders (and any now-isolated vertices).
     # A retained seam can itself be a crease in older workbench projects, so
@@ -142,12 +180,21 @@ def construct_tile_patch(mother, tile_twists, source_vertices, source_faces,
                 candidate_coords, edges, assignments, collinear_tolerance)
         candidate = make_fold(candidate_coords, [list(edge) for edge in edges], assignments,
                               planar_faces(candidate_coords, edges))
-        if check_geometry(candidate)['status'] != 'passed':
-            failures.append('逐块扭转的接缝错位或折痕相交，请检查相邻单元的褶宽、偏置和角度。')
+        geometry = check_geometry(candidate)
+        if geometry['status'] != 'passed':
+            # A T-junction has a measured endpoint inside the other segment.
+            points = []
+            for i, j in geometry['crossingPairs'][:1]:
+                for first, second in ((i,j), (j,i)):
+                    a, b = (candidate_coords[v] for v in edges[second])
+                    points.extend(candidate_coords[v] for v in edges[first]
+                                  if _inside_segment(candidate_coords[v], a, b))
+            failures.append(locate(points, '逐块扭转的接缝错位或折痕相交，请检查相邻单元的褶宽、偏置和角度。'))
             continue
         local = check_local_conditions(candidate)
         if local['oddDegreeVertices'] or local['kawasakiViolations']:
-            failures.append('逐块扭转的接缝不满足平折角度条件；请检查相邻拼块参数。')
+            vertex = (local['oddDegreeVertices'] or [v['vertex'] for v in local['kawasakiViolations']])[0]
+            failures.append(locate([candidate_coords[vertex]], '逐块扭转的接缝不满足平折角度条件；请检查相邻拼块参数。'))
             continue
         # Each M/V here was fixed by an individual source tile.  An already
         # violated Maekawa vertex cannot be repaired by assigning the remaining
@@ -160,9 +207,9 @@ def construct_tile_patch(mother, tile_twists, source_vertices, source_faces,
                     mountain += assignment == 'M'
                     valley += assignment == 'V'
             x, y = candidate_coords[vertex]
-            failures.append(
+            failures.append(locate([(x,y)],
                 f'逐块扭转的固定山谷不满足 Maekawa：顶点 ({x:.9g}, {y:.9g}) '
-                f'有 M={mountain}、V={valley}，两者须相差 2。')
+                f'有 M={mountain}、V={valley}，两者须相差 2。'))
             continue
         try:
             candidate = assign_local_mv(candidate, preferred=assignments.copy(), preserve=True)

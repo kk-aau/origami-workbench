@@ -14,7 +14,8 @@ export function recordedStroke(before:Doc,line:Segment,family:string[],after:Doc
  return {kind:'draw',a:[...a],b:[...b],assignment,members:rows.map(s=>s.id),before:editGeometryRevision(before),after:editGeometryRevision(after),tolerance:Math.max(.001,tolerance)};
 }
 export function fixedEndpoints(documentRef:string,points:Point[],area:'edit'|'diagram'='edit',viewport='edit-canvas'):TargetRef[]{
- const s=readySurfaces(area).find(s=>s.view.documentRef===documentRef&&s.view.viewportId===viewport)?.get();const hitTest=s?.adapter.hitTest,transform=s?.adapter.transform;if(!s||!hitTest||!transform)return [];
- const [a,b,c,d,e,f]=transform(viewport);
- return points.flatMap(([x,y])=>{const hit=hitTest(viewport,[a*x+c*y+e,b*x+d*y+f],['point'])[0];return hit&&s.adapter.resolveTarget(hit,[]).status==='resolved'?[hit]:[];});
+ const matches=readySurfaces(area).filter(s=>s.view.documentRef===documentRef&&s.view.viewportId===viewport);
+ if(matches.length!==1)return [];
+ const adapter=matches[0].get()?.adapter;
+ return adapter?.recordingPoints?.(points)??[];
 }

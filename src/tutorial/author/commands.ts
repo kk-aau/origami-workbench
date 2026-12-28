@@ -1,3 +1,4 @@
+import {coordinatesFrom} from './resultCoordinates';
 import type {TargetRef} from '../contracts';
 import {conditionIds,mapCondition} from './conditions';
 export {conditionIds,mapCondition};
@@ -92,7 +93,24 @@ export function bindGuideStop(d:Draft,stepId:string,moduleId:string,rows:Picked[
   const added=m.targetIds.pop()!;
   m.targetIds.splice(index,replace===undefined?0:1,added);
 }
-export function bindRows(d:Draft,stepId:string,moduleId:string,rows:Picked[],selected:string,shared:boolean,rebind?:string,library=false){
+export function diagramStepTarget(t:TargetRef,step:number):TargetRef{
+  if(!Number.isSafeInteger(step)||step<1)throw Error('折序步号须为正整数');
+  if(t.workspaceId!=='diagram'||t.viewportId!=='diagram-main'||t.phase!=='main')throw Error('仅支持折序主图');
+  let locator=t.locator;
+  if(t.kind==='point'){
+    const point=coordinatesFrom(t,'side');
+    if(!point)throw Error('缺少模型坐标，请重新拾取主图点');
+    locator={drawingPoint:'model',x:point.x,y:point.y};
+  }else if(t.kind!=='region'||!['rectangle','circle','polygon'].includes(String(locator.shape)))throw Error('请选择主图点或圈选区域');
+  const {id,kind,workspaceId,viewportId,phase,documentRef}=t;
+  return {id,kind,workspaceId,viewportId,phase,documentRef,locator,diagramStep:step};
+}
+export function setDiagramStep(d:Draft,stepId:string,id:string,step:number){
+  const ref=d.targets.find(t=>t.id===id);
+  if(!ref)throw Error('未找到目标');
+  bindRows(d,stepId,'',[{ref,name:d.names[id]}],id,false,id,false,step);
+}
+export function bindRows(d:Draft,stepId:string,moduleId:string,rows:Picked[],selected:string,shared:boolean,rebind?:string,library=false,diagramStep?:number){
   if(!rebind&&rows.length===1&&rows[0].ref.locator.locatorVersion===2){
     const ref=rows[0].ref;const existing=d.targets.find(t=>t.kind===ref.kind&&sameView(t,ref)&&t.phase===ref.phase&&
       ['locatorVersion','windowRole','role','anchor','itemKey'].every(key=>ref.locator[key]===t.locator[key]));
@@ -102,13 +120,16 @@ export function bindRows(d:Draft,stepId:string,moduleId:string,rows:Picked[],sel
   const s=d.steps.find(s=>s.id===stepId),m=s?.modules.find(m=>m.id===moduleId);
   if(!s||!sameView(s,hit.ref))throw Error('目标上下文已改变');
   if(rebind){
-    const old=d.targets.find(t=>t.id===rebind);if(!old||old.kind!==hit.ref.kind||!sameView(old,hit.ref)||old.phase!==hit.ref.phase||old.stateId!==hit.ref.stateId||old.businessStepId!==hit.ref.businessStepId||old.branchId!==hit.ref.branchId)throw Error('重绑须保持目标类型、文档、折序状态及视口');
+    const old=d.targets.find(t=>t.id===rebind);if(!old||old.kind!==hit.ref.kind||!sameView(old,hit.ref)||old.phase!==hit.ref.phase||
+      (diagramStep===undefined&&old.diagramStep===undefined&&(hit.ref.diagramStep!==undefined||old.stateId!==hit.ref.stateId||old.businessStepId!==hit.ref.businessStepId||old.branchId!==hit.ref.branchId)))throw Error('重绑须保持目标类型、文档、折序状态及视口');
+    const step=diagramStep??old.diagramStep;
+    const next=step===undefined?hit.ref:diagramStepTarget(hit.ref,step);
     const usesTarget=(id:string,seen=new Set<string>()):boolean=>{
       if(id===old.id)return true;if(seen.has(id))return false;seen.add(id);
       return d.targets.find(t=>t.id===id)?.members?.some(child=>usesTarget(child,seen))??false;
     };
-    if(d.steps.some(st=>st.modules.some(mod=>mod.targetIds.some(id=>usesTarget(id))&&!compatibleUI(mod.type,hit.ref))))throw Error('重绑后的目标缺少引用模块需要的业务能力');
-    d.targets[d.targets.indexOf(old)]={...hit.ref,id:old.id};
+    if(d.steps.some(st=>st.modules.some(mod=>mod.targetIds.some(id=>usesTarget(id))&&!compatibleUI(mod.type,next))))throw Error('重绑后的目标缺少引用模块需要的业务能力');
+    d.targets[d.targets.indexOf(old)]={...next,id:old.id};
   }else if(!library&&(!m||!accepts(m,hit.ref)))throw Error('当前模块不支持此目标类型');
   for(const row of rows){if(rebind&&row===hit)continue;const prior=d.targets.find(t=>t.id===row.ref.id);if(prior){if(JSON.stringify(prior)!==JSON.stringify(row.ref))throw Error('目标标识已被另一目标占用');continue;}d.targets.push(row.ref);d.names[row.ref.id]=row.name;}
   if(m&&!rebind&&!library)for(const mod of s.modules){

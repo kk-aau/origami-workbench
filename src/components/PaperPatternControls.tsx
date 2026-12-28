@@ -1,3 +1,4 @@
+import {Semantic} from './tutorialAuthor/SemanticWorkspace';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {preparePaperPattern} from '../app/diagramImageImport';
 import {makePaperImage,paperFaceStyle} from '../app/fiberPaper';
@@ -5,10 +6,10 @@ import type {PaperFaceStyle,PaperPatterns,PaperSide} from '../app/paperPatterns'
 import ColorPicker from '../ui/ColorPicker';
 import './PaperPatternControls.css';
 
-type Props={label?:string;value?:PaperPatterns;colors?:Record<PaperSide,string>;disabled?:boolean;onChange:(value:PaperPatterns)=>void;onBusyChange?:(busy:boolean)=>void};
+type Props={compact?:boolean;label?:string;value?:PaperPatterns;colors?:Record<PaperSide,string>;disabled?:boolean;onChange:(value:PaperPatterns)=>void;onBusyChange?:(busy:boolean)=>void};
 const defaultColors={front:'#fffefb',back:'#f3e6ce'};
 
-export default function PaperPatternControls({label='纸张外观',value,colors=defaultColors,disabled=false,onChange,onBusyChange}:Props){
+export default function PaperPatternControls({compact=false,label='纸张外观',value,colors=defaultColors,disabled=false,onChange,onBusyChange}:Props){
   const [pending,setPending]=useState<PaperSide|null>(null),[error,setError]=useState('');
   const request=useRef<AbortController|null>(null),latest=useRef({value,onChange});latest.current={value,onChange};
   const front=useMemo(()=>paperFaceStyle(value?.styles?.front,value?.front,colors.front),[value?.styles?.front,value?.front,colors.front]);
@@ -40,14 +41,14 @@ export default function PaperPatternControls({label='纸张外观',value,colors=
       const name=side==='front'?'正面':'背面',style=side==='front'?front:back,imageMode=style.mode==='image';
       return <div className="paper-face-settings" key={side}>
         <div className="paper-mode-row"><strong>{name}</strong><div className="paper-mode-switch" role="group" aria-label={name+'外观来源'}>
-          {(['color','image'] as const).map(mode=><button key={mode} type="button" aria-pressed={style.mode===mode} onClick={()=>{if(style.mode!==mode)void apply(side,{...style,mode});}}>{mode==='color'?'颜色与纹理':'上传图片'}</button>)}
+          {(['color','image'] as const).map(mode=><Semantic anchor={`paper.face.${side}.${mode}`} role="control" label={name+(mode==='color'?'颜色与纹理':'图片模式')} key={mode}><button type="button" aria-label={compact?(mode==='color'?'颜色与纹理':'上传图片'):undefined} title={compact?name+(mode==='color'?'颜色与纹理':'上传图片'):undefined} aria-pressed={style.mode===mode} onClick={()=>{if(style.mode!==mode)void apply(side,{...style,mode});}}>{compact?(mode==='color'?'颜色':'图片'):(mode==='color'?'颜色与纹理':'上传图片')}</button></Semantic>)}
         </div></div>
         <div className="paper-face-options">
           <span className={'paper-face-material'+(imageMode?' is-disabled':'')}>
             <ColorPicker aria-label={'纸张'+name+'颜色'} value={style.color} disabled={imageMode||disabled||pending!==null} onChange={color=>void apply(side,{...style,color})}/>
-            <select aria-label={name+'纹理'} title="纹理" disabled={imageMode} value={style.texture} onChange={e=>void apply(side,{...style,texture:e.target.value==='washi'?'washi':'none'})}>
+            <Semantic anchor={`paper.face.${side}.texture`} role="parameter" label={name+'纹理'}><select aria-label={name+'纹理'} title="纹理" disabled={imageMode} value={style.texture} onChange={e=>void apply(side,{...style,texture:e.target.value==='washi'?'washi':'none'})}>
               <option value="none">无纹理</option><option value="washi">和纸</option>
-            </select>
+            </select></Semantic>
           </span>
           {imageMode&&<label className="paper-image-upload">{value?.[side]&&<img alt="" src={value[side]}/>}
             {value?.[side]?'换图':'选图'}<input type="file" accept="image/png,image/jpeg,image/webp" aria-label={name+'图案'} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void apply(side,style,file);}}/>

@@ -1,4 +1,7 @@
 import {parseTarget} from '../schema';
+import {parseStepWork,type StepWork} from '../workFrames';
+import type {WorkState} from '../workState';
+import type {RecordingFrames} from './recordingFrames';
 import type {TargetRef,Json} from '../contracts';
 import type {Assignment,Doc} from '../../core/types';
 import type {DiagramProject} from '../../app/diagramProject';
@@ -19,7 +22,7 @@ export type RecordedAction=
  | {kind:'open'|'apply';phase:'before'|'after';sourceHash:string;destinationHash:string;state:string;revision:number}
  | {kind:'solve';phase:'before'|'after';solved:boolean;outcome?:'cancelled'|'failed';state:string;revision:number}
  | {kind:'boundary';reason:'paused'|'resumed'|'model-changed'|'unregistered'|'invalidated'};
-export interface RecordingFact {seq:number;epoch:number;actionId:string;area:RecordArea;viewport:string;ms:number;action:RecordedAction;targets?:TargetRef[]}
+export interface RecordingFact {seq:number;epoch:number;actionId:string;area:RecordArea;viewport:string;ms:number;action:RecordedAction;work?:StepWork;controlLabel?:string;targets?:TargetRef[]}
 const limitMessages={
  time:'已达到录制时长上限。',
  facts:'已达到录制条数上限。',
@@ -27,7 +30,7 @@ const limitMessages={
  item:'最后一次操作的记录太大，未录入。',
 };
 type RecordingLimit=keyof typeof limitMessages;
-export interface RecordingStatus {recordId:string;epoch:number;phase:RecordPhase;count:number;activeMs?:number;usedBytes?:number;limit?:RecordingLimit;reason:string;area:RecordArea;sources:PracticeSource[];initialControls?:{sourceTool:string;sourceAssignment:string;practiceTool:'select';practiceAssignment:'M'}}
+export interface RecordingStatus {recordId:string;epoch:number;phase:RecordPhase;count:number;activeMs?:number;usedBytes?:number;limit?:RecordingLimit;reason:string;area:RecordArea;sources:PracticeSource[];initialControls?:{sourceTool:string;sourceAssignment:string;practiceTool:string;practiceAssignment:string}}
 export interface RecordingOwner {draftId:string;revision:number;session?:string;owner?:string;generation?:number}
 const encoder=new TextEncoder(), bytes=(value:unknown)=>encoder.encode(JSON.stringify(value)).byteLength;
 export const recordingLimits={facts:2000,bytes:8*1024*1024,page:192*1024,activeMs:30*60*1000};
@@ -62,6 +65,9 @@ export class AuthorRecording{
  readonly documents={edit:'rec-edit-'+crypto.randomUUID(),diagram:'rec-diagram-'+crypto.randomUUID()};
  readonly sources:PracticeSource[]=[];
  initialControls?:RecordingStatus['initialControls'];
+ workState?:WorkState;
+ frames?:RecordingFrames;
+ stepPending=false;
  readonly facts:RecordingFact[]=[];
  epoch=0;phase:RecordPhase='preparing';reason='';used=0;
  private activeSince=0;private elapsed=0;private timer?:ReturnType<typeof setTimeout>;
@@ -75,7 +81,7 @@ export class AuthorRecording{
  usage(){return {count:this.facts.length,activeMs:Math.min(recordingLimits.activeMs,Math.floor(this.clock())),usedBytes:this.used};}
  status():RecordingStatus{return {recordId:this.id,epoch:this.epoch,phase:this.phase,...this.usage(),limit:this.limit,reason:this.reason,area:this.area,sources:structuredClone(this.sources),initialControls:this.initialControls};}
  private clock(){return this.elapsed+(this.phase==='recording'?performance.now()-this.activeSince:0);}
- private leave(){this.elapsed=this.clock();clearTimeout(this.timer);this.timer=undefined;this.epoch++;this.committed.clear();}
+ private leave(){this.frames?.flush();this.elapsed=this.clock();clearTimeout(this.timer);this.timer=undefined;this.epoch++;this.committed.clear();}
  private reachLimit(limit:RecordingLimit){
   if(this.phase!=='recording')return;
   this.leave();this.phase='interrupted';this.limit=limit;this.reason=limitMessages[limit];this.changed();
@@ -88,11 +94,13 @@ export class AuthorRecording{
   if(paused)this.boundary('resumed');this.changed();
  }
  pause(){
+  if(this.stepPending)throw Error('请等待折序切换完成再暂停。');
   if(this.phase==='paused')return;if(this.phase!=='recording')throw Error('当前没有正在采集的练习');
   this.boundary('paused');if(this.phase!=='recording')return;
   this.leave();this.phase='paused';this.changed();
  }
  stop(){
+  if(this.stepPending)throw Error('请等待折序切换完成再停止录制。');
   if(this.phase==='review')return;
   // A limit freezes a valid prefix. A disconnect or invalidation never grants review.
   const prefix=this.phase==='interrupted'&&this.limit&&this.facts.length>0;
@@ -100,15 +108,20 @@ export class AuthorRecording{
   this.leave();this.phase='review';this.changed();
  }
  interrupt(reason:string){if(this.phase==='cancelled')return;this.leave();this.phase='interrupted';this.limit=undefined;this.reason=reason;this.changed();}
- cancel(){this.lifetime.abort();this.leave();this.phase='cancelled';this.limit=undefined;this.facts.length=0;this.sources.length=0;this.used=0;this.edit=undefined;this.diagram=undefined;this.changed();}
+ cancel(){
+  this.frames?.cancel();this.frames=undefined;this.workState=undefined;
+  this.lifetime.abort();this.leave();this.phase='cancelled';this.limit=undefined;
+  this.facts.length=0;this.sources.length=0;this.used=0;this.edit=undefined;this.diagram=undefined;this.changed();
+ }
  boundary(reason:Extract<RecordedAction,{kind:'boundary'}>['reason']){this.add(this.area,'',crypto.randomUUID(),{kind:'boundary',reason});}
- add(area:RecordArea,viewport:string,id:string,action:RecordedAction,targets:TargetRef[]=[]){
+ add(area:RecordArea,viewport:string,id:string,action:RecordedAction,targets:TargetRef[]=[],label?:string){
   if(this.phase!=='recording'||!safeId(id)||!valid(action)||this.committed.has(id))return;
-  const fact={seq:this.facts.length+1,epoch:this.epoch,actionId:id,area,viewport,ms:Math.round(this.clock()),action:structuredClone(action),...(targets.length?{targets:structuredClone(targets)}:{})},size=bytes(fact);
+  const controlLabel=targets.length===1&&targets[0].kind==='ui'&&label?.trim().slice(0,80);
+  const fact={seq:this.facts.length+1,epoch:this.epoch,actionId:id,area,viewport,ms:Math.round(this.clock()),action:structuredClone(action),...controlLabel?{controlLabel}:{},...(targets.length?{targets:structuredClone(targets)}:{})},size=bytes(fact)+(this.frames&&action.kind!=='boundary'?1024:0);
   if(this.clock()>=recordingLimits.activeMs)return this.reachLimit('time');
   if(size>recordingLimits.page/2)return this.reachLimit('item');
   if(this.used+size>recordingLimits.bytes)return this.reachLimit('bytes');
-  this.used+=size;this.facts.push(fact);this.committed.add(id);
+  this.used+=size;this.facts.push(fact);this.committed.add(id);this.frames?.committed(fact);
   if(this.facts.length>=recordingLimits.facts)return this.reachLimit('facts');
   if(this.used===recordingLimits.bytes)return this.reachLimit('bytes');
   this.changed();
@@ -119,15 +132,20 @@ export class AuthorRecording{
   for(let i=cursor;i<this.facts.length;i++){const fact=this.facts[i],n=bytes(fact)+1;if(size+n>recordingLimits.page)break;rows.push(fact);size+=n;}
   return {...status,cursor,next:cursor+rows.length,rows:structuredClone(rows)};}
 }
-const hosts=new Map<string,{session:AuthorRecording;area:RecordArea;root:HTMLElement;reference?:(event:Event)=>TargetRef|undefined}>();
-export function attachRecording(session:AuthorRecording,area:RecordArea,root:HTMLElement,reference?:(event:Event)=>TargetRef|undefined){
- const id=session.documents[area],host={session,root,area,reference};hosts.set(id,host);return ()=>{if(hosts.get(id)===host)hosts.delete(id);};
+type Reference=(event:Event)=>TargetRef|undefined;
+type Label=(ref:TargetRef)=>string|undefined;
+const hosts=new Map<string,{session:AuthorRecording;area:RecordArea;root:HTMLElement;reference?:Reference;label?:Label}>();
+export function attachRecording(session:AuthorRecording,area:RecordArea,root:HTMLElement,reference?:Reference,label?:Label){
+ const id=session.documents[area],host={session,root,area,reference,label};hosts.set(id,host);return ()=>{if(hosts.get(id)===host)hosts.delete(id);};
 }
+const gestureIds=new WeakMap<Event,string>();
 export function recordingGesture(documentRef:string,event:Event|undefined,viewport:string){
  const h=hosts.get(documentRef);
  if(!h||h.session.activeArea!==h.area||h.session.phase!=='recording'||!event?.isTrusted||!event.composedPath().includes(h.root)||isTutorialAuthorInput(event)||!['click','pointerdown','pointerup','mousedown','mouseup','keydown','keyup','change'].includes(event.type))return;
- const {session,area}=h,epoch=session.epoch,id=crypto.randomUUID(),ref=h.reference?.(event);
- return (a:RecordedAction,points?:TargetRef[])=>{if(hosts.get(documentRef)!==h)return;if(session.epoch!==epoch){if(['recording','paused'].includes(session.phase)&&['solve','open','apply','draw'].includes(a.kind))session.interrupt('异步操作在录制断点后改变了练习，请从开始状态重新录制');return;}session.add(area,ref&&['tool','assignment','activation'].includes(a.kind)?ref.viewportId:viewport,id,a,points??(ref?[ref]:[]));};
+ const {session,area}=h,epoch=session.epoch,id=gestureIds.get(event)??crypto.randomUUID(),ref=h.reference?.(event);
+ gestureIds.set(event,id);
+ const label=ref&&h.label?.(ref);
+ return (a:RecordedAction,points?:TargetRef[])=>{if(hosts.get(documentRef)!==h)return;if(session.epoch!==epoch){if(['recording','paused'].includes(session.phase)&&['solve','open','apply','draw'].includes(a.kind))session.interrupt('异步操作在录制断点后改变了练习，请从开始状态重新录制');return;}session.add(area,ref&&['tool','assignment','activation'].includes(a.kind)?ref.viewportId:viewport,id,a,points??(ref?[ref]:[]),label);};
 }
 
 export function requireSameReview(expected:RecordingStatus,reply:RecordingStatus){
@@ -147,5 +165,12 @@ export function checkRecordingReply(value:unknown,input:Record<string,unknown>){
   ||r.limit!==undefined&&(typeof r.limit!=='string'||!Object.hasOwn(limitMessages,r.limit)||!['interrupted','review'].includes(r.phase)))throw Error('录制用量回执无效');
  if(input.command!=='page'){if(r.rows!==undefined)throw Error('控制回执不得夹带证据页');return;}
  if(r.phase!=='review'||r.epoch!==input.epoch||r.cursor!==input.cursor||!Number.isSafeInteger(r.cursor)||!Array.isArray(r.rows)||r.next!==r.cursor!+r.rows.length||r.next>r.count||bytes(value)>recordingLimits.page)throw Error('录制页已过期或超出限制');
- for(const [i,f] of r.rows.entries())if(!f||f.seq!==r.cursor!+i+1||!Number.isSafeInteger(f.epoch)||f.epoch<1||f.epoch>r.epoch||!Number.isFinite(f.ms)||f.ms<0||!(f.area==='edit'||f.area==='diagram')||!safeId(f.actionId)||!valid(f.action)||f.targets&&(!Array.isArray(f.targets)||f.targets.length>512||f.targets.some((t,j)=>!parseTarget(t as unknown as Json,j))))throw Error('录制证据格式无效');
+ for(const [i,f] of r.rows.entries()){
+   if(!f||f.seq!==r.cursor!+i+1||!Number.isSafeInteger(f.epoch)||f.epoch<1||f.epoch>r.epoch||!Number.isFinite(f.ms)||f.ms<0||!(f.area==='edit'||f.area==='diagram')||!safeId(f.actionId)||!valid(f.action)||f.targets&&(!Array.isArray(f.targets)||f.targets.length>512||f.targets.some((t,j)=>!parseTarget(t as unknown as Json,j))))throw Error('录制证据格式无效');
+   if(f.controlLabel!==undefined&&(typeof f.controlLabel!=='string'||f.controlLabel.length>80||f.targets?.length!==1||f.targets[0]?.kind!=='ui'))throw Error('录制控件名称无效。');
+   if(f.work!==undefined){
+     const work=parseStepWork(f.work,f.area);
+     if(work.after?.workspace!==(f.action.kind==='open'?'edit':f.action.kind==='apply'?'diagram':f.area))throw Error('录制工作状态不连续。');
+   }
+ }
 }

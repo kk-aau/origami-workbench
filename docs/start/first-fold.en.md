@@ -1,46 +1,44 @@
-# Your first fold, from a square to a printable diagram
+# Folding and precreasing
 
-[Back to the English README](../../README.en.md) · [简体中文](first-fold.md) · [Open the web app](https://kk-aau.github.io/origami-workbench/) · [Sample PDF](first-fold.pdf)
+[Back to the English README](../../README.en.md) · [简体中文](first-fold.md) · [Open the web app](https://kk-aau.github.io/origami-workbench/) · [Earlier two-step sample PDF](first-fold.pdf)
 
-**[Download the bilingual starter kit · 1.7 MiB](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Origami-Workbench-Quickstart-zh-CN-en.zip)**. Unzip it to read the seven-page guide offline, open `miura.cp` and inspect the sample diagram in `first-fold.pdf`.
+Open **使用教程** (Tutorials), find **认识折叠和预折的区别** (Folding and precreasing), and click **开始教程** (Start tutorial), then **进入正式学习** (Start learning). Try two valley folds on the 200 × 200 square in the main view.
 
-This exercise folds a square diagonally into a two-layer triangle. The main view shows the folded paper. The crease pattern (CP) shows where the same crease lies on the unfolded sheet.
+![Lesson and start button](directory.png)
 
-Both the web and Windows editions include this exercise. The screenshots are from the web app. The Chinese labels below match the buttons on screen.
+## 1. Watch the sheet reopen
 
-## Open a practice project
+**Precrease.** Select **谷线** (Valley), **预折** (Precrease), and **线段** (Segment). Draw from top left to bottom right. Click **步骤动画** (Step animation), then **播放** (Play). Let it finish, close the window, and click **下一步** (Next step). The sheet opens again, leaving a crease.
 
-Select **使用教程** (Tutorials) on the left. Find **完成第一次对折** (Your first fold) and click **进入第一次对折** (Start your first fold). The exercise keeps its own project and progress. If you have tried it before, it may resume where you left off.
+![Precrease from top left to bottom right](draw.png)
 
-![The first fold card at the top of the tutorial directory](directory.png)
+If you missed the start, click **重播** (Replay). Let the animation finish on its own, then click **×** at the top right. Do this for both animations.
 
-## 1. Draw the diagonal
+## 2. Keep the sheet folded
 
-Click **线段** (Line segment). The exercise starts with **谷线** (Valley) selected in blue and the angle set to **180°**. Click the top-left corner of the square, then the bottom-right corner.
+**Fold.** Select **谷线**, **折叠** (Fold), and **线段**. Draw from bottom left to top right. Again, watch the entire step animation and close it. Click **下一步**. When prompted, click inside the upper-left half in the main view and proceed to step 3. Note where the triangle sits.
 
-![The pointer marks the upper-left corner and a guide leads to the opposite corner](draw.png)
+![Choose the upper-left half in the main view](select-face.png)
 
-When the diagonal appears, click **继续** (Continue) on the lesson card. If you placed an arrow, undo it and select **线段**. An arrow illustrates the movement. The solver needs a crease.
+Click inside the triangle, away from the edges and creases. Follow the prompt to advance and wait for the calculation. Note the position of the triangle and click **确认并继续** (Continue) before deleting this step.
 
-## 2. Choose the stationary face
+![The first triangle stays on the upper-left side](triangle-upper.png)
 
-Click **左右对照** (Side by side) at the top. In the right pane, select **操作后 CP1** (CP after this step). This pattern includes your new diagonal. Click the dot inside the upper-right triangle, away from the edges.
+## 3. Compare the two sides
 
-![The highlighted point inside the upper-right face of CP1](select-face.png)
+**Switch sides.** Delete step 3, return to step 2, click **重选固定纸面** (Choose a different fixed face), and select the lower-right half. Click **下一步** again and compare the positions of the two triangles.
 
-Click **固定纸面** (Fix face) to keep that triangle in place. In a narrow window, open **样式** (Style) to find it. The nearby **固定朝向** locks the viewing direction. Once the card confirms your selection, click **继续**.
+![Switch to the lower-right half in step 2](fix-face.png)
 
-![Fix face is highlighted in the upper toolbar](fix-face.png)
+The crease stays the same. First the lower-right half folds onto the upper left. Then the upper-left half folds onto the lower right. The fixed half stays in place.
 
-## 3. Generate the second step
+![Step 3 recalculated with the triangle at bottom right](triangle.png)
 
-Click **下一步** (Next step) below the main view and wait for the calculation. The lower-left triangle folds onto the upper-right triangle. On the right, the CP still shows a square because it represents the unfolded sheet.
+## Legacy files and two-step print example
 
-![The folded triangle on the left and the unfolded square on the right](triangle.png)
+The starter kit and PDF show the earlier two-step exercise. For the current lesson, allow room for three steps in the layout.
 
-Click **继续** to finish. Stay in the practice project if you want to export your diagram.
-
-## 4. Print or share the result
+**[Download the legacy bilingual starter kit · 1.7 MiB](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Origami-Workbench-Quickstart-zh-CN-en.zip)**. Unzip it to read the seven-page guide offline, open `miura.cp` and inspect the sample diagram in `first-fold.pdf`.
 
 Select each step to add a title and description below the tools. The example uses “Diagonal valley fold” and “Flatten the crease” in Chinese. Click **导出图解** (Export diagram) and open **PDF 图解** (PDF diagram).
 

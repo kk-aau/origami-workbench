@@ -1,11 +1,12 @@
 import {useEffect,useRef,useState,type CSSProperties,type HTMLAttributes,type PointerEvent,type ReactNode} from 'react';
 import './OverlayScrollArea.css';
+import {registerScrollTrack} from '../app/scrollTracks';
 
 type ScrollMetrics={top:number;height:number;maxScroll:number;travel:number};
 const emptyMetrics:ScrollMetrics={top:0,height:0,maxScroll:0,travel:0};
 
 export default function OverlayScrollArea({as:Root='div',className='',style,label,viewportClassName='',viewportProps,children}:{as?:'div'|'aside';className?:string;style?:CSSProperties;label?:string;viewportClassName?:string;viewportProps?:HTMLAttributes<HTMLDivElement>;children:ReactNode}){
-  const viewport=useRef<HTMLDivElement>(null),content=useRef<HTMLDivElement>(null),track=useRef<HTMLDivElement>(null);
+  const viewport=useRef<HTMLDivElement>(null),content=useRef<HTMLDivElement>(null),track=useRef<HTMLDivElement>(null),thumb=useRef<HTMLDivElement>(null);
   const requestMeasure=useRef<()=>void>(()=>{}),scrollTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const drag=useRef<{pointerId:number;y:number;scrollTop:number;maxScroll:number;travel:number}|null>(null);
   const [metrics,setMetrics]=useState(emptyMetrics),[scrolling,setScrolling]=useState(false),[dragging,setDragging]=useState(false);
@@ -29,8 +30,9 @@ export default function OverlayScrollArea({as:Root='div',className='',style,labe
       event.preventDefault();
       view!.scrollTop+=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?view!.clientHeight:1);
     }
+    const release=thumb.current?registerScrollTrack(view,{track:bar,thumb:thumb.current}):undefined;
     bar.addEventListener('wheel',wheel,{passive:false});schedule();
-    return()=>{resize.disconnect();bar.removeEventListener('wheel',wheel);cancelAnimationFrame(frame);clearTimeout(scrollTimer.current);requestMeasure.current=()=>{};};
+    return()=>{release?.();resize.disconnect();bar.removeEventListener('wheel',wheel);cancelAnimationFrame(frame);clearTimeout(scrollTimer.current);requestMeasure.current=()=>{};};
   },[]);
   function beginDrag(event:PointerEvent<HTMLDivElement>){
     const view=viewport.current;if(!view||event.button!==0||metrics.travel<=0)return;
@@ -58,7 +60,7 @@ export default function OverlayScrollArea({as:Root='div',className='',style,labe
       viewport.current.scrollTop=metrics.travel>0?Math.max(0,Math.min(metrics.travel,offset))/metrics.travel*metrics.maxScroll:0;
       showScroll();
     }}>
-      <div className="overlay-scroll-thumb" style={{height:metrics.height,transform:`translateY(${metrics.top}px)`}} onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}/>
+      <div ref={thumb} className="overlay-scroll-thumb" style={{height:metrics.height,transform:`translateY(${metrics.top}px)`}} onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}/>
     </div>
   </Root>;
 }

@@ -2,6 +2,7 @@
 .tutorial-playback-overlay>svg{display:block;position:absolute;inset:0}
 .tutorial-playback-text{position:absolute;padding:7px 10px;border-radius:5px;box-sizing:border-box;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.4}
 .tutorial-playback-text strong{display:block}
+.tutorial-playback-text[data-yield-to-pencil]:not(:focus-within){opacity:.08}
 .tutorial-playback-overlay [data-effect=breathe]{animation:tutorial-breathe ease-in-out infinite}
 .tutorial-playback-overlay [data-effect=blink]{animation:tutorial-breathe steps(2,end) infinite}
 .tutorial-playback-overlay [data-effect=marching-dash]{animation:tutorial-dash linear infinite}

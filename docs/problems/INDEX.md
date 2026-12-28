@@ -4,6 +4,139 @@
 
 ## 使用与维护
 
+- [20261228-23 横向四字的方格模型无法表达非 45° 转折，厚区难以分散](ISSUE-20261228-23-number-oblique.md)
+
+- [20261228-22 带 22.5° 折角的双色字形直接平折时首个层序候选未通过补全](ISSUE-20261228-22-hanzi-flat-layer-replay.md)
+
+- [20261228-21 修订字形只在当前网格生效，不能在总表和后续输入中复用](ISSUE-20261228-21-hanzi-personal-library.md)
+
+- [20261228-20 创作工具直接打开数字编辑器，缺少横排选择页和独立图标](ISSUE-20261228-20-generation-picker.md)
+
+- [20261228-19 字形总表里的入、八、太、犬撇捺断成台阶](ISSUE-20261228-19-hanzi-diagonals.md)
+
+- [20261228-18 甲和主等字的中心笔画偏半格](ISSUE-20261228-18-hanzi-half-grid.md)
+
+- [20261228-17 汉字网格保存并关闭被数字设计后缀限制拦截](ISSUE-20261228-17-hanzi-grid-close-save.md)
+
+- [20261228-16 汉字网格把「明」的日月连成粗块，换字时还显示旧字的结果](ISSUE-20261228-16-hanzi-grid.md)
+
+2026-12-28 的 09–15 记录对应「创作工具 → 横向四字生成」。开发版定向验证通过，前端 82 项、Rust 文档宿主 23 项全部通过。浏览器和隔离 Tauri 实测范围见各条记录。未打包、未发布。
+
+- [20261228-15 创作工具选择“保存并关闭”时宿主拒绝文件选址](ISSUE-20261228-15-generation-close-save.md)
+
+- [20261228-14 数字设计只写入纸色样式，折痕编辑器读不到双色纸](ISSUE-20261228-14-generation-paper.md)
+
+- [20261228-13 桌面保存数字设计已写入却没有回执时间](ISSUE-20261228-13-generation-receipt.md)
+- [20261228-12 创作工具的工作区选项拦住自身的打开命令](ISSUE-20261228-12-generation-options.md)
+- [20261228-11 重开数字设计丢失自定义信息，缺起始面仍可恢复](ISSUE-20261228-11-generation-restore.md)
+
+- [20261228-10 复用创作工具标签仍显示文档库，导出误入隐藏编辑器](ISSUE-20261228-10-generation-navigation.md)
+- [20261228-09 同数字同等分的不同折法互相覆盖，未保存记录可被清空](ISSUE-20261228-09-generation-history.md)
+
+- [20261228-08 设计页遇到失效层序缺少重算入口](ISSUE-20261228-08-hydrangea-garden-recover.md)
+- [20261228-07 手动附加的参考单元无法参与花阵设计](ISSUE-20261228-07-hydrangea-garden-archives.md)
+- [20261228-06 花距改变后接缝引用了旧接法](ISSUE-20261228-06-hydrangea-garden-seam.md)
+- [20261228-05 花阵随首个纸面翻转或交换行列](ISSUE-20261228-05-hydrangea-garden-orientation.md)
+
+- [20261228-04 折痕编辑平折结果缺少调整层序入口](ISSUE-20261228-04-edit-layer-order.md)
+- [20261228-03 居中方纸奇数等分错半格及重绘纸边后重置](ISSUE-20261228-03-edit-grid-reference.md)
+
+- [20261228-02 单元连接从折痕副本返回时默认选错记录](ISSUE-20261228-02-hydrangea-join-return.md)
+
+- [20261228-01 自由搭接缩放尾差导致层序重开复核失败](ISSUE-20261228-01-hydrangea-join-grid.md)
+
+- [20261227-17 紫阳花研究备份从脚本转到桌面时部分层序复核不一致](ISSUE-20261227-17-hydrangea-cross-runtime.md)
+
+- [20261227-16 紫阳花库直接读取 SVG 未分段，首次诊断超过 300 项](ISSUE-20261227-16-hydrangea-svg-preparation.md)
+
+- [20261227-15 拖入 CPEditor 的 SVG 折痕图无响应](ISSUE-20261227-15-svg-cp-import.md)
+
+- [20261227-14 两点对齐时预放读数换行挤动画布，第二点吸附偏移](ISSUE-20261227-14-cp-stage-reflow.md)
+
+- [20261227-13 大坐标下中键拖动预放模型近点导致远端漂移](ISSUE-20261227-13-cp-stage-translation.md)
+
+- [20261227-12 插入模型时无法先固定预览再目测调整](ISSUE-20261227-12-cp-insert-stage.md)
+
+- [20261227-11 插入模型未识别 Rust 镶嵌方案的顶层 item](ISSUE-20261227-11-cp-insert-solution-record.md)
+
+- [20261227-10 插入模型无法读取无修订号的本地工程记录](ISSUE-20261227-10-cp-insert-disk-project.md)
+
+- [20261227-09 正式工程目录混入当前窗口的私有草稿](ISSUE-20261227-09-official-project-list.md)
+
+- [20261227-08 插入模型时新辅助圆复用前一帧已覆盖线的编号](ISSUE-20261227-08-cp-insert-circle-id.md)
+
+- [20261227-07 插入模型分段后新出现的重合绕过保护](ISSUE-20261227-07-cp-insert-overlap.md)
+
+- [20261227-06 紫阳花作品中不同时点的单元来源被误判成环](ISSUE-20261227-06-hydrangea-work-origin.md)
+
+- [20261227-05 紫阳花扩充后正面所见结构变化](ISSUE-20261227-05-hydrangea-orientation.md)
+
+- [20261227-04 分类确认期间同名标题被替换与草稿归类保护](ISSUE-20261227-04-hydrangea-category-state.md)
+
+- [20261227-03 紫阳花旧单元库首次修改与重复导入误报冲突](ISSUE-20261227-03-hydrangea-first-save.md)
+
+- [20261227-02 折痕编辑旋转复制已吸附节点却按鼠标方向落位](ISSUE-20261227-02-rotate-copy-snap.md)
+
+- [20261227-01 紫阳花站点 V4 递归新增沉折被遮挡的实测与研究](ISSUE-20261227-01-hydrangea-visibility.md)
+
+- [20261226-13 风筝编织调节格子角度和缩放时 CP 与平折反复空白](ISSUE-20261226-13-pattern-motion.md)
+
+- [20261226-12 镶嵌方案库放大 CP 后按 Esc 同时退出对照](ISSUE-20261226-12-nested-dialog-close.md)
+
+- [20261226-11 自绘母网无法直接编排折法和同时查看 CP、折后图](ISSUE-20261226-11-pattern-fields.md)
+
+- [20261226-10 大螺旋内圈短边误判交叉，内切生成被拒绝](ISSUE-20261226-10-spiral-short-contacts.md)
+
+- [20261226-09 螺旋原始—对偶的旋转赋型和内切纸中心](ISSUE-20261226-09-spiral-symmetry.md)
+- [20261226-08 螺旋规模限制、参数滑动和解耦手势](ISSUE-20261226-08-spiral-size.md)
+
+- [20261226-07 同一母网的自动接缝山谷与层序受输入面顺序影响](ISSUE-20261226-07-pattern-seams.md)
+- [20261226-06 镶嵌约束联立、反求误判和重草图阻塞](ISSUE-20261226-06-pattern-solver.md)
+- [20261226-05 镶嵌源稿恢复前确认、标题与保存标记](ISSUE-20261226-05-pattern-storage.md)
+- [20261226-04 螺旋三角细分中短边舍入后的路径误差](ISSUE-20261226-04-pattern-precision.md)
+- [20261226-03 新建参数化镶嵌与兼容构造隔离](ISSUE-20261226-03-pattern-studio.md)
+
+- [20261226-02 开发宿主误报公开版本更新](ISSUE-20261226-02-development-update-channel.md)
+- [20261226-01 镶嵌创作、外延失败与返回后错误滞留](ISSUE-20261226-01-tessellation-create.md)
+
+- [20261225-15 六个工作区和教学编排器的工具区统一](ISSUE-20261225-15-workspace-panels.md)
+
+- [20261225-14 折痕编辑右侧画布设置紧凑化](ISSUE-20261225-14-canvas-inspector.md)
+
+- [20261225-13 教学上一步、重播与重试时复原实际练习状态](ISSUE-20261225-13-lesson-state-recovery.md)
+
+- [20261225-12 第四课，选定两层后沿中线向左谷折](ISSUE-20261225-12-multilayer-valley.md)
+
+- [20261225-11 第三课的局部纸层观察与两种调整方法](ISSUE-20261225-11-layer-order-lesson.md)
+
+- [20261225-10 折序工具栏和文档库进入当前教学目录](ISSUE-20261225-10-tutorial-entry.md)
+- [20261225-09 随课保存折图层序与步骤动画](ISSUE-20261225-09-tutorial-results.md)
+
+- [20261225-08 同一纸角的全部纸层和只折表层练习](ISSUE-20261225-08-surface-lesson.md)
+
+- [20261225-07 对角折后两只重叠纸尖的默认层序](ISSUE-20261225-07-stacked-corner.md)
+
+- [20261225-06 从预折到折叠，固定侧对比与动画教学检测](ISSUE-20261225-06-fold-effects.md)
+
+- [20261225-05 移除照片转折图与折序左右对照](ISSUE-20261225-05-retire-photo-and-compare.md)
+
+- [20261225-04 教学画线端点让位与剩余路线](ISSUE-20261225-04-stroke-guidance.md)
+
+- [20261225-03 删除后续步骤后重新固定纸面](ISSUE-20261225-03-repick-fixed-face.md)
+
+- [20261225-02 使用教程目录与操作主题](ISSUE-20261225-02-guide-directory.md)
+
+- [20261225-01 折序多步录制与异步切步](ISSUE-20261225-01-diagram-tutorial-steps.md)
+
+- [20261224-01 正三角网格的纸边等分与格点对齐](ISSUE-20261224-01-triangular-paper-grid.md)
+- [20261224-02 教学编排器的自适应端口与曲线](ISSUE-20261224-02-adaptive-tutorial-edges.md)
+- [20261224-03 教学录制起点、前后状态及整线回放](ISSUE-20261224-03-recording-work-state.md)
+- [20261224-04 教学编排器从教程库开始](ISSUE-20261224-04-composer-library.md)
+- [20261224-05 编排器、管理窗口及录制审阅可读性](ISSUE-20261224-05-composer-readability.md)
+- [20261224-06 语义控件定位、滚动和折叠菜单引导](ISSUE-20261224-06-control-access.md)
+
+本轮附[教学编排器使用指南](../教学编排器-录制与回放.md)和[修改前后 SHA256 清单](20261224-workstate-change-hashes.csv)。教学、网格和历史回归分别记录在对应条目。
+
 - [20261215-01 发行输入中的个人路径](ISSUE-20261215-01-release-path-privacy.md)
 
 - [20261214-12 工具与命令搜索中的山谷折术语](ISSUE-20261214-12-crease-terms.md)

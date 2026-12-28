@@ -1,41 +1,178 @@
-import {useEffect,useState} from 'react';
-import {diagramGuideChoices,type DiagramGuideTarget} from '../../app/diagramLearning';
-import {Repository,type Entry,type Release} from '../../tutorial/library/repository';
-import {builtins,builtinEntry,type GuideAsset} from '../../tutorial/library/builtins';
-import {practiceId,progressKey,type Progress} from '../../tutorial/library/learning';
-import {areaNames} from './viewNames';
-export function GuideDirectory({repo,workspace,current,learn,close,openGuide}:{repo:Repository;workspace:string;current:boolean;learn:(e:Entry,r:Release,resume:boolean)=>void;close:()=>void;openGuide:(target:DiagramGuideTarget)=>Promise<void>}){
- const [local,setLocal]=useState<Entry[]>([]),[q,search]=useState(''),[filter,setFilter]=useState(current?workspace:''),[error,say]=useState(''),[busy,setBusy]=useState(false),[progress,setProgress]=useState<Record<string,{state:string;resume:boolean}>>({});
- useEffect(()=>{let live=true;(async()=>{const index=await repo.index(),entries=index.entries.filter(e=>e.releases.length&&!e.archived&&!e.compatibility);
- if(live)setLocal(entries);const status:typeof progress={};
- for(const e of entries)for(const r of e.releases.slice(0,-1).reverse()){if(await repo.head(await progressKey(e,r,practiceId(e,r)))){status[e.id]={state:'内容已更新，请从头学习',resume:false};break;}}
- for(const item of [...entries.map(e=>({id:e.id,r:e.releases.at(-1)!})),...builtins.map(g=>({id:g.id,r:{id:g.releaseId,digest:g.digest,snapshot:g.projectHash,contentRevision:g.revision,restartOnly:true} as Release,g}))]){
-   const entry={id:item.id} as Entry,release=item.r,practice=practiceId(entry,release);const raw=await repo.head(await progressKey(entry,release,practice));
-   if(!raw&&'g' in item){const first=index.builtinStarts?.[item.id];if(first&&await repo.head(first)!==null)status[item.id]={state:'内容已更新，请从头学习',resume:false};}
-   if(raw){const p=JSON.parse(raw) as Progress;if(p.entry!==item.id||p.release!==release.id||p.digest!==release.digest)continue;status[item.id]={state:p.version===2&&p.graph?.moves.at(-1)?.to&&'end' in p.graph.moves.at(-1)!.to&&(p.graph.moves.at(-1)!.to as {end:string}).end==='exited'?'已退出本次练习':p.step?(release.restartOnly?'学习中 · 从案例起点重练':'学习中'):Object.values(p.results).some(v=>v.status==='skipped')?'已走完，含跳过步骤':'已完成',resume:!!p.step&&!release.restartOnly};}
- }if(live)setProgress(status);
- })().catch(err=>live&&say(String(err)));return ()=>{live=false;};},[repo]);
- const items=[...builtins.map(g=>({id:g.id,title:g.title,summary:g.summary,area:g.workspace,areas:[g.workspace],count:g.steps,source:'内置教程',g,e:undefined as Entry|undefined})),...local.map(e=>({id:e.id,title:e.title,summary:e.tags.join('、')||'作者保存在本机的操作引导',area:e.workspaces[0],areas:e.workspaces,count:e.releases.at(-1)!.steps,source:'本地教程',e,g:undefined as GuideAsset|undefined}))].filter(i=>(!filter||i.areas.includes(filter))&&(i.title+i.summary+i.source+(i.area==='edit'?'折痕编辑 画线 工具栏':'折序 绘图 求解 CP')).toLowerCase().includes(q.trim().toLowerCase()));
- const {first,titles}=diagramGuideChoices(filter,q);
- async function launch(action:()=>void|Promise<void>){
-  if(busy)return;
-  setBusy(true);say('');
-  try{
-   if((await navigator.locks?.query())?.held?.some(lock=>lock.name==='zhezhi-interactive-tutorial-owner'))throw Error('其他窗口正在教学，请先结束原会话或取消启动');
-   await action();
-  }catch(err){say(err instanceof Error?err.message:String(err));}finally{setBusy(false);}
- }
- const startGuide=(target:DiagramGuideTarget)=>launch(()=>openGuide(target));
- const open=(i:typeof items[number],resume:boolean)=>launch(async()=>{
-  const {e,r}=i.g?await builtinEntry(repo,i.g):{e:i.e!,r:i.e!.releases.at(-1)!};
-  learn(e,r,resume);
- });
- return <section role="dialog" aria-label="使用教程" className="tutorial-center tutorial-author-panel" data-tutorial-author-input=""><header><strong>使用教程</strong><button onClick={close}>关闭教程目录</button></header>
- <label>查找软件功能<input value={q} onChange={ev=>search(ev.target.value)} placeholder="输入工具或操作名称"/></label><label>工作区<select value={filter} onChange={ev=>setFilter(ev.target.value)}><option value="">所有工作区</option>{[...new Set(['edit','diagram',workspace])].map(w=><option key={w} value={w}>{areaNames[w]??'当前工作区'}</option>)}</select></label>
- {error&&<p role="alert">{error}</p>}
- {first&&<article className="first-fold-guide"><h3>{first.title}</h3><p>{first.description}</p><small>折序绘图 · {first.tasks.length} 步 · 练习进度单独保存，随时可以继续</small><div><button disabled={busy} onClick={()=>void startGuide('fold')}>进入第一次对折</button></div></article>}
- {!items.length&&!first&&!titles.length&&<p role="status">{q?'没有匹配的教程，请调整搜索词或工作区。':'当前工作区暂时没有已启用的使用教程，可切换到所有工作区。'}</p>}
- {items.map(i=><article key={i.id}><h3>{i.title}</h3><p>{i.summary}</p><small>{i.source} · {i.areas.map(a=>areaNames[a]??a).join('、')} · {i.count} 步 · {i.g||i.area==='diagram'||i.e?.releases.at(-1)?.isolated||i.e?.releases.at(-1)?.restartOnly?'隔离练习':'文档引导'} · {progress[i.id]?.state??'未学习'}</small><div>{progress[i.id]?.resume&&<button disabled={busy} onClick={()=>void open(i,true)}>继续学习</button>}<button disabled={busy} onClick={()=>void open(i,false)}>{progress[i.id]?'重新学习':'开始教程'}</button></div></article>)}
- {!!titles.length&&<article><h3>折序绘图 · 其他课程</h3><p>{titles.join('、')}，也可导入或设计自己的教学。</p><button disabled={busy} onClick={()=>void startGuide('catalog')}>打开学习与引导</button></article>}
- </section>;
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {DIAGRAM_LESSONS,type DiagramGuideTarget} from '../../app/diagramLearning';
+import type {Repository,Entry,Release} from '../../tutorial/library/repository';
+import {builtins,builtinEntry} from '../../tutorial/library/builtins';
+import {openAppDialog} from '../AppDialog';
+import {GuideArtwork} from './GuideArtwork';
+import {areaLabel,filterGuides,listTopics,systemGuides,type GuideFilter,type GuideRow} from './guideCatalog';
+import {readDirectory} from './guideReadings';
+import './GuideDirectory.css';
+
+const system=systemGuides(builtins,DIAGRAM_LESSONS);
+const icons={
+  book:'M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2Zm0 0v15',
+  all:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  started:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v6l3 2',
+  done:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8 12l3 3 5-6',
+  local:'M3 5h7l2 3h9v12H3z',
+  diagram:'M4 3h6v6H4zM14 15h6v6h-6zM14 5h4v6M10 19H6v-6',
+  edit:'M3 3h18v18H3zM3 3l18 18M3 21 21 3M12 3v18',
+  other:'M12 2 2 8l10 6 10-6zM2 13l10 6 10-6M2 17l10 6 10-6',
+  down:'m6 9 6 6 6-6',arrow:'M4 12h16m-6-6 6 6-6 6',close:'m6 6 12 12M6 18 18 6',
+  list:'M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6',
+};
+function Icon({name}:{name:keyof typeof icons}){
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]}/></svg>;
+}
+const sections={all:'全部教程',started:'学习中',done:'已完成',local:'本地教程'};
+type Section=keyof typeof sections;
+const sectionIds=Object.keys(sections) as Section[];
+export type GuideView={filter:GuideFilter;layout:'grid'|'list';expanded:string;scroll:number};
+type Props={
+  repo:Repository;workspace:string;current:boolean;learn:(e:Entry,r:Release,resume:boolean,view:GuideView)=>void;
+  close:()=>void;openGuide:(target:DiagramGuideTarget)=>Promise<void>;initial?:GuideView;
+};
+function progressText(row:GuideRow){
+  const p=row.reading;
+  if(!p)return '';
+  if(p.state==='started')return (p.resume?'学习中':'从头重练')+' · '+p.completed+'/'+row.count;
+  if(p.state==='done')return p.note?'已走完 · '+p.note:'已完成';
+  return p.note;
+}
+function actionText(row:GuideRow){
+  const p=row.reading;
+  if(p?.resume)return '继续学习';
+  if(row.kind==='classic'&&p?.state==='done')return '查看结果';
+  if(p?.state==='started'||p?.state==='done')return '重新学习';
+  return '开始教程';
+}
+
+export function GuideDirectory({repo,workspace,current,learn,close,openGuide,initial}:Props){
+  const dialog=useRef<HTMLDialogElement>(null),body=useRef<HTMLDivElement>(null);
+  const [filter,setFilter]=useState<GuideFilter>(initial?.filter??{area:current?workspace:'',topic:'',query:'',section:'all'});
+  const [layout,setLayout]=useState(initial?.layout??'grid');
+  const [expanded,expand]=useState(initial?.expanded??(current?workspace:'diagram'));
+  const [rows,setRows]=useState(system),[warnings,warn]=useState<string[]>([]);
+  const [loading,load]=useState(true),[busy,setBusy]=useState(false),[error,say]=useState(''),[revision,refresh]=useState(0);
+  const launching=useRef(false),scroll=useRef(initial?.scroll??0);
+  useLayoutEffect(()=>openAppDialog(dialog.current),[]);
+  useEffect(()=>{
+    const request=new AbortController();
+    load(true);
+    readDirectory(repo,system,request.signal).then(result=>{
+      if(!request.signal.aborted){setRows(result.rows);warn(result.warnings);}
+    }).catch(e=>{if(!request.signal.aborted)warn([String(e)]);})
+      .finally(()=>{if(!request.signal.aborted)load(false);});
+    return ()=>request.abort();
+  },[repo,revision]);
+  useLayoutEffect(()=>{if(!loading&&body.current)body.current.scrollTop=scroll.current;},[loading,filter,layout]);
+  const areas=useMemo(()=>[...new Set(['diagram','edit',...rows.flatMap(row=>row.areas),workspace].filter(Boolean))],[rows,workspace]);
+  const items=useMemo(()=>filterGuides(rows,filter),[rows,filter]);
+  const {area,topic,section,query}=filter;
+  const viewTitle=topic||(area?areaLabel(area):sections[section]);
+  const featured=!query.trim()&&!topic&&section==='all'?items.find(row=>row.kind==='builtin'&&row.guide.key==='software.fold-effects'):undefined;
+  const rest=items.filter(row=>row!==featured);
+  function update(next:Partial<GuideFilter>){
+    scroll.current=0;say('');setFilter(v=>({...v,...next}));
+  }
+  function chooseArea(id:string,topic=''){
+    expand(id);update({section:'all',area:id,topic});
+  }
+  function reset(){chooseArea('');update({query:''});expand('diagram');}
+  async function launch(row:GuideRow,restart=false){
+    if(launching.current)return;
+    launching.current=true;setBusy(true);say('');
+    const saved={filter,layout,expanded,scroll:body.current?.scrollTop??0};
+    try{
+      if((await navigator.locks?.query())?.held?.some(lock=>lock.name==='zhezhi-interactive-tutorial-owner'))throw Error('其他窗口正在教学，请先结束原会话或取消启动');
+      if(!dialog.current?.open)return;
+      if(row.kind==='classic'){await openGuide(row.target);return;}
+      const {e,r}=row.kind==='builtin'?await builtinEntry(repo,row.guide):{e:row.entry,r:row.release};
+      if(dialog.current?.open)learn(e,r,!restart&&!!row.reading?.resume,saved);
+    }catch(err){say(err instanceof Error?err.message:String(err));}
+    finally{launching.current=false;setBusy(false);}
+  }
+  function lesson(row:GuideRow,hero=false){
+    const state=progressText(row),tag=row.topics.includes(topic)?topic:row.topics[0];
+    const disabled=busy||loading||row.reading?.state==='damaged';
+    return <article key={row.id} className={hero?'gd-intro':'gd-item'} data-lesson={row.id}>
+      <div className="gd-art"><GuideArtwork id={row.kind==='builtin'?row.guide.key:row.id} area={row.areas[0]} topic={tag}/></div>
+      <div className="gd-detail">
+        <div className="gd-byline">{hero?'新手入门':row.areas.map(areaLabel).join(' / ')}<i/>{hero?'折序绘图':tag}
+          {row.kind==='local'&&<em>本地</em>}</div>
+        <h3>{row.title}</h3>
+        <p title={row.summary}>{row.summary}</p>
+        <div className="gd-actions">
+          <span>{row.count} 步</span>
+          {state&&<span className="gd-state" data-state={row.reading?.state}>{state}</span>}
+          {row.reading?.resume&&row.kind!=='classic'&&<button disabled={disabled} onClick={()=>void launch(row,true)}>从头开始</button>}
+          <button className="gd-start" disabled={disabled} onClick={()=>void launch(row)}>{actionText(row)}<Icon name="arrow"/></button>
+        </div>
+      </div>
+    </article>;
+  }
+  const empty=query.trim()?'没有匹配的教程':area?'该分类暂无教程':section==='local'?'暂无已启用的本地教程':section==='done'?'还没有已完成的教程':'还没有正在学习的教程';
+  return <dialog ref={dialog} aria-label="使用教程" className="ui-dialog guide-directory" data-tutorial-author-input="" aria-modal="true"
+    onCancel={e=>{e.preventDefault();close();}} onKeyDown={e=>e.stopPropagation()}>
+    <div className="gd-layout">
+      <aside className="gd-rail">
+        <h2><Icon name="book"/>使用教程</h2>
+        <nav aria-label="我的学习">
+          {sectionIds.map(id=><button key={id} aria-label={sections[id]} aria-pressed={!area&&section===id}
+            onClick={()=>update({area:'',topic:'',section:id})}><Icon name={id}/>{sections[id]}
+            <span>{filterGuides(rows,{area:'',section:id,query:'',topic:''}).length}</span></button>)}
+        </nav>
+        <h3>按工作区浏览</h3>
+        <nav className="gd-areas" aria-label="工作区和主题">
+          {areas.map(id=>{
+            const topics=listTopics(id,rows),open=expanded===id,selected=area===id;
+            return <div key={id}>
+              <div className="gd-area-line">
+                <button aria-label={areaLabel(id)} aria-pressed={selected&&!topic} onClick={()=>chooseArea(id)}>
+                  <Icon name={id==='diagram'||id==='edit'?id:'other'}/>{areaLabel(id)}
+                  <span>{rows.filter(row=>row.areas.includes(id)).length}</span>
+                </button>
+                {!!topics.length&&<button className="gd-toggle" aria-expanded={open} aria-label={(open?'收起':'展开')+areaLabel(id)+'主题'} onClick={()=>expand(open?'':id)}><Icon name="down"/></button>}
+              </div>
+              {open&&<div className="gd-topics">{topics.map(t=><button key={t.name} aria-label={t.name} aria-pressed={selected&&t.name===topic} onClick={()=>chooseArea(id,t.name)}>{t.name}<span>{t.count}</span></button>)}</div>}
+            </div>;
+          })}
+        </nav>
+      </aside>
+      <div className="gd-main">
+        <div className="gd-top">
+          <div className="gd-heading">{topic&&<button onClick={()=>chooseArea(area)}>{areaLabel(area)}</button>}<h2>{viewTitle}</h2></div>
+          <label className="gd-search"><Icon name="search"/><input aria-label="查找软件功能" value={query} onChange={e=>update({query:e.target.value})} placeholder="搜索教程、工具或操作"/>
+            {query&&<button aria-label="清除搜索" onClick={()=>update({query:''})}><Icon name="close"/></button>}
+          </label>
+          <button className="gd-close" aria-label="关闭教程目录" title="关闭教程目录" onClick={close}><Icon name="close"/></button>
+        </div>
+        <div className="gd-mobile">
+          <select aria-label="工作区" value={area||section} onChange={e=>{const id=e.target.value;if(sectionIds.includes(id as Section))update({area:'',topic:'',section:id as Section});else chooseArea(id);}}>
+            {sectionIds.map(id=><option key={id} value={id}>{sections[id]}</option>)}
+            {areas.map(id=><option key={id} value={id}>{areaLabel(id)}</option>)}
+          </select>
+          {area&&<select aria-label="操作主题" value={topic} onChange={e=>chooseArea(area,e.target.value)}><option value="">全部主题</option>
+            {listTopics(area,rows).map(t=><option key={t.name} value={t.name}>{t.name}（{t.count}）</option>)}</select>}
+        </div>
+        {(error||warnings.length>0)&&<div className="gd-notice" role="alert">{error||warnings.join(' ')} <button onClick={()=>{say('');refresh(revision+1);}}>重新读取</button></div>}
+        <div ref={body} className="gd-scroll" aria-busy={loading}>
+          {featured&&lesson(featured,true)}
+          {(!featured||rest.length>0)&&<div className="gd-tools">
+            <strong role="status">{loading?'正在读取教程…':(query.trim()?'搜索结果':featured?'更多教程':'教程')+' · '+rest.length}</strong>
+            <div role="group" aria-label="浏览方式">
+              <button aria-pressed={layout==='grid'} title="卡片视图" aria-label="卡片视图" onClick={()=>{scroll.current=0;setLayout('grid');}}><Icon name="all"/></button>
+              <button aria-pressed={layout==='list'} title="列表视图" aria-label="列表视图" onClick={()=>{scroll.current=0;setLayout('list');}}><Icon name="list"/></button>
+            </div>
+          </div>}
+          {!items.length&&!loading?<div className="gd-empty"><Icon name={query?'search':'book'}/><h3>{empty}</h3>
+            <p>{query.trim()?'换个关键词，或清除工作区和主题筛选。':section==='local'?'在教学编排器中保存为可学习教程后，会出现在这里。':'可以先浏览其他主题。'}</p>
+            {query.trim()&&(area||section!=='all')&&<button onClick={()=>update({area:'',topic:'',section:'all'})}>在全部教程中搜索</button>}
+            <button onClick={reset}>查看全部教程</button></div>:
+            <div className={'gd-results gd-'+layout}>{rest.map(row=>lesson(row))}</div>}
+        </div>
+      </div>
+    </div>
+  </dialog>;
 }

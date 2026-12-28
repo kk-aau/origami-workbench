@@ -1,0 +1,87 @@
+{
+  "format": "zhezhi-pattern",
+  "version": 1,
+  "name": "六向旋转阵列",
+  "source": "sketch",
+  "variables": [],
+  "points": [
+    {
+      "id": "p-4662fdd8-952f-40e3-94a1-8863e9ee61df",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "p-d47bc208-d859-4b2b-ab39-1e3865db6ecd",
+      "x": 1,
+      "y": 0
+    },
+    {
+      "id": "p-b6fd7c29-f3cf-4b2b-9d90-eef810e09671",
+      "x": 0.5,
+      "y": "sqrt(3)/2"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-b9a6a817-69a4-4503-9721-9bd421414f4e",
+      "kind": "segment",
+      "a": "p-4662fdd8-952f-40e3-94a1-8863e9ee61df",
+      "b": "p-d47bc208-d859-4b2b-ab39-1e3865db6ecd"
+    },
+    {
+      "id": "e-4464f037-3db0-411a-84f2-f8ef9e708f0c",
+      "kind": "segment",
+      "a": "p-d47bc208-d859-4b2b-ab39-1e3865db6ecd",
+      "b": "p-b6fd7c29-f3cf-4b2b-9d90-eef810e09671"
+    },
+    {
+      "id": "e-764de56d-3786-48d3-bd8c-7bc4b53b0e22",
+      "kind": "segment",
+      "a": "p-b6fd7c29-f3cf-4b2b-9d90-eef810e09671",
+      "b": "p-4662fdd8-952f-40e3-94a1-8863e9ee61df"
+    }
+  ],
+  "circles": [],
+  "faces": [
+    {
+      "id": "f-d9a4c3e6-18d0-4774-bc19-11dfe26310ad",
+      "points": [
+        "p-4662fdd8-952f-40e3-94a1-8863e9ee61df",
+        "p-d47bc208-d859-4b2b-ab39-1e3865db6ecd",
+        "p-b6fd7c29-f3cf-4b2b-9d90-eef810e09671"
+      ]
+    }
+  ],
+  "constraints": [],
+  "array": {
+    "kind": "radial",
+    "mirror": false,
+    "columns": 2,
+    "rows": 2,
+    "ux": 1,
+    "uy": 0,
+    "vx": 0,
+    "vy": 1,
+    "cx": 0,
+    "cy": 0,
+    "count": 6,
+    "turn": 60,
+    "scale": 1
+  },
+  "spiral": {
+    "arms": 6,
+    "shift": 0,
+    "layers": 3,
+    "turn": 30,
+    "align": false,
+    "subdivide": false
+  },
+  "fold": {
+    "method": "uniform",
+    "angle": 36,
+    "scale": 0.3,
+    "width": 0.2,
+    "overrides": {}
+  },
+  "layout": {}
+}

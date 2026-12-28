@@ -56,7 +56,7 @@ if compressed:pyz=zlib.decompress(pyz)
 assert len(pyz)==raw and pyz.startswith(b'PYZ\0')
 pyz_toc=struct.unpack('!i',pyz[8:12])[0]
 modules=dict(marshal.loads(pyz[pyz_toc:]))
-banned=['numba','llvmlite','matplotlib','PIL','tkinter','IPython']
+banned=['numba','llvmlite','matplotlib','PIL','tkinter','IPython','cv2','photo_illustration','photo_illustration_worker']
 def excluded(name):
     value=name.lower().replace('/','.').replace('\\','.')
     return any(value==b.lower() or value.startswith(b.lower()+'.') or value.startswith(b.lower()+'-') for b in banned)
@@ -65,7 +65,7 @@ bad_pkg=[m for m in entries if excluded(m)]
 bad_paths=[r['path'] for r in files if any(excluded('/'.join(r['path'].split('/')[i:])) for i in range(len(r['path'].split('/'))))]
 assert not bad_modules and not bad_pkg and not bad_paths
 assert 'pleat._acceleration' in modules and 'pleat._optional' in modules
-report={'passed':True,'sourceVersion':'0.13.36','engineOrigin':'validated v0.13.26, reused by v0.13.36','reusedFor':release_id,'directory':str(engine),'files':len(files),'bytes':sum(r['bytes'] for r in files),'engineManifest':files,'sourceFilesCompared':len(source_rows),'sourceChanges':changed,'banned':banned,'unexpectedPaths':bad_paths,'unexpectedPkg':bad_pkg,'unexpectedPyzModules':bad_modules,'pkgEntries':len(entries),'pyzModules':len(modules),'embeddedPythonVersion':py_version,'lightweightHelpersPresent':True,'historicalManifest':str(historical),'historicalManifestSha256':sha(historical),'regressionBoundary':'沿用同字节引擎已有1358项Python回归，本轮未重跑；新实包GUI计算须单独验收。'}
+report={'passed':True,'sourceVersion':'0.13.36','engineOrigin':'validated v0.13.26, reused by v0.13.36','reusedFor':release_id,'directory':str(engine),'files':len(files),'bytes':sum(r['bytes'] for r in files),'engineManifest':files,'sourceFilesCompared':len(source_rows),'sourceChanges':changed,'banned':banned,'unexpectedPaths':bad_paths,'unexpectedPkg':bad_pkg,'unexpectedPyzModules':bad_modules,'pkgEntries':len(entries),'pyzModules':len(modules),'embeddedPythonVersion':py_version,'lightweightHelpersPresent':True,'historicalManifest':str(historical),'historicalManifestSha256':None if regression else sha(historical),'regressionBoundary':'沿用同字节引擎已有1358项Python回归，本轮未重跑；新实包GUI计算须单独验收。'}
 if regression:
     report.update(sourceVersion=version,engineOrigin='rebuilt from current locked source',engineRebuilt=True,sourceFilesCompared=len(regression['sourceInputs']),regressionBoundary=regression['regressionBoundary'],regressionReport=str(regression_path),regressionReportSha256=sha(regression_path))
     report.pop('historicalManifest');report.pop('historicalManifestSha256')

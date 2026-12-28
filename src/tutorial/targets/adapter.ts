@@ -1,3 +1,4 @@
+import {drawingPoint,recordingPoints} from './drawingPoint';
 import type {Resolution,TargetRef,WorkspaceAdapter,WorkspaceContext} from '../contracts';
 import type {Doc,Point} from '../../core/types';
 import {collectionResult,cpTargets,reference,sameScope,type CPScope,type GeometryTargetIndex,type PickFilter} from './cp';
@@ -5,7 +6,14 @@ import {customGeometry,type Affine} from './shapes';
 
 // This is the target-facing portion of the existing adapter contract. The flow
 // runtime owns event subscriptions and module overlays.
-export type TargetAdapter=Pick<WorkspaceAdapter,'context'|'capabilities'|'transform'|'resolveTarget'|'hitTest'>&{semanticReference?:(e:Event)=>TargetRef|undefined;semanticActivation?:(e:Event)=>string|undefined;semanticNodes?:(ref:TargetRef)=>HTMLElement[]};
+export type TargetAdapter=Pick<WorkspaceAdapter,'context'|'capabilities'|'transform'|'resolveTarget'|'hitTest'>&{
+  recordingPoints?:(points:Point[])=>TargetRef[];
+  semanticReference?:(e:Event)=>TargetRef|undefined;
+  semanticActivation?:(e:Event)=>string|undefined;
+  semanticNodes?:(ref:TargetRef)=>HTMLElement[];
+  semanticAccess?:(ref:TargetRef)=>import('./controlAccess').AccessPrompt|undefined;
+  semanticLabel?:(ref:TargetRef)=>string|undefined;
+};
 export function resolveTargetTree(adapter:Pick<TargetAdapter,'resolveTarget'>,ref:TargetRef,targets:ReadonlyMap<string,TargetRef>,seen=new Set<string>()):Resolution{
   if(seen.has(ref.id))return {status:'unsupported',reason:'集合循环引用'};
   const next=new Set([...seen,ref.id]);
@@ -22,6 +30,7 @@ export function geometryAdapter(scope:CPScope,windowId:string,projection:()=>Aff
   const edit=scope.workspaceId==='edit';
   const context=():WorkspaceContext=>({workspaceId:scope.workspaceId??'diagram',documentRef:scope.documentRef,windowId,revision:scope.revision,active:true,canvasReady:!!projection(),viewportIds:[scope.viewportId]});
   return {context,capabilities:new Set(['target.point','target.edge',...edit?[]:scope.phase==='main'?['target.material-face']:['target.material-face','target.cp-region'],'target.region','target.collection']),
+    recordingPoints(points){return projection()?recordingPoints(getIndex(),scope,points):[];},
     transform(viewport){const m=projection();if(!m||viewport!==scope.viewportId)throw Error('CP 视口尚未就绪');return m;},
     hitTest(viewport,client,kinds){
       const m=projection();if(viewport!==scope.viewportId||!m)return [];
@@ -37,7 +46,11 @@ export function geometryAdapter(scope:CPScope,windowId:string,projection:()=>Aff
       let result:Resolution;
       try{
         if(ref.kind==='region')result={status:'resolved',kind:ref.kind,identity:JSON.stringify(ref.locator),revision:scope.revision,geometry:{rings:ref.locator.shape==='viewport'&&viewportOutline?viewportOutline():customGeometry(ref.locator)}};
-        else result=ref.kind==='collection'?collectionResult(ref,members,scope):getIndex().resolve(ref,scope);
+        else if(ref.kind==='point'&&'drawingPoint' in ref.locator){
+          const point=drawingPoint(getIndex(),scope,ref);
+          if(!point)return {status:'missing',reason:'画线端点不在当前纸面或顶点不存在'};
+          result={status:'resolved',kind:'point',identity:point.identity,revision:scope.revision,geometry:{rings:point.rings}};
+        }else result=ref.kind==='collection'?collectionResult(ref,members,scope):getIndex().resolve(ref,scope);
       }catch(error){return {status:'unsupported',reason:String(error)};}
       if(result.status!=='resolved')return result;
       return {...result,geometry:{...result.geometry,space:'model',toClient:[...m]}};

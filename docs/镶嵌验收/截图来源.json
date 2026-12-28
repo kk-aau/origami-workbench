@@ -1,0 +1,247 @@
+[
+  {
+    "path": "docs/镶嵌验收/斜格绘制.png",
+    "sha256": "80663c4e60937a916e84d2b514faac4ae3530d780cf4a48de8ad39e57ea76963",
+    "source": ".runtime/pattern-v1/ui-draw/run-URXgXE/evidence/02-face.png"
+  },
+  {
+    "path": "docs/镶嵌验收/斜格阵列.png",
+    "sha256": "382532cbccc22a2d51c99e6f39897f2a74a1878e9c7aedf25456852c0f6d8199",
+    "source": ".runtime/pattern-v1/ui-draw/run-URXgXE/evidence/03-grid.png"
+  },
+  {
+    "path": "docs/镶嵌验收/独立副本.png",
+    "sha256": "2ea3ee93c3c94d1f9050424f804330ffac247853401b380e45f85ab548c21f20",
+    "source": ".runtime/pattern-v1/ui-draw/run-URXgXE/evidence/06-adopted.png"
+  },
+  {
+    "path": "docs/镶嵌验收/谷折来源.png",
+    "sha256": "fa76b149f5589c8cf05e63d84276a93cbafcf1209823749b515175cd941f4a9f",
+    "source": ".runtime/pattern-v1/ui-draw/run-6SAhCn/evidence/06-V-line.png"
+  },
+  {
+    "path": "docs/镶嵌验收/定位母面.png",
+    "sha256": "b08ccd05a8c6e5dacbcd299ffb79456e452c506c8ec200370113a260fad80255",
+    "source": ".runtime/pattern-v1/ui-draw/run-6SAhCn/evidence/06-V-mother.png"
+  },
+  {
+    "path": "docs/镶嵌验收/出错面.png",
+    "sha256": "7b980a7698f6faa956e6fe45754f765765bcc959d8864c39f10e73e41e8b216e",
+    "source": ".runtime/pattern-v1/ui-grid/run-X6y7X8/evidence/failed.png"
+  },
+  {
+    "path": "docs/镶嵌验收/窄屏暗色.png",
+    "sha256": "db9b59b11af331b3b5b69ede359853d501f5b033ae694768fb6df32654cf785c",
+    "source": ".runtime/pattern-v1/ui-grid/run-X6y7X8/evidence/dark-small.png"
+  },
+  {
+    "path": "docs/镶嵌验收/试算共点.png",
+    "sha256": "3dc950861925b792893962f73a73c555bc2e228194c22a114c9cbaad5d4bcd3f",
+    "source": ".runtime/pattern-v1/ui-grid/run-X6y7X8/evidence/align.png"
+  },
+  {
+    "path": "docs/镶嵌验收/变量连线.png",
+    "sha256": "1eb653a5b0dbe1eff58bb23283df632baad06952ec81d5be498a15366ef2ce6b",
+    "source": ".runtime/pattern-v1/nodes/desktop-TgHIYG/linked.png"
+  },
+  {
+    "path": "docs/镶嵌验收/方法切换.png",
+    "sha256": "cdaa765d8dabdf01dd10dac4f0ee6079ab76a5f0e8f19273c4400ba1afc8d314",
+    "source": ".runtime/pattern-v1/nodes/desktop-TgHIYG/sleep.png"
+  },
+  {
+    "path": "docs/镶嵌验收/节点重启.png",
+    "sha256": "14560b2dab76781b39cc3828d9ef5a5472195b518cea1315e808346675cd5a0a",
+    "source": ".runtime/pattern-v1/nodes/desktop-TgHIYG/restarted.png"
+  },
+  {
+    "path": "docs/镶嵌验收/联立拖动.png",
+    "sha256": "3dcec0eabdf9c8e8b90df99d679a25ea3faa3aaf9b2070ff9b71ba2586749dfc",
+    "source": ".runtime/pattern-v1/ui-tools/run-rcvIJA/evidence/drag.png"
+  },
+  {
+    "path": "docs/镶嵌验收/反求两根.png",
+    "sha256": "dae93486e4035186cea28887c6226c77b255002fb707a32234d16b4aeb24b837",
+    "source": ".runtime/pattern-v1/ui-tools/run-SIC5eo/evidence/root1-choices.png"
+  },
+  {
+    "path": "docs/镶嵌验收/旧版保护.png",
+    "sha256": "1857b08968dc52b733988afa47f4cc8e95c40985f4add36a2321e595db7ef7db",
+    "source": ".runtime/pattern-v1/ui-legacy/native6-Hgsox7/13a-repeat-fail-two-uniform-1.png"
+  },
+  {
+    "path": "docs/镶嵌验收/恢复确认.png",
+    "sha256": "93d2b1d84481a43242c0491a90fa24e5b77974fc5355e85973f22af098c56c32",
+    "source": ".runtime/pattern-v1/ui-saves/proof-9ySIH9/recover-clicked.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/01-斜格与变量-mesh.png",
+    "sha256": "f4cf7bddc82444b63bbe74de0224178b53a2c10d0ea470eb16e6b2782c5f18a7",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/01-斜格与变量-mesh.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/01-斜格与变量-cp.png",
+    "sha256": "58c665a3652332dd7e80264f29f2f3ab1c7cd4748c59e11263088d3dbc2eca35",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/01-斜格与变量-cp.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/01-斜格与变量-fold.png",
+    "sha256": "300e0da3253df761e062ce27ece71781618b535ce14717d316c624239b6457b4",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/01-斜格与变量-fold.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/02-八臂共线-mesh.png",
+    "sha256": "a725d8a8549990db04ae1f5796a1b9dbde560bec6bfee94adc1e59cc651a4ee7",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/02-八臂共线-mesh.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/02-八臂共线-cp.png",
+    "sha256": "7e156609541d4195d39b5580d17719b533609aa09133733fd78197da55ea61da",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/02-八臂共线-cp.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/02-八臂共线-fold.png",
+    "sha256": "8a463bfd6f4f7f10b31ed72bc625b4a32127b60a1cf26fd1c9514dd4a9c6116b",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/02-八臂共线-fold.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/03-六臂三角细分-mesh.png",
+    "sha256": "fa52f663ee468c163860c9f393f179904a750436896b3180d318918d70aa6519",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/03-六臂三角细分-mesh.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/03-六臂三角细分-cp.png",
+    "sha256": "839077b9f87288bafd21741541ecbe23f3804067940f69e1c42cce6cdfa5d3cb",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/03-六臂三角细分-cp.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/03-六臂三角细分-fold.png",
+    "sha256": "70bafc82220091005b6bab63ba35c5a199004b76dea3a815442401a9fe1ac169",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/03-六臂三角细分-fold.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/04-六臂错层-mesh.png",
+    "sha256": "6461bd8632f07fe1faf40cc19e09f8f81c3302b295f64856c66f1c777dc5bc80",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/04-六臂错层-mesh.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/04-六臂错层-cp.png",
+    "sha256": "e773fd4cb357b032f833aba1a5e684725ea291fab5ac3bf97d7a766b50f419fa",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/04-六臂错层-cp.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/04-六臂错层-fold.png",
+    "sha256": "306921714ab5d8217915af5cbb052d5cb48b454b2ff410624150add32587b5b1",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/04-六臂错层-fold.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/05-逐块扭转-mesh.png",
+    "sha256": "65d02e2846d2e6191fd923cfe1815e23ad16cd32bee649cbebd53c1bec465bb1",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/05-逐块扭转-mesh.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/05-逐块扭转-cp.png",
+    "sha256": "1a32fa524a04d8c3483e5eb17022d1339397175113e91a3ba7fac7246b62de80",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/05-逐块扭转-cp.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/05-逐块扭转-fold.png",
+    "sha256": "153bcd1d96b545ae96ae36e59e02ecc8f8711b9bc5b195f843ddd05d403c3a90",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/05-逐块扭转-fold.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/06-铺石-mesh.png",
+    "sha256": "21a1ad8714861a7728cee29073ad6ab2c21e6547e56fdaa9aa5d37a96254946f",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/06-铺石-mesh.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/06-铺石-cp.png",
+    "sha256": "08dc90976dd090f2902216cc607ab67574dc61fbff432dbbf6da0792fffcbd8f",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/06-铺石-cp.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/06-铺石-fold.png",
+    "sha256": "f10bfe7957c9140be046143618646a7b0270c6ba4d89ef211e95f973cb1a3f11",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/06-铺石-fold.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/07-盒褶编织-mesh.png",
+    "sha256": "592341246d55c33efc5e01bb255c5c8fa8fa3162494a16a3cdb480baa5162d57",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/07-盒褶编织-mesh.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/07-盒褶编织-cp.png",
+    "sha256": "d4e57d5ca752a9cc26e6e6012493e47779a1bfe21e5cc8420562ed915bdc4064",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/07-盒褶编织-cp.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/07-盒褶编织-fold.png",
+    "sha256": "de49056056ba4dbe8baff310be6e292f739cf8853945151dda42f2bb8f534c15",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/07-盒褶编织-fold.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/08-刚性折面阵列-mesh.png",
+    "sha256": "b0f867f8dfe994ba2a10f99348860496fedbe980d15b2cec99e39e5c437f1dee",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/08-刚性折面阵列-mesh.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/08-刚性折面阵列-cp.png",
+    "sha256": "2b4ef425650a7430cca1122d44bc21a571e27f90af0476bf54de72b88814452c",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/08-刚性折面阵列-cp.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/08-刚性折面阵列-fold.png",
+    "sha256": "f1f8203de1f430be92319537c86513c1732feb49922aba862e36721832cf2eee",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/08-刚性折面阵列-fold.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/09-六向旋转阵列-mesh.png",
+    "sha256": "020f8352c68221e15786efb2783e426fdcdece7995e540beed263c6fa53a1a9f",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/09-六向旋转阵列-mesh.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/09-六向旋转阵列-cp.png",
+    "sha256": "f5728442c166de33cb740e9f6c441ee82b470dd07740e5c09becdcaaed717506",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/09-六向旋转阵列-cp.png"
+  },
+  {
+    "path": "docs/镶嵌示例/实机/09-六向旋转阵列-fold.png",
+    "sha256": "7f2d9535414bd78d070b14e21908e6979353df9df0c1e930cc823b03d7c42426",
+    "source": ".runtime/pattern-v1/ui-spiral/native9-examples/09-六向旋转阵列-fold.png"
+  },
+  {
+    "path": "docs/镶嵌验收/原接缝无解.png",
+    "sha256": "b7685b2ae4da75d3f829915c1340a189ee1be9a39ab556c37f744734b463e293",
+    "source": ".runtime/pattern-v1/ui-grid/run-bSu4NZ/evidence/legacy.png"
+  },
+  {
+    "path": "docs/镶嵌验收/行序试算.png",
+    "sha256": "9acd3b7fba8963d7e5669d3481d58eeb063e57214eac203c45f8fcfa298f5644",
+    "source": ".runtime/pattern-v1/ui-grid/run-bSu4NZ/evidence/rows.png"
+  },
+  {
+    "path": "docs/镶嵌验收/行序重开.png",
+    "sha256": "ff8cc234f96850c182469c336204d2434dc5181e602c19843484a7c80d35a2d1",
+    "source": ".runtime/pattern-v1/ui-grid/run-bSu4NZ/evidence/reopened-result.png"
+  },
+  {
+    "path": "docs/镶嵌验收/行序来源.png",
+    "sha256": "dbf8cf0b5684151b1a07e9b1aa4802473172338f252b48424b5bbe5a7f1e05b5",
+    "source": ".runtime/pattern-v1/ui-grid/run-bSu4NZ/evidence/origin-selected.png"
+  },
+  {
+    "path": "docs/镶嵌验收/停止层序.png",
+    "sha256": "0a5207902c04e1d266cd7451b7afc29e5467a000ddeb3b6f963d402e491b01eb",
+    "source": ".runtime/pattern-v1/ui-grid/run-P8cXLx/evidence/grid6-stopped.png"
+  },
+  {
+    "path": "docs/镶嵌验收/预检超时.png",
+    "sha256": "69276017e063bbb50a04d9ba329212153f4721588ee2d12e28ecbea7487d901c",
+    "source": ".runtime/pattern-v1/ui-grid/run-P8cXLx/evidence/grid5-new.png"
+  },
+  {
+    "path": "docs/镶嵌验收/手动完整验证.png",
+    "sha256": "0a1916ee59c807c4d99a01137ae190703b1b2d66cc85e6f7619dca497efd5a1a",
+    "source": ".runtime/pattern-v1/ui-grid/run-P8cXLx/evidence/grid5-full.png"
+  }
+]

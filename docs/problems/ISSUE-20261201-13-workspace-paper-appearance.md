@@ -16,3 +16,5 @@ tauri.108 打包前的桌面复验还发现，分区后的灯光设置能实时�
 | 回归与对照 | `tests/app/paperPatterns.test.ts` 覆盖独立保存、带样式的返回操作、旧状态样式、真实折痕修改和 CP／平折图像导出。混合模型用例还覆盖完整 CP、选区、历史来源、清除纸张外观，以及保存重开并重新分析层序后的单图、组合图和整板导出。工作区相关的 225 项验证通过，见 `.runtime/unfold-style/regressions.log`；三维与折序切换的场景检查见 `.runtime/flat-hinge-presentation/scene-ui.json` 和 `paper-ui.json`。额外运行的关闭自适应线型的 CP 导出旧断言在此次修改前后的 tauri.107 对照中有相同的虚线长度差异，见 `.runtime/paper-workspaces/frozen-test.log`。 |
 
 2026-12-13 关联复核见[20261213-34 连续收到外窗主题变化时，工作区与标题栏仍可能停在旧主题](ISSUE-20261213-34-workspace-theme-sync.md)、[20261213-35 撤销后重画同修订号，旧折痕编辑窗口覆盖折序新分支](ISSUE-20261213-35-cp-return-branch.md)。
+
+2026-12-28 关联复核见[数字设计缺少正反面色块](ISSUE-20261228-14-generation-paper.md)。纯色纸张需要同时保留已绘制图像与可编辑样式，工作区间的外观隔离规则保持不变。

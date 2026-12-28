@@ -21,15 +21,34 @@
 .header-menu-panel hr{border:0;border-top:1px solid var(--line);width:100%;margin:4px 0}
 .app-shell{display:flex;flex:1;min-height:0;min-width:0;overflow:hidden}
 .app-content{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden}
-.chrome-workbench .app-shell>.workspaces{width:var(--workspace-rail-width);flex:0 0 var(--workspace-rail-width);height:auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:12px 6px 9px;border-bottom:0;border-right:1px solid var(--line);background:var(--surface);scrollbar-width:thin}
-.chrome-workbench .workspaces .workspace-tab{flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;gap:7px;min-height:64px;width:100%;padding:8px 1px;font-size:11px;white-space:nowrap}
-.chrome-workbench .workspace-tab>.chrome-icon{width:23px;height:23px}
+.chrome-workbench .app-shell>.workspaces{width:var(--workspace-rail-width);flex:0 0 var(--workspace-rail-width);height:auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:7px 3px 8px;border-bottom:0;border-right:1px solid var(--line);background:var(--surface);scrollbar-width:thin}
+.chrome-workbench .workspaces .workspace-tab{flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:54px;width:100%;min-width:0;padding:5px 0;font-size:11px;white-space:nowrap}
+.chrome-workbench .workspace-tab>.chrome-icon{width:21px;height:21px}
 .chrome-workbench .workspace-tab[aria-pressed=true]{background:var(--paper);border-color:#a8c4af;color:var(--accent)}
 .chrome-workbench .workspaces .nav-spacer{flex:1;min-height:20px}
-.chrome-workbench .workspaces .workspace-view-control{border-top:1px solid var(--line);border-radius:0;padding-top:15px;min-height:78px}
+.chrome-workbench .workspaces .workspace-view-control{border-top:1px solid var(--line);border-radius:0;padding-top:8px;min-height:54px}
 .chrome-workbench .workspaces .workspace-view-control[aria-pressed=true]{border-radius:5px;border-color:#a8c4af}
 .chrome-workbench .workspaces .local-badge{display:flex;flex:0 0 auto;font-size:11px;line-height:1.5;gap:4px;padding:8px 0 0;justify-content:center;white-space:normal;text-align:center}
 .chrome-workbench .workspaces .local-badge i{flex-shrink:0;width:5px;height:5px}
+.chrome-workbench:not(.web-tablet) .workspaces .workspace-tab{
+  border:0;color:var(--cs-label);border-radius:var(--radius);
+}
+.chrome-workbench:not(.web-tablet) .workspaces .workspace-tab:enabled:hover{color:var(--accent);background:var(--paper)}
+.chrome-workbench:not(.web-tablet) .workspaces .workspace-tab[aria-pressed=true]{
+  background:var(--tint);color:var(--accent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 25%,transparent);
+}
+.chrome-workbench:not(.web-tablet) .workspaces .workspace-guide{min-height:46px;font-size:10px;letter-spacing:-.25px}
+.chrome-workbench .workspaces .workspace-guide .canvas-glyph{width:18px;height:18px;color:inherit}
+.chrome-workbench .workspaces .nav-spacer{border-bottom:1px solid var(--line);margin:0 6px 2px}
+.chrome-workbench:not(.web-tablet) .workspaces .workspace-view-control{border-top:1px solid var(--line);border-radius:0}
+.chrome-workbench:not(.web-tablet) .workspaces .workspace-view-control[aria-pressed=true]{border-color:transparent;border-radius:var(--radius)}
+.chrome-workbench:not(.web-tablet) .workspaces .local-badge{padding-top:2px;font-size:10px}
+@media(max-height:730px){
+ .chrome-workbench:not(.web-tablet) .app-shell>.workspaces{gap:2px;padding-block:4px}
+ .chrome-workbench:not(.web-tablet) .workspaces .workspace-guide{min-height:39px;padding-block:2px}
+ .chrome-workbench:not(.web-tablet) .workspaces .nav-spacer{min-height:3px}
+}
 .chrome-workbench .workspaces .local-badge[data-online=false]{color:var(--danger)}
 .chrome-workbench .local-badge[data-online=false] i{background:var(--danger)}
 .chrome-workbench .workbench-main{min-width:0}
@@ -65,7 +84,7 @@
  .chrome-workbench .header-actions button .icon{display:block}
  .chrome-workbench .statusbar{gap:8px}
 }
-@media(max-height:690px){.chrome-workbench .workspaces .workspace-tab{min-height:56px;gap:5px}.chrome-workbench .workspaces .workspace-view-control{min-height:64px}.chrome-workbench .workspaces .nav-spacer{min-height:8px}}
+@media(max-height:690px){.chrome-workbench .workspaces .workspace-tab{min-height:45px;gap:2px}.chrome-workbench .workspaces .workspace-view-control{min-height:46px}.chrome-workbench .workspaces .nav-spacer{min-height:8px}}
 
 /* Recovery stays available without reserving a workspace banner row. */
 .header-recovery{flex:0 0 auto}
@@ -73,3 +92,68 @@
 .header-recovery-info{padding:8px 10px 12px;max-width:300px;font-size:12px;line-height:1.65;overflow-wrap:anywhere;border-bottom:1px solid var(--line);margin-bottom:4px}
 .header-recovery-info strong,.header-recovery-info small{display:block;margin-top:4px}
 .header-recovery-info small{font-size:11px;color:var(--muted)}
+
+/* Workspace-wide command rows and parameter inspectors. Keep the existing
+   layout, scroll owners, window drag areas and menu hit targets. */
+.chrome-workbench .app-content>.context-toolbar{
+  min-height:36px;padding:5px 10px;gap:6px;background:var(--paper);border-bottom:1px solid var(--line);
+  color:var(--cs-label);font-size:12px;
+}
+.chrome-workbench .app-content>.context-toolbar>*{flex-shrink:0}
+.chrome-workbench .app-content>.context-toolbar>strong{font-size:13px;color:var(--ink)}
+.chrome-workbench .app-content>.context-toolbar>.toolbar-note{font-size:11px;color:var(--muted)}
+.chrome-workbench .app-content>.context-toolbar>button,.chrome-workbench .canvas-heading>.tess-flat-toggle{
+  min-height:var(--cs-control);padding:3px 9px;border-radius:var(--radius);font-size:12px;
+}
+.chrome-workbench .app-content>.context-toolbar>button:not(.primary),
+.chrome-workbench .canvas-heading>.tess-flat-toggle:not([aria-pressed=true]){
+  color:var(--ink);background:var(--cs-field);border-color:transparent;
+}
+.chrome-workbench .app-content>.context-toolbar>button:enabled:not(.primary):hover,
+.chrome-workbench .canvas-heading>.tess-flat-toggle:enabled:hover{background:var(--tint);color:var(--accent)}
+.chrome-workbench .workspace-document>.canvas-heading{
+  min-height:calc(var(--cs-control) + 8px);height:auto;background:var(--surface);gap:7px;
+  padding:4px 10px;flex-wrap:wrap;border-bottom:1px solid var(--line);
+}
+.chrome-workbench .workspace-document>.canvas-heading h1{font-size:13px}
+.chrome-workbench :is(.canvas-heading,.inspector-heading)>.chip{
+  background:var(--cs-pressed);color:var(--accent);padding:2px 6px;border:0;font-weight:500;
+}
+.chrome-workbench .app-content:is([data-workspace=sim],[data-workspace=tess]) .inspector{
+  background:var(--paper);color:var(--ink);font-variant-numeric:tabular-nums;
+}
+.chrome-workbench .app-content:is([data-workspace=sim],[data-workspace=tess]) .inspector-heading{
+  border-bottom:1px solid var(--line);padding-inline:12px;background:var(--surface);
+}
+.app-content[data-workspace=sim] .inspector .overlay-scroll-content>section{
+  min-width:0;margin:0;padding:9px 12px;border-color:var(--line);
+}
+.app-content[data-workspace=sim] .inspector :is(h2,.paper-pattern-controls legend){
+  color:var(--ink);font-size:13px;font-weight:600;margin-bottom:6px;
+}
+.app-content[data-workspace=sim] .inspector .paper-pattern-controls{margin:0}
+.app-content[data-workspace=sim] .inspector .note{font-size:11px;line-height:1.55;margin-block:6px}
+.app-content[data-workspace=sim] .inspector h2 .canvas-glyph,.precrease-sidebar legend .canvas-glyph{
+  display:inline-block;vertical-align:-3px;margin-right:6px;
+}
+.chrome-workbench:not(.web-tablet) .workbench-main>.panel-divider{background:var(--paper);border-color:var(--cs-border)}
+.chrome-workbench:not(.web-tablet) .workbench-main>.panel-divider:is(:hover,:active,:focus-visible){background:var(--tint)}
+.chrome-workbench .panel-divider>span{background:color-mix(in srgb,var(--accent) 38%,var(--line));border-radius:3px}
+.chrome-workbench .panel-divider:hover>span{background:var(--accent)}
+
+/* Keep transient feedback clear of the folding and simulation command strips. */
+.app[data-workspace]>.toast{
+  padding:7px 10px 7px 13px;gap:8px;line-height:1.55;border-radius:var(--wb-tip-radius);
+  color:var(--wb-tip-fg);background:var(--wb-tip-bg);box-shadow:0 4px 16px #142c211f;
+}
+.app:is([data-workspace=edit],[data-workspace=tess])>.toast{bottom:88px}
+.app[data-workspace=sim]>.toast{bottom:154px}
+@supports (bottom:anchor(top)){
+  .app-content>.fold-dock,.app-content[data-workspace=sim] .simulation-view .sim-controls{anchor-name:--workspace-actions}
+  .app:is([data-workspace=edit],[data-workspace=tess])>.toast{
+    position-anchor:--workspace-actions;bottom:calc(anchor(top,74px) + 8px);
+  }
+  .app[data-workspace=sim]>.toast{
+    position-anchor:--workspace-actions;bottom:calc(anchor(top,146px) + 8px);
+  }
+}

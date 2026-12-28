@@ -65,8 +65,6 @@
 .diagram-view-tools .diagram-depth-controls>summary{white-space:nowrap;padding:4px;font-size:11px}
 .diagram-view-tools .diagram-pose-badge{border:0;background:transparent;padding:2px 0;color:#5d7463}
 .diagram-document-heading button{white-space:nowrap}
-.diagram-document-heading:has([data-scroll-actions]) .diagram-document-name{flex:0 1 auto}
-.diagram-document-heading .diagram-toolbar-end[data-scroll-actions]{min-width:0;overflow-x:auto}
 .diagram-toolbar-end .header-menu-trigger{display:inline-flex;align-items:center;gap:4px}
 .diagram-toolbar-end .header-menu-panel button{text-align:left;justify-content:flex-start}
 .diagram-view-menu>button{font-size:11px;min-height:27px}

@@ -3,7 +3,6 @@ import {diagramBranchNumbering} from '../../app/diagramBranches';
 import {buildDiagramFold,epsilonFor} from '../../core/geometry';
 import {materialAreaRings} from '../../core/materialWeak';
 import {preferenceStorage} from '../../app/preferenceStorage';
-import {uiReference} from '../targets/ui';
 import {cpTargets,reference,ringKey} from '../targets/cp';
 import {blank,compile,makeModule,makeStep} from '../author/draft';
 import {encodeDraft} from '../author/storage';
@@ -21,7 +20,7 @@ export async function planLegacy(raw:string){
    const business=project.steps.find(s=>s.id===project.activeStepId);if(!business)throw Error('找不到当前业务步骤');
    const guides=design.tasks.flatMap(t=>t.guide.kind==='cp-face'?[t.guide]:[]),phase=guides[0]?.phase??'before';
    const knownCompare=(g:LearningDesign['tasks'][number]['guide'])=>g.kind==='control'&&g.control.kind==='teach'&&g.control.value==='compare'&&g.control.tag==='button'&&g.control.index===0;
-   const toolbar=!guides.length&&design.tasks.some(t=>knownCompare(t.guide));const view={workspaceId:'diagram',viewportId:toolbar?'diagram-toolbar':'compare-'+phase,documentRef:'legacy-'+digest};
+   const view={workspaceId:'diagram',viewportId:'card-'+phase,documentRef:'legacy-'+digest};
    for(const [i,t] of design.tasks.entries()){
      const row={id:t.id,title:t.title,rule:t.rule.kind,status:'',step:undefined as string|undefined};rows.push(row);
      try{if(t.route?.length)throw Error('保留 V1 操作顺序、工具及最终判定');if(t.scene&&i>0)throw Error('需由 V1 切换环节工程');if(t.demo)throw Error('保留 V1 示范结果');
@@ -39,7 +38,7 @@ export async function planLegacy(raw:string){
          const target=reference(matches[0],{...view,workspaceId:'diagram',branchId:diagramBranchNumbering(project).ownerForks.get(business.id),businessStepId:business.id,stateId:state.id,phase,revision:String(state.revision)});
          target.geometryHint={legacyFace:t.guide.face};d.targets.push(target);d.names[target.id]='材料面 F'+(t.guide.face+1);
          const mark=makeModule('core.highlight');mark.targetIds=[target.id];step.modules.push(mark);if(t.rule.kind==='click')detector.targetIds=[target.id];
-       }else if(toolbar&&knownCompare(t.guide)){const target=uiReference({...view,windowId:view.documentRef,revision:'legacy'},'diagram.view.compare');d.targets.push(target);d.names[target.id]='左右对照';const mark=makeModule('core.highlight');mark.targetIds=[target.id];step.modules.push(mark);if(t.rule.kind==='click')detector.targetIds=[target.id];
+       }else if(knownCompare(t.guide)){throw Error('原对照按钮已移除，请重新绑定目标');
        }else if(t.guide.kind!=='none'||t.rule.kind==='click')throw Error('原指引需要人工绑定或 V1 业务输入');
        step.modules.push(detector);step.completion={mode:'hybrid',condition:{op:'leaf',moduleId:detector.id}};d.steps.push(step);row.step=step.id;row.status='可等价迁移 · 条件满足后人工继续';
      }catch(err){row.status=String(err);}

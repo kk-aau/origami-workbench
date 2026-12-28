@@ -1,10 +1,27 @@
 import {WEB_APP} from './webRuntime';
 import {documentScopeHeaders} from './documentRequestScope';
 import {VERSION} from './state';
+import {desktopRelease} from './desktopRelease';
 let currentVersion=VERSION,sessionToken='';
+let distribution=desktopRelease(currentVersion,false);
+export function runtimeRelease(){
+  if(WEB_APP)return {enabled:false,label:'v'+VERSION,detail:'网页版 v'+VERSION,reason:''};
+  return distribution;
+}
 export function runtimeVersion(){return currentVersion;}
 export function storageSessionToken(){return sessionToken;}
-export async function connect(){if(WEB_APP){const result=await (await import('./browserApi')).browserRequest('health','GET');sessionToken=result.token;return result;}try{const r=await fetch('/api/health',{signal:AbortSignal.timeout(5000)});if(!r.ok)throw new Error();const j=await r.json();sessionToken=j.token;currentVersion=typeof j.releaseVersion==='string'?j.releaseVersion:typeof j.version==='string'?j.version:VERSION;return j;}catch{throw new Error('本地服务未连接，请从启动入口打开工作台。');}}
+export async function connect(){
+  if(WEB_APP){const result=await (await import('./browserApi')).browserRequest('health','GET');sessionToken=result.token;return result;}
+  try{
+    const r=await fetch('/api/health',{signal:AbortSignal.timeout(5000)});
+    if(!r.ok)throw new Error();
+    const j=await r.json();
+    sessionToken=j.token;
+    currentVersion=typeof j.releaseVersion==='string'?j.releaseVersion:typeof j.version==='string'?j.version:VERSION;
+    distribution=desktopRelease(currentVersion,j.publicUpdates);
+    return j;
+  }catch{throw new Error('本地服务未连接，请从启动入口打开工作台。');}
+}
 async function request<T=any>(url:string,method:'GET'|'POST'|'DELETE',value?:unknown,signal?:AbortSignal,serialized?:string,rawText:boolean|'blob'=false):Promise<T>{
   if(WEB_APP){const result=await (await import('./browserApi')).browserRequest(url,method,serialized===undefined?value:JSON.parse(serialized),signal);return (rawText==='blob'?new Blob([JSON.stringify(result)],{type:'application/json'}):rawText?JSON.stringify(result):result) as T;}
   let res:Response;

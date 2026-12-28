@@ -17,6 +17,8 @@ export interface TargetRef {
   // source state/branch, material, edge provenance and canonical boundary rings.
   locator: Fields;
   businessStepId?: string;
+  /** Relative binding for a step created by the learner in an isolated diagram. */
+  diagramStep?:number;
   branchId?: string;
   phase?: 'before' | 'after' | 'main';
   stateId?: string;
@@ -48,6 +50,8 @@ export interface ModuleSpec {
   lifetime: 'step' | 'tutorial';
 }
 export interface Step {
+  resetPractice?: true;
+  work?: import('./workFrames').StepWork;
   id: string;
   name: string;
   workspaceId: string;
@@ -99,6 +103,9 @@ export interface WorkspaceAdapter {
   capabilities: ReadonlySet<string>;
   context(): WorkspaceContext;
   mountResults?(refs:readonly TargetRef[]):()=>void;
+  /** Wait for a learner to reveal a registered control. This supplies no
+   * target resolution, click, command result or completion credit. */
+  waitForAccess?(refs:readonly TargetRef[],ticket:Readonly<Ticket>,signal:AbortSignal):Promise<void>|undefined;
   resolveTarget(ref: TargetRef, members: readonly Resolution[]): Resolution;
   hitTest?(viewportId: string, point: readonly [number, number], kinds: readonly TargetKind[]): readonly TargetRef[];
   transform?(viewportId: string): readonly [number, number, number, number, number, number];
@@ -107,7 +114,7 @@ export interface WorkspaceAdapter {
   overlay(spec: Fields, targets: readonly Resolution[], ticket: Readonly<Ticket>, binding?: OverlayBinding): () => void;
   presentation?(kind:'view'|'policy',spec:Fields,targets:readonly Resolution[],ticket:Readonly<Ticket>):()=>void;
   feedback?(ticket:Readonly<Ticket>,moduleId:string,state:'mismatch'|'satisfied',message:string):void;
-  read?(key: string): Json;
+  read?(key: string, config?:Fields): Json;
   execute?(command: string, args: Fields, ticket: Readonly<Ticket>, signal: AbortSignal): Promise<Json>;
 }
 export interface WorkspaceHost {
@@ -117,6 +124,7 @@ export interface WorkspaceHost {
 export interface OverlayBinding {moduleId:string;targetIds:readonly string[];order:number}
 export interface ModuleContext {
   readonly stepId: string;
+  readonly work?:Readonly<import('./workFrames').StepWork>;
   readonly moduleId: string;
   readonly mode: Mode;
   scope: ResourceScope;
@@ -126,7 +134,7 @@ export interface ModuleContext {
   feedback?(state:'mismatch'|'satisfied',message:string):void;
   present?(kind:'view'|'policy',spec:Fields):()=>void;
   show(spec: Fields): () => void;
-  read(key: string): Json | undefined;
+  read(key: string, config?:Fields): Json | undefined;
   execute(command: string, args: Fields): Promise<Json>;
 }
 export interface ModuleInstance {

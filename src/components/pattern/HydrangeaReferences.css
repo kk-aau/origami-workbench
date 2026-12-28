@@ -1,0 +1,49 @@
+.hy-ref-tabs {display:flex;flex:none;padding:3px;border:1px solid var(--ui-dialog-line);border-radius:7px;background:var(--ui-dialog-surface);gap:3px}
+.hy-library .hy-ref-tabs button {flex:1;min-width:0;min-height:30px;padding:3px 6px;border:0;background:none}
+.hy-library .hy-ref-tabs button[aria-pressed=true],.hy-library .hy-ref-count button[aria-pressed=true] {background:var(--ui-dialog-tint);color:var(--ui-dialog-primary);font-weight:600}
+.hy-library .hy-ref-tree button[data-hy-reference] {width:100%;display:block;text-align:left;white-space:normal;border-color:transparent;background:none;overflow-wrap:anywhere}
+.hy-library .hy-body .hy-ref-tree button.hy-ref-group {
+  position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:flex-start;gap:7px;
+  width:100%;background:var(--ui-dialog-tint);color:var(--ui-dialog-primary);font-weight:600;opacity:1;
+}
+.hy-ref-tree button.hy-ref-group small {margin-left:auto;font-variant-numeric:tabular-nums}
+.hy-ref-tree>[role=listitem]+[role=listitem] {margin-top:8px}
+.hy-library .hy-ref-tree [data-hy-reference] {margin:3px 0;scroll-margin-top:36px}
+.hy-library .hy-ref-tree button[data-variant] {margin-left:14px;width:calc(100% - 14px);border-left:1px solid var(--ui-dialog-line)}
+.hy-library .hy-ref-tree button[data-hy-reference]:hover,.hy-library .hy-ref-tree button[data-hy-reference][aria-pressed=true] {
+  background:var(--ui-dialog-surface);border-color:var(--ui-dialog-line)
+}
+.hy-library .hy-ref-tree button[data-hy-reference][aria-pressed=true] {border-color:var(--ui-dialog-primary);color:var(--ui-dialog-primary);background:var(--ui-dialog-tint)}
+.hy-ref-tree button>span {font-weight:600}
+.hy-library .hy-ref-tree button[data-hy-reference]>small {display:flex;gap:5px;justify-content:space-between;align-items:center;font-size:11px;color:var(--ui-dialog-muted);margin-top:3px}
+.hy-ref-tree button small>span:first-child {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.hy-ref-tree button small>span:last-child {flex:none}
+.hy-ref-tree button .hy-has-cp {font-weight:600;color:var(--ui-dialog-primary)}
+.hy-reference {flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;padding:clamp(16px,3vw,40px);gap:24px}
+.hy-reference p {margin:0;font-size:13px;color:var(--ui-dialog-muted);line-height:1.8}
+.hy-reference .hy-ref-legend {font-size:11px;margin-top:auto;padding-top:6px}
+.hy-ref-crumb {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;color:var(--ui-dialog-primary);font-size:12px}
+.hy-ref-crumb span {padding:3px 9px;background:var(--ui-dialog-tint);border-radius:4px;font-size:12px}
+.hy-ref-intro h3 {font-size:clamp(20px,2vw,26px);font-weight:600;line-height:1.4;margin:19px 0 4px}
+.hy-ref-intro .hy-ref-name {font-size:15px}
+.hy-ref-intro .hy-ref-note {margin:18px 0 6px;color:var(--ui-dialog-ink);font-size:14px}
+.hy-ref-intro .hy-ref-edition {font-size:12px}
+.hy-ref-input {border-block:1px solid var(--ui-dialog-line);padding:20px 0}
+.hy-ref-input p {margin:5px 0 14px}
+.hy-ref-input .hy-row {justify-content:flex-start}
+.hy-library .hy-body .hy-ref-input button:first-child {color:var(--ui-dialog-on-primary);background:var(--ui-dialog-primary);border-color:var(--ui-dialog-primary)}
+.hy-reference-source {display:grid;gap:12px;min-width:0}
+.hy-ref-link {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:9px}
+.hy-ref-link label {display:grid;gap:4px;font-size:12px;min-width:0;color:var(--ui-dialog-muted)}
+.hy-ref-link label input[readonly] {box-sizing:border-box;width:100%;min-width:0;padding:5px 8px;height:32px;font-size:12px;text-overflow:ellipsis;color:var(--ui-dialog-muted)}
+.hy-ref-link button {align-self:end;margin-bottom:1px}
+.hy-library .hy-body .hy-bound-ref {display:grid;gap:6px;justify-items:start;color:var(--ui-dialog-primary);font-size:12px;padding-bottom:10px;border-bottom:1px solid var(--ui-dialog-line)}
+.hy-library .hy-body .hy-bound-ref div {display:flex;flex-wrap:wrap;gap:6px}
+.hy-library .hy-body .hy-bound-ref button {padding:3px 6px;min-height:27px}
+.hy-link-body p {margin-top:0;color:var(--ui-dialog-muted)}
+.hy-link-body>input {width:100%;min-height:34px;padding:5px 8px}
+.hy-link-choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:8px;margin-top:12px;max-height:48vh;overflow:auto;padding:4px}
+.hy-link-choices .ui-button {display:grid;grid-template-columns:46px minmax(0,1fr);white-space:normal;text-align:left;padding:9px}
+.hy-link-choices .ui-button span {min-width:0}
+.hy-link-choices small {display:block;color:var(--ui-dialog-muted);overflow-wrap:anywhere}
+@media(max-width:795px){.hy-reference {gap:14px}.hy-library .hy-ref-tabs button {min-height:34px}.hy-ref-input {padding:12px 0}}

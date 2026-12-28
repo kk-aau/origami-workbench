@@ -1,0 +1,106 @@
+.pattern-canvas .pf-field {
+  --pf-hover: var(--pc-focus);
+  --pf-edit: var(--pc-secondary);
+  stroke-linecap: round;
+  fill: none;
+}
+.pattern-canvas [data-field-face] {
+  fill: var(--accent);
+  fill-opacity: .09;
+  pointer-events: fill;
+}
+.pattern-canvas [data-field-face][data-cap=true] {
+  fill: var(--muted);
+  fill-opacity: .17;
+}
+.pattern-canvas [data-field-face][data-linked=true] {
+  fill: var(--pf-edit);
+  fill-opacity: .22;
+}
+.pattern-canvas [data-field-face][data-selected=true] {
+  fill: var(--pf-hover);
+  fill-opacity: .38;
+  stroke: var(--pf-hover);
+  stroke-width: 3px;
+}
+.pattern-canvas .pf-band {
+  stroke: var(--pf-edit);
+  opacity: .14;
+  stroke-linecap: butt;
+  pointer-events: none;
+}
+.pattern-canvas .pf-stroke {
+  stroke: var(--accent);
+  stroke-width: 1.4px;
+}
+.pattern-canvas .pf-hit {
+  fill: transparent;
+  pointer-events: fill;
+}
+.pattern-canvas [data-field-edge][data-linked=true] .pf-band {
+  stroke: var(--pf-hover);
+  opacity: .28;
+}
+.pattern-canvas [data-field-edge]:is([data-linked=true],[data-selected=true]) .pf-stroke {
+  stroke: var(--pf-hover);
+  stroke-width: 3px;
+}
+.pattern-canvas [data-field-edge][data-selected=true] .pf-stroke {stroke-width: 4px}
+.pattern-canvas .pf-node {
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  fill: var(--paper);
+}
+.pattern-canvas [data-field-vertex][data-selected=true] .pf-node {
+  stroke: var(--pf-hover);
+  stroke-width: 3px;
+}
+.pattern-canvas .pf-under {stroke: var(--muted); stroke-width: 4px; stroke-linecap: butt}
+.pattern-canvas .pf-over {
+  stroke: var(--pf-edit);
+  stroke-width: 5px;
+  stroke-linecap: butt;
+}
+.pattern-canvas [data-field-vertex][data-selected=true] .pf-over {stroke: var(--pf-hover)}
+.pattern-canvas svg:not([data-pan])[aria-busy=false] .pf-field:not([data-drag]) :is([data-field-face],[data-field-edge],[data-field-vertex]) {
+  cursor: pointer;
+}
+.pattern-canvas svg:not([data-pan]) .pf-field:not([data-drag]) [data-field-face]:hover {
+  fill: var(--pf-hover);
+  fill-opacity: .25;
+}
+.pattern-canvas svg:not([data-pan]) .pf-field:not([data-drag]) [data-field-edge]:hover .pf-stroke,
+.pattern-canvas svg:not([data-pan]) .pf-field:not([data-drag]) [data-field-vertex]:hover .pf-node {
+  stroke: var(--pf-hover);
+  stroke-width: 3px;
+}
+.pattern-canvas .pf-controls > path {
+  stroke: var(--pf-hover);
+  stroke-width: 1.75px;
+  stroke-dasharray: 3 3;
+}
+.pattern-canvas .pf-pivot {
+  stroke: var(--paper);
+  fill: var(--pf-hover);
+}
+.pattern-canvas .pf-grip {pointer-events: all}
+.pattern-canvas .pf-button {
+  fill: var(--pf-edit);
+  stroke: var(--paper);
+  stroke-width: 1.75px;
+}
+.pattern-canvas .pf-grip path {
+  stroke: var(--paper);
+  stroke-width: 1.6px;
+}
+.pattern-canvas .pf-grip[data-field-handle=angle] .pf-button {fill: var(--pc-violet)}
+.pattern-canvas .pf-grip:is(:hover,[data-active=true]) .pf-button {fill: var(--pf-hover)}
+.pattern-canvas svg:not([data-pan])[aria-busy=false] .pf-grip {cursor: grab}
+.pattern-canvas svg:not([data-pan]) .pf-field[data-drag],
+.pattern-canvas svg:not([data-pan]) .pf-field[data-drag] .pf-grip {cursor: grabbing}
+.pattern-canvas text.pf-reading {
+  stroke-width: 4px;
+  fill: var(--ink);
+  font: 600 12px/1.3 system-ui,sans-serif;
+  font-variant-numeric: tabular-nums;
+}

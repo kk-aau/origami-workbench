@@ -28,6 +28,18 @@ ANGLE_TOLERANCE_DEG = 0.001
 def validate_request(data: object) -> dict:
     if not isinstance(data, dict):
         raise ValueError("输入必须是 JSON 对象。")
+    # A field describes a complete editable sheet. Inspect it before the
+    # generic crop/transform wrappers can strip any incompatible options.
+    if data.get('family') == 'custom' and data.get('customOutput') == 'field':
+        from tessellation_field import validate_field
+        return validate_field(data)
+    if isinstance(data.get('motherParams'), dict) and data['motherParams'].get('customOutput') == 'field':
+        raise ValueError('局部折法已有完整的折痕结构。嵌套母网请使用原始面网。')
+    if 'spiralSource' in data:
+        from tessellation_spiral_source import check_spiral_keys
+        if data.get('family') != 'custom':
+            raise ValueError('仅自定义母网可携带螺旋来源。')
+        check_spiral_keys(data)
     if 'reciprocalMethod' in data:
         from tessellation_reciprocal_min_total import validate_min_total_request
         validate_min_total_request(data)
@@ -238,13 +250,17 @@ def check_geometry(fold: dict) -> dict:
     # from the origin; this still rejects edges smaller than representable.
     magnitude = max(abs(c) for p in coords for c in p[:2])
     epsilon = max(span * 1e-8, math.ulp(magnitude) * 4)
-    area_epsilon = epsilon * span
     zero, duplicates, crossings = [], [], []
     seen = {}
     bounds = []
+    area_tolerances = []
     for index, (u, v) in enumerate(edges):
         a, b = coords[u], coords[v]
-        if math.dist(a, b) <= epsilon:
+        length = math.dist(a, b)
+        # cross(AB, AP) = |AB| times signed distance to AB. A sheet-wide
+        # multiplier would turn a tiny crease into a very wide contact band.
+        area_tolerances.append(epsilon * length)
+        if length <= epsilon:
             zero.append(index)
         key = tuple(sorted((u, v)))
         if key in seen:
@@ -266,7 +282,9 @@ def check_geometry(fold: dict) -> dict:
             c1, c2, c3, c4 = _cross(a, b, c), _cross(a, b, d), _cross(c, d, a), _cross(c, d, b)
             # Inclusive: coincident vertices not joined topologically and
             # collinear overlaps are also a geometry warning.
-            if ((c1 <= area_epsilon and c2 >= -area_epsilon) or (c2 <= area_epsilon and c1 >= -area_epsilon)) and ((c3 <= area_epsilon and c4 >= -area_epsilon) or (c4 <= area_epsilon and c3 >= -area_epsilon)):
+            ab, cd = area_tolerances[i], area_tolerances[j]
+            if (((c1 <= ab and c2 >= -ab) or (c2 <= ab and c1 >= -ab)) and
+                    ((c3 <= cd and c4 >= -cd) or (c4 <= cd and c3 >= -cd))):
                 crossing_count += 1
                 if len(crossings) < 100:
                     crossings.append([i, j])
@@ -501,11 +519,6 @@ def _generate_validated(params: dict) -> dict:
     with contextlib.redirect_stdout(library_output), contextlib.redirect_stderr(library_output), warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         import numpy as np
-        from pleat.example_graphs import from_tiles
-        from pleat.example_tilesets import platonic
-        from pleat.io.fold import graph_to_fold, fold_to_graph
-        from pleat.shrink_rotate import assign_this_way_from_center, shrink_rotate_pattern
-        from pleat.shrink_rotate.crease_orientation import assign_this_way_by_bfs
         from tessellation_patterns import polygon_twist, regular_patch, canonical_fold, split_twist
         from tessellation_advanced import ADVANCED, advanced_construct
 
@@ -526,6 +539,11 @@ def _generate_validated(params: dict) -> dict:
             if tile_count > 1:
                 fold = split_twist(fold, tile_count)
         else:
+            # Only graph-based shrink-rotate needs these imports. Loading the
+            # example catalog dominates cold starts for custom field edits.
+            from pleat.io.fold import graph_to_fold, fold_to_graph
+            from pleat.shrink_rotate import assign_this_way_from_center, shrink_rotate_pattern
+            from pleat.shrink_rotate.crease_orientation import assign_this_way_by_bfs
             if family == "periodic":
                 mother = regular_patch(params["tiling"], params["rows"], params["columns"])
                 graph = fold_to_graph(mother)
@@ -533,6 +551,8 @@ def _generate_validated(params: dict) -> dict:
                 for face in graph.faces:
                     face["reciprocal_pos"] = np.mean([v["pos"] for v in face.vertex_iter()], axis=0)
             else:
+                from pleat.example_graphs import from_tiles
+                from pleat.example_tilesets import platonic
                 graph = from_tiles(platonic(TILINGS[params["tiling"]]), rings=params["rings"])
                 mother = graph_to_fold(graph)
             if 'pruneBoundary' in params:
@@ -873,9 +893,6 @@ def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
-    if sys.argv[1:] == ['--photo-illustration']:
-        from photo_illustration_worker import run
-        return run()
     if sys.argv[1:] == ['--worker']:
         return serve()
     try:

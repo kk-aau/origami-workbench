@@ -105,5 +105,5 @@ test('restricted circle commits the same rotated visible grid points while prese
 test('triangular grids ignore stored square rotations and retain equilateral geometry and snapping',()=>{
   const a=paperGridGeometry(bounds,4,{pattern:'triangular'}),b=paperGridGeometry(bounds,4,{pattern:'triangular',rotation:45});
   assert.deepEqual(b.origin,a.origin);assert.equal(b.rotation,0);assert.deepEqual(gridLineFamilies(b),gridLineFamilies(a));
-  close(b.snap([75.02,b.stepY+.01]),[75,b.stepY]);
+  close(b.snap([1.5*b.stepX+.02,b.stepY+.01]),[1.5*b.stepX,b.stepY]);
 });

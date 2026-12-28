@@ -1,96 +1,614 @@
-.composer{position:fixed;inset:0;z-index:500;background:#18212a;color:#e8eff3;display:flex;flex-direction:column;font:14px/1.45 "Microsoft YaHei UI",system-ui,sans-serif;color-scheme:dark}.composer *{box-sizing:border-box}.composer header,.composer footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 14px;background:#27333f}.composer header strong{font-size:17px}.composer input,.composer select,.composer textarea,.composer button{font:inherit;color:inherit;background:#34434e;border:1px solid #5b6c78;border-radius:4px;padding:4px 8px}.composer button{cursor:pointer}.composer button[aria-pressed=true],.composer button:hover:enabled{border-color:#85cfc1;background:#334f52}.composer-work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(145px,17%) minmax(240px,1fr) minmax(190px,25%)}.composer-work>nav,.composer-work>aside,.composer-work>section{min-width:0;overflow:auto;padding:12px;border-right:1px solid #394954}.composer nav button,.composer dialog button{margin:3px}.composer footer{font-size:12px}.composer output{white-space:pre-wrap;color:#f2c67d}.composer h2{font-size:15px}.composer label{display:block;margin:6px 0}.composer fieldset,.composer details{margin:6px 0;border:1px solid #475560;padding:6px}.composer select,.composer input{max-width:100%}.composer button:focus-visible,.composer input:focus-visible{outline:2px solid #85cfc1}
-.composer-work>.graph-host{padding:0;overflow:hidden}.composer-graph{height:100%;display:flex;flex-direction:column;outline:none;min-height:0;background:#18232d}.graph-tools,.composer-path{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:5px 9px;background:#263642;border-bottom:1px solid #415461}.graph-tools{font-size:12px;background:#1d2c37}.composer .react-flow{flex:1;min-height:0}.composer-node{width:202px;background:#263542;border:1px solid #5d6e7c;border-top:3px solid #c5d4df;border-radius:7px;box-shadow:0 3px 10px #0c161e88;color:#f0f5f8;padding:7px 0}.composer-node small,.composer-node b,.composer-node>span{display:block;padding:0 10px;overflow:hidden;text-overflow:ellipsis}.composer-node small,.composer-node>span,.composer-work nav small{font-size:11px;color:#bbcad5}.composer-node b{font-size:15px;margin:3px 0}.composer-node.module{border-top-color:#83b5f1}.composer-node.condition{border-top-color:#f0b374}.composer-node.target{border-top-color:#7acba7}.composer-node.disabled{border-style:dashed}.selected>.composer-node{outline:2px solid #8ee3d3}.composer-ports{margin-top:5px}.composer-ports .port{position:relative;font-size:10px;padding:0 12px;color:#c2d0d9;line-height:16px}.composer-ports .out{text-align:right}.composer .react-flow__handle{width:10px;height:10px;border:2px solid #293743;background:#9edccb}.composer .react-flow__minimap{background:#24323d}.composer .react-flow__controls-button{fill:#eee}.composer nav details button{display:block;width:100%;text-align:left}.composer-work nav small{display:block}.composer footer output{max-height:54px;overflow:auto}.composer [hidden]{display:none!important}.composer header input[aria-label=教程名称]{width:160px}.composer [data-palette]{cursor:grab}.composer nav h2,.composer aside h2{font-weight:550;color:#bdd2df}.composer nav input{width:100%}.composer .react-flow__node:focus-visible{outline:2px solid #75c9b7}
-.composer-playbar{display:flex;gap:6px;flex-wrap:wrap;padding:6px;background:#263642}.composer-playbar details{position:relative;margin:0}.composer-playbar pre{position:absolute;bottom:100%;right:0;max-width:65vw;max-height:45vh;overflow:auto;background:#1b2833;padding:12px;z-index:3}
+/* 外壳变量由 author.css 提供，普通工作台与学员的教学中心不使用这些规则。 */
+.composer {
+  /* 作者窗口固定使用自己的浅色纸面，不能继承深色宿主已解析的颜色。 */
+  --cs-field: color-mix(in srgb, var(--ink) 5%, var(--paper));
+  --cs-label: color-mix(in srgb, var(--ink) 78%, var(--muted));
+  --cs-border: color-mix(in srgb, var(--line) 78%, var(--paper));
+  --cs-pressed: color-mix(in srgb, var(--accent) 13%, var(--paper));
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  font: 13px/1.5 "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+.composer [hidden] { display: none !important }
+.composer h2 { font-size: 15px; margin: 0 0 10px; font-weight: 650 }
+.composer h3 { margin: 14px 0 8px }
+.composer h4 { margin: 10px 0 6px }
+.composer small { color: var(--muted); font-size: 12px }
+.composer output { white-space: pre-wrap; color: var(--warn); overflow-wrap: anywhere }
+.composer label { display: block; margin-block: 8px }
+.composer :is(details, fieldset) {
+  min-width: 0;
+  margin: 10px 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.composer legend { font-weight: 600; padding-inline: 4px }
+.composer summary { cursor: pointer; font-weight: 600; line-height: 1.6 }
+.composer summary::marker { color: var(--accent) }
+.composer summary:hover { color: var(--accent) }
+.composer :is(button, input, select, textarea),
+.composer-library .tutorial-center :is(button, input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+}
+/* 由界面外观切换到深色的宿主也会在 :root 上给输入框直接指定深色底。 */
+:root :is(.composer, .composer-library .tutorial-center)
+  :is(input, select, textarea):not(:where([type=checkbox], [type=radio], [type=color], [type=range])) {
+  min-height: 30px;
+  padding: 4px 7px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid #9eafa2;
+  border-radius: var(--radius);
+}
+:is(.composer, :where(.composer-library) .tutorial-center) button {
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 1px solid #c3d1c4;
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(.composer, :where(.composer-library) .tutorial-center) button:hover:enabled {
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+:is(.composer, :where(.composer-library) .tutorial-center) button[aria-pressed=true]:enabled {
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+  outline: none;
+}
+:is(.composer, :where(.composer-library) .tutorial-center) button:active:enabled {
+  background: color-mix(in srgb, var(--accent) 14%, white);
+}
+:is(.composer, :where(.composer-library) .tutorial-center) :is(button, input, textarea, summary, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+:is(.composer, :where(.composer-library) .tutorial-center) button[aria-pressed]:focus-visible {
+  outline: 2px solid var(--accent);
+}
+:is(.composer, :where(.composer-library) .tutorial-center) :is(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+:is(.composer, :where(.composer-library) .tutorial-center) select option {
+  color: var(--ink);
+  background: var(--paper);
+}
+:is(.composer, :where(.composer-library) .tutorial-center) option:enabled:is(:checked, :hover, :focus-visible) {
+  color: var(--accent);
+  background: var(--tint);
+}
+:root :is(.composer, .composer-library .tutorial-center) :is(button, input, select, textarea, option):disabled {
+  color: #57695e;
+  opacity: 1;
+  background: #edf1ec;
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+:root .composer input[aria-invalid=true] { border-color: var(--danger); outline-color: var(--danger) }
+.composer [role=alert], .composer-library .tutorial-center [role=alert] {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.composer button:is(.composer-trial, .record-confirm, .is-primary):enabled,
+:is(.composer, .composer-library) .tutorial-center > fieldset > .author-actions:first-child > button:first-child:enabled,
+.composer dialog[aria-label="启用本地教程"] > button:first-of-type:enabled,
+.composer .record-author:not(:has([data-record-summary])) > button:first-of-type:enabled {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.composer button:is(.composer-trial, .record-confirm, .is-primary):hover:enabled,
+:is(.composer, .composer-library) .tutorial-center > fieldset > .author-actions:first-child > button:first-child:hover:enabled,
+.composer dialog[aria-label="启用本地教程"] > button:first-of-type:hover:enabled,
+.composer .record-author:not(:has([data-record-summary])) > button:first-of-type:hover:enabled {
+  background: color-mix(in srgb, var(--accent) 84%, var(--ink));
+}
+.composer .step-work {display:grid;gap:6px}
+.composer .step-work div {line-height:1.5;overflow-wrap:anywhere}
+.composer .step-work div:last-child {display:flex;flex-wrap:wrap;gap:6px}
+.composer .step-work small {color:var(--ink,#27463b)}
+.composer .bound-control {max-width:100%; overflow-wrap:anywhere}
+.composer .bound-control small {display:block; margin-block:4px}
+.record-selected code {overflow-wrap:anywhere}
 
-.record-author{max-width:min(760px,94vw);max-height:82vh;overflow:auto}
+/* 把常用命令放在同一行。侧栏开关与流程路径独立换行。 */
+.composer > header, .composer-path, .graph-tools, .composer-playbar, .composer > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  font-size: 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.composer > header { background: var(--paper) }
+.composer > header strong { font-size: 17px; margin-right: 4px }
+.composer > header > span { color: var(--muted); white-space: nowrap }
+.composer > header input[aria-label="教程名称"] { width: clamp(10em, 12vw, 18em); font-size: 13px; font-weight: 600 }
+.composer > header [role=group] { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center }
+.composer > header [role=group]:not(:first-of-type) { border-inline-start: 1px solid var(--line); padding-left: 6px }
+.composer > header > button:last-child { margin-inline-start: auto }
+.composer > header button, .composer-path button { padding-inline: 7px }
+.composer > header button:where(:enabled), .composer-path button:where(:enabled), .graph-tools button:where(:enabled) {
+  background: transparent;
+  border-color: transparent;
+}
+.composer .composer-file-menu, .composer .graph-find { margin: 0; padding: 0; border: 0 }
+.composer-file-menu { position: relative }
+.composer-file-menu summary, .graph-find summary { padding: 3px 6px; border-radius: var(--radius); font-weight: 500 }
+.composer-file-menu[open] > summary, .graph-find[open] > summary { color: var(--accent); background: var(--tint) }
+.composer-file-menu[open] > div {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  z-index: 12;
+  display: grid;
+  gap: 2px;
+  min-width: 11rem;
+  max-height: 55dvh;
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 6px 24px #152b2526;
+}
+.composer-file-menu button { justify-content: flex-start; min-height: 32px }
+.composer-path { gap: var(--cs-gap, 5px) }
+.composer-path > span { max-width: min(36vw, 34em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.composer-path > button:first-child { margin-right: 8px }
+.composer-path > button:nth-last-child(2) { margin-left: auto }
 
-.composer-node[data-run-state]{box-shadow:inset 0 0 0 2px #83dbc4}
-.composer-node .composer-run-badge{color:#aff3df;font-size:11px;display:block;line-height:1.35}
-.author-run-inspector{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;min-width:0;max-width:100%}
-.author-run-inspector details[open]{flex-basis:100%;max-height:min(32vh,23rem);overflow:auto}
-.author-run-inspector ol{margin:.4rem 1rem;padding-left:1rem}
-.author-run-inspector li{overflow-wrap:anywhere;margin:.3rem 0}
-.author-run-inspector small{color:#c3d1d9}
+/* 侧栏、列表与属性 */
+.composer-work > :is(nav, aside, section:not(.graph-host)) {
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.composer-work :is(nav, aside, section:not(.graph-host)) :is(h2, h3, summary, legend) {
+  font-size: 13px;
+  font-weight: 600;
+}
+.composer-work :is(nav, aside, section:not(.graph-host)) h2 { margin-bottom: var(--cs-gap, 5px) }
+.composer-work :is(nav, aside, section:not(.graph-host)) label {
+  margin-block: var(--cs-gap, 5px);
+  color: var(--cs-label);
+}
+.composer-work > aside > :is(fieldset, details) {
+  margin: 8px 0 0;
+  padding: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.composer-work > aside > fieldset > legend { padding-left: 0 }
+.composer-work > :is(nav, aside) summary { min-height: var(--cs-control, 26px); line-height: var(--cs-control, 26px) }
+.composer :is(header, .composer-path, .graph-tools, .composer-playbar, .composer-work > nav, .composer-work > aside, .composer-work > section:not(.graph-host)) button {
+  min-height: var(--cs-control, 26px);
+  padding-block: 2px;
+}
+.composer-work > :is(nav, aside) button:where(:enabled:not(:hover,:active,[aria-pressed=true],.is-primary)) {
+  background: var(--cs-field);
+  border-color: transparent;
+}
+.composer :is(.composer-path, .graph-tools, .composer-work > nav, .composer-work > aside) button[aria-pressed=true]:enabled {
+  background: var(--cs-pressed);
+  border-color: transparent;
+}
+:root .composer :is(header, .graph-tools, .composer-work > nav, .composer-work > aside, .composer-work > section:not(.graph-host))
+  :is(input, select, textarea):enabled:not(:where([type=checkbox], [type=radio], [type=color], [type=range], [aria-invalid=true])) {
+  min-height: var(--cs-control, 26px);
+  padding: 2px 7px;
+  background-color: var(--cs-field);
+  border-color: transparent;
+}
+:root .composer :is(header, .graph-tools, .composer-work > nav, .composer-work > aside, .composer-work > section:not(.graph-host))
+  :is(input, select, textarea):enabled:hover:not(:where([aria-invalid=true])) { border-color: var(--cs-border) }
+.composer-work { display: grid; flex: 1 1 0; min-height: 0 }
+.composer-work > section { grid-column: 2; grid-row: 1 }
+.composer-work > nav { grid-column: 1; grid-row: 1 }
+.composer-work > aside { grid-column: 3; grid-row: 1 }
+.composer-work > :is(nav, aside, section) {
+  min-width: 0;
+  overflow: auto;
+  padding: 14px;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.composer-work > :is(nav, aside) { background: var(--paper); padding: 8px 12px }
+.composer-work > nav { border-right: 1px solid var(--line) }
+.composer-work > aside { border-left: 1px solid var(--line) }
+.composer-work > nav h2 { border-top: 1px solid var(--line); margin: 9px 0 5px; padding-top: 7px }
+.composer-work > nav > input { width: 100%; margin: var(--cs-gap, 5px) 0 }
+.composer-work > nav > button + button { margin-inline-start: 4px }
+.composer-work > nav h2 ~ button, .composer-work > nav > button[data-palette=step] {
+  display: block;
+  margin: 4px 0;
+  width: 100%;
+  text-align: left;
+}
+.composer-work > nav small { display: block }
+.composer [data-palette] {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  cursor: grab;
+}
+.composer [data-palette]:active:enabled { cursor: grabbing }
+.composer-work > nav > button[data-palette]:not([data-palette=step]) {
+  margin: 3px 4px 3px 0;
+  padding-inline: 7px;
+  font-size: 12px;
+}
+.composer-work > nav > details { padding: 7px 0 0; margin: 6px 0 0; border: 0; border-radius: 0; border-top: 1px solid var(--line) }
+.composer-work > nav > details > summary { padding-inline: 4px }
+.composer-work > nav > details > button { display: block; width: 100%; text-align: left; margin-block: 4px }
+.composer-work :is(aside, section:not(.graph-host)) label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.composer-work :is(aside, section:not(.graph-host)) label > :is(input:not([type=checkbox],[type=color]), select, textarea) {
+  flex: 1 1 9em;
+}
+.composer-work > aside select { white-space: nowrap; text-overflow: ellipsis }
+.composer-work > aside label:has(> input[type=checkbox]:only-child) {
+  flex-wrap: nowrap;
+  gap: var(--cs-gap, 5px);
+}
+.composer-work > aside label > input[type=checkbox] { flex: none; margin: 0 }
+.composer-work :is(aside, section:not(.graph-host)) label > textarea { flex-basis: 100%; resize: vertical }
+.composer-work :is(aside, section:not(.graph-host)) label > :is(input[type=number], input[inputmode=decimal]) {
+  flex: 0 1 8em;
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.composer-work :is(aside, section:not(.graph-host)) :is(button, select) + button { margin: 3px 0 3px 4px }
+.composer-work :is(aside, section:not(.graph-host)) small + button { margin: 4px 0 4px 6px }
+.composer-work .author-actions { margin-block: 6px }
+.composer-work .author-actions > button + button { margin: 0 }
+.composer-work .author-color > input { width: 7em }
+.composer-work .author-tree { border-inline-start: 1px solid var(--line) }
+.composer-work .author-tree > select { margin: 2px 2px 2px 0 }
+.composer-work > section:not(.graph-host) { padding: 16px clamp(12px, 2vw, 32px) }
+.composer-work > section:not(.graph-host) > label { max-width: 42rem; justify-content: space-between }
+.composer-work > section:not(.graph-host) > label :is(select, input:not([type=checkbox])) { max-width: 75% }
+.composer .author-guide-path { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 8px 0 }
+.composer .author-guide-path button:enabled { color: var(--accent) }
+.composer .author-guide-stop {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.composer .author-guide-stop b { color: var(--accent); font-weight: 600 }
+.composer .author-guide-stop button { font-size: 12px; padding: 4px 6px }
 
-.composer header [role=group]{display:inline-flex;align-items:center;gap:3px;padding-inline:4px;border-inline-start:1px solid #50606d}
-.composer-file-menu,.graph-find{position:relative}
-.composer>header .composer-file-menu{margin:0;padding:0}
-.composer>header [role=group]{min-width:0;flex-wrap:wrap}
-@media(min-width:850px){
-  .composer>header{padding:8px 10px;gap:5px}
-  .composer>header button{padding-inline:6px}
-  .composer>header input[aria-label=教程名称]{width:clamp(9em,11.5vw,14em)}
-  .composer>header>button:last-child{margin-inline-start:auto}
+/* 画布。宽度与 graphGesture.cardWidth 对应，端口和连线由 graphRouting.css 处理。 */
+.composer-work > .graph-host { padding: 0; overflow: hidden }
+.composer-graph {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: #f1f5ef;
+  outline: none;
+  container-type: size;
 }
-.composer-file-menu summary,.graph-find summary{cursor:pointer;padding:5px 8px}
-.composer-file-menu[open]>div,.graph-find[open]{z-index:8;background:#263540;border:1px solid #647582;border-radius:5px}
-.composer-file-menu[open]>div{position:absolute;right:0;top:100%;padding:6px;display:grid;min-width:9rem;box-shadow:0 6px 18px #10182080}
-.graph-find[open]{padding:4px;display:flex;flex-wrap:wrap}.graph-find input{width:12em}
-.record-author{width:min(80rem,94vw);max-height:88vh;overflow:auto;resize:both}
-.record-author section[aria-label="录制候选审阅"]>ol{max-height:52vh;overflow:auto;scrollbar-gutter:stable;padding-inline-start:2.2em}
-.record-author li{padding:5px;border-bottom:1px solid #455460}
-.record-author li:has(details[open]){background:#23333e}
-.record-selected{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:5px}
-.record-author details pre{max-height:6em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
-.record-confirm{position:sticky;bottom:0;z-index:1}
-.composer-work nav button small{display:block;color:#a8e3d1}
-@media(max-width:849px){.composer-work{position:relative;grid-template-columns:minmax(0,1fr)!important}.composer-work>section{grid-column:1}.composer-work>nav,.composer-work>aside{position:absolute;inset-block:0;z-index:4;max-width:80vw;width:17rem;background:#1b2934}.composer-work>nav{left:0}.composer-work>aside{right:0}.composer header,.composer footer{padding:4px;gap:3px}.composer header input{max-width:13em}.composer-path,.composer-playbar{max-height:28vh;overflow:auto}}
-@media(prefers-reduced-motion:reduce){.composer *, .composer *::after{scroll-behavior:auto!important;animation-duration:0s!important;transition-duration:0s!important}}
-.composer .author-guide-path{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:8px 0}
-.composer .author-guide-path small{color:#bdd2df}
-.composer .author-guide-path button{color:#a8e3d1;border-color:#659b93}
-.composer .author-guide-stop{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:7px 0;border-top:1px solid #405461;overflow-wrap:anywhere}
-.composer .author-guide-stop b{color:#a8e3d1;font-weight:500}
-.composer .author-guide-stop button{font-size:12px;padding:4px 6px}
-.composer [data-palette]{touch-action:none;user-select:none;-webkit-user-drag:none}
-.composer [data-palette]:disabled{cursor:default}
-.composer-ghost{position:absolute;top:0;left:0;pointer-events:none;user-select:none;box-sizing:border-box;z-index:1001;min-height:72px;padding:10px;background:#224039eb;color:#ddfff7;font-weight:600;border:2px dashed #8ee3d3;border-radius:7px;text-align:center}
-.composer-node{box-sizing:border-box}
-.composer .react-flow__handle{box-sizing:border-box;width:13px;height:13px}
-.composer .react-flow__handle.connectable{cursor:crosshair}
-.composer .react-flow__handle.connectable:hover,.composer .react-flow__handle.valid{outline:2px solid #fff;background:#54f0c7}
-.composer .react-flow__handle:not(.connectable){background:#8997a1;cursor:inherit}
-.composer .react-flow__edge.selected .react-flow__edge-path{stroke:#baffed!important;stroke-width:4!important}
-.composer .react-flow__edge:hover .react-flow__edge-path{stroke-width:3.5!important}
+.graph-tools {
+  flex: none;
+  gap: 3px;
+  padding: 5px 8px;
+  background: var(--paper);
+  max-height: 36%;
+  overflow: auto;
+}
+.graph-tools > button { min-height: 28px; padding-inline: 6px }
+.graph-tools > span { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums }
+.composer .graph-find[open] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.composer .graph-find label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; max-width: 100% }
+.graph-find input { width: 12em }
+.composer .react-flow {
+  flex: 1;
+  min-height: 0;
+  --xy-background-color: transparent;
+  --xy-selection-background-color: #1e655014;
+  --xy-selection-border: 1px solid var(--accent);
+  --xy-controls-button-background-color: var(--paper);
+  --xy-controls-button-color: var(--ink);
+  --xy-controls-button-background-color-hover: var(--tint);
+  --xy-minimap-background-color: var(--paper);
+}
+.composer .react-flow__node:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px }
+.composer-node {
+  box-sizing: border-box;
+  width: 202px;
+  padding: 7px 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid #849e90;
+  border-top: 3px solid #526c60;
+  border-radius: 6px;
+}
+.composer-node > :is(small, b, span, strong) {
+  display: block;
+  padding: 0 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+.composer-node > :is(small, span) { color: var(--muted); font-size: 12px }
+.composer-node > b { font-size: 15px; margin: 2px 0 }
+.composer-node.module { border-top-color: #386a92 }
+.composer-node.condition { border-top-color: #a66d28 }
+.composer-node.target { border-top-color: #227459 }
+.composer-node.disabled { border-style: dashed; background: #edf1ec }
+.composer-node[data-run-state] { background: var(--tint); border-color: var(--accent) }
+.composer-node .composer-run-badge { color: var(--accent); font-size: 12px }
+.selected > .composer-node { outline: 2px solid var(--accent); outline-offset: 2px }
+.composer-ports { margin-top: 6px }
+.composer-ports .port { font-size: 12px; padding: 0 12px; color: var(--muted); line-height: 18px }
+.composer-ports .out { text-align: right }
+.composer .composer-ports .nodrag { min-height: 22px; padding: 1px 6px; margin-left: 6px; color: var(--accent) }
+.composer-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1001;
+  pointer-events: none;
+  user-select: none;
+  min-height: 72px;
+  padding: 10px;
+  background: var(--tint);
+  color: var(--accent);
+  border: 2px dashed var(--accent);
+  border-radius: 6px;
+  text-align: center;
+  font-weight: 600;
+}
+.composer .react-flow__minimap {
+  border: 1px solid #bacbbd;
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin: 0 12px 22px 0;
+}
+.composer .react-flow__minimap-svg { display: block; width: 146px; height: 108px }
+.composer .react-flow__attribution { background: var(--paper); font-size: 11px; padding: 1px 4px }
+.composer .react-flow__attribution a { color: var(--muted) }
+.composer .react-flow__controls { border-radius: var(--radius); box-shadow: none }
+.composer .react-flow__controls-button { width: 30px; height: 30px; padding: 6px; fill: currentColor }
+.composer .react-flow__controls-button:disabled svg { opacity: 1 }
+@container (max-width: 520px) or (max-height: 400px) {
+  .composer .react-flow__minimap-svg { width: 90px; height: 66px }
+}
 
-/* The library is also used outside the composer, where it follows the workspace theme. */
-.composer :is(dialog,.tutorial-center,select){
-  --paper:#23323e;--ink:#edf4f8;--line:#657c8d;--muted:#c1d0db;
-  --accent:#91e2d1;--tint:#355558;--on-accent:#14272a;
-  color-scheme:dark;
+/* 试播、调试记录和连接状态 */
+.composer-playbar, .composer > footer {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  flex: none;
+  max-height: 38dvh;
+  overflow: auto;
 }
-.composer :is(dialog,.tutorial-center){
-  position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);
-  margin:0;padding:clamp(10px,2vw,18px);max-width:calc(100vw - 24px);max-height:calc(100dvh - 40px);
-  background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;
-  box-shadow:0 14px 55px #0009;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;
-  scrollbar-color:var(--line) var(--paper);caret-color:var(--accent);
+.composer-playbar { padding-block: 8px; font-size: 13px }
+.composer-playbar > small { flex-basis: 100%; line-height: 1.55 }
+.composer-playbar > label { margin: 0; max-width: 100% }
+.composer-playbar label > select { margin-inline-start: 5px }
+.composer > footer {
+  gap: 6px 12px;
+  padding-block: 4px;
+  max-height: 15dvh;
+  color: var(--muted);
+  background: var(--paper);
 }
-.composer dialog{z-index:10;min-width:min(300px,calc(100vw - 24px));max-width:min(580px,calc(100vw - 24px))}
-.composer dialog.record-author{max-width:min(760px,calc(100vw - 24px))}
-.composer dialog>h2:first-child{margin-top:0}
-.composer :is(dialog,.tutorial-center) button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
-.composer .tutorial-center{width:600px;padding:0;max-height:min(86dvh,calc(100dvh - 24px))}
-.composer .tutorial-center>header{
-  position:sticky;top:0;z-index:1;gap:8px;padding:10px 14px;
-  background:#293b49;border-color:var(--line);margin:0;
+.composer > footer button { min-height: 24px; padding: 2px 7px }
+.composer > footer output { max-height: 54px; overflow: auto }
+.author-run-inspector {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
-.composer .tutorial-center>fieldset{border:none;padding:12px 14px;margin:0}
-.composer .tutorial-center>p{margin:0;padding:0 14px 12px}
-.composer .tutorial-center :is(fieldset,section,nav){border-color:var(--line)}
-.composer .tutorial-center :is(label,.author-actions){gap:8px;flex-wrap:wrap}
-.composer .tutorial-center label{display:flex;margin:10px 0}
-.composer .tutorial-center label input:not([type=checkbox]){flex:1 1 10rem;max-width:100%}
-.composer .tutorial-center select{flex:1 1 7rem;max-width:100%}
-.composer .tutorial-center small{color:var(--muted)}
-.composer :is(dialog,.tutorial-center) [role=alert]{color:#ffc3ae}
-.composer :is(dialog,.tutorial-center) :is(button,input,textarea,summary,select):focus-visible{
-  outline:2px solid var(--accent);outline-offset:2px
+.author-run-inspector > div { display: flex; gap: 4px; flex-wrap: wrap }
+.composer .author-run-inspector details { padding: 4px 7px; margin: 0; background: var(--paper) }
+.author-run-inspector details[open] { flex-basis: 100%; max-height: min(28dvh, 23rem); overflow: auto }
+.author-run-inspector ol { margin-block: 4px; padding-left: 2.4em }
+.author-run-inspector li { padding: 4px 0; border-top: 1px solid var(--line) }
+
+/* 非模态弹窗保持点击行为，窄窗只在内容区滚动。 */
+.composer dialog, :is(.composer, .composer-library) .tutorial-center {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 20;
+  margin: 0;
+  width: min(480px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 32px);
+  padding: 18px 20px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  border: 1px solid #afc2b2;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 14px 44px #152c2338;
+  font-size: 13px;
+  line-height: 1.65;
 }
-.composer button[aria-pressed=true]{color:#b4f6e7;outline-color:#85cfc1}
-.composer :is(button,input,select,textarea,option):disabled{
-  opacity:1;cursor:default;background:#283540;color:#aab9c5;border-color:#485b69;
+.composer dialog > h2:first-child {
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 17px;
 }
-.composer :is(input,textarea)::placeholder{color:#b7c7d3}
-.composer select option{background:var(--paper);color:var(--ink)}
-.composer select option:enabled:is(:checked,:hover,:focus-visible){background:var(--tint);color:var(--accent)}
+.composer dialog > p { line-height: 1.8; margin-bottom: 12px }
+.composer .guide-publish-topics {border:1px solid var(--line);border-radius:7px;padding:12px;margin:0 0 15px}
+.guide-publish-topics legend {padding:0 5px;font-weight:600}
+.guide-publish-topics > div {display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px 12px}
+.guide-publish-topics label {display:flex;align-items:center;gap:6px;cursor:pointer;min-height:25px}
+.guide-publish-topics small {display:block;margin-top:9px;font-size:12px;color:var(--muted)}
+.guide-publish-topics input {margin:0}
+.composer dialog > div { margin: 6px 0 }
+.composer dialog > button, .composer dialog > div > button { min-height: 32px; margin: 3px 6px 3px 0 }
+.composer dialog > div > button { margin-left: 6px }
+.composer dialog.record-author, .composer-library .tutorial-center {
+  box-shadow: 0 14px 44px #152c2338, 0 0 0 100vmax #142b2038;
+}
+:is(.composer, .composer-library) .tutorial-center {
+  width: min(610px, calc(100vw - 24px));
+  max-height: min(86dvh, calc(100dvh - 24px));
+  padding: 0;
+  scroll-padding-top: 64px;
+}
+:is(.composer, .composer-library) .tutorial-center > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+:is(.composer, .composer-library) .tutorial-center > header strong { font-size: 17px }
+:is(.composer, .composer-library) .tutorial-center > fieldset { border: 0; padding: 14px 16px 16px; margin: 0 }
+:is(.composer, .composer-library) .tutorial-center > p { margin: 0; padding: 0 16px 12px }
+:is(.composer, .composer-library) .tutorial-center :is(fieldset, section, nav) { border-color: var(--line) }
+:is(.composer, .composer-library) .tutorial-center :is(label, .author-actions) { gap: 8px; flex-wrap: wrap }
+:is(.composer, .composer-library) .tutorial-center label { display: flex; margin: 10px 0 }
+:is(.composer, .composer-library) .tutorial-center label input:not([type=checkbox]) { flex: 1 1 10rem; max-width: 100% }
+:is(.composer, .composer-library) .tutorial-center select { flex: 1 1 7rem; max-width: 100% }
+:is(.composer, .composer-library) .tutorial-center details { margin: 12px 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius) }
+:is(.composer, .composer-library) .tutorial-center details button { margin: 3px 4px 3px 0 }
+:is(.composer, .composer-library) .tutorial-center summary { color: var(--accent) }
+:is(.composer, .composer-library) .tutorial-center small { color: var(--muted); font-size: 12px }
+:is(.composer, .composer-library) .tutorial-center ul { list-style: none; margin: 10px 0 0; padding: 0 }
+:is(.composer, .composer-library) .tutorial-center li { padding-top: 8px; border-top: 1px solid var(--line) }
+:is(.composer, .composer-library) .tutorial-center li > small { margin-top: 3px }
+:is(.composer, .composer-library) .tutorial-center section > h3 { margin-block: 10px }
+
+/* 录制审阅中的长证据、工程标识和未纳入的原因均允许换行。 */
+.composer dialog.record-author {
+  width: min(760px, calc(100vw - 24px));
+  max-width: min(92vw, 960px);
+  min-width: min(310px, calc(100vw - 24px));
+  resize: both;
+}
+.composer .record-draft-preview { padding: 12px 14px; background: var(--surface); border-block: 1px solid var(--line) }
+.record-draft-count { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; color: var(--muted) }
+.record-draft-count strong { font-size: 17px; color: var(--accent) }
+.record-first-step, .record-skipped { margin-top: 8px }
+.record-draft-preview p, .record-source p { margin: 3px 0; white-space: pre-wrap }
+.record-first-step p { max-height: 6em; overflow: auto }
+.record-skipped { color: var(--muted) }
+.record-skipped b { color: var(--warn) }
+.record-author section[aria-label="录制候选审阅"] > ol {
+  max-height: clamp(10rem, 100dvh - 27rem, 48dvh);
+  margin-block: 4px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding-inline-start: 2.2em;
+}
+.record-author li { padding: 6px; border-bottom: 1px solid var(--line) }
+.record-author li:has(details[open]) { background: var(--surface) }
+.record-author .record-state { margin: 3px 0; color: var(--muted); font-size: 12px; line-height: 1.75 }
+.composer .record-author [data-candidate] > label { display: inline-flex; align-items: center; gap: 5px; margin: 2px 0 }
+.composer .record-author [data-candidate] > details { margin: 4px 0 }
+.composer .record-author [data-candidate] details:not([open]) { padding: 3px 6px }
+.record-author details pre { max-height: 6em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere }
+.record-selected { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 6px }
+.record-selected :is(p, label) { margin: 0; min-width: 0 }
+.record-selected label > :is(input:not([type=checkbox]), textarea) { display: block; width: 100% }
+.composer .record-author .record-source { border: 0; padding: 4px 0; color: var(--muted) }
+.composer .record-source code { overflow-wrap: anywhere; white-space: normal }
+.composer .record-author label > select { margin-left: 6px }
+
+@media (max-width: 1220px) {
+  .composer > header { padding: 8px; gap: 4px }
+  .composer > header button { padding-inline: 5px }
+  .composer > header input[aria-label="教程名称"] { width: 9em }
+  .composer-work > :is(nav, aside) { padding: 9px }
+  .composer .graph-tools > button { padding-inline: 4px }
+}
+@media (min-width: 850px) and (max-width: 1079px) {
+  .composer > header { gap: 2px; padding-inline: 6px }
+  .composer > header button { padding-inline: 3px }
+  .composer > header input[aria-label="教程名称"] { width: 8em }
+  .composer > header [role=group] { gap: 1px }
+  .composer > header [role=group]:not(:first-of-type) { padding-left: 3px }
+}
+@media (max-width: 849px), (max-height: 600px) {
+  .composer-file-menu[open] > div {
+    position: fixed;
+    inset: 24dvh auto auto 50%;
+    transform: translateX(-50%);
+    width: min(20rem, 90vw);
+  }
+}
+@media (max-width: 849px) {
+  .composer-work { position: relative; grid-template-columns: minmax(0, 1fr) !important }
+  .composer-work > section { grid-column: 1 }
+  .composer-work > :is(nav, aside) {
+    position: absolute;
+    inset-block: 0;
+    grid-column: 1;
+    z-index: 5;
+    width: min(20rem, 85vw);
+    box-shadow: 0 5px 20px #233b2921;
+  }
+  .composer-work[data-rail=true][data-panel=true] > :is(nav, aside) { max-width: 47vw }
+  .composer-work > nav { left: 0 }
+  .composer-work > aside { right: 0 }
+  .composer > header, .composer-path, .composer-playbar, .composer > footer { padding: 5px 8px; gap: 4px }
+  .composer > header, .composer-path, .composer-playbar { max-height: 26dvh; overflow: auto }
+}
+@media (max-width: 560px), (max-height: 600px) {
+  .composer > header, .composer-path, .composer-playbar, .composer > footer, .composer-page > .author-service-controls {
+    max-height: 14dvh;
+    overflow: auto;
+  }
+  .composer > header { max-height: 22dvh }
+  .composer > footer, .composer-page > .author-service-controls { max-height: 10dvh }
+  .composer-path > button:first-child { margin-right: 0 }
+  .composer-path > button:nth-last-child(2) { margin-left: 0 }
+  .composer dialog { padding: 12px }
+  :is(.composer, .composer-library) .tutorial-center > :is(header, fieldset) { padding: 10px 12px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer *, .composer *::after { scroll-behavior: auto !important; animation-duration: 0s !important; transition-duration: 0s !important }
+}

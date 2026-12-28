@@ -1,0 +1,37 @@
+.cp-component-actions {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  min-width:0;
+  gap:6px;
+}
+.ui-dialog .cp-component-actions>.ui-button {
+  padding:5px 9px;
+  min-height:30px;
+  font-size:12px;
+}
+.ui-dialog .cp-component-actions>.cp-component-remove,
+.cp-component-body [role=alert] {
+  color:var(--ui-dialog-danger);
+}
+.cp-component-body,.cp-component-body>.ui-dialog-form {
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+.cp-component-body>.ui-button { align-self:flex-start }
+.cp-component-sample {
+  display:flex;
+  align-items:center;
+  gap:15px;
+  padding:10px 14px;
+  border:1px solid var(--ui-dialog-line);
+  border-radius:6px;
+  background:var(--ui-dialog-header);
+  font-size:13px;
+  color:var(--ui-dialog-muted);
+}
+.cp-component-sample .cp-model-thumb { width:84px;height:84px }
+.cp-component-body .ui-dialog-form .cp-component-replace {
+  display:flex;flex-direction:row;gap:8px;align-items:center;justify-content:flex-start;
+}

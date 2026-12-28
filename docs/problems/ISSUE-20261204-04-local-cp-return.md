@@ -39,3 +39,8 @@
 | 关闭保护和来源核对 | 手动用 X 关闭有修改的小窗时出现确认，取消后保留草稿；干净小窗手动关闭时也顺利退出。两次来源不匹配的返回请求均被宿主拒绝。 |
 
 最终实机报告为 `.runtime/local-cp-return-review/final-s7cekr/report.json`；同目录的 `unchanged.png` 和 `edited.png` 记录了操作前后的按钮，`native-dialogs.ndjson` 只记录了手动关闭已修改草稿时的确认。通过 `启动独立迁移版.cmd` 可启动此次验收的桌面开发版。
+
+
+## 2026-12-26 · 镶嵌设计后续
+
+新标签采用与原 CP 会话返回有独立历史和保存所有权，不在加载新标签时加入示例历史。 见 [20261226-03](ISSUE-20261226-03-pattern-studio.md)、[20261226-05](ISSUE-20261226-05-pattern-storage.md)。

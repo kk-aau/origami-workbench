@@ -1,4 +1,4 @@
-export type WorkspaceStyleScope='edit'|'design'|'tess'|'sim'|'diagram'|'precrease';
+export type WorkspaceStyleScope='edit'|'design'|'tess'|'sim'|'diagram'|'precrease'|'generate';
 type WorkspaceStyleBase=`zhezhi.${string}.v1`;
 
 export function workspaceStyleKey(base:WorkspaceStyleBase,workspace:WorkspaceStyleScope):string {

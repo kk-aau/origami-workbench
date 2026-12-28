@@ -41,3 +41,8 @@
 | 证据与限制 | 本机 `.runtime/architecture-upgrade-20261213/p36-audit/` 下的 p3081.log、precision2.log、precision3.log、cycles2.log、review-v2.ts、review-v2.json、v2-all.ts、v2-all.log、v2-regression.log 和 v2-ts.log。仅验证上述重建过程，不能证明连续无碰撞折叠路径或所有角度的可折性。未校正旧文件内任意已保存或手改的几何，未打包。 |
 
 若再次出现遗漏关系，应先核对来源匹配、固定面、每对精确覆盖面积和已有上下关系。真实微小重叠、改过的图纸和独立原版三面冲突须继续按现有证书门禁处理。
+
+
+## 2026-12-26 · 镶嵌设计后续
+
+新问题分别位于构造坐标精度和未指定接缝的山谷选择，未放宽接触检查。 见 [20261226-04](ISSUE-20261226-04-pattern-precision.md)、[20261226-07](ISSUE-20261226-07-pattern-seams.md)。

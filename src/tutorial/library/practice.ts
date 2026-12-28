@@ -27,6 +27,7 @@ export function sourcePlan(doc:TutorialDocument,release:Pick<Release,'sources'|'
     seen.add(s.document);
   }
   if(new Set(sources.map(s=>s.workspace)).size!==sources.length)throw Error('每个工作区当前支持一个独立练习工程，请在同一工程的不同视口编排');
+  if(doc.steps.some(st=>st.resetPractice)&&sources.some(s=>s.from))throw Error('跨工程派生练习不能重置随课快照');
   for(const st of doc.steps){
     if(!sources.some(s=>s.workspace===st.workspaceId&&s.document===st.documentRef&&s.viewports.includes(st.viewportId)))throw Error(st.name+' · 缺少已验证的文档或视口');
   }

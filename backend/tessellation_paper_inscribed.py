@@ -80,7 +80,11 @@ def generate_inscribed_paper(params,generate_base):
     # so precise tiny P34 tiles obey the same topology/coverage checks.
     unit={**original,'vertices_coords':[[(p[k]-origin[k])/span for k in (0,1)] for p in coords]}
     paper={key:value for key,value in params['paper'].items() if key!='fit'}
-    polygon=inscribed_paper_polygon(unit,paper,minimum_area_ratio=0.)
+    mother=base.get('motherParams',base)
+    spiral=(mother.get('family')=='custom' and 'spiralSource' in mother
+            and not mother['spiralSource'].get('editedVertices')
+            and not any(base.get(k) for k in ('dualTargets','dualEdgeFlips','pruneBoundary')))
+    polygon=inscribed_paper_polygon(unit,paper,minimum_area_ratio=0.,rotational=spiral)
     original_flat=core['source'].get('foldedForm') if core['source'].get('output')!='tiling' else None
     unit_flat=None
     if original_flat is not None:
@@ -139,6 +143,17 @@ def generate_inscribed_paper(params,generate_base):
             source.update(foldedFormStatus='unavailable',foldedFormReason='含辅助面边，未提供可验证的原平折坐标。')
     from tessellation_paper_extend import _frame_metrics
     stats=_frame_metrics(fold,params,source,started)
+    # A paper crop may reduce the symmetry group. Check the actual clipped
+    # graph again, keeping only rotations common to the pattern and paper.
+    if spiral and 'verifiedRotationOrder' in core['source']:
+        from tessellation_spiral_symmetry import rotation_edges, matches_rotation
+        paper_order=(paper.get('sides',6) if paper['shape']=='regular' else
+                     2 if paper['shape']=='rectangle' and paper.get('aspect',1)!=1 else 4)
+        common=math.gcd(int(core['source']['verifiedRotationOrder']),int(paper_order))
+        if common>1:
+            if not matches_rotation(fold,rotation_edges(fold,common)):
+                raise ValueError('内切后的螺旋山谷与折角不满足纸形和母网共有的旋转对称。')
+            source['verifiedRotationOrder']=common
     stats.update(tiles=core['stats']['tiles'],kind='inscribed-tessellation-paper')
     fold['file_creator']='折纸工作台 / 内切纸张逐面裁剪'
     fold['frame_description']='仅保留内切纸张内的真实折痕；整片层序须重新验证。'

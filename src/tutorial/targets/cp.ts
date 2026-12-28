@@ -9,8 +9,10 @@ import {hasMaterialTopology,inspectMaterialTopology} from '../../core/materialTo
 import type {Doc,FoldGraph,Point} from '../../core/types';
 import type {Fields,Resolution,TargetRef} from '../contracts';
 
-export type CPScope=Pick<TargetRef,'documentRef'|'businessStepId'|'branchId'|'stateId'|'phase'|'viewportId'> & {revision:string;workspaceId?:'diagram'|'edit'};
+export type CPScope=Pick<TargetRef,'documentRef'|'businessStepId'|'branchId'|'stateId'|'phase'|'viewportId'> & {revision:string;workspaceId?:'diagram'|'edit';practiceStep?:number};
 export interface Candidate {
+  /** Transient index in the currently resolved CP, never part of the stored locator. */
+  cpFace?:number;
   kind:TargetRef['kind'];
   locator:Fields;
   rings:Point[][];
@@ -41,10 +43,15 @@ export function candidate(kind:Candidate['kind'],locator:Fields,rings:Point[][],
   return {kind,locator,rings,material,identity:JSON.stringify([kind,Object.entries(locator).sort(([a],[b])=>compareText(a,b))])};
 }
 export function reference(c:Candidate,s:CPScope,id=crypto.randomUUID() as string):TargetRef {
-  const scope=Object.fromEntries(Object.entries(s).filter(([k,v])=>k!=='revision'&&v!==undefined)) as Omit<CPScope,'revision'>;
-  return {id,...scope,workspaceId:s.workspaceId??'diagram',kind:c.kind,locator:structuredClone(c.locator)};
+  const scope=Object.fromEntries(Object.entries(s).filter(([k,v])=>k!=='revision'&&k!=='practiceStep'&&v!==undefined)) as Omit<CPScope,'revision'>;
+  return {id,...scope,workspaceId:s.workspaceId??'diagram',kind:c.kind,locator:structuredClone(c.locator),
+    ...(s.workspaceId!=='edit'&&(c.kind==='point'||c.kind==='edge')?{geometryHint:{points:structuredClone(c.rings[0])}}:{})};
 }
 export function sameScope(t:TargetRef,s:CPScope){
+  if(t.diagramStep!==undefined)return s.practiceStep===t.diagramStep&&!s.branchId&&!!s.stateId&&!!s.businessStepId&&
+    !t.stateId&&!t.businessStepId&&!t.branchId&&t.documentRef===s.documentRef&&t.workspaceId==='diagram'&&s.workspaceId!=='edit'&&
+    t.viewportId==='diagram-main'&&s.viewportId===t.viewportId&&t.phase==='main'&&s.phase===t.phase&&
+    (t.kind==='region'||t.kind==='point'&&t.locator.drawingPoint==='model');
   return t.workspaceId===(s.workspaceId??'diagram')&&t.documentRef===s.documentRef&&t.viewportId===s.viewportId&&
     t.stateId===s.stateId&&t.businessStepId===s.businessStepId&&t.branchId===s.branchId&&t.phase===s.phase;
 }
@@ -94,6 +101,22 @@ function diagramCandidates(doc:Doc):Candidate[]{
     const source=indexed?doc:{...doc,segments:[...doc.segments].sort((a,b)=>compareText(a.id,b.id))};
     const {graph:g,edgeSourceIds}=buildDiagramFold(source);
     const coords=g.vertices_coords,edges=g.edges_vertices,eps=epsilonFor(doc);
+    // The target index sorts segments by stable ID. Workspace face numbers
+    // come from the original CP order. Only resolve that numbering on demand.
+    let liveFaces:Map<string,number|undefined>|undefined;
+    const signature=(rings:Point[][])=>JSON.stringify([ringKey(rings[0],eps),rings.slice(1).map(r=>ringKey(r,eps)).sort()]);
+    const workspaceFace=(rings:Point[][],f:number)=>{
+      if(indexed)return f;
+      if(!liveFaces){
+        liveFaces=new Map();
+        const graph=buildDiagramFold(doc).graph;
+        graph.faces_vertices?.forEach((_,i)=>{
+          const key=signature(materialAreaRings(graph,i).map(r=>r.map(v=>graph.vertices_coords[v])));
+          liveFaces!.set(key,liveFaces!.has(key)?undefined:i);
+        });
+      }
+      return liveFaces.get(signature(rings));
+    };
     const materialByFace=new Map<number,string>();
     if(indexed){
       const info=inspectMaterialTopology(doc);
@@ -125,7 +148,7 @@ function diagramCandidates(doc:Doc):Candidate[]{
       const faceLocator=locator(physical,faceEdges);
       const region=(shape:Point[][],fields:typeof faceLocator)=>
         candidate('cp-region',{...fields,policy:'material-boundary-and-creases-v1'},shape,materialId);
-      rows.push(candidate('material-face',faceLocator,physical,materialId));
+      rows.push({...candidate('material-face',faceLocator,physical,materialId),get cpFace(){return workspaceFace(physical,f);}});
       const local=cutIndex.query(bounds(physical[0])).map(i=>cuts[i]).filter(({a,b})=>
         inside([(coords[a][0]+coords[b][0])/2,(coords[a][1]+coords[b][1])/2],physical));
       if(!local.length){rows.push(region(physical,faceLocator));continue;}
@@ -211,7 +234,9 @@ export class GeometryTargetIndex {
     const matches=this.identities.get(key);
     if(!matches?.length)return {status:'missing',reason:'原几何已改变，请重新绑定'};
     if(matches.length!==1)return {status:'ambiguous',reason:'无法唯一识别材料来源，请重新绑定'};
-    return {status:'resolved',identity:key,kind:ref.kind,revision:scope.revision,geometry:{rings:matches[0].rings,materialId:matches[0].material}};
+    const hit=matches[0];
+    const cpFace=scope.viewportId==='card-after'?hit.cpFace:undefined;
+    return {status:'resolved',identity:key,kind:ref.kind,revision:scope.revision,geometry:{rings:hit.rings,materialId:hit.material,...cpFace===undefined?{}:{cpFace}}};
   }
 }
 export class CPTargetIndex extends GeometryTargetIndex {

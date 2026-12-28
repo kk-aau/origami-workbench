@@ -1,11 +1,24 @@
 import json
 import math
 import unittest
+from unittest.mock import patch
 
 from tessellate import generate, validate_request, check_geometry
 
 
 class TessellationTests(unittest.TestCase):
+    def test_custom_field_does_not_load_pleat_examples(self):
+        from test_tessellation_field import spiral
+        original_import = __import__
+
+        def checked_import(name, *args, **kwargs):
+            self.assertNotIn(name, ('pleat.example_graphs', 'pleat.example_tilesets'))
+            return original_import(name, *args, **kwargs)
+
+        with patch('builtins.__import__', checked_import):
+            result = generate(spiral())
+        self.assert_candidate(result)
+
     def assert_candidate(self, result):
         f = result['fold']
         self.assertEqual(result['stats']['checks']['geometry']['status'], 'passed')

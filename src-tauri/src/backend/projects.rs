@@ -1,5 +1,6 @@
 use super::{ApiError,storage::{Storage,StoragePaths,SummaryCache,CachedSummary,file_stamp,json_write_error,regular_bytes,digest},validation::validate_doc};
 mod density;
+pub(super) mod solutions;
 use chrono::{DateTime,Utc};
 use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
@@ -10,6 +11,8 @@ use uuid::Uuid;
 #[cfg(test)]
 #[path="project_workspace_tests.rs"]
 mod workspace_tests;
+#[cfg(test)]
+mod pattern_tests;
 
 pub fn valid_id(s:&str)->bool{s.len()==36&&s.bytes().enumerate().all(|(i,b)|if [8,13,18,23].contains(&i){b==b'-'}else{b.is_ascii_digit()||(b'a'..=b'f').contains(&b)})}
 fn timestamp()->String{Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis,true)}
@@ -165,22 +168,70 @@ fn newest(mut values:Vec<(Value,bool)>)->Option<(Value,bool)>{
     }
     Some((selected,draft))
 }
-fn list_summary(id:&str,doc:&Value,updated:&Value,draft:bool,with_thumbnail:bool,mode:Option<&str>)->Value{
+fn pattern_name<'a>(mode:&str,artwork:&'a Value)->Option<&'a str>{
+    if mode!="tess"{return None}
+    let pattern=artwork["construction"].get("pattern")?;
+    super::artwork::validate_pattern(pattern).ok()?;
+    pattern["name"].as_str()
+}
+fn rename_shared(root:&Path,id:&str,mut records:Vec<(Value,bool)>,name:&str)->Result<Value,ApiError>{
+    let mut result=json!({"id":id,"name":name});
+    // Source titles live only on the official record. Neither a CP nor its
+    // drafts should be renamed as a side effect of renaming a pattern.
+    if let Some((formal,_))=records.iter_mut().find(|(_,draft)|!*draft){
+        if formal["workspaceMode"].as_str().and_then(|mode|pattern_name(mode,&formal["artwork"])).is_some(){
+            formal["artwork"]["construction"]["pattern"]["name"]=json!(name);
+            atomic(&path(root,id,false),formal)?;
+            result["kind"]=json!("pattern");
+        }
+    }
+    if result["kind"]!="pattern"{
+        for(value,_)in &mut records{value["doc"]["name"]=json!(name);validate_doc(&value["doc"])?;}
+        for(value,draft)in records{atomic(&path(root,id,draft),&value)?;}
+    }
+    result["revision"]=json!(revision(root,id)?);
+    Ok(result)
+}
+fn apply_pattern_title(item:&mut Value,name:&str){
+    item["name"]=json!(name);
+    item["kind"]=json!("pattern");
+    item.as_object_mut().unwrap().remove("samples");
+}
+// A CP draft supplies the preview and timestamp. Its workspace attachment
+// stays in the official record, just as in newest() and get_workspace().
+fn inherit_workspace(item:&mut Value,formal:&Value){
+    if let Some(mode)=formal["workspaceMode"].as_str(){
+        item["workspaceMode"]=json!(mode);
+        if mode=="tess"&&formal["kind"]=="pattern"{
+            if let Some(name)=formal["name"].as_str(){apply_pattern_title(item,name);}
+        }
+    }
+}
+fn list_summary(id:&str,doc:&Value,updated:&Value,draft:bool,with_thumbnail:bool,workspace:Option<(&str,&Value)>)->Value{
     let mut item=json!({"id":id,"name":doc["name"],"updated":updated,"segments":doc["segments"].as_array().unwrap().len(),"draft":draft});
     let curve=&doc["metadata"]["curveDesign"];if curve["format"]=="zhezhi-curve-design"{item["kind"]=json!("curve-design");if let Some(rows)=curve["result"]["sample"]["rows"].as_array(){item["samples"]=json!(rows.len());}}
-    if let Some(mode)=mode{item["workspaceMode"]=json!(mode);}
+    if let Some((mode,parts))=workspace{
+        item["workspaceMode"]=json!(mode);
+        if mode=="tess"{
+            // Invalidate only pre-pattern tess summaries, including when the
+            // old CP-based title happened to match the source's name.
+            item["patternChecked"]=json!(true);
+            if let Some(name)=pattern_name(mode,parts){apply_pattern_title(&mut item,name);}
+        }
+    }
     if with_thumbnail{item["thumbnail"]=json!(thumbnail(doc));}item
 }
 fn valid_list_summary(id:&str,value:&Value,draft:bool,with_thumbnail:bool)->bool{
     value["id"]==id&&value["name"].is_string()&&parsed_time(&value["updated"]).is_some()&&value["segments"].as_u64().is_some()
+        &&(value["workspaceMode"]!="tess"||value["patternChecked"]==true)
         &&value["draft"]==draft&&(!with_thumbnail||value["thumbnail"].as_str().is_some_and(|svg|
             value["segments"].as_u64().unwrap()<=550 || svg.contains("data-cp-lod=\"2\"")))
 }
-fn cache_saved_summary(root:&Path,id:&str,draft:bool,doc:&Value,updated:&str,mode:Option<&str>){
+fn cache_saved_summary(root:&Path,id:&str,draft:bool,doc:&Value,updated:&str,workspace:Option<(&str,&Value)>){
     if let Ok(Some(stamp))=file_stamp(&path(root,id,draft)){
         let file=root.join(".zhezhi-project-list-cache.v1.json");let mut cache=SummaryCache::read(&file);
         let name=format!("{id}{}.json",if draft{".draft"}else{""});
-        cache.entries.insert(name,CachedSummary{stamp,value:Some(list_summary(id,doc,&json!(updated),draft,true,mode)),warning:None});cache.write(&file);
+        cache.entries.insert(name,CachedSummary{stamp,value:Some(list_summary(id,doc,&json!(updated),draft,true,workspace)),warning:None});cache.write(&file);
     }
 }
 
@@ -204,26 +255,32 @@ impl ProjectStore{
     pub fn list(&self,library:bool)->Result<Value,ApiError>{
         let p=self.storage.snapshot_paths("projectsDir")?;let cache_file=p.projects_dir.join(".zhezhi-project-list-cache.v1.json");let old=SummaryCache::read(&cache_file);let mut next=SummaryCache::default();
         let mut records:HashMap<String,(Value,bool)>=HashMap::new();
-        let mut workspace_modes=HashMap::new();
         for e in fs::read_dir(&p.projects_dir)?{let e=e?;let name=e.file_name().to_string_lossy().into_owned();let draft=name.ends_with(".draft.json");
             let suffix=if draft{".draft.json"}else{".json"};let Some(id)=name.strip_suffix(suffix)else{continue};if !valid_id(id){continue}
             let Some(stamp)=file_stamp(&e.path()).ok().flatten()else{continue};
             if draft&&!library{if let Some(hit)=old.entries.get(&name).filter(|entry|entry.stamp==stamp){next.entries.insert(name,hit.clone());}continue;}
             let cached=old.entries.get(&name).filter(|entry|entry.stamp==stamp&&entry.warning.is_none()&&entry.value.as_ref().is_none_or(|value|valid_list_summary(id,value,draft,library)));
             let cached=match cached{Some(entry)=>entry.clone(),None=>{
-                let value=stored(&p.projects_dir,id,draft).ok().map(|record|list_summary(id,&record["doc"],&record["updated"],draft,library,record["workspaceMode"].as_str()));
+                let value=stored(&p.projects_dir,id,draft).ok().map(|record|list_summary(id,&record["doc"],&record["updated"],draft,library,record["workspaceMode"].as_str().zip(record.get("artwork"))));
                 if file_stamp(&e.path())?.as_ref()!=Some(&stamp){continue;}
                 CachedSummary{stamp,value,warning:None}
             }};
             if let Some(mut item)=cached.value.clone(){
-                if !draft{if let Some(mode)=item["workspaceMode"].as_str(){workspace_modes.insert(id.to_owned(),mode.to_owned());}}
+                item.as_object_mut().unwrap().remove("patternChecked");
                 let replace=records.get(id).is_none_or(|(old,od)|parsed_time(&item["updated"])>parsed_time(&old["updated"])||parsed_time(&item["updated"])==parsed_time(&old["updated"])&&*od&&!draft);
                 if replace{if !library{let fields=item.as_object_mut().unwrap();fields.remove("draft");fields.remove("thumbnail");}records.insert(id.to_owned(),(item,draft));}}
             next.entries.insert(name,cached);
         }
         // Keep only small list summaries, releasing each document before the
         // next file is parsed, even when the library contains many large CPs.
-        let mut projects:Vec<_>=records.into_iter().map(|(id,(mut item,_))|{if let Some(mode)=workspace_modes.remove(&id){item["workspaceMode"]=json!(mode);}item}).collect();
+        let mut projects:Vec<_>=records.into_iter().map(|(id,(mut item,draft))|{
+            if draft{
+                if let Some(formal)=next.entries.get(&format!("{id}.json")).and_then(|entry|entry.value.as_ref()){
+                    inherit_workspace(&mut item,formal);
+                }
+            }
+            item
+        }).collect();
         projects.sort_by(|a,b|parsed_time(&b["updated"]).cmp(&parsed_time(&a["updated"])));self.storage.check_snapshot_paths("projectsDir",&p)?;if next!=old{next.write(&cache_file);}Ok(json!({"projects":projects}))
     }
     pub fn save(&self,input:&Value,draft:bool)->Result<Value,ApiError>{
@@ -243,11 +300,12 @@ impl ProjectStore{
                 match fs::File::open(&target){Ok(mut f)=>read_attachment(&mut f)?,Err(e) if e.kind()==std::io::ErrorKind::NotFound=>None,Err(e)=>return Err(e.into())}
             }else{None};
             let workspace_mode=incoming.and_then(|_|input["workspaceMode"].as_str()).or_else(||prior.as_ref().map(|(mode,_)|mode.as_str()));
-            let artwork=incoming.or_else(||prior.as_ref().map(|(_,parts)|parts)).map(|full|
+            let parts=incoming.or_else(||prior.as_ref().map(|(_,parts)|parts));
+            let artwork=parts.map(|full|
                 full.as_object().unwrap().iter().filter(|(key,_)|key.as_str()!="editor").map(|(key,v)|(key.as_str(),v)).collect());
             let updated=timestamp();
             let value=ProjectRecord{format:"zhezhi-project",version:if artwork.is_some(){2}else{1},id:&id,doc,updated:&updated,draft,workspace_mode,artwork};
-            atomic(&target,&value)?;cache_saved_summary(&p.projects_dir,&id,draft,doc,&updated,workspace_mode);
+            atomic(&target,&value)?;cache_saved_summary(&p.projects_dir,&id,draft,doc,&updated,workspace_mode.zip(parts));
             Ok(json!({"id":id,"updated":updated,"revision":revision(&p.projects_dir,&id)?}))
         })
     }
@@ -306,7 +364,9 @@ impl ProjectStore{
         value["revision"]=json!(rev);value["draft"]=json!(true);value["workspaceDraft"]=json!(true);Ok(value)
     }
     pub fn list_workspace(&self,library:bool,owner:&str)->Result<Value,ApiError>{
-        assert_owner(owner)?;let mut value=self.list(library)?;
+        assert_owner(owner)?;
+        if !library{return self.list(false)}
+        let mut value=self.list(true)?;
         let paths=self.storage.snapshot_paths("projectsDir")?;let suffix=format!(".workspace-{owner}.draft.json");
         let cache_file=paths.projects_dir.join(format!(".zhezhi-workspace-{owner}-list-cache.v1.json"));let old=SummaryCache::read(&cache_file);let mut next=SummaryCache::default();
         let mut records:HashMap<String,Value>=value["projects"].as_array_mut().unwrap().drain(..).map(|v|(v["id"].as_str().unwrap().to_owned(),v)).collect();
@@ -318,8 +378,9 @@ impl ProjectStore{
             let cached=match cached{Some(hit)=>hit.clone(),None=>{let bytes=regular_bytes(&entry.path(),"作品折痕草稿")?.ok_or_else(||ApiError::new(404,"作品草稿已不存在。"))?;let record=decode_stored(&bytes,id)?;if record["workspaceOwner"]!=owner{return Err(ApiError::new(400,"作品草稿归属不符。"))}CachedSummary{stamp:stamp.clone(),value:Some(list_summary(id,&record["doc"],&record["updated"],true,true,None)),warning:None}}};
             if file_stamp(&entry.path())?.as_ref()!=Some(&stamp){continue;}
             if let Some(mut item)=cached.value.clone(){
-                if let Some(mode)=records.get(id).and_then(|shared|shared.get("workspaceMode")){item["workspaceMode"]=mode.clone();}
-                if !library{item.as_object_mut().unwrap().remove("draft");item.as_object_mut().unwrap().remove("thumbnail");}records.insert(id.to_owned(),item);}
+                if let Some(shared)=records.get(id){inherit_workspace(&mut item,shared);}
+                records.insert(id.to_owned(),item);
+            }
             next.entries.insert(name,cached);
         }
         let mut projects:Vec<Value>=records.into_values().collect();projects.sort_by(|a,b|parsed_time(&b["updated"]).cmp(&parsed_time(&a["updated"])));
@@ -330,19 +391,20 @@ impl ProjectStore{
         let name=input["name"].as_str().unwrap_or("").trim();if name.is_empty()||name.encode_utf16().count()>160{return Err(ApiError::new(400,"文档名称须为 1 至 160 个字符。"))}
         self.storage.with_write(|p|{
             assert_revision(p,id,&input["baseRevision"])?;
-            let mut shared=variants(&p.projects_dir,id,false)?;let file=workspace_draft_path(&p.projects_dir,id,owner);
+            let shared=variants(&p.projects_dir,id,false)?;let file=workspace_draft_path(&p.projects_dir,id,owner);
             let mut private=regular_bytes(&file,"作品折痕草稿")?.map(|bytes|decode_stored(&bytes,id)).transpose()?;
             if shared.is_empty()&&private.is_none(){return Err(ApiError::new(404,"文件不存在。"))}
             if private.as_ref().is_some_and(|v|v["workspaceOwner"]!=owner){return Err(ApiError::new(400,"作品草稿归属不符。"))}
-            for(value,_)in &mut shared{value["doc"]["name"]=json!(name);validate_doc(&value["doc"])?;}
-            for(value,draft)in shared{atomic(&path(&p.projects_dir,id,draft),&value)?;}
-            let rev=revision(&p.projects_dir,id)?;
+            let result=rename_shared(&p.projects_dir,id,shared,name)?;
             if let Some(value)=private.as_mut(){
                 // A name change may follow our own official write, but may not
                 // silently rebase already-conflicting geometry from a peer.
-                if value["baseRevision"]==input["baseRevision"]{value["doc"]["name"]=json!(name);value["baseRevision"]=json!(rev);value["updated"]=json!(timestamp());validate_doc(&value["doc"])?;atomic(&file,value)?;}
+                if value["baseRevision"]==input["baseRevision"]{
+                    if result["kind"]!="pattern"{value["doc"]["name"]=json!(name);validate_doc(&value["doc"])?;}
+                    value["baseRevision"]=result["revision"].clone();value["updated"]=json!(timestamp());atomic(&file,value)?;
+                }
             }
-            Ok(json!({"id":id,"name":name,"revision":rev}))
+            Ok(result)
         })
     }
     pub fn get(&self,id:&str,include_draft:bool)->Result<Value,ApiError>{
@@ -376,8 +438,8 @@ impl ProjectStore{
     }
     pub fn rename(&self,id:&str,input:&Value)->Result<Value,ApiError>{
         if !valid_id(id){return Err(ApiError::new(400,"工程编号无效。"))}let name=input["name"].as_str().unwrap_or("").trim();if name.is_empty()||name.encode_utf16().count()>160{return Err(ApiError::new(400,"文档名称须为 1 至 160 个字符。"))}
-        self.storage.with_write(|p|{assert_revision(p,id,&input["baseRevision"])?;let mut all=variants(&p.projects_dir,id,false)?;if all.is_empty(){return Err(ApiError::new(404,"文件不存在。"))}
-            for (v,_)in &mut all{v["doc"]["name"]=json!(name);validate_doc(&v["doc"])?;}for(v,draft)in all{atomic(&path(&p.projects_dir,id,draft),&v)?;}Ok(json!({"id":id,"name":name,"revision":revision(&p.projects_dir,id)?}))})
+        self.storage.with_write(|p|{assert_revision(p,id,&input["baseRevision"])?;let all=variants(&p.projects_dir,id,false)?;if all.is_empty(){return Err(ApiError::new(404,"文件不存在。"))}
+            rename_shared(&p.projects_dir,id,all,name)})
     }
     pub fn delete(&self,id:&str,owner:Option<&str>)->Result<Value,ApiError>{
         if !valid_id(id){return Err(ApiError::new(400,"工程编号无效。"))}

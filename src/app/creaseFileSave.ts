@@ -22,7 +22,8 @@ async function sourceEncodedBlob(text:string,source?:Blob):Promise<Blob>{
   return new Blob(prefix[0]===239&&prefix[1]===187&&prefix[2]===191?['\ufeff',text]:[text]);
 }
 
-export async function encodeCreaseFile(doc:Doc,format:DocumentFormat,source?:Blob){
+export async function encodeCreaseFile(doc:Doc,format:DocumentFormat|'svg',source?:Blob){
+  if(format==='svg')throw Error('SVG 图样不能作为工程原文件写回。请另存为 ZCP 工程，或使用导出 SVG。');
   if((format==='cp'||format==='opx')&&!doc.segments.length)throw Error('此格式需要至少一条线段才能重新打开。');
   const {text,warnings}=exportDocument(doc,format,{cpCoordinates:'original'});
   let warning='';

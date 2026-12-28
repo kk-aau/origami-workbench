@@ -1,5 +1,5 @@
 .sim-controls{left:3%;right:3%;bottom:12px;padding:8px 10px;max-height:none;overflow:visible;z-index:3}
-.simulation-view .sim-controls{left:132px;right:16px;bottom:12px;padding:8px 10px}
+.simulation-view .sim-controls{left:188px;right:16px;bottom:12px;padding:8px 10px}
 .sim-controls .sim-progress-line{display:flex;align-items:center;gap:8px}
 .sim-progress-line strong{font-size:11px;white-space:nowrap}
 .sim-progress-line>input[type=range]{flex:1;min-width:50px;height:16px;margin:0;accent-color:var(--accent)}
@@ -10,9 +10,9 @@
 .sim-controls .sim-toolbar-row{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-top:5px;flex-wrap:wrap}
 .sim-mode-buttons,.sim-crease-buttons,.sim-camera-buttons,.sim-action-buttons,.sim-export-buttons,.sim-presets{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
 .sim-mode-buttons,.sim-crease-buttons,.sim-camera-buttons,.sim-action-buttons{flex-wrap:nowrap}
-.sim-crease-buttons{padding-left:6px;border-left:1px solid var(--line)}
+.sim-crease-buttons{padding-left:0}
 .sim-controls .sim-toolbar-row button{font-size:11px;min-height:25px;padding:2px 6px;white-space:nowrap}
-.sim-controls button[aria-pressed=true]{background:#dcebe2;border-color:#79a88e;color:#245c47}
+.sim-controls button[aria-pressed=true]{background:var(--cs-pressed);border-color:var(--cs-border);color:var(--accent)}
 .sim-controls :is(button,input,select,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sim-controls :is(button,input,select):disabled{opacity:.5;cursor:not-allowed}
 .sim-advanced{margin-left:auto;position:static;flex:0 0 auto;border:0;padding:0}
@@ -23,7 +23,7 @@
 .sim-advanced-panel{position:absolute;right:0;bottom:calc(100% + 7px);width:min(520px,100%);max-height:min(440px,65vh);overflow:auto;box-sizing:border-box;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:0;box-shadow:0 5px 18px #3a4a3426;scrollbar-color:var(--line) var(--paper);scrollbar-width:thin}
 .sim-settings-tabs{display:flex;position:sticky;top:0;z-index:1;gap:3px;padding:8px 10px 6px;background:var(--paper);border-bottom:1px solid var(--line)}
 .sim-controls .sim-settings-tabs button{flex:1;border:0;border-radius:4px;background:transparent;color:var(--muted);font-size:12px;min-height:30px}
-.sim-controls .sim-settings-tabs button[aria-selected=true]{background:#dcebe2;color:#245c47;font-weight:600}
+.sim-controls .sim-settings-tabs button[aria-selected=true]{background:var(--cs-pressed);color:var(--accent);font-weight:600}
 .sim-settings-body{padding:12px}
 .sim-presets{margin-bottom:14px;font-size:11px}.sim-presets>span{margin-right:auto;color:var(--muted)}
 .sim-number-settings{display:grid;gap:12px}
@@ -60,5 +60,75 @@
 .animation-scene-panel input:disabled{opacity:.5;cursor:not-allowed}
 .diagram-animation-dialog .animation-scene-controls>button[aria-expanded=true]{color:var(--accent);background:var(--tint);border-color:var(--accent)}
 @media(max-width:720px){.diagram-full-animation .diagram-full-heading{flex-wrap:wrap}.diagram-full-heading .diagram-full-views{min-width:0;max-width:100%;flex-wrap:wrap}}
-@media(max-width:1200px){.simulation-view .sim-controls{left:12px;right:12px}.sim-controls .sim-toolbar-row{gap:4px}.sim-controls .sim-toolbar-row button{font-size:10px;padding:2px 4px}}
+@media(max-width:1200px){.simulation-view .sim-controls{right:12px}.sim-controls .sim-toolbar-row{gap:4px}.sim-controls .sim-toolbar-row button{font-size:11px;padding:2px 4px}}
 @media(max-width:640px){.sim-controls{left:8px;right:8px}.sim-settings-grid{gap:10px}.sim-number-setting{grid-template-columns:minmax(105px,1fr) minmax(45px,1fr) 58px;gap:5px}.sim-number-setting input[type=number]{width:58px}.sim-animation-row{grid-template-columns:36px minmax(55px,1fr) minmax(55px,1fr) auto;gap:5px}.sim-strain-legend.compact{display:none}.sim-settings-footer{align-items:flex-start;flex-direction:column}}
+
+/* Three-dimensional workspace chrome. The capture dialog owns its own positioning. */
+.simulation-view{container:simulation / inline-size}
+@container simulation (max-width:660px){
+  .simulation-view .sim-controls{left:144px;right:8px}
+}
+@container simulation (max-width:475px){
+  .simulation-view .sim-controls{left:8px;max-height:42%;overflow:auto}
+  .simulation-view .sim-advanced{width:100%}
+  .simulation-view .sim-toolbar-row .sim-advanced-panel{position:static;margin-top:5px}
+}
+.simulation-view .sim-badge,.simulation-view .sim-controls,.sim-controls .sim-advanced-panel{
+  background:var(--paper);border:1px solid var(--cs-border);border-radius:8px;
+  box-shadow:0 3px 14px #15271e14;color:var(--ink);
+}
+.simulation-view .sim-badge{top:12px;right:16px;color:var(--cs-label);border-radius:6px}
+.simulation-view .sim-stale{background:color-mix(in srgb,var(--warn) 10%,var(--paper));border-radius:6px}
+.sim-controls{font-size:12px;font-variant-numeric:tabular-nums}
+.sim-controls .sim-progress-line{flex-wrap:wrap;gap:var(--cs-gap) 8px}
+.sim-controls .sim-progress-line strong{font-size:12px;font-weight:600}
+.sim-controls .sim-progress-line input[type=number]{width:68px;text-align:right}
+.sim-controls .sim-toolbar-row{gap:var(--cs-gap);margin-top:var(--cs-gap)}
+.sim-controls .sim-toolbar-row :is(.wb-segment,.sim-action-buttons){max-width:100%;flex-wrap:wrap}
+.sim-controls :is(.sim-toolbar-row,.sim-advanced-panel) button.outline,
+.sim-controls .sim-advanced summary{
+  box-sizing:border-box;min-height:var(--cs-control);border-radius:5px;
+  padding:2px 6px;font-size:12px;line-height:1.4;
+}
+.sim-controls :is(.sim-action-buttons,.sim-advanced-panel) button.outline:not(:hover,[aria-pressed=true]),
+.sim-controls .sim-advanced summary{
+  border-color:var(--cs-border);background:var(--cs-field);color:var(--cs-label);
+}
+.sim-controls .sim-advanced summary{display:flex;align-items:center;justify-content:center}
+.sim-controls .sim-advanced:is([open],:hover) summary{background:var(--cs-pressed);color:var(--accent)}
+.simulation-view .sim-controls .sim-advanced-panel{max-height:clamp(128px,calc(100vh - 100% - 175px),440px)}
+.sim-controls .sim-advanced-panel{container:sim-panel / inline-size;overscroll-behavior:contain}
+.sim-controls .sim-settings-tabs{padding:6px 10px;flex-wrap:wrap}
+.sim-controls .sim-settings-tabs button{flex:1 0 auto;min-height:var(--cs-control);padding:2px 6px}
+.sim-controls .sim-settings-tabs button:hover{color:var(--accent);background:var(--cs-field)}
+.sim-controls .sim-settings-body{padding:9px 12px;color:var(--cs-label)}
+.sim-controls .sim-settings-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:var(--cs-gap) 16px;margin-top:9px}
+.sim-controls .sim-settings-grid>label,.sim-controls .sim-presets{font-size:12px}
+.sim-controls .sim-settings-grid select{width:122px;min-width:0}
+.sim-controls .sim-presets{margin-bottom:9px;gap:var(--cs-gap)}
+.sim-controls .sim-settings-note{margin:6px 0;line-height:1.5}
+.sim-controls .sim-number-settings{gap:8px}
+.sim-controls .sim-number-setting{grid-template-columns:minmax(0,1.3fr) minmax(64px,1fr) 70px}
+.sim-controls .sim-number-setting input[type=number]{width:100%;min-width:0;text-align:right}
+.sim-controls .sim-number-setting small{font-size:11px;max-width:none;text-align:left}
+.sim-controls .sim-visibility-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:var(--cs-gap) 16px}
+.sim-controls :is(.sim-visibility-options label,.sim-checkbox-label){min-height:var(--cs-control);justify-content:space-between;flex-direction:row-reverse}
+.sim-controls :is(.sim-settings-footer,.sim-png-export){flex-wrap:wrap}
+@container sim-panel (width < 365px){
+  .sim-controls .sim-number-setting{grid-template-columns:minmax(0,1fr) 70px;row-gap:2px}
+  .sim-number-setting>span{grid-column:1/-1}
+  .sim-controls .sim-animation-row{grid-template-columns:1fr 1fr}
+  .sim-controls .sim-animation-row>:nth-child(2){grid-column:1;grid-row:2}
+  .sim-controls .sim-animation-row>:nth-child(3){grid-column:2;grid-row:2}
+}
+.sim-controls input[type=range]{min-width:0;height:var(--cs-control);margin:0;accent-color:var(--accent)}
+.app[data-workspace="sim"] .inspector :is(.readout,.status-row){
+  min-height:var(--cs-control);align-items:center;gap:var(--cs-gap);
+  margin:2px 0;font-size:12px;font-variant-numeric:tabular-nums;
+}
+.app[data-workspace="sim"] .inspector :is(.readout,.status-row)>span:first-child{color:var(--cs-label)}
+.app[data-workspace="sim"] .inspector :is(.readout,.status-row)>:last-child{
+  padding:3px 7px;border-radius:5px;background:var(--cs-field);overflow-wrap:anywhere;line-height:1.45;
+}
+.app[data-workspace="sim"] .inspector .status-value.good{background:var(--cs-pressed)}
+.sim-help summary{line-height:var(--cs-control);font-weight:600}

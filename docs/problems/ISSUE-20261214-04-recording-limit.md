@@ -35,3 +35,7 @@
 | 独立实测 | 同目录 `before.log` 与 `final.log`、`review-before.png` 与 `review-final.png`。在独立开发端口用 Edge 真实绘线并撤销，3 项仅默认选择切换工具，预计 1 步。取消勾选后禁止确认。筛选、展开证据和查看完整摘要，修改步骤名和提示后示例同步。780 × 650 窗口无横向溢出，见 `review-small.png`。点击确认才生成草稿。 |
 | 试播实测 | 初次试播工具分组折叠时提示“控件隐藏，请展开对应菜单或面板”。展开绘制分组、进入独立试播，真实选择线段工具后显示“教学已完成”。见 `generated.png`、`trial-start.png`、`trial-active.png`、`trial-finish.png`。未代替学员展开或提交。 |
 | 已取得的检查结果 | 新增 `tests/app/tutorialRecordingReview.test.ts`，和 tutorialAuthorRecording、tutorialAuthor、tutorialGraphRouting、tutorialGraphGesture 共 40 项通过，专项 TypeScript 通过。见 `selected.tap` 和 `types.log`。开发服务器仍出现之前记录的 ResizeObserver 提示。收到“不检测”要求后停止追加检查，未将未完成的限额复跑计为通过，未做实包验收。 |
+
+## 2026-12-24 关联复核
+
+[工作状态加入事实页](ISSUE-20261224-03-recording-work-state.md)后继续使用原容量和分段检查，工作状态只传摘要。

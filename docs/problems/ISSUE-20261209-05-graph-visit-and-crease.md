@@ -9,3 +9,7 @@
 复查入口为 `tests/app/tutorialGraphRouting.test.ts` 及阶段 8D 交付包中的 `slot-case.cjs`、`cross-case.cjs`、`resume-c3.cjs`、`idb-check.cjs`。历史整窗拾取见 [上一条记录](ISSUE-20261209-04-semantic-picking.md)。
 
 2026-12-13 追记。[编辑命令的画线事实来源](ISSUE-20261213-22-editor-commands.md)核对了同一笔的原始 ID 及切分后代，排除被切分的旧线新增子段。保留本条的业务和视口修订区分。
+
+## 2026-12-24 关联复核
+
+[自适应端口和连线](ISSUE-20261224-02-adaptive-tutorial-edges.md)沿用本案的语义连接和动态槽，显示端口随布局变化。

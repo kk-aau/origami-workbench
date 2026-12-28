@@ -9,16 +9,56 @@ import {
 } from '../app/editorCommands';
 import {isTutorialAuthorInput} from '../tutorial/targets/authorInput';
 import {useEditBusiness} from './tutorialAuthor/useEditBusiness';
+import {captureEditWorkState,parseEditWorkState,restorePracticeEditor,type EditDisplayState,type EditWorkState,type EditPanels,type EditParameters} from '../tutorial/editWorkState';
+import {registerWorkState} from '../tutorial/workState';
+import type {CreaseCameraHandle} from '../tutorial/creaseCamera';
+import type {ToolLayoutController} from './useToolLayout';
 export {forwardPracticeCommand} from './tutorialAuthor/practiceCommand';
 
 // The current frame advances synchronously, including within a React batch.
 // Canvas callbacks can therefore return the actual result of installing history.
-export function useEditorWorkspace(initial:()=>Doc,access:EditorAccess,divisions:()=>number){
-  const [state,publish]=useState(()=>createEditorState(initial(),access,divisions()));
+export function useEditorWorkspace(initial:()=>Doc,access:EditorAccess,divisions:()=>number,workState?:EditWorkState){
+  const [state,publish]=useState(()=>{
+    const frame=createEditorState(initial(),access,divisions());
+    return workState?restorePracticeEditor(frame,workState):frame;
+  });
   const frame=useRef(state);
   const current=useCallback(()=>frame.current,[]);
   const install=useCallback((next:EditorState)=>{frame.current=next;publish(next);},[]);
   return {state,current,install};
+}
+
+export function useEditWorkState(documentRef:string|undefined,workspace:ReturnType<typeof useEditorWorkspace>,
+  layout:ToolLayoutController,visual:EditDisplayState,restoreVisual?:(state:EditWorkState)=>void){
+  const camera=useRef<CreaseCameraHandle|null>(null);
+  const panels=useRef<EditPanels|null>(null),parameters=useRef<EditParameters|null>(null);
+  const current=workspace.current,install=workspace.install,practice=workspace.state.access.scope==='practice';
+  const committed=useRef({layout,visual,restoreVisual});
+  useLayoutEffect(()=>{committed.current={layout,visual,restoreVisual};});
+  useLayoutEffect(()=>{
+    if(!documentRef)return;
+    const source={
+      workspace:'edit' as const,
+      project:()=>current().history.present,
+      capture:()=>{
+        if(!camera.current)throw Error('折痕画布尚未就绪。');
+        const {layout,visual}=committed.current;
+        const frame=current();
+        return captureEditWorkState(frame,{...visual,
+          ...panels.current?{panels:{...panels.current,previousScope:frame.gridScope==='off'?panels.current.previousScope:frame.gridScope}}:{},
+          ...parameters.current?{parameters:parameters.current}:{},
+        },camera.current.capture(),layout);
+      },
+    };
+    if(!practice)return registerWorkState(documentRef,source);
+    return registerWorkState(documentRef,{...source,restore:(value:EditWorkState)=>{
+      const state=parseEditWorkState(value);
+      if(!committed.current.restoreVisual||!camera.current)throw Error('折痕练习尚未就绪。');
+      install(restorePracticeEditor(current(),state));
+      committed.current.restoreVisual(state);
+    }});
+  },[documentRef,current,install,practice]);
+  return {camera,panels,parameters};
 }
 
 type Controls=EditorOptions&{

@@ -9,7 +9,9 @@ const output=path.join(root,'build/debug/tauri',id);await mkdir(output,{recursiv
 const sha=async file=>createHash('sha256').update(await readFile(path.join(root,file))).digest('hex');
 const files=[];
 async function walk(folder){for(const entry of await readdir(path.join(root,folder),{withFileTypes:true})){const file=path.join(folder,entry.name);if(entry.isDirectory())await walk(file);else if(file.endsWith('.map'))files.push({file,sha256:await sha(file),generated:file.slice(0,-4),generatedSha256:await sha(file.slice(0,-4))});}}
-await walk('dist');if(!files.length)throw Error('No sourcemaps found');
+// A running development host may still need lazy chunks from its own dist.
+const frontend=process.argv.includes('--isolated-frontend')?path.join('build/tauri-release',id,'dist'):'dist';
+await walk(frontend);if(!files.length)throw Error('No sourcemaps found');
 const nativeDir=path.relative(root,path.resolve(root,process.env.CARGO_TARGET_DIR || 'src-tauri/target','release'));
 const exe=path.join(nativeDir,'zhezhi-workbench-tauri.exe'),pdb=path.join(nativeDir,'zhezhi_workbench_tauri.pdb');await stat(path.join(root,pdb));
 const manifest=path.join('build/debug/tauri',id,'BUILD-INFO.json');

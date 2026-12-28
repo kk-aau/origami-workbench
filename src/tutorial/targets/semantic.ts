@@ -17,6 +17,6 @@ export function compatibleUI(type:string,ref:TargetRef){
   if(ref.kind==='region'&&ref.locator.shape==='guide-point')return type==='core.mouseGuide';
   if(ref.kind!=='ui'||ref.locator.locatorVersion!==2)return true;
   if(type==='core.clickCheck')return activationAllowed(ref);
-  if(type==='core.toolState')return activationAllowed(ref)&&['edit.tool.line','edit.tool.select','command.execute.line','command.execute.select'].includes(String(ref.locator.anchor));
+  if(type==='core.toolState')return activationAllowed(ref)&&['edit.tool.line','edit.tool.select','edit.rail.select','command.execute.line','command.execute.select'].includes(String(ref.locator.anchor));
   return true;
 }

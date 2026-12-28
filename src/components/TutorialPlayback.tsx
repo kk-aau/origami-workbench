@@ -88,6 +88,15 @@ export default function TutorialPlayback({targets,surface,disabled,onOpen,launch
       const m=step?.modules.find(m=>m.id===rule.moduleId);if(!m)return '';
       const name=m.targetIds.map(id=>launch?.targetNames?.[id]).filter(Boolean).join('、')||'指定目标';
       if(m.type==='core.workspaceReached')return '请使用工作区或 CP 视口切换控件，到达指定视口';if(m.type==='core.cpTransfer')return m.config.direction==='apply'?'将修改应用回来源折序':'在折痕编辑中打开当前 CP';
+      if(m.type==='core.layerOrder')return m.config.action==='inspectLayers'?'请在标记处悬停，观察主图右上角的纸层顺序':'请按提示操作并核对纸面编号';
+      if(m.type==='core.paperScope')return m.config.action==='selectSet'?'在操作后 CP 中选中指定的纸面':m.config.action==='openScope'?'请开启操作后 CP 的选择纸面':m.config.action==='observeTop'?'移动到主图纸面，停留片刻':'在操作后 CP 里选择表层对应面';
+      if(m.type==='core.stepAnimation')return '请看完本步动画，再关闭动画窗口';
+      if(m.type==='core.diagramResult'){
+        if(m.config.result==='drawn')return m.config.effect==='precrease'?'使用预折效果':m.config.effect==='fold'?'使用折叠效果':'核对实际折痕';
+        if(m.config.result==='fixed')return '请在纸面上点选保持不动的一侧';
+        if(m.config.result==='deleted')return '请删除后续步骤，返回绘线步骤';
+        return m.config.result==='fixed-required'?'请点击下一步，查看选面提示':'请进入下一步，等待折图计算完成';
+      }
       if(m.type==='core.diagramLineStart')return '请在线段起点单击';if(m.type==='core.diagramLine')return '按顺序连接两端，并画出指定线型';
       if(m.type==='core.assignmentState')return m.config.requireChange?'请实际切换新线类型':'请核对当前新线类型';if(m.type==='core.toolState')return '切换到指定工具';if(m.type==='core.newCrease')return '绘制符合位置与线型的折痕';if(m.type==='core.solvedCP')return '等待指定 CP 的实际计算结果';
       return m.type==='core.confirm'?String(m.config.label):m.type==='core.selectionCheck'?'选择'+name:'点击'+name;
@@ -98,7 +107,7 @@ export default function TutorialPlayback({targets,surface,disabled,onOpen,launch
   }
   const hint=status==='active'&&snap?.condition&&!snap.canConfirm?waiting(snap.condition):'';
   const importantHint=hint&&(snap?.condition?.truth==='unknown'||snap?.condition?.op!=='leaf');
-  const stepTitle=snap?.stepId&&current?.names.get(snap.stepId);
+  const stepTitle=current?.port.stepPrompt||current?.port.accessPrompt||(snap?.stepId&&current?.names.get(snap.stepId));
   const finished=status==='finished';
   const number=snap&&!snap.graph&&snap.stepIndex!==undefined?snap.stepIndex+1:undefined;
   const contextTitle=[current?.doc.title,hint].filter(Boolean).join('\n');
@@ -128,10 +137,10 @@ export default function TutorialPlayback({targets,surface,disabled,onOpen,launch
       <label>载入教程 JSON<input type="file" accept=".json" onChange={async e=>{const f=e.target.files?.[0];if(!f)return;const token=++fileToken.current;try{const v=JSON.parse(await f.text());if(fileToken.current===token){input.current=v;setError('');draw();}}catch(err){if(token===fileToken.current)setError(String(err));}}}/></label>
       <button onClick={start}>开始播放</button></>}
       {status==='saving'&&<small role="status">正在确认本步学习进度</small>}
-      {['active','paused','blocked'].includes(status)&&snap?.canBack&&<button aria-label="上一步" title="上一步，保留已做的绘图操作" onClick={()=>control('back')}><PlayerIcon name="back"/><span>上一步</span></button>}
+      {['active','paused','blocked'].includes(status)&&snap?.canBack&&<button aria-label="上一步" title="返回上一个教学步骤" onClick={()=>control('back')}><PlayerIcon name="back"/><span>上一步</span></button>}
       {['active','paused'].includes(status)&&<button aria-label="重播本步" title="重播本步" onClick={()=>control('replay')}><PlayerIcon name="replay"/><span>重播本步</span></button>}
       {status==='active'&&<button aria-label="暂停" title="暂停" onClick={()=>{control('pause');void launch?.savePosition?.().catch(e=>setError(String(e)));}}><PlayerIcon name="pause"/><span>暂停</span></button>}
-      {status==='paused'&&<button className="tutorial-player-primary" onClick={()=>control('resume')}><PlayerIcon name="resume"/>继续播放</button>}
+      {status==='paused'&&!snap?.accessing&&<button className="tutorial-player-primary" onClick={()=>control('resume')}><PlayerIcon name="resume"/>继续播放</button>}
       {status==='blocked'&&<button className="tutorial-player-primary" onMouseDown={e=>e.preventDefault()} onClick={()=>control('retry')}>重试本步</button>}
       {status==='active'&&snap?.allowSkip&&<button onClick={()=>control('skip')}>跳过本步</button>}
       {status==='active'&&(launch?.mode??mode)==='debug'&&<button onClick={()=>control('debug-skip')}>调试跳步</button>}
@@ -154,5 +163,6 @@ export default function TutorialPlayback({targets,surface,disabled,onOpen,launch
       </details>}
       {current&&(launch?.mode??mode)!=='learn'&&<details><summary>运行记录</summary><pre>{JSON.stringify({layers:current.port.layers.size,resources:current.port.resources,modules:snap?.modules,condition:snap?.condition,ticket:snap?.ticket,diagnostics:snap?.diagnostics,activeTimers:snap?.activeTimers,step:snap?.stepId,events:current.port.log,outcomes:snap?.outcomes,learnerProgress:snap?.learnerProgress},null,2)}</pre></details>}
     </section>,owner.body)}
-    {visible&&current&&current.port.layers.size>0&&<TutorialPlaybackOverlay port={current.port}/>}</>;
+    {visible&&current&&!current.port.stepPrompt&&current.port.layers.size>0&&<TutorialPlaybackOverlay port={current.port}
+      drawingStep={!preview&&status==='active'?step?.modules.find(m=>['core.diagramLineStart','core.diagramLine','core.newCrease'].includes(m.type)):undefined}/>}</>;
 }

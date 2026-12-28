@@ -1,0 +1,792 @@
+{
+  "version": {
+    "webview": "159.0.4402.78",
+    "hostSHA256": "3fe8a86f3c595c0479e555ed23a4a52e0ad6b8496ee8bf253a72c8d760c0bcf4",
+    "indexSHA256": "faf71c693e08ec4238142fab7ca09d407acdae7a491396fda23b5ef8d99c18b8",
+    "engineSHA256": "8678611d194f088841ed91a312b30e7a1be8144a0d2106f5dcdebd86b3aa1f38"
+  },
+  "checks": {
+    "area": 258,
+    "extra": 266,
+    "dialog": 3,
+    "architecture": 4
+  },
+  "python": {
+    "spiral": 20,
+    "legacy": 39,
+    "woven": 18,
+    "paper": 26,
+    "engine": 27,
+    "cli": 8
+  },
+  "rustLibrary": 91,
+  "grid": {
+    "手绘4×4": {
+      "run": "run-zv5BKO",
+      "clicks": 648,
+      "edges": 720,
+      "busy": 1,
+      "rows": [
+        {
+          "key": "B1",
+          "ms": 1752,
+          "edges": 180,
+          "width": 0.4,
+          "over": "vertical"
+        },
+        {
+          "key": "B2",
+          "ms": 240,
+          "edges": 180,
+          "width": 0.4,
+          "over": "horizontal"
+        },
+        {
+          "key": "B4",
+          "ms": 169,
+          "edges": 180,
+          "width": 0.2,
+          "over": "horizontal"
+        },
+        {
+          "key": "B3",
+          "ms": 224,
+          "edges": 180,
+          "width": 0.2,
+          "over": "vertical"
+        }
+      ],
+      "actual": [
+        {
+          "k": "B1",
+          "front": 41,
+          "back": 41,
+          "actual": 41,
+          "actualBack": 41,
+          "types": {
+            "face": 16,
+            "edge": 0,
+            "vertex": 25
+          },
+          "zeroArea": [
+            1,
+            3
+          ],
+          "backZeroArea": [
+            7,
+            73,
+            77,
+            79
+          ]
+        },
+        {
+          "k": "B2",
+          "front": 41,
+          "back": 41,
+          "actual": 41,
+          "actualBack": 41,
+          "types": {
+            "face": 16,
+            "edge": 0,
+            "vertex": 25
+          },
+          "zeroArea": [
+            1,
+            3,
+            77
+          ],
+          "backZeroArea": [
+            5,
+            73,
+            75
+          ]
+        },
+        {
+          "k": "B4",
+          "front": 41,
+          "back": 41,
+          "actual": 41,
+          "actualBack": 41,
+          "types": {
+            "face": 16,
+            "edge": 0,
+            "vertex": 25
+          },
+          "zeroArea": [
+            1,
+            75,
+            79
+          ],
+          "backZeroArea": [
+            3,
+            5,
+            73,
+            77
+          ]
+        },
+        {
+          "k": "B3",
+          "front": 41,
+          "back": 41,
+          "actual": 41,
+          "actualBack": 41,
+          "types": {
+            "face": 16,
+            "edge": 0,
+            "vertex": 25
+          },
+          "zeroArea": [
+            1,
+            3,
+            73,
+            77
+          ],
+          "backZeroArea": [
+            7,
+            75,
+            79
+          ]
+        }
+      ]
+    },
+    "手绘2×2": {
+      "run": "run-YM8Oi4",
+      "clicks": 200,
+      "edges": 240,
+      "busy": 1,
+      "rows": [
+        {
+          "key": "A1",
+          "ms": 1424,
+          "edges": 60,
+          "width": 0.4,
+          "over": "vertical"
+        },
+        {
+          "key": "A2",
+          "ms": 142,
+          "edges": 60,
+          "width": 0.4,
+          "over": "horizontal"
+        },
+        {
+          "key": "A4",
+          "ms": 128,
+          "edges": 60,
+          "width": 0.2,
+          "over": "horizontal"
+        },
+        {
+          "key": "A3",
+          "ms": 140,
+          "edges": 60,
+          "width": 0.2,
+          "over": "vertical"
+        }
+      ],
+      "actual": [
+        {
+          "k": "A1",
+          "front": 13,
+          "back": 13,
+          "actual": 13,
+          "actualBack": 13,
+          "types": {
+            "face": 4,
+            "edge": 0,
+            "vertex": 9
+          },
+          "zeroArea": [
+            1,
+            3
+          ],
+          "backZeroArea": [
+            21,
+            23
+          ]
+        },
+        {
+          "k": "A2",
+          "front": 13,
+          "back": 13,
+          "actual": 13,
+          "actualBack": 13,
+          "types": {
+            "face": 4,
+            "edge": 0,
+            "vertex": 9
+          },
+          "zeroArea": [
+            1,
+            3,
+            21,
+            23
+          ],
+          "backZeroArea": []
+        },
+        {
+          "k": "A4",
+          "front": 13,
+          "back": 13,
+          "actual": 13,
+          "actualBack": 13,
+          "types": {
+            "face": 4,
+            "edge": 0,
+            "vertex": 9
+          },
+          "zeroArea": [
+            1,
+            3,
+            21,
+            23
+          ],
+          "backZeroArea": [
+            21
+          ]
+        },
+        {
+          "k": "A3",
+          "front": 13,
+          "back": 13,
+          "actual": 13,
+          "actualBack": 13,
+          "types": {
+            "face": 4,
+            "edge": 0,
+            "vertex": 9
+          },
+          "zeroArea": [
+            1,
+            3,
+            21
+          ],
+          "backZeroArea": [
+            23
+          ]
+        }
+      ]
+    },
+    "快捷4×4": {
+      "run": "run-LB2JmR",
+      "clicks": 648,
+      "edges": 720,
+      "busy": 1,
+      "rows": [
+        {
+          "key": "B1",
+          "ms": 1431,
+          "edges": 180,
+          "width": 0.4,
+          "over": "vertical"
+        },
+        {
+          "key": "B2",
+          "ms": 138,
+          "edges": 180,
+          "width": 0.4,
+          "over": "horizontal"
+        },
+        {
+          "key": "B4",
+          "ms": 136,
+          "edges": 180,
+          "width": 0.2,
+          "over": "horizontal"
+        },
+        {
+          "key": "B3",
+          "ms": 135,
+          "edges": 180,
+          "width": 0.2,
+          "over": "vertical"
+        }
+      ],
+      "actual": [
+        {
+          "k": "B1",
+          "front": 41,
+          "back": 41,
+          "actual": 41,
+          "actualBack": 41,
+          "types": {
+            "face": 16,
+            "edge": 0,
+            "vertex": 25
+          },
+          "zeroArea": [
+            1,
+            3
+          ],
+          "backZeroArea": [
+            7,
+            73,
+            77,
+            79
+          ]
+        },
+        {
+          "k": "B2",
+          "front": 41,
+          "back": 41,
+          "actual": 41,
+          "actualBack": 41,
+          "types": {
+            "face": 16,
+            "edge": 0,
+            "vertex": 25
+          },
+          "zeroArea": [
+            1,
+            3,
+            77
+          ],
+          "backZeroArea": [
+            5,
+            73,
+            75
+          ]
+        },
+        {
+          "k": "B4",
+          "front": 41,
+          "back": 41,
+          "actual": 41,
+          "actualBack": 41,
+          "types": {
+            "face": 16,
+            "edge": 0,
+            "vertex": 25
+          },
+          "zeroArea": [
+            1,
+            75,
+            79
+          ],
+          "backZeroArea": [
+            3,
+            5,
+            73,
+            77
+          ]
+        },
+        {
+          "k": "B3",
+          "front": 41,
+          "back": 41,
+          "actual": 41,
+          "actualBack": 41,
+          "types": {
+            "face": 16,
+            "edge": 0,
+            "vertex": 25
+          },
+          "zeroArea": [
+            1,
+            3,
+            73,
+            77
+          ],
+          "backZeroArea": [
+            7,
+            75,
+            79
+          ]
+        }
+      ]
+    }
+  },
+  "kite": {
+    "manual": {
+      "run": "v9-manual-eJQLUF",
+      "records": [
+        {
+          "id": "c1",
+          "cpMs": 1401,
+          "confirmedMs": 1545,
+          "vertices": 312,
+          "matched": 276,
+          "maxErrorMm": 0.015732879570525018,
+          "edges": 600,
+          "faces": 289,
+          "origins": 289,
+          "rotations": 600,
+          "front": {
+            "visible": 133,
+            "area": 7513.646746687464,
+            "refArea": 7513.64674668754,
+            "maxDelta": 0.28680612837075614,
+            "differOver1": 0
+          },
+          "back": {
+            "visible": 145,
+            "area": 7513.646746687465,
+            "refArea": 7513.64674668754,
+            "maxDelta": 0.3587720637824532,
+            "differOver1": 0
+          }
+        },
+        {
+          "id": "c2",
+          "cpMs": 76,
+          "confirmedMs": 209,
+          "vertices": 312,
+          "matched": 276,
+          "maxErrorMm": 0.008189698306721093,
+          "edges": 600,
+          "faces": 289,
+          "origins": 289,
+          "rotations": 600,
+          "front": {
+            "visible": 133,
+            "area": 6549.008931126611,
+            "refArea": 6549.0089311265165,
+            "maxDelta": 0.1217061797480028,
+            "differOver1": 0
+          },
+          "back": {
+            "visible": 145,
+            "area": 6549.008931126613,
+            "refArea": 6549.008931126518,
+            "maxDelta": 35.14381077207534,
+            "differOver1": 84
+          }
+        },
+        {
+          "id": "c3",
+          "cpMs": 108,
+          "confirmedMs": 312,
+          "vertices": 312,
+          "matched": 276,
+          "maxErrorMm": 0.01748683817752705,
+          "edges": 600,
+          "faces": 289,
+          "origins": 289,
+          "rotations": 600,
+          "front": {
+            "visible": 145,
+            "area": 8975.771445763183,
+            "refArea": 8975.77144576321,
+            "maxDelta": 0.21263446101158934,
+            "differOver1": 0
+          },
+          "back": {
+            "visible": 157,
+            "area": 8975.77144576318,
+            "refArea": 8975.7714457632,
+            "maxDelta": 0.24715382456219004,
+            "differOver1": 0
+          }
+        },
+        {
+          "id": "ref",
+          "cpMs": 76,
+          "confirmedMs": 294,
+          "vertices": 312,
+          "matched": 276,
+          "maxErrorMm": 0.015732879570525018,
+          "edges": 600,
+          "faces": 289,
+          "origins": 289,
+          "rotations": 600,
+          "front": {
+            "visible": 133,
+            "area": 7513.646746687464,
+            "refArea": 7513.64674668754,
+            "maxDelta": 0.28680612837075614,
+            "differOver1": 0
+          },
+          "back": {
+            "visible": 145,
+            "area": 7513.646746687465,
+            "refArea": 7513.64674668754,
+            "maxDelta": 0.3587720637824532,
+            "differOver1": 0
+          }
+        },
+        {
+          "id": "flip",
+          "cpMs": 73,
+          "confirmedMs": 297,
+          "vertices": 312,
+          "matched": 276,
+          "maxErrorMm": 0.015732879570493782,
+          "edges": 600,
+          "faces": 289,
+          "origins": 289,
+          "rotations": 600,
+          "front": {
+            "visible": 133,
+            "area": 7513.64674668738,
+            "refArea": 7513.64674668754,
+            "maxDelta": 0.2868061283722909,
+            "differOver1": 0
+          },
+          "back": {
+            "visible": 145,
+            "area": 7513.646746687377,
+            "refArea": 7513.64674668754,
+            "maxDelta": 0.3587720637824532,
+            "differOver1": 0
+          }
+        }
+      ]
+    },
+    "wizard": {
+      "run": "v9-wizard-rixG34",
+      "records": [
+        {
+          "id": "c1",
+          "cpMs": 1102,
+          "confirmedMs": 1253,
+          "vertices": 312,
+          "matched": 276,
+          "maxErrorMm": 0.015732879570525018,
+          "edges": 600,
+          "faces": 289,
+          "origins": 289,
+          "rotations": 600,
+          "front": {
+            "visible": 133,
+            "area": 7513.646746687464,
+            "refArea": 7513.64674668754,
+            "maxDelta": 0.28680612837075614,
+            "differOver1": 0
+          },
+          "back": {
+            "visible": 145,
+            "area": 7513.646746687465,
+            "refArea": 7513.64674668754,
+            "maxDelta": 0.3587720637824532,
+            "differOver1": 0
+          }
+        }
+      ]
+    },
+    "recognize": {
+      "run": "v9-recognize-bQ5eK5",
+      "records": [
+        {
+          "id": "c1",
+          "cpMs": 1127,
+          "confirmedMs": 1318,
+          "vertices": 312,
+          "matched": 276,
+          "maxErrorMm": 0.015732879570525018,
+          "edges": 600,
+          "faces": 289,
+          "origins": 289,
+          "rotations": 600,
+          "front": {
+            "visible": 133,
+            "area": 7513.646746687464,
+            "refArea": 7513.64674668754,
+            "maxDelta": 0.28680612837075614,
+            "differOver1": 0
+          },
+          "back": {
+            "visible": 145,
+            "area": 7513.646746687465,
+            "refArea": 7513.64674668754,
+            "maxDelta": 0.3587720637824532,
+            "differOver1": 0
+          }
+        }
+      ]
+    }
+  },
+  "pair": {
+    "run": "run-Hhop1o",
+    "segmentsChanged": 180,
+    "historyGeneratedJobs": 0,
+    "cas": 409,
+    "readOnly": 503,
+    "concurrentIds": 2,
+    "invalid": 2,
+    "valid": 5,
+    "cpOnlyPreview": 2,
+    "originalBefore": [
+      "bdfac7c929e7cc2acb2597c3ee2c2f16193bef777cec70b25ff4ad391296a697",
+      "ea5cfbe07972833da0278f676bcb90d980f5141e1c9eac6861c01d396655808c",
+      "39afc5a409dad03857c5b1ee4a6bd168d21a3c1fabaac65e334e376f0ce4206e"
+    ],
+    "originalAfter": [
+      "bdfac7c929e7cc2acb2597c3ee2c2f16193bef777cec70b25ff4ad391296a697",
+      "ea5cfbe07972833da0278f676bcb90d980f5141e1c9eac6861c01d396655808c",
+      "39afc5a409dad03857c5b1ee4a6bd168d21a3c1fabaac65e334e376f0ce4206e"
+    ]
+  },
+  "samples": [
+    {
+      "name": "B1-手绘平纹-竖带在上",
+      "dir": "run-otoZat",
+      "maxMeshDifference": 0,
+      "original": "555fb1ecd766ae5ef515c6ff721f68c3e4e7346eb551d9121b6fdf0e7780dbaa",
+      "source": "555fb1ecd766ae5ef515c6ff721f68c3e4e7346eb551d9121b6fdf0e7780dbaa",
+      "cp": "dfff3b42be2a25d22f20f4358d43f9a541d0beda88c46388aac4d26ce8198ce9",
+      "mesh": 16,
+      "v": 100,
+      "edges": 180,
+      "faces": 81,
+      "layers": "solved",
+      "surface": "complete",
+      "archived": true,
+      "open": "run-YzfG2g",
+      "exactInWebView": true
+    },
+    {
+      "name": "B2-手绘平纹-横带在上",
+      "dir": "run-otoZat",
+      "maxMeshDifference": 0,
+      "original": "d1f5ce06364c3a95fbf6295781234c9c48fccf3dc955d8088aa354b2d3b9a0b9",
+      "source": "d1f5ce06364c3a95fbf6295781234c9c48fccf3dc955d8088aa354b2d3b9a0b9",
+      "cp": "eda909e8c17b0150a6c32bf9233fe2614ef3457c6b024c099e9a6465b11a4dd0",
+      "mesh": 16,
+      "v": 100,
+      "edges": 180,
+      "faces": 81,
+      "layers": "solved",
+      "surface": "complete",
+      "archived": true,
+      "open": "run-mwWEPf",
+      "exactInWebView": true
+    },
+    {
+      "name": "B4-手绘平纹-窄带横压竖",
+      "dir": "run-otoZat",
+      "maxMeshDifference": 0,
+      "original": "e40fa249c18fd7a529360dfbaa2880b075fddecbebdd54dece95ee8b956d1859",
+      "source": "e40fa249c18fd7a529360dfbaa2880b075fddecbebdd54dece95ee8b956d1859",
+      "cp": "6c8ca703603c3b54ebc35a96d9b72916a078e9448e8adb32b57db02acfbb4d7c",
+      "mesh": 16,
+      "v": 100,
+      "edges": 180,
+      "faces": 81,
+      "layers": "solved",
+      "surface": "complete",
+      "archived": true,
+      "open": "run-VMnWdR",
+      "exactInWebView": true
+    },
+    {
+      "name": "B3-手绘平纹-窄带竖压横",
+      "dir": "run-otoZat",
+      "maxMeshDifference": 0,
+      "original": "c4a2de9cd9e4275db8f8cfc475fa47d6a6b5008a138dcd38e4b7c3833974b95a",
+      "source": "c4a2de9cd9e4275db8f8cfc475fa47d6a6b5008a138dcd38e4b7c3833974b95a",
+      "cp": "32832d31fa69d3db1b0697d04c786ee38b4742eec2eeb753c0bda91d02ff201d",
+      "mesh": 16,
+      "v": 100,
+      "edges": 180,
+      "faces": 81,
+      "layers": "solved",
+      "surface": "complete",
+      "archived": true,
+      "open": "run-652yGE",
+      "exactInWebView": true
+    },
+    {
+      "name": "C1-十二臂-编织",
+      "dir": "run-MVhYTW",
+      "maxMeshDifference": 1.1102230246251565e-16,
+      "original": "52eaa93893bb4e3c4897cbd1514e63de9ae8acebd3d9474796f356ad5aa7e54f",
+      "source": "52eaa93893bb4e3c4897cbd1514e63de9ae8acebd3d9474796f356ad5aa7e54f",
+      "cp": "c2af797f3c8bf308a915540a2f6c6e40a601f89349d80c0a6e1af397902d3c26",
+      "mesh": 97,
+      "v": 312,
+      "edges": 600,
+      "faces": 289,
+      "layers": "solved",
+      "surface": "complete",
+      "archived": true,
+      "open": "run-C1hyaU",
+      "exactInWebView": true
+    },
+    {
+      "name": "C2-十二臂-放大风筝格",
+      "dir": "run-MVhYTW",
+      "maxMeshDifference": 1.1102230246251565e-16,
+      "original": "b1b6bc751bc2fe0badf2bde69c2896dffaf5ac1e00ba61dd591c6a4849c2f2c9",
+      "source": "b1b6bc751bc2fe0badf2bde69c2896dffaf5ac1e00ba61dd591c6a4849c2f2c9",
+      "cp": "9c56bcdd31fa2e813d7e1eabb050fc10ce1e3f2040fc10a1e7111944912420ce",
+      "mesh": 97,
+      "v": 312,
+      "edges": 600,
+      "faces": 289,
+      "layers": "solved",
+      "surface": "complete",
+      "archived": true,
+      "open": "run-wFpMIl",
+      "exactInWebView": true
+    },
+    {
+      "name": "C3-十二臂-缩小风筝格",
+      "dir": "run-MVhYTW",
+      "maxMeshDifference": 1.1102230246251565e-16,
+      "original": "ff3a2f364a80ce0445070091e2f8223579eecb8b2a42a9e1ab6e554c77dc2986",
+      "source": "ff3a2f364a80ce0445070091e2f8223579eecb8b2a42a9e1ab6e554c77dc2986",
+      "cp": "7c91d420aee3717647094690aa6b0be78875cdcfc167ac32d044206ced5aca43",
+      "mesh": 97,
+      "v": 312,
+      "edges": 600,
+      "faces": 289,
+      "layers": "solved",
+      "surface": "complete",
+      "archived": true,
+      "open": "run-5VlYi4",
+      "exactInWebView": true
+    },
+    {
+      "name": "A1-手绘斜接双面",
+      "dir": "run-Mxd0ua",
+      "maxMeshDifference": 0,
+      "original": "688bed8ae59b8b764193dc0114b9bc3a45bb486849a8e2c44c8a7db7c6de1d57",
+      "source": "1af4b973e579177e79a21174cbeee9f54c633b4a788b586e2b1351dc8f587b49",
+      "cp": "d14c6f4398b41268e37073031806cc67c7bf88daa3a80b7410c81079c206bddc",
+      "mesh": 2,
+      "v": 8,
+      "edges": 10,
+      "faces": 3,
+      "layers": "solved",
+      "surface": "complete",
+      "archived": false,
+      "open": "run-LIuwZD",
+      "exactInWebView": false
+    },
+    {
+      "name": "A2-四面交替联动",
+      "dir": "wires-alternate-Y2xVf3",
+      "maxMeshDifference": 0,
+      "original": "adab1dee1b1d508ca3bf5d1fec3f17216bdd7ed16b75e12eb3567eb6bb8cf4d6",
+      "source": "4c142fd6c13d4a4702d5703fdebfe43c6dd3ba89eb78fc424bbaddaecac6794c",
+      "cp": "f160b4c213ea4d2c27a1b4c2b458eef027886de97c2c35e2c7fdf1c0812a2ac2",
+      "mesh": 4,
+      "v": 16,
+      "edges": 24,
+      "faces": 9,
+      "layers": "solved",
+      "surface": "complete",
+      "archived": false,
+      "open": "run-MWxwPV",
+      "exactInWebView": false
+    },
+    {
+      "name": "A3-三面转角递推",
+      "dir": "groups-series-LuNuq1",
+      "maxMeshDifference": 0,
+      "original": "a9e2586dd2cfc82e11336ada55b834a4dc6fb052afcf1ed2b19b078aa2fd0556",
+      "source": "1353fb0ec7cf7d1eea559feaf999f48a11384aa09d31f215c403e42e056cb921",
+      "cp": "fb051c438fd93d846745c25e2c0ce0e3f75bbc1efe047a40276cfaf3309d228f",
+      "mesh": 3,
+      "v": 12,
+      "edges": 16,
+      "faces": 5,
+      "layers": "solved",
+      "surface": "complete",
+      "archived": false,
+      "open": "run-FUTp7Y",
+      "exactInWebView": false
+    }
+  ],
+  "archiveHash": "a3b7267f176d4ba09ac7c2edcbae1b94cef2be2d0a7c397348bc01062f7c02f9"
+}

@@ -1,3 +1,6 @@
+import {spiralMesh,spiralSize,type SpiralSource} from './pattern/spiral';
+import {hasFieldMarker,readFieldParams} from './pattern/fieldWire';
+import type {FieldWire} from './pattern/fieldTypes';
 import {MIN_TOTAL_METHOD,minTotalPleatInputAllowed} from './reciprocalPleatInput';
 import {TRANSFORM_KEYS,shrinkAndTwist,readPrimalDualOptions,type PrimalDualOptions} from './primalDualParams';
 import {polygonTilePreset,readPolygonTileParams,type PolygonTileParams} from './polygonTileParams';
@@ -55,7 +58,7 @@ export type TileTwist={width:number;offset:number;tilt?:number;angleMode?:'twist
 export type CircularTwistParams={family:'circular-twist';polygon:XY[];angle:number;radius:number;circleDivisions:number;centralTypes:('M'|'V'|'U')[];stationaryFace:'auto'|number};
 export type RigidQuadParams={family:'rigid-quad';bottomDirectionsDeg:number[];bottomFoldAnglesDeg:number[];leftDirectionsDeg:number[];leftFoldAnglesDeg:number[];minimumEdgeLength:number;minimumEdgeLengths?:[number,number,number,number][];baseFaces?:[number,number][];rectangular?:boolean;cornerAnglesDeg?:number[];samePtTolerance?:number|null};
 type Rotation={angle:number;scale:number;dualTargets?:XY[]}&PrimalDualOptions;
-export type TessParams=(DiscreteCurveCPParams|CircularTwistParams|RigidQuadParams|RadialPotParams|GorePaperParams|RectangularPotParams|TwistedPotParams|FlasherParams|ParaboloidalFlasherParams|CurvedCirclePolyhedralParams|LinkedFirstBandPolyhedralParams|JoinedTubeParams|ClosedTwistToppedTubeParams|PolygonTileParams|WovenParams|ExactSplitParams|BrocardParams|({family:'twist';sides:number;offsetX?:number;offsetY?:number;splitCount?:number;polygon?:XY[];mode?:'polygon'|'quad-split';pleatWidth?:number;splitVertex?:number;connection?:'M'|'V'}&Rotation)|({family:'periodic';tiling:TessTiling;rows:number;columns:number}&Rotation)|({family:'primal-dual';tiling:TessTiling;rings:number;motherParams?:TessParams;dualEdgeFlips?:[number,number][];visibleTopFace?:number;faceupFace?:number;reciprocalMethod?:'original-min-total-pleat'}&Rotation)|({family:'archimedean';tiling:string;rings:number;starAngle?:number;cairoAngle?:number;repeatX?:number;repeatY?:number;cairoOutput?:'tiling'|'twist'}&Rotation)|({family:'nonperiodic';kind:'voronoi'|'delaunay'|'penrose'|'goldberg';count:number;seed:number;depth:number;points?:XY[];boundary?:XY[];boundaryMode?:'square'|'hull';penroseVersion?:'legacy'|'origamica';borderTriangles?:boolean;goldbergVersion?:'legacy'|'origamica';goldbergOrder?:number;goldbergRings?:number;goldbergOffset?:number;goldbergOutput?:'twist'|'tiling'}&Rotation)|({family:'custom';vertices:XY[];faces:number[][];repeatX:number;repeatY:number;lattice?:[XY,XY];range1?:[number,number];range2?:[number,number];customOutput?:'twist'|'tiling'|'tile-twists';tileTwists?:TileTwist[];stationaryFace?:number;monolithicOptions?:TileMonolithicOptions;tileDecorations?:TileDecorations;tileSpecs?:TileSpec[];unitRegularCentered?:UnitRegularCenteredSpec;unitTriangle?:UnitTriangleSpec;unitCyclic?:UnitCyclicSpec;unitQuadrilateralSplit?:UnitQuadrilateralSplitSpec;archimedeanPatch?:ArchimedeanPatchSpec;twoColorableArchimedeanPatch?:TwoColorableArchimedeanSpec;twoUniformPatch?:TwoUniformPatchSpec}&Rotation)|({family:'ring';sides:number;rings:number;growth:number;radii?:number[];includeCenter?:boolean;ringMode?:'mesh'|'origamica';outerRadii?:number[];creaseRadii?:number[];offsetAngle?:number;outerProfiles?:number[][];creaseProfiles?:number[][];outerExpressions?:string[];creaseExpressions?:string[];outerVectors?:XY[][];creaseVectors?:XY[][];outerLinearMaps?:RingLinearMap[];creaseLinearMaps?:RingLinearMap[];outerFourierCurves?:RingFourierCurve[];creaseFourierCurves?:RingFourierCurve[];outerSignedPowers?:number[];creaseSignedPowers?:number[];outerVectorExpressions?:[string,string][];creaseVectorExpressions?:[string,string][];outerVectorTemplate?:[string,string];creaseVectorTemplate?:[string,string];vectorFunctionDefinitions?:string[]}&Rotation)|{family:'flagstone';tiling:TessTiling;rows:number;columns:number;width:number;aspect:number;motherParams?:TessParams;dualTargets?:XY[];shrinkage?:number;junctionAssignment?:'original'|'tuck'}|{family:'woven';rows:number;columns:number;width:number;weave:'plain'|'basket'|'twill';phase:number})&{pruneBoundary?:XY[];paper?:TessPaperSpec};
+export type TessParams=(DiscreteCurveCPParams|CircularTwistParams|RigidQuadParams|RadialPotParams|GorePaperParams|RectangularPotParams|TwistedPotParams|FlasherParams|ParaboloidalFlasherParams|CurvedCirclePolyhedralParams|LinkedFirstBandPolyhedralParams|JoinedTubeParams|ClosedTwistToppedTubeParams|PolygonTileParams|WovenParams|ExactSplitParams|BrocardParams|({family:'twist';sides:number;offsetX?:number;offsetY?:number;splitCount?:number;polygon?:XY[];mode?:'polygon'|'quad-split';pleatWidth?:number;splitVertex?:number;connection?:'M'|'V'}&Rotation)|({family:'periodic';tiling:TessTiling;rows:number;columns:number}&Rotation)|({family:'primal-dual';tiling:TessTiling;rings:number;motherParams?:TessParams;dualEdgeFlips?:[number,number][];visibleTopFace?:number;faceupFace?:number;reciprocalMethod?:'original-min-total-pleat'}&Rotation)|({family:'archimedean';tiling:string;rings:number;starAngle?:number;cairoAngle?:number;repeatX?:number;repeatY?:number;cairoOutput?:'tiling'|'twist'}&Rotation)|({family:'nonperiodic';kind:'voronoi'|'delaunay'|'penrose'|'goldberg';count:number;seed:number;depth:number;points?:XY[];boundary?:XY[];boundaryMode?:'square'|'hull';penroseVersion?:'legacy'|'origamica';borderTriangles?:boolean;goldbergVersion?:'legacy'|'origamica';goldbergOrder?:number;goldbergRings?:number;goldbergOffset?:number;goldbergOutput?:'twist'|'tiling'}&Rotation)|({family:'custom';spiralSource?:SpiralSource;vertices:XY[];faces:number[][];repeatX:number;repeatY:number;lattice?:[XY,XY];range1?:[number,number];range2?:[number,number];customOutput?:'twist'|'tiling'|'tile-twists'|'field';design?:FieldWire;tileTwists?:TileTwist[];stationaryFace?:number;monolithicOptions?:TileMonolithicOptions;tileDecorations?:TileDecorations;tileSpecs?:TileSpec[];unitRegularCentered?:UnitRegularCenteredSpec;unitTriangle?:UnitTriangleSpec;unitCyclic?:UnitCyclicSpec;unitQuadrilateralSplit?:UnitQuadrilateralSplitSpec;archimedeanPatch?:ArchimedeanPatchSpec;twoColorableArchimedeanPatch?:TwoColorableArchimedeanSpec;twoUniformPatch?:TwoUniformPatchSpec}&Rotation)|({family:'ring';sides:number;rings:number;growth:number;radii?:number[];includeCenter?:boolean;ringMode?:'mesh'|'origamica';outerRadii?:number[];creaseRadii?:number[];offsetAngle?:number;outerProfiles?:number[][];creaseProfiles?:number[][];outerExpressions?:string[];creaseExpressions?:string[];outerVectors?:XY[][];creaseVectors?:XY[][];outerLinearMaps?:RingLinearMap[];creaseLinearMaps?:RingLinearMap[];outerFourierCurves?:RingFourierCurve[];creaseFourierCurves?:RingFourierCurve[];outerSignedPowers?:number[];creaseSignedPowers?:number[];outerVectorExpressions?:[string,string][];creaseVectorExpressions?:[string,string][];outerVectorTemplate?:[string,string];creaseVectorTemplate?:[string,string];vectorFunctionDefinitions?:string[]}&Rotation)|{family:'flagstone';tiling:TessTiling;rows:number;columns:number;width:number;aspect:number;motherParams?:TessParams;dualTargets?:XY[];shrinkage?:number;junctionAssignment?:'original'|'tuck'}|{family:'woven';rows:number;columns:number;width:number;weave:'plain'|'basket'|'twill';phase:number})&{pruneBoundary?:XY[];paper?:TessPaperSpec};
 export const SPLIT_QUAD:XY[]=[[-1,-1],[1,-1],[.8,1],[-.8,.8]];
 export const TESS_NAMES:Record<TessFamily,string>={'discrete-curve-cp':'原离散曲折 · 有限纸带',twist:'单元扭转','circular-twist':'圆形扭转','rigid-quad':'刚性四边网格','radial-pot':'旋转对称壶体','gore-paper':'原Gore瓣片展开','rectangular-pot':'矩形壶体','twisted-pot':'扭转壶体',flasher:'Flasher 旋转折叠','paraboloidal-flasher':'抛物面 Flasher','curved-circle-polyhedral':'圆弧跨面 · 多面体','linked-first-band-polyhedral':'关联同心圆首带 · 多面体','twist-joined-tube':'扭转连接管','double-joined-tube':'双连接管','closed-twist-topped-tube':'封顶扭转管',periodic:'周期拼接','primal-dual':'原始—对偶',archimedean:'混合平铺',nonperiodic:'非周期',custom:'自定义',ring:'环状镶嵌',flagstone:'铺石镶嵌',woven:'盒褶编织',brocard:'Brocard 扭转',split:'分裂扭转','woven-lines':'线组编织','polygon-tile':'精确多边形'};
 export const PRUNABLE:TessFamily[]=['periodic','primal-dual','archimedean','nonperiodic','custom','ring'];
@@ -156,7 +159,15 @@ function sameIndexedCustomMesh(first:Extract<TessParams,{family:'custom'}>,secon
 export function changeTessParams(params:TessParams,patch:Record<string,unknown>):TessParams{
   const next={...params,...patch} as TessParams;
   const sameCustomMesh=params.family==='custom'&&next.family==='custom'&&sameIndexedCustomMesh(params,next);
+  // Wire rules use transient indices. Only the draft compiler can rebind
+  // them from stable identities after an edit, including a tiny point move.
+  if(params.family==='custom'&&params.customOutput==='field'&&!('design' in patch)&&
+    (next.family!=='custom'||next.customOutput!=='field'||!sameCustomMesh||
+      'vertices' in patch&&JSON.stringify(params.vertices)!==JSON.stringify(next.vertices)))
+    delete (next as {design?:FieldWire}).design;
   if(next.family==='custom'&&params.family==='custom'){
+    if(params.spiralSource&&!('spiralSource' in patch)&&(!sameCustomMesh||!singleSpiral(next)||
+      (('vertices' in patch||'faces' in patch)&&!readSpiralSource(next))))delete next.spiralSource;
     const sourceChanged=
       ('vertices' in patch||'faces' in patch)&&!sameCustomMesh||
       ['repeatX','repeatY','lattice','range1','range2','customOutput','tileTwists','pruneBoundary'].some(key=>key in patch)||
@@ -245,16 +256,58 @@ export function tessPreset(family:TessFamily):TessParams{
 }
 export type TessGraph={vertices_coords:XY[];edges_vertices:[number,number][];faces_vertices:number[][];faces_holes?:number[][][];edges_assignment:string[];zhezhi_custom_face_index?:number[];zhezhi_custom_polygons?:XY[][]};
 export function tessConstructionKey(params:TessParams):string{
-  if(params.family!=='custom'||!params.tileDecorations&&!params.tileSpecs)return JSON.stringify(params);
+  if(params.family!=='custom'||hasFieldMarker(params)||!params.tileDecorations&&!params.tileSpecs)return JSON.stringify(params);
   const {tileDecorations:_display,tileSpecs:_source,...construction}=params;
   return JSON.stringify(construction);
 }
 
+const spiralKeys=new Set(['family','vertices','faces','repeatX','repeatY','angle','scale','customOutput','spiralSource','paper']);
+function singleSpiral(raw:Record<string,unknown>){
+  return raw.family==='custom'&&raw.repeatX===1&&raw.repeatY===1&&
+    (raw.customOutput==='field'?Object.keys(raw).every(k=>k==='design'||k!=='paper'&&spiralKeys.has(k)):
+      (raw.customOutput==='tiling'||raw.customOutput==='twist')&&Object.keys(raw).every(key=>spiralKeys.has(key)));
+}
+
+// Check counts before generating or cloning rows. Detached meshes retain
+// the entire ordered topology and explicitly identify every moved vertex.
+function readSpiralSource(raw:Record<string,unknown>):SpiralSource|null{
+  const source=raw.spiralSource;
+  if(!singleSpiral(raw)||!source||typeof source!=='object'||Array.isArray(source)||
+    !['arms','shift','layers','turn','subdivide'].every(k=>Object.hasOwn(source,k))||
+    !Array.isArray(raw.vertices)||!Array.isArray(raw.faces)||typeof raw.angle!=='number'||typeof raw.scale!=='number')return null;
+  const hasEdits=Object.hasOwn(source,'editedVertices');
+  const {arms,shift,layers,turn,subdivide,editedVertices}=source as SpiralSource;
+  if(Object.keys(source).length!==(hasEdits?6:5)||!Number.isFinite(turn)||typeof subdivide!=='boolean')return null;
+  if(hasEdits&&(!Array.isArray(editedVertices)||!editedVertices.length||editedVertices.length>raw.vertices.length))return null;
+  try{
+    const size=spiralSize(arms,shift,layers,subdivide);
+    if(raw.vertices.length!==size.vertices||raw.faces.length!==size.faces)return null;
+    const {mesh}=spiralMesh({arms,shift,layers,turn,subdivide,align:false},Number);
+    const moved:number[]=[];
+    for(const [i,point] of mesh.vertices.entries()){
+      const row=raw.vertices[i];
+      if(!Array.isArray(row)||row.length!==2||!Number.isFinite(row[0])||!Number.isFinite(row[1])||
+        Math.abs(row[0])>10||Math.abs(row[1])>10)return null;
+      if(Math.hypot(row[0]-point[0],row[1]-point[1])>1e-10)moved.push(i);
+    }
+    const declared=hasEdits?editedVertices:[];
+    if(!declared||moved.length!==declared.length||moved.some((v,i)=>declared[i]!==v))return null;
+    for(const [i,face] of mesh.faces.entries()){
+      const row=raw.faces[i];
+      if(!Array.isArray(row)||row.length!==face.length||!face.every((v,j)=>row[j]===v))return null;
+    }
+    return {arms,shift,layers,turn,subdivide,...(hasEdits?{editedVertices:moved}:{})};
+  }catch{return null;}
+}
 /** Read a saved parameter record without letting malformed project metadata crash the UI. */
 export function readTessParams(value:unknown):TessParams|null{
   if(!value||typeof value!=='object'||Array.isArray(value))return null;
   const raw=value as Record<string,unknown>,family=raw.family??'primal-dual';
   if(typeof family!=='string'||!Object.hasOwn(TESS_NAMES,family))return null;
+  const spiral=Object.hasOwn(raw,'spiralSource')?readSpiralSource(raw):undefined;
+  if(spiral===null)return null;
+  if(hasFieldMarker(raw))return readFieldParams(raw,spiral);
+  if(hasFieldMarker(raw.motherParams))return null;
   if(Object.hasOwn(raw,'reciprocalMethod')&&!minTotalPleatInputAllowed(raw))return null;
   // Recognized weaving inputs must never be discarded under another family
   // tag. Shared boundary/width/seed/stationaryFace fields retain their uses.
@@ -332,7 +385,9 @@ export function readTessParams(value:unknown):TessParams|null{
     const candidate=raw[key];if(candidate===undefined)continue;
     if(typeof candidate!==typeof defaultValue)return null;
     if(typeof candidate==='number'&&(!Number.isFinite(candidate)||Math.abs(candidate)>1e6))return null;
-    if(Array.isArray(defaultValue)&&(!Array.isArray(candidate)||candidate.length>256||candidate.some(row=>!Array.isArray(row)||row.length>24||row.some(v=>typeof v!=='number'||!Number.isFinite(v)||Math.abs(v)>10000))))return null;
+    const verifiedMesh=spiral&&(key==='vertices'||key==='faces');
+    if(Array.isArray(defaultValue)&&(!Array.isArray(candidate)||(!verifiedMesh&&candidate.length>256)||
+      candidate.some(row=>!Array.isArray(row)||row.length>24||row.some(v=>typeof v!=='number'||!Number.isFinite(v)||Math.abs(v)>10000))))return null;
     base[key]=structuredClone(candidate);
   }
   if(paper)base.paper=paper;
@@ -490,13 +545,15 @@ export function readTessParams(value:unknown):TessParams|null{
       base.range1=structuredClone(raw.range1);base.range2=structuredClone(raw.range2);
     }
     const vertices=base.vertices as number[][],faces=base.faces as number[][];
-    if(vertices.length<3||vertices.length>96||vertices.some(p=>p.length!==2)||faces.length<1||faces.length>96||faces.some(f=>f.length<3||f.some(i=>!Number.isInteger(i)||i<0||i>=vertices.length)))return null;
+    if(spiral)base.spiralSource=spiral;
+    if(!spiral&&(vertices.length>96||faces.length>96))return null;
+    if(vertices.length<3||vertices.some(p=>p.length!==2)||faces.length<1||faces.some(f=>f.length<3||f.some(i=>!Number.isInteger(i)||i<0||i>=vertices.length)))return null;
     if(raw.tileSpecs!==undefined){
       const specs=readTileSpecs(raw.tileSpecs,{vertices:vertices as XY[],faces});
       if(!specs)return null;base.tileSpecs=specs;
     }
     const cellCount=hasRanges?((base.range1 as [number,number])[1]-(base.range1 as [number,number])[0]+1)*((base.range2 as [number,number])[1]-(base.range2 as [number,number])[0]+1):(base.repeatX as number)*(base.repeatY as number);
-    if(faces.length*cellCount>192)return null;
+    if(!spiral&&faces.length*cellCount>192)return null;
     if(base.customOutput==='tile-twists'){
       if(raw.monolithicOptions!==undefined){
         const monolithic=readTileMonolithicOptions(raw.monolithicOptions);

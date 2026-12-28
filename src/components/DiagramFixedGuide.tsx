@@ -1,3 +1,4 @@
+import {Semantic} from './tutorialAuthor/SemanticWorkspace';
 import type {DiagramProject} from '../app/diagramProject';
 import './DiagramWorkflow.css';
 
@@ -8,8 +9,8 @@ export function fixedGuideOwner(project:DiagramProject,generation:number,mode:Fi
   const step=project.steps.find(item=>item.id===project.activeStepId);
   const before=project.states.find(state=>state.id===step?.beforeId);
   const after=project.states.find(state=>state.id===step?.afterId);
-  if(!step||!before||!after||!step.foldLink?.enabled||!!step.foldLink.fixed!==(mode==='ready'))return null;
-  return {stepId:step.id,generation,before,after,mode,fixed:step.foldLink.fixed};
+  if(!step||!before||!after||mode==='ready'&&(!step.foldLink?.enabled||!step.foldLink.fixed))return null;
+  return {stepId:step.id,generation,before,after,mode,fixed:step.foldLink?.fixed};
 }
 
 export type FixedGuideOwner=NonNullable<ReturnType<typeof fixedGuideOwner>>;
@@ -27,7 +28,7 @@ interface Props {
   onPickLayer:(face:number)=>void;
   onConfirm:(face:number)=>void;
   onMode:(mode:'paper'|'cp')=>void;
-  onNext:()=>void;
+  onNext:(event:Event)=>void;
   onReset:()=>void;
 }
 
@@ -43,7 +44,7 @@ export default function DiagramFixedGuide({mode,afterLabel,chooseCP,chooseMain,p
     <div className="diagram-workflow-message" role="status" aria-atomic="true"><strong>{title}</strong><span>{help}</span></div>
     <div className="diagram-workflow-options">
       {ready?<><button type="button" disabled={pending} onClick={onReset}>重新选面</button>
-        <button type="button" disabled={pending} className="diagram-primary" onClick={onNext}>进入下一步 →</button></>:
+        <Semantic anchor="diagram.step.next" role="control" label="进入下一步" itemKey="fixed-guide"><button type="button" disabled={pending} className="diagram-primary" onClick={e=>onNext(e.nativeEvent)}>进入下一步 →</button></Semantic></>:
         <>
           {selection?.faces.map(face=><button key={face} type="button" className="diagram-primary" disabled={pending} onClick={()=>onConfirm(face)}>
             {selection.kind==='face'?'确认固定纸面':'确认固定顶点'}{selection.faces.length>1?' · F'+(face+1):''}

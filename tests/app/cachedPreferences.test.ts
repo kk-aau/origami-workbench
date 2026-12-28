@@ -9,6 +9,17 @@ function fixture(){
   const transport:PreferenceTransport={snapshot:async()=>{calls.push('snapshot');return {'zhezhi.theme.v1':disk.get('zhezhi.theme.v1')!};},read:async key=>{calls.push('read:'+key);return disk.get(key)??null;},write:async(...args)=>compare(...args),writeSync:compare};
   return {disk,calls,transport,prefs:createCachedPreferences(transport)};
 }
+for(const key of ['zhezhi.hydrangea-library.v1','zhezhi.hydrangea-works.v1','zhezhi.cp-components.v1'])test(key+' is evicted and reloaded as an independent record',async()=>{
+  const {prefs,transport}=fixture();
+  assert.equal(await prefs.compareAndSetAsync!(key,null,'original'),true);
+  for(const letter of 'abcdef')await prefs.setItemAsync!('zhezhi.diagram-library-doc-'+letter.repeat(32)+'.v1',letter);
+  assert.throws(()=>prefs.getItem(key));
+  assert.equal(await prefs.getItemAsync!(key),'original');
+  const otherWindow=createCachedPreferences(transport);
+  assert.equal(await otherWindow.compareAndSetAsync!(key,'original','other window'),true);
+  assert.equal(await prefs.compareAndSetAsync!(key,'original','stale'),false);
+  assert.equal(await prefs.getItemAsync!(key),'other window');
+});
 test('UI reads only the preloaded snapshot and explicit document reads populate the cache',async()=>{
   const {prefs,calls}=fixture();await prefs.refresh!();const loadedCalls=calls.length;
   for(let i=0;i<100;i++)assert.equal(prefs.getItem('zhezhi.theme.v1'),'light');

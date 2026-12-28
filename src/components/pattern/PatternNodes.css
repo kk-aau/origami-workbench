@@ -1,0 +1,86 @@
+.pattern-nodes{
+  --pn-mask:color-mix(in srgb,var(--muted) 17%,transparent);
+  width:100%;height:100%;min-width:0;min-height:0;display:flex;flex-direction:column;
+  color:var(--ink);font-size:12px;container-type:inline-size
+}
+.pattern-nodes .pn-toolbar{
+  display:flex;gap:5px;align-items:center;flex-wrap:wrap;min-width:0;padding:6px 8px;
+  border-bottom:1px solid var(--line);background:var(--paper)
+}
+.pattern-nodes .pn-toolbar select{width:auto;max-width:108px}
+.pattern-nodes .pn-toolbar small{color:var(--muted);font-size:11px;margin-left:auto}
+.pattern-nodes button{
+  background:var(--cs-field);color:var(--ink);border-radius:var(--radius);border:1px solid var(--cs-border);
+  font:inherit;line-height:1.2;padding:2px 7px;min-height:var(--cs-control);cursor:pointer
+}
+.pattern-nodes button:enabled:hover{background:var(--cs-pressed);color:var(--accent)}
+.pattern-nodes .pn-toolbar button[aria-pressed=true]{background:var(--cs-pressed);color:var(--accent)}
+.pattern-nodes button:disabled{opacity:.6}
+.pattern-nodes .pn-surface{
+  position:relative;flex:1;min-height:0;
+  background:color-mix(in srgb,var(--ink) 3%,var(--paper))
+}
+.pattern-nodes .pn-surface>p{position:absolute;inset:40% 10% auto;text-align:center;color:var(--muted);pointer-events:none}
+.pattern-nodes .pn-card{
+  width:224px;border:1px solid var(--line);border-radius:calc(var(--radius) + 2px);
+  background:var(--paper);box-shadow:0 2px 6px #18251e0c;padding-bottom:5px
+}
+.pattern-nodes .react-flow__node.selected .pn-card,.pattern-nodes .react-flow__node:focus-visible .pn-card{
+  border-color:var(--accent);box-shadow:0 0 0 2px var(--cs-pressed)
+}
+.pattern-nodes .pn-head,.pattern-nodes .pn-out{
+  position:relative;display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;color:var(--accent)
+}
+.pattern-nodes .pn-head{
+  background:var(--cs-pressed);border-radius:var(--radius) var(--radius) 0 0;margin-bottom:3px;
+  cursor:grab;font-weight:600
+}
+.pattern-nodes .pn-head:active{cursor:grabbing}
+.pattern-nodes .pn-head>div{flex:1;min-width:0}
+.pattern-nodes .pn-head button{font-size:17px;background:transparent;padding:0;width:22px;min-height:22px;border:0}
+.pattern-nodes .pn-head button:hover,.pattern-nodes .pn-bound button:hover{color:var(--danger)}
+.pattern-nodes .pn-target .pn-head{background:var(--cs-field);color:var(--ink)}
+.pattern-nodes .pn-card :is(input[type=text],select){
+  width:100%;font:inherit;height:26px;background-color:var(--cs-field);padding-inline:5px;cursor:text
+}
+.pattern-nodes .pn-card select{cursor:pointer}
+.pattern-nodes .pn-head input[type=text]{background:var(--paper)}
+.pattern-nodes .pn-card :is(strong,b,small){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pattern-nodes .pn-port{
+  display:grid;align-items:center;grid-template-columns:68px 1fr 54px;gap:0 4px;
+  position:relative;padding:0 12px;min-height:36px;color:var(--cs-label)
+}
+.pattern-nodes .pn-bound{grid-template-rows:18px 18px}
+.pattern-nodes .pn-port>span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pattern-nodes .pn-bound:has(input:disabled){grid-template-columns:104px minmax(0,1fr) 40px}
+.pattern-nodes .pn-bound:has(input:disabled)>span{font-size:11px}
+.pattern-nodes .pn-bound:has(input:disabled)>button{padding-inline:2px}
+.pattern-nodes .pn-bound input:disabled{min-width:0;color:var(--cs-label);opacity:1;cursor:default}
+.pattern-nodes .pn-bound input{grid-area:1/2/3/3}
+.pattern-nodes .pn-bound button{grid-area:1/3/3/4}
+.pattern-nodes .pn-bound small{grid-area:2/1/3/2;color:var(--accent);font-size:11px}
+.pattern-nodes .pn-port button{background:transparent;border:0;color:var(--muted);min-height:26px}
+.pattern-nodes .pn-port select{color:var(--accent);padding-left:4px}
+.pattern-nodes .pn-out{justify-content:space-between}
+.pattern-nodes .pn-card .pn-out select{width:90px;flex:none}
+.pattern-nodes .pn-out b{font-variant-numeric:tabular-nums}
+.pattern-nodes .pn-card .react-flow__handle{
+  height:12px;width:12px;border:2px solid var(--paper);box-shadow:0 0 0 1px var(--accent);background:var(--accent)
+}
+.pattern-nodes .pn-port .target{background:var(--paper)}
+.pattern-nodes .pn-bound .target{background:var(--accent)}
+.pattern-nodes .pn-card .react-flow__handle:is(.valid,:hover){outline:4px solid var(--cs-pressed)}
+.pattern-nodes .react-flow__edge-path,.pattern-nodes .react-flow__connection-path{stroke:var(--accent);stroke-width:2}
+.pattern-nodes .react-flow__edge:is(.selected,:hover) .react-flow__edge-path{stroke-width:4}
+.pattern-nodes .react-flow__controls,.pattern-nodes .react-flow__minimap{
+  background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:none
+}
+.pattern-nodes .react-flow__controls button{width:28px;height:28px;padding:6px;fill:currentColor;border:0}
+.pattern-nodes .react-flow__minimap{margin-left:54px}
+.pattern-nodes .react-flow__minimap-svg{width:114px;height:84px;display:block}
+.pattern-nodes .react-flow__attribution{background:var(--paper);font-size:10px}
+.pattern-nodes .react-flow__attribution a{color:var(--muted)}
+@container (max-width:680px){
+  .pattern-nodes .pn-toolbar small{display:none}
+  .pattern-nodes .react-flow__minimap-svg{width:90px;height:66px}
+}

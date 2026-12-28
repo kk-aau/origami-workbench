@@ -27,8 +27,8 @@ function setup(){
   return {h,s,detect,other,visual,ref,mod};
 }
 const hash=(text:string)=>createHash('sha256').update(text).digest('hex');
-for(const base of ['diagram-line','diagram','edit'])test(base+' 随发行稿保持预存正式摘要与来源快照',()=>{
-  const read=(file:string)=>readFileSync('src/tutorial/library/guides/'+file,'utf8');
+for(const base of ['diagram-line','diagram','edit'])test(base+' 历史发行稿保持预存正式摘要与来源快照',()=>{
+  const read=(file:string)=>readFileSync('tests/fixtures/legacy-tutorial-guides/'+file,'utf8');
   const g=JSON.parse(read(base+'.manifest.json')),raw=read(g.draft),h=new AuthorHistory();h.replace(decodeDraft(raw));
   assert.equal(hash(raw),g.draftHash);assert.equal(hash(read(g.project)),g.projectHash);
   const doc=compile(h.current),steps=h.current.steps,n=project(h.current).nodes[1];

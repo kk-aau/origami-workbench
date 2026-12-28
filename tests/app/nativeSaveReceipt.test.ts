@@ -2,6 +2,36 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readNativeSave,rememberLibrarySave,rememberNativeSave} from '../../src/app/nativeSaveReceipt';
 
+test('创作工具取消保存保留上次回执，切换生成结果后与原结果、作品和折痕的回执隔离',()=>{
+  const owner='generation-a',next='generation-b';
+  const saved={status:'saved',path:'D:/examples/a.zhezhi.json'};
+  const cancelled={status:'cancelled',path:'D:/examples/b.zhezhi.json'};
+  rememberNativeSave(cancelled,'generate-file',owner);
+  assert.equal(readNativeSave('generate-file',owner),undefined);
+  rememberNativeSave(saved,'generate-file',owner);
+  const previous=readNativeSave('generate-file',owner);
+  assert.equal(previous?.path,saved.path);
+  assert.equal(readNativeSave('crease-file',owner),undefined);
+  assert.equal(readNativeSave('artwork-file',owner),undefined);
+  assert.equal(readNativeSave('generate-file',next),undefined);
+  rememberNativeSave(cancelled,'generate-file',next);
+  rememberLibrarySave('generate-file',next);
+  assert.equal(readNativeSave('generate-file',owner),previous);
+  assert.equal(readNativeSave('generate-file',next),undefined);
+  rememberNativeSave({status:'saved',path:cancelled.path},'generate-file',next);
+  assert.equal(readNativeSave('generate-file',next)?.path,cancelled.path);
+  assert.equal(readNativeSave('generate-file',owner),undefined);
+});
+
+test('数字设计选址保存允许宿主明确返回空绑定，不能接收其他工程的绑定',()=>{
+  const result={status:'saved',path:'D:/test/2026.zhezhi.json',binding:null};
+  rememberNativeSave(result,'generate-file','paper-a');
+  assert.equal(readNativeSave('generate-file','paper-a')?.path,result.path);
+  rememberNativeSave({...result,binding:'wrong-identity'},'generate-file','paper-b');
+  assert.equal(readNativeSave('generate-file','paper-b'),undefined);
+  assert.equal(readNativeSave('generate-file','paper-a')?.path,result.path);
+});
+
 test('a committed file receipt is scoped to both its route and its active binding',()=>{
   const accepted={status:'saved',binding:'receipt-a',path:'D:/examples/saved.zcp'};
   const before=Date.now();

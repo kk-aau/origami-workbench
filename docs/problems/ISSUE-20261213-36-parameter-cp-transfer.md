@@ -1,5 +1,7 @@
 # 20261213-36 · 采用参数构造的 CP 后留在镶嵌窗口
 
+2026-12-26 [镶嵌创作调查](ISSUE-20261226-01-tessellation-create.md)实测自定义结果能进入折痕副本，仍需单独核对新标签初始撤销历史。
+
 | 项目 | 记录 |
 |---|---|
 | 环境和触发 | 2026-12-13，迁移版 0.13.53-tauri.124 开发树。使用隔离桌面 WebView2，从空白折痕进入镶嵌设计 → 空间构造 → 五种原单纸基础模型 CP 构造，首次生成后关闭再打开，采用原单位盒 |
@@ -14,3 +16,8 @@
 [App](../../src/App.tsx)在桌面镶嵌标签新增图稿时复用 [CP 转交](../../src/app/workspaceFileWindow.ts)。[参数核对](../../src/app/parameterSources.ts)确认工具来源、几何与元数据后交给折痕工作区，新窗口实际接受后显示提示。重建已有参数仍按原工程身份和未保存修改确认处理，折序受控回写不走此分支。
 
 [实测](../../.runtime/architecture-upgrade-20261213/bench/run-activate-zmTXuW/run.json)原标签标题不变，新建一个折痕标签。[工作区](../../.runtime/architecture-upgrade-20261213/bench/run-activate-zmTXuW/adopt.png)有 19 条实际线段，点击“修改单纸基础模型参数”可[回读](../../.runtime/architecture-upgrade-20261213/bench/run-activate-zmTXuW/re-edit.png)，取消后所有线段一致。27 组来源规则见[专项用例](../../tests/app/parameterSources.test.ts)。真实桌面重点核对原单位盒、原圆例，未逐一手工打开 29 个参数窗口。另见[参数历史](ISSUE-20261213-39-parameter-window-history.md)与[采用取消](ISSUE-20261213-41-source-adoption-session.md)。
+
+
+## 2026-12-26 · 镶嵌设计后续
+
+新建折痕副本以采用结果作为首次历史，实机 Ctrl+Z 不再暴露宿主的 13 条示例线。原标签不改写。 见 [20261226-03](ISSUE-20261226-03-pattern-studio.md)。

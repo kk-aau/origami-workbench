@@ -48,14 +48,6 @@ html:root[data-corners="round"] {
   :is(button:not(.color-picker-swatch):where(:not([data-corner])),select,textarea,input:is([type="text"],[type="search"])) {
   border-radius: var(--radius);
 }
-:root[data-accent] .composer button:is([aria-pressed="true"],:hover:enabled) {
-  background-color: color-mix(in srgb, var(--skin-night) 18%, #18212a);
-  border-color: var(--skin-night);
-}
-:root[data-accent] .composer :is(button,input,select,textarea):focus-visible {
-  outline-color: var(--skin-night);
-}
-:root[data-accent] .composer {accent-color: var(--skin-night)}
 :root[data-accent] .document-window-tab[data-selected="true"] {box-shadow: inset 0 -2px var(--accent)}
 :root[data-accent] .toast {background: var(--wb-tip-bg);color: var(--wb-tip-fg)}
 :root[data-corners] .toast {border-radius: var(--wb-tip-radius)}
@@ -143,7 +135,7 @@ html:root[data-corners="round"] {
   text-overflow: ellipsis;
   max-width: calc(100vw - 12px);
 }
-.wb-control-hint[data-author] {background: #e0ecf3;color: #172630}
+.wb-control-hint[data-author] {background: #243930;color: #f7fbf8}
 @media(forced-colors:active) {.wb-control-hint {border:1px solid CanvasText}}
 @media print {.wb-control-hint {display:none}}
 
@@ -151,18 +143,19 @@ html:root[data-corners="round"] {
   --ui-dialog-width: 448px;
 }
 .wb-decision[data-author] {
-  color-scheme: dark;
-  --ui-dialog-surface: #1b2833;
-  --ui-dialog-header: #253642;
-  --ui-dialog-ink: #edf4f8;
-  --ui-dialog-muted: #c1d0db;
-  --ui-dialog-line: #506473;
-  --ui-dialog-tint: #344954;
-  --ui-dialog-primary: var(--skin-night, #91e2d1);
-  --ui-dialog-on-primary: #14272a;
+  /* 确认框挂到 body，不能直接继承教学编排器的浅色变量。 */
+  color-scheme: light;
+  --ui-dialog-surface: #fffefb;
+  --ui-dialog-header: #fafbf7;
+  --ui-dialog-ink: #263b31;
+  --ui-dialog-muted: #516559;
+  --ui-dialog-line: #d3ded2;
+  --ui-dialog-primary: var(--skin-day, #1e6550);
+  --ui-dialog-tint: color-mix(in srgb, var(--ui-dialog-primary) 11%, white);
+  --ui-dialog-on-primary: white;
   --ui-dialog-focus: var(--ui-dialog-primary);
-  --ui-dialog-danger: #ffb5a9;
-  --ui-dialog-on-danger: #351712;
+  --ui-dialog-danger: #a53e39;
+  --ui-dialog-on-danger: white;
 }
 .wb-decision.ui-dialog>header {min-height: 54px;padding: 10px 14px 10px 20px}
 .wb-decision.ui-dialog>header h2 {font-size: 17px}

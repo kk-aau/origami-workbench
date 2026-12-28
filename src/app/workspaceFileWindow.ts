@@ -8,6 +8,7 @@ import type {DiagramBasicSettings} from './diagramBasicSettings';
 import type {PreparedDiagramImage} from './diagramImageImport';
 import {browserMutate} from './browserStorage';
 import type {ProjectFileKind} from './projectFileRouting';
+import type {PatternDocument} from './pattern/model';
 
 export interface CPReturnTarget {origin:string;session:string;stepId:string;stateId:string;revision:number;documentVersion:number;generation:number;label:string;spatial?:boolean}
 export interface LocalCPReturnTarget {origin:string;session:string}
@@ -28,7 +29,7 @@ export function useLibraryFileIdentity(workspace:DesktopDocumentWorkspace|null,i
   },[workspace,id]);
 }
 export type WorkspaceFile =
-  | {kind:'workspace-source';doc:Doc|null}
+  | {kind:'workspace-source';doc:Doc|null;pattern?:PatternDocument;legacyParameters?:import('./tessellationParameters').TessParams}
   | {kind:'blank';example?:string}
   | {kind:'stored';id:string}
   | {kind:'file';file:File;binding?:string;fileType?:ProjectFileKind}

@@ -9,7 +9,7 @@ export interface CreaseLibraryDocument {
   name:string;
   updated:string;
   segments:number;
-  kind?:'curve-design';
+  kind?:'curve-design'|'pattern';
   samples?:number;
   draft:boolean;
   thumbnail:string;
@@ -33,6 +33,7 @@ export interface CreaseLibraryProps {
   currentName:string;
   onOpen:(id:string)=>void;
   onNew:()=>void;
+  onNumberOrigami?:()=>void;
   onNewExample?:(kind:'accordion'|'waterbomb')=>void;
   onImport:()=>void;
   onSaveCurrent:()=>void;
@@ -58,7 +59,7 @@ const dateText=(entry:CreaseLibraryDocument)=>{
   return stamp?modifiedDateFormat.format(stamp):'未记录时间';
 };
 const countFormat=new Intl.NumberFormat('zh-CN');
-const detailText=(entry:CreaseLibraryDocument)=>entry.kind==='curve-design'?`曲面设计 · ${countFormat.format(entry.samples??0)} 个采样点`:`${countFormat.format(entry.segments)} 条折痕`;
+const detailText=(entry:CreaseLibraryDocument)=>entry.kind==='pattern'?'参数化镶嵌':entry.kind==='curve-design'?`曲面设计 · ${countFormat.format(entry.samples??0)} 个采样点`:`${countFormat.format(entry.segments)} 条折痕`;
 const svgSource=(svg:string)=>`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
 function CardActions({entry,locked,openDialog}:{entry:CreaseLibraryDocument;locked:boolean;openDialog:(dialog:Dialog)=>void}) {
@@ -111,14 +112,14 @@ function Preview({entry,large=false}:{entry:CreaseLibraryDocument;large?:boolean
   },[]);
   const thumbnail=entry.thumbnail&&entry.thumbnail!==failedThumbnail?entry.thumbnail:null;
   const source=useMemo(()=>visible&&thumbnail?svgSource(thumbnail):null,[visible,thumbnail]);
-  const placeholder=entry.segments===0&&entry.kind!=='curve-design'?'空白折痕':'CP 预览暂不可用';
+  const placeholder=entry.kind==='pattern'?'镶嵌源稿':entry.segments===0&&entry.kind!=='curve-design'?'空白折痕':'CP 预览暂不可用';
   return <div ref={element} className={'diagram-library-preview'+(large?' is-large':'')}>
     {source?<img loading="lazy" decoding="async" src={source} alt={`${entry.name} CP 缩略图`} draggable={false} onError={()=>setFailedThumbnail(thumbnail)}/>:<div className="crease-library-preview-placeholder" role="img" aria-label={`${entry.name}：${placeholder}`}><svg viewBox="0 0 320 220" aria-hidden="true"><rect x="76" y="26" width="168" height="168"/></svg><span>{placeholder}</span></div>}
     <span className={'diagram-library-status'+(entry.draft?' is-draft':'')}>{entry.draft?'草稿':'已保存'}</span>
   </div>;
 }
 
-export default function CreaseLibrary({workspaceName,documents:allDocuments,folders:allFolders,lastOpenId,currentId,currentName,onOpen,onNew,onNewExample,onImport,onSaveCurrent,onContinueCurrent,canSaveCurrent=true,onCreateFolder,onRename,onMove,onDelete,busy=false,error='',loading=false,onRefresh}:CreaseLibraryProps) {
+export default function CreaseLibrary({workspaceName,documents:allDocuments,folders:allFolders,lastOpenId,currentId,currentName,onOpen,onNew,onNumberOrigami,onNewExample,onImport,onSaveCurrent,onContinueCurrent,canSaveCurrent=true,onCreateFolder,onRename,onMove,onDelete,busy=false,error='',loading=false,onRefresh}:CreaseLibraryProps) {
   const [location,changeLocation]=useState<Location>({kind:'all'});
   const [search,setSearch]=useState('');
   const [sort,setSort]=useState<'time'|'segments'>('time');
@@ -217,6 +218,7 @@ export default function CreaseLibrary({workspaceName,documents:allDocuments,fold
           {onContinueCurrent&&<button onClick={onContinueCurrent} disabled={locked}>继续当前折痕</button>}
           {canSaveCurrent&&<button onClick={onSaveCurrent} disabled={locked} title={`将「${currentName}」保存到折痕文档库`}><Icon name="save"/>保存到文档库</button>}
           <button onClick={onImport} disabled={locked}><Icon name="folder"/>导入工程</button>
+          {onNumberOrigami&&<button type="button" onClick={onNumberOrigami} disabled={locked}>横向四字生成</button>}
           {onNewExample&&<details className="crease-library-examples" onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.open=false;event.currentTarget.querySelector<HTMLElement>('summary')?.focus();}}}><summary aria-label="新建示例工程">示例工程</summary><div><button onClick={event=>{onNewExample('accordion');event.currentTarget.closest('details')?.removeAttribute('open');}} disabled={locked}>手风琴折</button><button onClick={event=>{onNewExample('waterbomb');event.currentTarget.closest('details')?.removeAttribute('open');}} disabled={locked}>水雷基础形</button></div></details>}
           <button className="diagram-library-primary" onClick={onNew} disabled={locked}>＋ 新建空白</button>
         </div>

@@ -152,7 +152,7 @@ def _polygon_strictly_inside(polygon, boundary, tolerance):
                    for c, d in zip(boundary, boundary[1:] + boundary[:1]))
 
 
-def inscribed_paper_polygon(fold, paper=None,*,minimum_area_ratio=.2):
+def inscribed_paper_polygon(fold, paper=None,*,minimum_area_ratio=.2, rotational=False):
     """Fit a convex paper shape inside the *current* actual B outline.
 
     ``paper`` accepts shape=square/rectangle/regular, aspect for rectangles,
@@ -195,7 +195,12 @@ def inscribed_paper_polygon(fold, paper=None,*,minimum_area_ratio=.2):
     if span <= 0:
         raise ValueError('原纸张边界退化。')
     tolerance = max(span, 1) * 1e-9
-    center = [(min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2]
+    if rotational:
+        # A complete rotation orbit has its mean at the rotation center.
+        # An odd-order spiral's axis-aligned bounding box generally does not.
+        center = [math.fsum(axis) / len(boundary) for axis in (xs, ys)]
+    else:
+        center = [(min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2]
     if not _inside_boundary(center, boundary, tolerance):
         raise ValueError('原纸张中心不在纸面内，不能安全地内接此纸形。')
     if shape == 'regular':
@@ -210,10 +215,18 @@ def inscribed_paper_polygon(fold, paper=None,*,minimum_area_ratio=.2):
         return [[center[0] + radius * x, center[1] + radius * y]
                 for x, y in unit]
 
-    usable_x = (max(xs) - min(xs)) * (1 - 2 * margin) / 2
-    usable_y = (max(ys) - min(ys)) * (1 - 2 * margin) / 2
-    bbox_limit = min(usable_x / max(abs(p[0]) for p in unit),
-                     usable_y / max(abs(p[1]) for p in unit))
+    if rotational:
+        # Inset each half-extent about the actual center.  Using half the
+        # full span can otherwise consume part of the near side's margin.
+        bbox_limit = min(
+            (1 - 2 * margin) * min(center[k] - min(axis), max(axis) - center[k])
+            / max(abs(p[k]) for p in unit)
+            for k, axis in enumerate((xs, ys)))
+    else:
+        usable_x = (max(xs) - min(xs)) * (1 - 2 * margin) / 2
+        usable_y = (max(ys) - min(ys)) * (1 - 2 * margin) / 2
+        bbox_limit = min(usable_x / max(abs(p[0]) for p in unit),
+                         usable_y / max(abs(p[1]) for p in unit))
     high = bbox_limit
     low = 0.
     for _ in range(35):

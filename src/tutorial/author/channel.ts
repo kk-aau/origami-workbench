@@ -1,5 +1,6 @@
 import {validateRunReply} from './runView';
 import {checkRecordingReply} from './recording';
+import {parseStepWork} from '../workFrames';
 import {parsePickResult} from './pickResult';
 import {sameView,type View} from './draft';
 
@@ -50,6 +51,11 @@ export function validateResult(kind:Operation,value:unknown,input:Data){
     checkRecordingReply(value,input);
   }else if(kind==='inspect'){
     const v=value as {hash?:string;workspace?:string;document?:string;viewports?:string[]};if(!v||!(/^[0-9a-f]{64}$/).test(String(v.hash))||!['diagram','edit'].includes(String(v.workspace))||typeof v.document!=='string'||!Array.isArray(v.viewports))fail();
+    if(input.captureWork===true){
+      const [workspace,document,viewport]=JSON.parse(String(input.key));
+      const frame=parseStepWork({before:(v as {frame?:unknown}).frame},workspace).before;
+      if(v.workspace!==workspace||v.document!==document||v.viewports?.length!==1||v.viewports[0]!==viewport||v.hash!==frame.project)fail();
+    }
   }else if(kind==='runtime'){validateRunReply(value,input);}
   else if(value!==true)fail();return value;
 }

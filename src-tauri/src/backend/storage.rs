@@ -12,6 +12,10 @@ const LIBRARY_KEY: &str = "zhezhi.diagram-library.v1";
 const DIAGRAM_KEY: &str = "zhezhi.diagram-project.v1";
 const CREASE_LIBRARY_KEY: &str = "zhezhi.crease-library.v1";
 const DESIGN_LIBRARY_KEY: &str = "zhezhi.base-design-library.v1";
+const CP_COMPONENTS_KEY: &str = "zhezhi.cp-components.v1";
+const HANZI_GRID_LIBRARY_KEY: &str = "zhezhi.hanzi-grid-library.v1";
+const HYDRANGEA_WORKS_KEY: &str = "zhezhi.hydrangea-works.v1";
+const HYDRANGEA_LIBRARY_KEY: &str = "zhezhi.hydrangea-library.v1";
 const PRECREASE_LIBRARY_KEY: &str = "zhezhi.precrease-library.v1";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -139,7 +143,7 @@ fn valid_key(key: &str) -> bool {key=="zhezhi-panel-layout-v1"||regex(r"^zhezhi\
 fn library_document_key(key:&str)->bool {regex(r"^zhezhi\.diagram-library-doc-[a-p]{1,64}\.v1$").is_match(key)}
 fn document_diagram_key(key:&str)->bool {regex(r"^zhezhi\.document-[a-p]{32}-diagram-project\.v1$").is_match(key)}
 fn diagram_key(key:&str)->bool {key==DIAGRAM_KEY||key==LIBRARY_KEY||library_document_key(key)||document_diagram_key(key)}
-fn record_key(key:&str)->bool {key==DIAGRAM_KEY||key==DESIGN_LIBRARY_KEY||key==PRECREASE_LIBRARY_KEY||library_document_key(key)||document_diagram_key(key)}
+fn record_key(key:&str)->bool {key==DIAGRAM_KEY||key==DESIGN_LIBRARY_KEY||key==CP_COMPONENTS_KEY||key==HANZI_GRID_LIBRARY_KEY||key==HYDRANGEA_WORKS_KEY||key==HYDRANGEA_LIBRARY_KEY||key==PRECREASE_LIBRARY_KEY||library_document_key(key)||document_diagram_key(key)}
 fn diagram_record_name(name:&str)->bool {name.strip_suffix(".json").is_some_and(|key|record_key(key)&&diagram_key(key))}
 fn validate_entries(value: Value)->Result<Map<String,Value>,ApiError> {
     let entries=value.as_object().ok_or_else(||ApiError::new(400,"桌面偏好设置格式无效或超过容量。"))?.clone();
@@ -194,8 +198,9 @@ fn tutorial_filename(key:&str)->Result<String,ApiError>{
 fn managed_name(kind:&str,name:&str)->bool {
     match kind {
         "projectsDir"=>regex(r"^[a-f0-9-]{36}(?:\.draft)?\.json(?:\.bak)?$").is_match(name)||super::projects::is_workspace_draft_file(name),
+        "patternSolutions"=>super::projects::solutions::file_id(name).is_some(),
         "diagramsDir"=>name=="preferences.json"||diagram_record_name(name),
-        "dataDir"=>["preferences.json","recovery.json","recovery.json.bak","project-tombstones.json","project-tombstones.json.bak","desktop.log","app.log","activity.ndjson","activity.1.ndjson","activity.2.ndjson"].contains(&name)||[DESIGN_LIBRARY_KEY,PRECREASE_LIBRARY_KEY].iter().any(|key|name==format!("{key}.json"))||super::artwork::is_record_file(name)||name.strip_prefix("tutorial-v2-").and_then(|s|s.strip_suffix(".record")).is_some_and(tutorial_key),
+        "dataDir"=>["preferences.json","recovery.json","recovery.json.bak","project-tombstones.json","project-tombstones.json.bak","desktop.log","app.log","activity.ndjson","activity.1.ndjson","activity.2.ndjson"].contains(&name)||[DESIGN_LIBRARY_KEY,PRECREASE_LIBRARY_KEY,HYDRANGEA_LIBRARY_KEY,HYDRANGEA_WORKS_KEY,CP_COMPONENTS_KEY,HANZI_GRID_LIBRARY_KEY].iter().any(|key|name==format!("{key}.json"))||super::artwork::is_record_file(name)||name.strip_prefix("tutorial-v2-").and_then(|s|s.strip_suffix(".record")).is_some_and(tutorial_key),
         _=>false
     }
 }
@@ -340,14 +345,29 @@ impl Storage {
         let lock_id=Uuid::new_v4().to_string();let lock_file=self.0.root.join("storage-migration.lock");let mut lock=OpenOptions::new().write(true).create_new(true).open(&lock_file).map_err(|e|if e.kind()==std::io::ErrorKind::AlreadyExists{ApiError::new(409,"保存目录正在迁移，请完成后重试保存。")}else{e.into()})?;lock.write_all(serde_json::to_string(&json!({"pid":std::process::id(),"id":lock_id}))?.as_bytes())?;drop(lock);self.0.busy.store(true,Ordering::SeqCst);
         let mut staged:Vec<(PathBuf,PathBuf,String)>=vec![];let mut verified:Vec<(PathBuf,PathBuf,String)>=vec![];
         let result=(||{
+            let mut solution_locks=Vec::new();
             for kind in KINDS{
                 let source=previous.paths.get(kind)?;let target=paths.get(kind)?;let probe=target.join(format!(".zhezhi-write-test-{}",Uuid::new_v4()));OpenOptions::new().write(true).create_new(true).open(&probe).map_err(|_|ApiError::new(400,"目标文件夹无法写入，请选择其他文件夹。"))?;fs::remove_file(probe)?;
                 if missing_kinds.contains(kind)||canonical(source)==canonical(target){continue}
+                let mut folders=vec![(kind,source.to_owned(),target.to_owned())];
+                if kind=="projectsDir" {
+                    use super::projects::solutions;
+                    // Keep the source set and target stable until the new
+                    // configuration commits, even across separate hosts.
+                    solution_locks.push(solutions::lock(source)?);
+                    solution_locks.push(solutions::lock(target)?);
+                    if let Some(from)=solutions::directory(source,false)?{
+                        let to=solutions::directory(target,true)?.unwrap();
+                        folders.push(("patternSolutions",from,to));
+                    }
+                }
+                for (kind,source,target) in folders {
                 for entry in fs::read_dir(source)?{let entry=entry?;let name=entry.file_name().to_string_lossy().into_owned();if !managed_name(kind,&name){continue}if !entry.file_type()?.is_file(){return Err(ApiError::new(400,"原数据含有非普通文件，请先检查保存目录。"))}
                     let source_file=entry.path();let target_file=target.join(&name);let bytes=fs::read(&source_file)?;let hash=digest(&bytes);verified.push((source_file.clone(),target_file.clone(),hash.clone()));
                     if let Some(existing)=regular_bytes(&target_file,"目标文件")?{if digest(&existing)!=hash{return Err(ApiError::new(400,format!("目标已有不同的 {name}，请选择空文件夹；现有文件没有覆盖。")))}continue}
                     let temporary=PathBuf::from(format!("{}.zhezhi-migrate-{lock_id}.tmp",target_file.to_string_lossy()));let mut file=OpenOptions::new().write(true).create_new(true).open(&temporary)?;file.write_all(&bytes)?;file.sync_all()?;drop(file);staged.push((temporary.clone(),target_file,hash.clone()));
                     if digest(&fs::read(&temporary)?)!=hash||digest(&fs::read(&source_file)?)!=hash{return Err(ApiError::new(400,"迁移校验失败，原目录继续使用。"))}
+                }
                 }
             }
             let mut copied=0;for(temporary,target,hash)in &staged{let mut dest=OpenOptions::new().write(true).create_new(true).open(target).map_err(|e|if e.kind()==std::io::ErrorKind::AlreadyExists{ApiError::new(400,"目标文件在迁移中发生变化，原目录继续使用。")}else{e.into()})?;dest.write_all(&fs::read(temporary)?)?;dest.sync_all()?;drop(dest);if digest(&fs::read(target)?)!=*hash{return Err(ApiError::new(400,"目标文件校验失败，原目录继续使用。"))}fs::remove_file(temporary)?;copied+=1;}
@@ -405,6 +425,61 @@ mod tests {
     }
     #[test] fn large_diagram_is_split_and_cas_is_atomic(){let root=tempfile::tempdir().unwrap();let s=Storage::new(root.path().join("data"),false).unwrap();let value="纸".repeat(3_000_001);s.set_item(DIAGRAM_KEY,&value).unwrap();assert_eq!(s.get_item(DIAGRAM_KEY).unwrap(),Some(value));assert!(!s.compare_and_set(DIAGRAM_KEY,None,"stale").unwrap());assert!(s.compare_and_set(DIAGRAM_KEY,s.get_item(DIAGRAM_KEY).unwrap().as_deref(),"").unwrap());assert_eq!(s.get_item(DIAGRAM_KEY).unwrap(),Some("".into()));assert!(!s.paths().diagrams_dir.join(format!("{DIAGRAM_KEY}.json")).exists());}
     #[test] fn large_base_design_is_a_managed_independent_record(){let root=tempfile::tempdir().unwrap();let s=Storage::new(root.path().join("data"),false).unwrap();let value="设计".repeat(150_000);assert!(s.compare_and_set(DESIGN_LIBRARY_KEY,None,&value).unwrap());assert_eq!(s.get_item(DESIGN_LIBRARY_KEY).unwrap().as_deref(),Some(value.as_str()));assert!(!s.compare_and_set(DESIGN_LIBRARY_KEY,None,"stale").unwrap());assert!(managed_name("dataDir",&format!("{DESIGN_LIBRARY_KEY}.json")));assert!(!read_entries(&s.paths().data_dir.join("preferences.json")).unwrap().contains_key(DESIGN_LIBRARY_KEY));}
+    #[test] fn cp_components_and_hydrangea_libraries_are_separate_managed_records_and_survive_reopening(){
+        let root=tempfile::tempdir().unwrap();
+        let dir=root.path().join("data");
+        let s=Storage::new(dir.clone(),false).unwrap();
+        let records=[(HYDRANGEA_LIBRARY_KEY,"unit".repeat(150_000)),(HYDRANGEA_WORKS_KEY,"work".repeat(150_000)),(CP_COMPONENTS_KEY,"part".repeat(150_000))];
+        for (key,value) in &records {
+            assert!(s.compare_and_set(key,None,value).unwrap());
+            assert!(managed_name("dataDir",&format!("{key}.json")));
+            assert!(!read_entries(&s.paths().data_dir.join("preferences.json")).unwrap().contains_key(*key));
+            assert!(s.preferences_snapshot().unwrap()["values"].get(*key).is_none());
+        }
+        drop(s);
+        let reopened=Storage::new(dir,false).unwrap();
+        for (key,value) in records {
+            assert!(!reopened.compare_and_set(key,None,"stale").unwrap());
+            assert_eq!(reopened.get_item(key).unwrap().as_deref(),Some(value.as_str()));
+        }
+    }
+    #[test] fn hanzi_grid_library_migrates_inline_data_and_survives_directory_change_and_reopening(){
+        let root=tempfile::tempdir().unwrap();
+        let dir=root.path().join("data");
+        let s=Storage::new(dir.clone(),false).unwrap();
+        let key=HANZI_GRID_LIBRARY_KEY;
+        let old=s.paths().data_dir;
+        let preferences=old.join("preferences.json");
+        atomic_json(&preferences,&json!({"zhezhi.theme.v1":"green",(key):"旧版"})).unwrap();
+        let snapshot=json!({"values":{"zhezhi.theme.v1":"green"}});
+        assert_eq!(s.preferences_snapshot().unwrap(),snapshot);
+        assert_eq!(s.get_item(key).unwrap().as_deref(),Some("旧版"));
+        assert!(!read_entries(&preferences).unwrap().contains_key(key));
+        let value="字形".repeat(150_000);
+        assert!(s.compare_and_set(key,Some("旧版"),&value).unwrap());
+        let destination=root.path().join("new-data");
+        fs::create_dir(&destination).unwrap();
+        let selection=s.register_selection("dataDir",destination.clone()).unwrap();
+        s.apply(&json!({"migrate":true,"selections":{"dataDir":selection["selectionId"]}})).unwrap();
+        for path in [old,destination]{assert!(path.join(format!("{key}.json")).is_file());}
+        drop(s);
+        let reopened=Storage::new(dir,false).unwrap();
+        assert_eq!(reopened.preferences_snapshot().unwrap(),snapshot);
+        assert!(!reopened.compare_and_set(key,Some("旧版"),"stale").unwrap());
+        assert_eq!(reopened.get_item(key).unwrap().as_deref(),Some(value.as_str()));
+    }
+    #[test] fn hanzi_grid_library_conflicting_legacy_record_keeps_both_copies(){
+        let root=tempfile::tempdir().unwrap();
+        let s=Storage::new(root.path().join("data"),false).unwrap();
+        let key=HANZI_GRID_LIBRARY_KEY;
+        let file=s.paths().data_dir.join("preferences.json");
+        let record=s.paths().data_dir.join(format!("{key}.json"));
+        atomic_json(&file,&json!({(key):"old"})).unwrap();
+        atomic_json(&record,&json!("new")).unwrap();
+        assert!(s.get_item(key).is_err());
+        assert_eq!(read_entries(&file).unwrap()[key],"old");
+        assert_eq!(read_json(&record,"test").unwrap().unwrap(),"new");
+    }
     #[test] fn precrease_library_is_a_managed_disk_record_and_survives_reopening(){
         let root=tempfile::tempdir().unwrap();let dir=root.path().join("data");let s=Storage::new(dir.clone(),false).unwrap();let value="预折".repeat(150_000);
         assert!(s.compare_and_set(PRECREASE_LIBRARY_KEY,None,&value).unwrap());

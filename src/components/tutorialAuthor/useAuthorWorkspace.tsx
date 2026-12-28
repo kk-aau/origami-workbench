@@ -20,7 +20,7 @@ export function useAuthorWorkspace(draft:string,original:string,enabled:boolean,
  function navigate(next:string){
    if(next===original){show(undefined);return;}
    if(next==='edit'){
-     if(!edit.current){const cp=readCP(phase);if(!cp){report('请先打开来源折序的 CP 对照视口');return;}edit.current=prepareDiagramEditorCP(cp.doc);}
+     if(!edit.current){const cp=readCP(phase);if(!cp){report('请先打开来源折序的 CP 卡片');return;}edit.current=prepareDiagramEditorCP(cp.doc);}
      show('edit');
    }else if(next==='diagram'){if(fold.current)show('diagram');else picker.current?.click();}
  }
@@ -43,6 +43,6 @@ export function useAuthorWorkspace(draft:string,original:string,enabled:boolean,
    }}/></div>,
   surface:enabled&&area&&createPortal(<PracticeContext.Provider value><div className="guided-practice" ref={coverWorkbench} data-tutorial-practice="" aria-label="作者编排工程">
    {area==='edit'&&edit.current?<EditPractice key={id} id={id} initial={edit.current} onChange={value=>{edit.current=value;}}/>:fold.current&&<Suspense fallback={<p>正在载入折序工程…</p>}>
-    <Diagram ref={handle} doc={fold.current.states[0].doc} model={null} onMessage={report} learningPractice={{initial:fold.current,tutorial:{documentRef:id,viewportId:'compare-before'},onChange:project=>{fold.current=project;},onExit:()=>show(undefined)}}/>
+    <Diagram ref={handle} doc={fold.current.states[0].doc} model={null} onMessage={report} learningPractice={{initial:fold.current,tutorial:{documentRef:id,viewportId:'card-before'},onChange:project=>{fold.current=project;},onExit:()=>show(undefined)}}/>
    </Suspense>}</div></PracticeContext.Provider>,document.body)};
 }

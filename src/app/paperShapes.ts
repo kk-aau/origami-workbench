@@ -5,6 +5,7 @@ import {distance,interpolate,parameter,polygonArea,segmentIntersection} from '..
 import {hasMaterialTopology} from '../core/materialTopology';
 import {materialOrientation} from '../core/materialTraceGeometry';
 import {overlappingSegmentPairs} from '../core/segmentPairs';
+import {clearPaperGridReference} from './paper';
 import {pointBounds} from '../core/pointBounds';
 
 export interface PaperShape {paper:{width:number;height:number};boundary:{a:Point;b:Point}[]}
@@ -160,5 +161,15 @@ export function preparePaperShapeChange(doc:Doc,shape:PaperShape):{doc:Doc;clipp
  if(sameBoundary&&!clipped&&!removed&&doc.paper.width===fitted.paper.width&&doc.paper.height===fitted.paper.height)return {doc,clipped,removed};
  const boundarySegments:Segment[]=sameBoundary?structuredClone(oldBoundary):boundary.map(({a,b},i)=>({id:allocate(`paper-boundary-${i+1}`),a:[...a],b:[...b],assignment:'B',angle:0}));
  const next:Doc={...structuredClone(doc),paper:fitted.paper,segments:[...boundarySegments,...retained]};
- delete next.flatFold;validateDoc(next);return {doc:next,clipped,removed};
+ // Applying a rectangle can centre it away from (0,0). Store the reference
+ // once, so later boundary edits cannot drag the horizontal rows with them.
+ const {width,height}=fitted.paper;
+ const rectangle=fitted.boundary.every(({a,b})=>a[0]===b[0]&&(a[0]===0||a[0]===width)||a[1]===b[1]&&(a[1]===0||a[1]===height));
+ if(rectangle&&(origin[0]!==0||origin[1]!==0)){
+  next.metadata={...next.metadata,triangularGridReference:{x:origin[0],y:origin[1],width,height}};
+ }else if(next.metadata&&Object.hasOwn(next.metadata,'triangularGridReference')){
+  delete next.metadata.triangularGridReference;
+  if(!Object.keys(next.metadata).length)delete next.metadata;
+ }
+ delete next.flatFold;validateDoc(next);return {doc:clearPaperGridReference(next),clipped,removed};
 }

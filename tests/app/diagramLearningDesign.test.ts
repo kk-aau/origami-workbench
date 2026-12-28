@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {checkLearningDesignTask,compileLearningDesign,exportLearningDesign,importLearningDesign,learningDesignIssues,loadLearningDesigns,newLearningDesign,newLearningDesignTask,saveLearningDesigns} from '../../src/app/diagramLearningDesign';
-import {DIAGRAM_LESSONS,loadLearningProgress,saveLearningProgress,type LearningObservation} from '../../src/app/diagramLearning';
+import {DIAGRAM_LESSONS} from '../fixtures/legacyDiagramLessons';
+import {loadLearningProgress,saveLearningProgress,type LearningObservation} from '../../src/app/diagramLearning';
 import {importDiagramProject,exportDiagramProject,appendDiagramStep} from '../../src/app/diagramProject';
 import {setPreferenceService} from '../../src/app/preferenceStorage';
 const observation:LearningObservation={comparison:false,editCP:null,tool:'select',selectedLineCount:0,side:'front'};
@@ -30,4 +31,11 @@ test('line completion requires a new real annotation at the selected endpoints; 
 test('custom progress survives restart and edits without discarding other lessons; disputed built-ins are withdrawn',()=>{
  const values=new Map<string,string>();setPreferenceService({getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)});
  try{const d=newLearningDesign(),p=importDiagramProject(d.initial);saveLearningProgress({[d.id]:{task:1,completed:[d.tasks[0].id],skipped:[],project:p,revision:1}});const lesson=compileLearningDesign(d);assert.equal(loadLearningProgress([...DIAGRAM_LESSONS,lesson])[d.id].task,1);d.revision++;d.tasks=[newLearningDesignTask()];assert.doesNotThrow(()=>loadLearningProgress([...DIAGRAM_LESSONS,compileLearningDesign(d)]));assert.equal(DIAGRAM_LESSONS.find(l=>l.id==='fixed')?.withdrawn,true);assert.equal(DIAGRAM_LESSONS.find(l=>l.id==='layers')?.withdrawn,true);assert.ok(exportDiagramProject(p));}finally{setPreferenceService(undefined);}
+});
+
+import {legacyCPCard} from '../../src/app/learningDesignDom';
+test('旧录制的对照和前后切换按钮对应右侧 CP 卡片',()=>{
+ const control={kind:'teach',tag:'button',index:0} as const;
+ for(const value of ['compare','cp-after','cp-before'])assert.equal(legacyCPCard({...control,value}),value==='cp-before'?'cp-before':'cp-after');
+ assert.equal(legacyCPCard({...control,value:'cp-open'}),undefined);
 });

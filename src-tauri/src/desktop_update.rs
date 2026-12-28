@@ -27,6 +27,9 @@ fn compare(current: &str, location: &str) -> Result<Value,String> {
 }
 
 pub(super) fn check() -> Result<Value,String> {
+    if !crate::public_update_channel() {
+        return Err("开发版不参与正式版更新。".into());
+    }
     compare(&current_version()?, &latest_location()?)
 }
 
@@ -79,6 +82,10 @@ pub(super) fn open_page() -> Result<(),String> { Err("此发行通道适用于 W
 mod tests {
     use super::*;
     #[test]
+    fn development_build_skips_network() {
+        assert_eq!(check().unwrap_err(),"开发版不参与正式版更新。");
+    }
+    #[test]
     fn compares_numeric_release_and_candidate() {
         for (current,latest,expected) in [
             ("0.13.53-tauri.73","0.13.53-tauri.59",false),
@@ -91,5 +98,5 @@ mod tests {
     }
     #[test]
     #[ignore = "访问公开发行页，需要联网"]
-    fn live_release() { println!("{}", check().unwrap()); }
+    fn live_release() { println!("{}", compare(&current_version().unwrap(), &latest_location().unwrap()).unwrap()); }
 }

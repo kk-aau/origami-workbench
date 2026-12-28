@@ -7,7 +7,9 @@ import {hasWovenInternalB,inspectWovenCutTopology} from './wovenCutTopology';
 import {readWovenGraph,wovenGraphComponents} from './wovenGraph';
 import {gorePaperSourceValid} from './goreData';
 import {goreMultipleMaterialDocument,multipleGoreMaterialMatches} from './goreMultipleMaterial';
-import {generatedDocumentMatches} from './generatedSourceBinding';
+import {generatedDocumentMatches,sourceNear} from './generatedSourceBinding';
+import {fieldResponseMatches,fieldResultCurrent,hasFieldMarker,isFieldResult,rememberFieldResult} from './pattern/fieldWire';
+import type {FieldInfo} from './pattern/fieldTypes';
 import {spatialMeshScene} from './spatialMeshView';
 import {flasherSourceParametersMatch,flasherSourceFaceVertexBudget} from './flasherSourceBudget';
 import {previewClippedCoordinates,type PaperClipPreviewRecipe} from './tessellationPaperClipPreview';
@@ -15,7 +17,7 @@ import {inspectRingBuiltinLogInput} from './ringVectorFunctionDefinitions';
 import {ringLogSourceMatches} from './ringLogSource';
 import type {Doc} from '../core/types';
 import {discreteCurveCPSourceValid,discreteCurveCPLocalAssignmentsValid} from './discreteCurveCP';
-import {type TessGraph,type TessParams,type XY,TESS_NAMES,tessConstructionKey} from './tessellationParameters';
+import {type TessGraph,type TessParams,type XY,TESS_NAMES,tessConstructionKey,readTessParams} from './tessellationParameters';
 import {pointBounds,tessDocument} from './tessellationDrawing';
 
 export * from './tessellationParameters';
@@ -23,7 +25,7 @@ export {tessDocument} from './tessellationDrawing';
 export {tessGeometryError} from './tessellationGeometry';
 
 export type TessLffCheck={status:'passed'|'failed'|'incomplete'|'not_applicable';reason?:string;interiorVertices:number;checkedVertices:number;graphVertices:XY[];graphEdges:[number,number][];edgeTypes:number[];constraintVertices:number[];assignmentViolations:number[];unassignedConstraints:number[]};
-export type TessResponse={preview?:{kind:'shrink-rotate';vertices:[number,number,number,number][]}|null;fold:unknown;mother?:TessGraph|null;dual?:TessGraph|null;stats:{vertices:number;edges:number;faces:number;tiles:number;checks:{geometry:{status:string};local:{status:string;interiorVertices?:number};lff?:TessLffCheck}};warnings:string[];source:Record<string,unknown>};
+export type TessResponse={preview?:{kind:'shrink-rotate';vertices:[number,number,number,number][]}|null;fold:unknown;mother?:TessGraph|null;dual?:TessGraph|null;stats:{vertices:number;edges:number;faces:number;tiles:number;checks:{geometry:{status:string};local:{status:string;interiorVertices?:number};lff?:TessLffCheck}};warnings:string[];source:Record<string,unknown>&{design?:FieldInfo}};
 export type TessResult=TessResponse&{doc:Doc;motherDoc?:Doc;dualDoc?:Doc};
 /** Original internal B edges require a separate cut topology, not the single-sheet solver. */
 export function hasWovenInternalBoundary(result:TessResult):boolean{
@@ -35,6 +37,7 @@ export function hasWovenInternalBoundary(result:TessResult):boolean{
 }
 export function canAdoptTess(result:TessResult|null,busy:boolean,signature:string,params:TessParams){
   if(!result||busy||signature!==tessConstructionKey(params)||result.stats.checks.geometry.status!=='passed')return false;
+  if(hasFieldMarker(params)||isFieldResult(result))return fieldResultCurrent(result,signature);
   if(params.family==='flasher'&&(!flasherSourceParametersMatch(result,params)||flasherSourceFaceVertexBudget(result)===null||!generatedDocumentMatches(result,params)))return false;
   if(params.family==='woven-lines'&&params.mode==='random'&&(params.randomVersion==='original-courteous'||params.randomVersion==='original-courteous-graph')&&!readWovenCourteousSource(result.source,params,result.mother))return false;
   if(params.family==='primal-dual'&&params.reciprocalMethod===MIN_TOTAL_METHOD&&!minTotalPleatResultMatches(result,params))return false;
@@ -48,6 +51,7 @@ export function canAdoptTess(result:TessResult|null,busy:boolean,signature:strin
 }
 /** Shared by the worker trigger, candidate readout and final adoption gate. */
 export function needsTessellationLayerCheck(params:TessParams,tilingOnly=false):boolean{
+  if(hasFieldMarker(params))return true;
   return params.family==='discrete-curve-cp'||params.family==='ring'&&params.ringMode==='origamica'&&inspectRingBuiltinLogInput(params as unknown as Record<string,unknown>)===true||params.family==='woven'||params.family==='woven-lines'||params.family==='custom'&&params.customOutput==='tile-twists'||params.family==='primal-dual'&&
     (!!params.motherParams||!!params.dualEdgeFlips?.length||!!params.visibleTopFace||!!params.faceupFace||params.reciprocalMethod===MIN_TOTAL_METHOD)||
     params.family==='nonperiodic'&&params.kind==='goldberg'&&params.goldbergVersion==='origamica'&&params.goldbergOutput!=='tiling'||
@@ -59,8 +63,20 @@ export function canAdoptTessWithTileLayers(result:TessResult|null,busy:boolean,s
     (!needsTessellationLayerCheck(params,result?.source.output==='tiling')||layerStatus==='solved');
 }
 
+function fieldName(response:TessResponse,params:TessParams){
+  const sent=(response.stats as {parameters?:unknown}).parameters;
+  if(!hasFieldMarker(params)&&response.source.output!=='field'&&!Object.hasOwn(response.source,'design')&&!hasFieldMarker(sent))return;
+  const p=readTessParams(params);
+  if(p?.family!=='custom'||!p.design||!sourceNear(sent,p,1e-12)||
+     !sourceNear(response.mother?.vertices_coords,p.vertices,1e-12)||
+     !sourceNear(response.mother?.faces_vertices,p.faces,0)||!fieldResponseMatches(response,p))
+    throw Error('母网折法的来源、面映射或检查结果与本次请求不符，请重新生成。');
+  return {local:'局部扭转',grid:'方格编织',radial:'螺旋编织'}[p.design.kind];
+}
+
 export function prepareTessResult(response:TessResponse,params:TessParams):TessResult{
-  const name=params.family==='twist'?(params.mode==='quad-split'?'四边形分裂扭转':`${params.sides} 边形${(params.splitCount??1)>1?'镜像拼接':'偏置'}扭转`):TESS_NAMES[params.family];
+  const field=fieldName(response,params);
+  const name=field??(params.family==='twist'?(params.mode==='quad-split'?'四边形分裂扭转':`${params.sides} 边形${(params.splitCount??1)>1?'镜像拼接':'偏置'}扭转`):TESS_NAMES[params.family]);
   const doc=params.family==='gore-paper'&&params.petals==='multiple'?goreMultipleMaterialDocument(response,params):tessDocument(response.fold,name);
   if(response.source.output==='tiling')doc.segments=doc.segments.map(s=>({...s,assignment:s.assignment==='B'?'B':'A',angle:null}));
   // Interpolation recipes contain a second full graph for live dragging. They
@@ -79,6 +95,7 @@ export function prepareTessResult(response:TessResponse,params:TessParams):TessR
     dualDoc={...structuredClone(motherDoc),name:'原始—对偶参考',segments:[...motherDoc.segments.map(s=>({...s,assignment:'A' as const,angle:null,color:'#202124'})),...response.dual.edges_vertices.map(([a,b],i)=>({id:`dual-${i}`,assignment:'A' as const,angle:null,color:'#009eae',a:[(response.dual!.vertices_coords[a][0]-minX)*scale,(response.dual!.vertices_coords[a][1]-minY)*scale] as XY,b:[(response.dual!.vertices_coords[b][0]-minX)*scale,(response.dual!.vertices_coords[b][1]-minY)*scale] as XY}))]};
   }
   const result={...response,doc,motherDoc,dualDoc};
+  if(field)rememberFieldResult(result,tessConstructionKey(params));
   rememberRegularTileSource(result,params);
   rememberRegularTwistSource(result,params);
   return result;
@@ -89,6 +106,7 @@ export function prepareTessResult(response:TessResponse,params:TessParams):TessR
  * Background checks still determine whether the final candidate can be adopted.
  */
 export function previewTessDocument(result:TessResult|null,signature:string,params:TessParams):Doc|null{
+  if(hasFieldMarker(params)||result&&isFieldResult(result))return null;
   if(!result||!signature||signature===tessConstructionKey(params)||!('angle' in params&&'scale' in params))return null;
   const previous=JSON.parse(signature) as TessParams;
   if(!('angle' in previous&&'scale' in previous)||Math.sign(previous.angle)!==Math.sign(params.angle)||Math.abs(params.angle)<1e-8)return null;

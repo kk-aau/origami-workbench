@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>镶嵌图册 · 折纸工坊</title>
+<style>
+:root{
+  --paper:#fcfdfc;--ink:#183329;--accent:#19614c;--wash:#e5efe9;
+  --ui:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--ui)}
+button,a{font:inherit;cursor:pointer;color:inherit;transition:color .16s,background-color .16s}
+button{background:transparent;border:0;padding:0}
+a{text-underline-offset:.26em}
+button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+a:hover{color:var(--accent)}
+header,main,.works{margin:auto;max-width:1760px;padding-inline:clamp(16px,3.1vw,54px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-block:18px}
+header strong{font-size:20px;letter-spacing:-.035em}
+header strong span{font-weight:400;margin-left:16px}
+header a{white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(0,34fr) minmax(0,66fr);align-items:center;gap:1.5vw}
+h1{margin:12px 0 24px;font-size:clamp(38px,4.45vw,78px);font-weight:680;letter-spacing:-.045em;line-height:1.08;text-wrap:balance}
+p{margin:0}
+
+.body{max-width:24em;font-size:clamp(16px,1.35vw,20px);line-height:1.66;text-wrap:pretty}
+.info{min-width:0;padding-block:14px 28px}
+.details{margin:24px 0 8px}
+#proof{color:var(--accent);font-weight:600}
+.source{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:10px;margin-top:26px}
+.source button{color:var(--paper);background:var(--accent);padding:9px 17px;font-weight:600}
+.source button:hover{background:var(--ink)}
+.source span{overflow-wrap:anywhere}
+.guide{margin-top:12px}
+figure{margin:0;min-width:0}
+#screen{height:clamp(390px,57vh,730px);display:flex;align-items:center;justify-content:center;min-width:0}
+.viewport{position:relative;display:block;overflow:hidden;flex:none;aspect-ratio:var(--width)/var(--height);width:min(100%,calc(var(--width)/var(--height) * clamp(390px,57vh,730px)))}
+.viewport img{display:block;position:absolute;max-width:none;width:calc(1440 / var(--width) * 100%);height:auto;top:calc(-100% * var(--y) / var(--height));left:calc(-100% * var(--x) / var(--width))}
+figcaption{display:flex;justify-content:center;align-items:center;gap:20px;flex-wrap:wrap;padding:10px 0}
+#views{display:flex;align-items:center;gap:4px}
+#views button{min-height:44px;padding:8px 17px}
+#views button[aria-pressed=true]{background:var(--ink);color:var(--paper);font-weight:600}
+#views button[aria-pressed=false]:hover,.strip button:hover .name{background:var(--wash)}
+.works{margin-block:clamp(18px,3vh,50px)}
+.strip{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;padding:4px 0}
+.strip button{display:flex;align-items:center;flex-direction:column;min-width:0;gap:4px}
+.strip .viewport{height:clamp(70px,10vh,115px);width:auto;max-width:100%}
+.name{width:100%;padding:5px 2px;white-space:nowrap}
+.strip button[aria-pressed=true] .name{color:var(--accent);background:var(--wash);font-weight:700}
+.strip button[aria-pressed=true] .viewport{transform:translateY(-3px)}
+.note{display:flex;gap:1em;justify-content:space-between;flex-wrap:wrap;margin-top:14px}
+#proof,.details{font-variant-numeric:tabular-nums}
+#screen[data-view=cp]{background:#fbfcfa}
+#screen[data-view=mesh]{background:var(--paper)}
+figure [data-view=fold] .viewport{transition:transform .26s ease}
+figure [data-view=fold]:hover .viewport{transform:scale(1.018)}
+#screen.picked .viewport{animation:unfold .36s ease-out}
+.info>h1,.info>.body,.source,.strip button {animation:arrive .48s ease-out backwards}
+.info>.body{animation-delay:.07s}.source{animation-delay:.14s}
+.strip button{animation-delay:calc(.12s + var(--slot) * .042s)}
+.strip .viewport{transition:transform .18s ease-in-out}
+.strip button:hover .viewport{transform:translateY(-5px)}
+@keyframes arrive{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes unfold{from{opacity:.3;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:1130px){.strip{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:15px}}
+@media(max-width:1040px){
+ main{grid-template-columns:minmax(0,39fr) minmax(0,61fr)}
+ #screen{height:44vw}
+ .viewport{width:min(100%,calc(var(--width)/var(--height) * 44vw))}
+
+ figcaption{gap:12px}
+ #views button{padding-inline:12px}
+ .source{margin-top:18px}
+}
+@media(max-width:740px){
+ header{padding-block:16px 20px}
+ header strong{font-size:18px}
+ header strong span{margin-left:10px}
+ main{display:flex;flex-direction:column;align-items:stretch;gap:0}
+ .info{display:contents}
+ 
+ h1{order:-2;font-size:clamp(36px,10.3vw,56px);margin:7px 0 14px}
+ figure{order:-1}
+ #screen{height:min(78vw,390px)}
+ .viewport{width:min(100%,calc(var(--width)/var(--height) * min(78vw,390px)))}
+ figcaption{justify-content:space-between;padding:8px 0 20px;gap:6px}
+ #views button{padding-inline:10px}
+ .body{max-width:none}
+ .details{margin:13px 0 3px}
+ .guide{margin-top:8px}
+ .strip .viewport{height:clamp(64px,20vw,92px)}
+ .note{gap:6px}
+}
+@media(max-width:365px){
+ .name{font-size:14px;padding-inline:0}
+ .strip .viewport{height:58px}
+ #views button{padding-inline:6px}
+ header a{font-size:15px}
+}
+@media(max-width:342px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<header>
+  <strong>折纸工坊<span>镶嵌图册</span></strong>
+  <a href="../镶嵌参数化设计使用指南.md">使用指南</a>
+</header>
+<main aria-label="镶嵌示例对照">
+  <section class="info" aria-live="polite">
+
+    <h1 id="heading">八臂共线</h1>
+    <p class="body" id="intro">八条旋臂逐层向内收拢。开启三点共线反求，让软件根据臂数算出每一层的转角。</p>
+    <p class="details" id="values">8 臂 · 3 层 · 步进角 16.32495°</p>
+    <p id="proof">104 条山线 · 104 条谷线 · 整片层序已解</p>
+    <div class="source">
+      <button id="copy" type="button" hidden>复制文件名</button>
+      <span id="filename">02-八臂共线.pattern.json</span>
+    </div>
+    <p class="guide">在工坊中点“打开”，选择图册同目录的源稿。</p>
+  </section>
+  <figure>
+    <a id="screen" href="实机/02-八臂共线-fold.png" data-view="fold" aria-label="查看八臂共线的完整折后图截图" target="_blank" rel="noopener">
+      <span class="viewport" style="--width:700;--height:656;--x:253;--y:88">
+        <img id="art" src="实机/02-八臂共线-fold.png" alt="八臂共线的折后图" width="1440" height="904">
+      </span>
+    </a>
+    <figcaption>
+      <div id="views" role="group" aria-label="切换实机截图">
+        <a href="实机/02-八臂共线-mesh.png">母结构</a>
+        <a href="实机/02-八臂共线-cp.png">折痕图</a>
+        <a href="实机/02-八臂共线-fold.png">折后图</a>
+      </div>
+      <a id="full" href="实机/02-八臂共线-fold.png" target="_blank" rel="noopener">完整截图</a>
+    </figcaption>
+  </figure>
+</main>
+<section class="works" aria-label="九份源稿">
+  <nav id="strip" class="strip" aria-label="选择图样"></nav>
+  <noscript><a href="README.md">查看九份源稿和全部原图</a></noscript>
+  <p class="note"><span>Windows 实机截图。点缩略图换设计，点大图看完整窗口。</span><span>静态检查通过，连续折叠路径未验证。</span></p>
+</section>
+<script>
+const entries=[
+ ['01-斜格与变量','周期格阵','只改一个“错位”变量，两个顶点和第二个格矢就会一起移动。切到母结构，看看相邻拼块怎样共用一条边。','2 列 × 2 行 · 错位 0.25',6,6],
+ ['02-八臂共线','螺旋递推','八条旋臂逐层向内收拢。开启三点共线反求，让软件根据臂数算出每一层的转角。','8 臂 · 3 层 · 步进角 16.32495°',104,104],
+ ['03-六臂三角细分','螺旋递推','在同一批顶点之间增加对角线，原先的四边形就分成了三角形。打开源稿，试着关掉“三角细分”再看一次。','6 臂 · 3 层 · 步进角 30°',108,108],
+ ['04-六臂错层','螺旋递推','相邻的旋臂错开一层。对照母结构和折痕图，看看错层怎样改变接缝的位置。','6 臂 · 错层 1 · 步进角 24°',78,72],
+ ['05-逐块扭转','局部折法','每个方格分别扭转。打开源稿，在折痕图上点一条谷线，再点“定位母面”查找关联的拼块。','2 列 × 2 行 · 褶宽比 0.2',27,33],
+ ['06-铺石','铺石镶嵌','观察四块拼片间的褶带。打开源稿，将褶宽从 0.2 改为 0.22，比较拼片间的空隙。','2 列 × 2 行 · 褶宽 0.2',20,28],
+ ['07-盒褶编织','独立生成','横向和竖向的褶带交替穿过。这个例子直接用带宽和行列生成，母结构保留空画布。','2 列 × 2 行 · 带宽 0.2',32,16],
+ ['08-刚性折面阵列','独立生成','展开图中的边在折起后保持原长。这里直接按行列生成空间构形，母结构保留空画布。','2 列 × 2 行 · 左边界角 36°',1,3],
+ ['09-六向旋转阵列','旋转阵列','一个三角形围绕同一点旋转六次。切换到母结构，可以找到单元的两个共边方向。','重复 6 次 · 每次旋转 60°',9,9],
+];
+const views={mesh:'母结构',cp:'折痕图',fold:'折后图'};
+const get=id=>document.getElementById(id);
+const title=i=>entries[i][0].slice(3);
+const file=(i,mode)=>'实机/'+entries[i][0]+'-'+mode+'.png';
+const controls=Object.keys(views), rail=get('strip'),switcher=get('views');
+let index=1,mode='fold',timer;
+function crop(frame,id,view){
+ const [x,y,width,height]=view==='mesh'?[238,88,888,733]:id===7&&view==='fold'?[248,143,796,508]:
+   view==='cp'?[236,91,736,601]:[249,88,710,656];
+ for(const [key,v] of Object.entries({x,y,width,height}))frame.style.setProperty('--'+key,v);
+}
+function choice(label,action){
+ const b=document.createElement('button');b.type='button';b.textContent=label;
+ b.addEventListener('click',action);return b;
+}
+switcher.replaceChildren(...controls.map(view=>choice(views[view],()=>show(index,view))));
+for(const [i] of entries.entries()){
+ const button=choice('',()=>{
+   show(i,mode);
+   if(get('heading').getBoundingClientRect().top < -80)document.querySelector('main').scrollIntoView({block:'start'});
+ });
+ button.style.setProperty('--slot',i);
+ const image=document.createElement('img'), frame=document.createElement('span'), label=document.createElement('span');
+ frame.className='viewport';image.alt='';image.src=file(i,'fold');frame.append(image);crop(frame,i,'fold');
+ label.className='name';label.textContent=title(i);button.append(frame,label);rail.append(button);
+}
+function show(i,view){
+ index=i;mode=view;
+ const [name,group,intro,values,m,v]=entries[i];
+ get('heading').textContent=title(i);
+ get('intro').textContent=intro;get('values').textContent=group+' · '+values;
+ get('proof').textContent=m+' 条山线 · '+v+' 条谷线 · '+(i===7?'静态等距已核验':'整片层序已解');
+ get('filename').textContent=name+'.pattern.json';
+ get('copy').textContent='复制文件名';
+ const link=get('screen'),image=get('art'),url=file(i,view);
+ link.href=get('full').href=url;
+ link.dataset.view=view;
+ link.setAttribute('aria-label','查看'+title(i)+'的完整'+views[view]+'截图');
+ image.src=url;image.alt=title(i)+'的'+views[view];crop(image.parentElement,i,view);
+ link.classList.remove('picked');void link.offsetWidth;link.classList.add('picked');
+ [...switcher.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(controls[k]===view)));
+ [...rail.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));
+ document.title=title(i)+' · 折纸工坊镶嵌图册';
+ try{history.replaceState(null,'','#'+(i+1)+'-'+view);}catch{location.hash=(i+1)+'-'+view;}
+}
+rail.addEventListener('keydown',event=>{
+ if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+ const i=event.key==='Home'?0:event.key==='End'?entries.length-1:(index+entries.length+(event.key==='ArrowLeft'?-1:1))%entries.length;
+ event.preventDefault();show(i,mode);rail.children[i].focus();
+});
+get('copy').hidden=false;
+get('copy').addEventListener('click',async()=>{
+ const file=get('filename'),current=file.textContent;clearTimeout(timer);
+ try{
+   await navigator.clipboard.writeText(current);
+   if(file.textContent!==current)return;get('copy').textContent='已复制';
+ }catch{
+   const range=document.createRange();range.selectNodeContents(file);
+   const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+   get('copy').textContent='已选中，请复制';
+ }
+ timer=setTimeout(()=>{get('copy').textContent='复制文件名';},2200);
+});
+const saved=location.hash.match(/^#([1-9])-(cp|fold|mesh)$/);
+show(saved?Number(saved[1])-1:1,saved?saved[2]:'fold');
+
+</script>
+</html>

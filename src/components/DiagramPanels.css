@@ -1,0 +1,157 @@
+/* Keep document surfaces, thumbnails and the gesture layers independent of the chrome. */
+.diagram-workspace.diagram-compact-workspace:not(.is-library){
+  --diagram-line:var(--line);
+  --diagram-sheet:var(--paper);
+  --diagram-ink:var(--ink);
+  --diagram-muted:var(--muted);
+  --diagram-accent:var(--accent);
+  --diagram-soft:var(--cs-field);
+}
+.diagram-compact-workspace :is(.diagram-step-rail,.diagram-context-shelf,.diagram-document-heading,
+  .diagram-drafting-bar,.diagram-properties,.diagram-step-caption,.diagram-layer-stack,.diagram-cp-card){
+  background:var(--paper);
+  color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+.diagram-compact-workspace :is(.diagram-cp-shelf,.diagram-shelf-scroll,.diagram-property-scroll,.diagram-step-rail>nav){
+  scrollbar-color:var(--line) transparent;
+}
+.diagram-compact-workspace :is(.diagram-step-actions,.diagram-step-navigation,.diagram-document-name,
+  .diagram-grid-division-controls,.diagram-cp-actions,.diagram-cp-editor-action,.diagram-layer-stack-visibility,
+  .diagram-layer-stack-analysis,.diagram-layer-scope-actions,.diagram-layer-secondary-actions,.diagram-button-row)>button,
+.diagram-compact-workspace .diagram-toolbar-end :is(button,.header-menu-trigger):not(.header-menu-panel button){
+  min-height:var(--cs-control);
+  padding-block:2px;
+  border-radius:var(--radius);
+  font-size:11px;
+  &:not(.diagram-primary,[aria-pressed=true],[aria-expanded=true]){
+    background:var(--cs-field);
+    border-color:transparent;
+  }
+  &:enabled:hover:not(.diagram-primary){
+    background:var(--cs-pressed);
+    border-color:var(--cs-border);
+    color:var(--accent);
+  }
+}
+.diagram-compact-workspace :is(.diagram-document-heading,.diagram-drafting-bar,.diagram-context-shelf,
+  .diagram-properties,.diagram-cp-actions,.diagram-branch-rail) :is(button,summary,textarea):focus-visible{
+  outline:2px solid var(--accent);outline-offset:1px;
+}
+.diagram-compact-workspace .diagram-document-name>strong,
+.diagram-compact-workspace .diagram-step-rail>header>strong{font-size:13px;font-weight:600}
+.diagram-compact-workspace .diagram-step-readout{color:var(--muted);font-size:11px}
+.diagram-compact-workspace .diagram-toolbar-end{gap:var(--cs-gap)}
+.diagram-workspace.diagram-compact-workspace .diagram-drafting-bar{
+  padding-block:5px;gap:var(--cs-gap) 12px;border-block-end:1px solid var(--line);
+}
+.diagram-compact-workspace .diagram-drafting-bar :is(label,.number-field>span:first-child){
+  font-size:12px;color:var(--cs-label);gap:var(--cs-gap);
+}
+.diagram-compact-workspace .diagram-grid-inline{border-color:var(--line)}
+.diagram-compact-workspace :is(.diagram-drafting-bar,.diagram-context-shelf,.diagram-properties) .number-input,
+.diagram-compact-workspace .diagram-layer-stack .diagram-layer-stack-search-field,
+.diagram-compact-workspace .diagram-step-caption textarea{
+  color:var(--ink);background:var(--cs-field);
+  border:1px solid transparent;border-radius:var(--radius);
+  &:hover{border-color:var(--cs-border)}
+  &:focus-within{border-color:var(--accent)}
+}
+.diagram-compact-workspace :is(.diagram-drafting-bar,.diagram-context-shelf,.diagram-properties) .number-input{
+  min-height:var(--cs-control);padding-block:0;
+}
+.diagram-compact-workspace :is(.diagram-drafting-bar,.diagram-context-shelf,.diagram-properties) .number-input input{
+  height:calc(var(--cs-control) - 2px);font-size:12px;
+  background:transparent;border:0;color:var(--ink);text-align:right;
+}
+.diagram-compact-workspace .diagram-branch-rail .diagram-step-actions{gap:4px;padding-bottom:7px}
+.diagram-compact-workspace .diagram-branch-rail>nav{border-top:1px solid var(--line);padding-top:6px}
+.diagram-workspace .diagram-branch-rail button[aria-current=step]{
+  border-color:var(--accent);background:var(--cs-pressed);color:var(--accent);
+  box-shadow:inset 3px 0 var(--accent);
+}
+.diagram-compact-workspace .diagram-drawing-tools{padding:0 9px}
+.diagram-compact-workspace .diagram-drawing-tools>details{padding:4px 0 6px}
+.diagram-compact-workspace .diagram-symbol-heading .diagram-symbol-heading-toggle,
+.diagram-compact-workspace :is(.diagram-drawing-tools>details,.diagram-layers-disclosure,.diagram-context-details)>summary{
+  display:flex;align-items:center;gap:8px;min-height:var(--cs-control);
+  font-size:13px;color:var(--ink);font-weight:600;list-style:none;
+  &::before{
+    content:"";width:6px;height:6px;flex:none;
+    border:solid var(--muted);border-width:0 1.5px 1.5px 0;
+    transform:rotate(-45deg);margin-inline:2px;
+  }
+  &:hover{color:var(--accent)}
+}
+.diagram-compact-workspace .diagram-symbol-heading .diagram-symbol-heading-toggle[aria-expanded=true]::before,
+.diagram-compact-workspace :is(.diagram-drawing-tools>details,.diagram-layers-disclosure,.diagram-context-details)[open]>summary::before{
+  transform:translateY(-1px) rotate(45deg);
+}
+.diagram-compact-workspace .diagram-drawing-tools :is(.diagram-tool-group,.diagram-precision-buttons){
+  gap:3px;
+  &>button{
+    aspect-ratio:auto;min-height:max(41px,var(--cs-control));
+    font-size:11px;border-radius:var(--radius);
+    &:hover:enabled{background:var(--cs-field);border-color:var(--cs-border)}
+    &:is([aria-pressed=true],[aria-expanded=true]){
+      background:var(--cs-pressed);color:var(--accent);
+      border-color:color-mix(in srgb,var(--accent) 35%,transparent);
+    }
+  }
+  & .icon{width:19px;height:19px}
+}
+.diagram-compact-workspace .diagram-context-shelf .diagram-step-caption-fields{gap:var(--cs-gap)}
+.diagram-compact-workspace .diagram-step-caption-fields label>span{font-size:11px;color:var(--cs-label)}
+.diagram-compact-workspace .diagram-layer-stack .diagram-layer-stack-search-field input{
+  font-size:12px;color:var(--ink);caret-color:var(--accent);
+}
+.diagram-compact-workspace .diagram-layer-stack-list li{gap:var(--cs-gap)}
+.diagram-compact-workspace .diagram-layer-stack-list :is(.diagram-layer-stack-select,.diagram-layer-stack-eye){
+  min-height:max(29px,var(--cs-control));padding-block:3px;border-radius:var(--radius);
+  font-size:11px;color:var(--cs-label);background:var(--cs-field);border-color:transparent;
+}
+.diagram-compact-workspace .diagram-properties>nav{
+  margin:6px 8px;padding:2px;border:0;border-radius:var(--radius);background:var(--cs-field);
+}
+.diagram-compact-workspace .diagram-properties>nav button{font-size:11px;padding-inline:1px}
+.diagram-compact-workspace .diagram-property-scroll>section{padding:7px 11px 9px;border-color:var(--line)}
+.diagram-compact-workspace :is(.diagram-property-scroll,.diagram-context-content) h3{
+  font-size:13px;font-weight:600;color:var(--ink);margin:0 0 var(--cs-gap);
+}
+.diagram-compact-workspace .diagram-cp-shelf .diagram-cp-card{
+  border-color:var(--line);border-radius:var(--radius);box-shadow:none;
+}
+.diagram-compact-workspace .diagram-cp-card>header{padding:5px 7px;gap:5px;border-color:var(--line)}
+.diagram-compact-workspace .diagram-cp-card>header>div{gap:5px;flex-wrap:wrap}
+.diagram-compact-workspace .diagram-cp-card>header span{
+  font-size:11px;color:var(--accent);font-weight:600;white-space:nowrap;
+}
+.diagram-compact-workspace .diagram-cp-card>header small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.diagram-compact-workspace .diagram-cp-card .diagram-cp-actions{
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--cs-gap);border-color:var(--line);
+}
+.diagram-compact-workspace .diagram-cp-actions>button{
+  white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding-inline:2px;
+}
+.diagram-compact-workspace .diagram-symbol-categories{gap:3px}
+.diagram-compact-workspace .diagram-symbol-categories button{
+  min-height:var(--cs-control);border-radius:var(--radius);
+  background:var(--cs-field);border-color:transparent;
+  &:is(:enabled:hover,[aria-pressed=true]){background:var(--cs-pressed);color:var(--accent);border-color:var(--cs-border)}
+}
+.diagram-compact-workspace .diagram-cp-sink-tools{
+  gap:4px;padding-inline:6px;
+  & .checkbox{padding:0;gap:3px;min-height:var(--cs-control);color:var(--cs-label)}
+  & button{padding-inline:4px;min-height:var(--cs-control);font-size:11px}
+}
+@container diagram-main (min-width:1120px){
+  .diagram-workspace.diagram-compact-workspace .diagram-drafting-bar{
+    padding-inline:6px;column-gap:7px;
+    &>div{column-gap:5px}
+    & :is(label,.number-field>span:first-child){font-size:11px;gap:3px}
+    & .diagram-grid-inline{padding-inline-start:6px}
+    & .number-input{padding-inline:1px}
+    & .number-input input{width:44px;padding-inline:1px}
+    & button{padding-inline:4px}
+  }
+}

@@ -1,0 +1,126 @@
+.composer-library {
+  position:fixed;
+  inset:0;
+  z-index:500;
+  background:var(--paper);
+  color:var(--ink);
+  font:14px/1.5 "Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",sans-serif;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.composer-in-practice>.composer-library {display:none}
+.composer-page>.composer-library {position:relative;z-index:auto;flex:1 1 0;min-height:0}
+.composer-library-page {
+  height:100%;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-color:var(--muted) var(--surface);
+}
+.composer-library-page :is(h1,h2,h3,p,ul) {margin:0}
+.composer-library-page button {font-size:13px}
+.composer-library-page button:disabled {color:var(--muted);background:var(--surface);border-color:var(--line);opacity:1}
+.composer-library-page :is(button,input,select):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.composer-library-page .icon {width:17px;height:17px}
+.composer-library-bar,.composer-library-actions,.composer-library-heading,.composer-library-tools,
+.composer-library-group,.composer-library-connection,.composer-library-message {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.composer-library-bar {
+  min-height:54px;
+  padding:8px 20px;
+  border-bottom:1px solid var(--line);
+  background:var(--surface);
+}
+.composer-library-bar strong {font-size:17px;margin-right:auto}
+.composer-library-connection {color:var(--muted);font-size:12px}
+.composer-library-connection button {min-height:28px;padding:3px 8px;color:var(--accent);font-size:12px}
+.composer-library-body {
+  max-width:1220px;
+  margin:0 auto;
+  padding:28px clamp(24px,4vw,64px) 48px;
+}
+.composer-library-heading {justify-content:space-between;margin-bottom:18px}
+.composer-library-heading h1 {font-size:25px;font-weight:600;line-height:1.4}
+.composer-library-heading button {min-height:36px}
+.composer-library-heading .primary {padding-inline:16px;font-weight:600}
+.composer-library-tools {font-size:13px}
+.composer-library-tools label {position:relative;display:flex;flex:0 1 324px;align-items:center;min-width:0}
+.composer-library-tools label svg {position:absolute;left:10px;color:var(--muted);pointer-events:none}
+.composer-library .composer-library-tools :is(input,select) {
+  min-height:34px;
+  min-width:0;
+  max-width:100%;
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  background:var(--paper);
+  color:var(--ink);
+  padding:6px 10px;
+  caret-color:var(--accent);
+}
+.composer-library .composer-library-tools input {width:100%;padding-left:34px}
+.composer-library .composer-library-tools input::placeholder {color:var(--muted);opacity:1}
+.composer-library-tools select {width:140px}
+.composer-library-tools button {color:var(--accent)}
+.composer-library-message {min-height:42px;color:var(--muted);font-size:13px}
+.composer-library-message[role=alert] {color:var(--danger)}
+.composer-library-group {margin:24px 0 8px;min-height:32px;gap:10px}
+.composer-library-group h2 {font-size:17px;font-weight:600}
+.composer-library-group small,.composer-library-page time,.composer-library-note {color:var(--muted);font-size:12px}
+.composer-library-group button {margin-left:auto;color:var(--accent);font-size:12px;min-height:28px;padding:3px 7px}
+.composer-library-list {border-top:1px solid var(--line);padding:0;list-style:none}
+.composer-library-list li {
+  display:grid;
+  grid-template-columns:minmax(200px,1fr) 110px 52px 188px;
+  gap:16px;
+  align-items:center;
+  padding:10px 8px;
+  border-bottom:1px solid var(--line);
+  font-size:13px;
+}
+.composer-library-list li:is(:hover,:focus-within) {background:var(--surface)}
+.composer-library-list h3 {font-size:14px;font-weight:600;line-height:1.5}
+.composer-library-list p {font-size:12px;margin-top:3px;color:var(--muted);max-width:70ch}
+.composer-library-list .composer-library-actions {justify-content:flex-end;gap:4px}
+.composer-library-list button {min-height:32px;padding:5px 9px;color:var(--accent)}
+.composer-library-list button.outline {border-color:color-mix(in srgb,var(--accent) 32%,var(--line))}
+.composer-library-list button.outline:hover:enabled {border-color:var(--accent)}
+.composer-library-page .composer-library-empty {
+  padding:16px 8px;
+  background:var(--surface);
+  border-block:1px solid var(--line);
+  font-size:13px;
+  color:var(--muted);
+}
+.composer-library-note {padding-top:16px}
+.composer-library-note strong {color:var(--ink);margin-right:8px}
+@media (max-width:860px) {
+  .composer-library-list li {grid-template-columns:minmax(0,1fr) 84px 42px 170px;gap:8px}
+  .composer-library-body {padding:20px 24px 36px}
+}
+@media (max-width:660px) {
+  .composer-library-bar {padding:6px 12px;gap:4px}
+  .composer-library-connection {order:1;width:100%}
+  .composer-library-body {padding:16px 12px 24px}
+  .composer-library-heading,.composer-library-tools {gap:6px}
+  .composer-library-heading h1 {font-size:21px}
+  .composer-library-actions {gap:4px}
+  .composer-library-actions button {min-height:32px;padding:4px 8px}
+  .composer-library-tools label {flex:1 1 154px}
+  .composer-library-tools select {width:118px}
+  .composer-library-group {gap:6px;margin-top:18px}
+  .composer-library-group h2 {font-size:16px}
+  .composer-library-list li {grid-template-columns:auto 1fr auto;padding:12px 4px;gap:8px;font-size:12px}
+  .composer-library-list li>div:first-child {grid-column:1/-1}
+  .composer-library-list .composer-library-actions {grid-column:3}
+  .composer-library-list button {font-size:12px;padding:4px 6px}
+}
+@media (max-width:390px) {
+  .composer-library-heading h1 {width:100%}
+  .composer-library-actions {flex-wrap:wrap}
+  .composer-library-group small {max-width:100%}
+  .composer-library-list li {grid-template-columns:auto 1fr;gap:6px}
+  .composer-library-list .composer-library-actions {grid-column:1/-1;justify-content:flex-start}
+}

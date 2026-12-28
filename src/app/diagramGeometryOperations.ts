@@ -1,7 +1,7 @@
 import type {Doc} from '../core/types';
 import {normalizeDiagramCP} from './diagramCP';
 import {hasDiagramActiveFoldChanges,chooseDiagramPrecreaseAnchor} from './diagramPrecreaseAdvance';
-import {diagramStepLayerPreferences,inheritDiagramFixedAnchor} from './diagramStepInheritance';
+import {diagramStepLayerPlan,diagramStepLayerPreferences,inheritDiagramFixedAnchor} from './diagramStepInheritance';
 import {alignDiagramFoldResult,previewDiagramLineFaces} from './diagramFoldLink';
 import {diagnose} from '../core/diagnostics';
 import {projectDiagramStepCP,prepareDiagramFoldDrawing,prepareDiagramFoldCPAdoption} from './diagramFoldTransactions';
@@ -15,7 +15,7 @@ export const diagramGeometryOperations={
   previewLineFaces:previewDiagramLineFaces,diagnose:(doc:Doc)=>diagnose(doc),
   normalize:normalizeDiagramCP,activeFold:hasDiagramActiveFoldChanges,
   prepare:(before:Doc|undefined,after:Doc)=>({cleaned:normalizeDiagramCP(after),activeFold:before&&hasDiagramActiveFoldChanges(before,after)}),
-  anchor:chooseDiagramPrecreaseAnchor,preferences:diagramStepLayerPreferences,
+  anchor:chooseDiagramPrecreaseAnchor,preferences:diagramStepLayerPreferences,layerPlan:diagramStepLayerPlan,
   fixed:inheritDiagramFixedAnchor,align:alignDiagramFoldResult,project:projectDiagramStepCP,
   refresh:(step:DiagramStep,before:DiagramCPState,after:DiagramCPState,preserve:boolean,drawingPose?:DiagramPose)=>prepareDiagramFoldDrawing(singleStep(step,before,after),step.id,undefined,preserve,drawingPose),
   adoptCP:(step:DiagramStep,before:DiagramCPState,after:DiagramCPState,drawingPose?:DiagramPose)=>prepareDiagramFoldCPAdoption(singleStep(step,before,after),step.id,after.doc,drawingPose),

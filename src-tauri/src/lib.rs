@@ -26,6 +26,20 @@ fn resources_root() -> Option<PathBuf> {
     std::env::current_exe().ok().and_then(|exe| packaged_resources(&exe, &project_root()))
 }
 
+// Both a local release build and a debug host can serve a separate UI tree.
+// Only a packaged host serving its own resources belongs to the public channel.
+fn public_build(debug: bool, resources: Option<&std::path::Path>, dist: Option<&std::path::Path>) -> bool {
+    if debug { return false; }
+    let Some(dir) = resources else { return false; };
+    dir.join("runtime-layout.json").is_file()
+        && dist.is_none_or(|path| path == dir.join("dist"))
+}
+
+pub(crate) fn public_update_channel() -> bool {
+    let dist = std::env::var_os("ZHEZHI_DIST_DIR").map(PathBuf::from);
+    public_build(cfg!(debug_assertions), resources_root().as_deref(), dist.as_deref())
+}
+
 pub(crate) fn current_version() -> Result<String,String> {
     #[derive(serde::Deserialize)]
     struct Release { candidate: String, version: Option<String> }
@@ -61,6 +75,18 @@ pub fn server_config(native_dialogs: bool) -> backend::ServerConfig {
 #[cfg(test)]
 mod layout_tests {
     use super::*;
+    #[test]
+    fn public_updates_require_bundled_release_resources() {
+        let base=tempfile::tempdir().unwrap();
+        let dir=base.path();
+        assert!(!public_build(false,None,None));
+        assert!(!public_build(false,Some(dir),None));
+        std::fs::write(dir.join("runtime-layout.json"),b"{}").unwrap();
+        assert!(!public_build(true,Some(dir),None));
+        assert!(!public_build(false,Some(dir),Some(&dir.join("preview"))));
+        assert!(public_build(false,Some(dir),None));
+        assert!(public_build(false,Some(dir),Some(&dir.join("dist"))));
+    }
     #[test]
     fn relocated_package_never_falls_back_to_build_machine_sources() {
         let base=tempfile::tempdir().unwrap();let development=base.path().join("development");

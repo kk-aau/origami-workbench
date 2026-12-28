@@ -7,9 +7,9 @@ import {installProjectFileDrop} from '../../src/app/projectFileDrop';
 test('supported project extensions route independently of the current workspace',()=>{
   for(const [name,kind,workspace] of [
     ['作品.ZDS','diagram','diagram'],['作品.oriw','artwork','edit'],['设计.TMD5','design','design'],['设计.tmd4','design','design'],['设计.bps','design','design'],
-    ...['zcp','fold','cp','opx','ori','orh'].map(ext=>['折痕.'+ext,'crease','edit']),
+    ...['zcp','fold','cp','opx','ori','orh','svg','SVG'].map(ext=>['折痕.'+ext,'crease','edit']),
   ] as const){assert.equal(projectFileKind(name),kind);assert.equal(projectFileWorkspace(kind as any),workspace);assert.ok(isProjectFileName(name));}
-  assert.ok(PROJECT_FILE_ACCEPT.includes('.tmd4'));assert.ok(!isProjectFileName('图片.png'));
+  assert.ok(PROJECT_FILE_ACCEPT.includes('.tmd4'));assert.ok(PROJECT_FILE_ACCEPT.includes('.svg'));assert.ok(!isProjectFileName('图片.png'));
   assert.throws(()=>projectFileKind('说明.txt'),/不支持/);
 });
 
@@ -70,7 +70,10 @@ test('external project drops are consumed once; internal drags and image imports
   assert.equal(fire('dragenter',['Files']).defaultPrevented,true);assert.equal(hover.at(-1),true);
   const a=new File(['{}'],'a.zds'),b=new File(['{}'],'b.bps');
   assert.equal(fire('drop',['Files'],[a,b]).defaultPrevented,true);assert.deepEqual(received,[[a,b]]);assert.equal(downstream,1);assert.equal(hover.at(-1),false);
+  const svg=new File(['<svg/>'],'折痕.SVG',{type:'image/svg+xml'});
+  assert.equal(fire('drop',['Files'],[svg]).defaultPrevented,true);
+  assert.deepEqual(received,[[a,b],[svg]]);assert.equal(downstream,1);assert.equal(errors.length,0);
   fire('drop',['Files'],[new File([''],'image.png',{type:'image/png'})]);assert.equal(downstream,2);
   fire('drop',['Files'],[new File([''],'unknown.exe')]);assert.equal(errors.length,1);assert.equal(downstream,2);
-  off();fire('drop',['Files'],[a]);assert.equal(received.length,1);assert.equal(downstream,3);
+  off();fire('drop',['Files'],[a]);assert.equal(received.length,2);assert.equal(downstream,3);
 });

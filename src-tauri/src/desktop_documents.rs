@@ -78,7 +78,7 @@ impl Drop for CloseReservation {
 #[serde(rename_all="kebab-case")]
 enum SaveContext {
     CreaseLibrary, CreaseFile, DiagramLibrary, DiagramFile, DesignLibrary, DesignFile,
-    PrecreaseLibrary, PrecreaseFile, ArtworkLibrary, ArtworkFile, ArtworkJson, Practice,
+    PrecreaseLibrary, PrecreaseFile, GenerateFile, ArtworkLibrary, ArtworkFile, ArtworkJson, Practice,
 }
 #[derive(Deserialize)]#[serde(deny_unknown_fields)]struct Metadata {#[serde(rename="savedAt")]saved_at:Option<u64>,#[serde(rename="saveContext")]save_context:Option<SaveContext>,#[serde(rename="hasEditorCP")]has_editor_cp:Option<bool>,title:Option<String>,workspace:Option<String>,dirty:Option<bool>,busy:Option<bool>,saving:Option<bool>,ready:Option<bool>}
 fn apply_metadata(document:&mut Document,input:Value)->Result<bool,String>{
@@ -132,6 +132,9 @@ fn library_key(input:&Value)->Result<Option<&str>,String>{
     if input.is_null(){return Ok(None);}
     input.as_str().filter(|key|!key.is_empty()&&key.len()<=512&&!key.chars().any(char::is_control))
         .map(Some).ok_or_else(||"文档标识无效。".into())
+}
+fn generator_in_window(registry:&Registry,window_id:&str)->Option<Document>{
+    registry.documents.values().find(|d|!d.home&&d.workspace=="generate"&&d.window_id==window_id).cloned()
 }
 fn focus_document(app:&AppHandle,doc:&Document)->Result<(),String>{
     let changed={let host=app.state::<Host>();let mut r=host.documents.lock().unwrap();mark_active(&mut r,&doc.id)?};
@@ -241,7 +244,7 @@ pub(super) fn create_document(app:&AppHandle,window_id:&str,workspace:&str,home:
             w.document_ids.push(id.clone());
             w.active_id=Some(id.clone());
         }
-        let title=if home{"文档区"}else{"未命名作品"};
+        let title=if home{"文档区"}else if workspace=="generate"{"创作工具"}else{"未命名作品"};
         r.documents.insert(id.clone(),Document{save_context:None,saved_at:None,has_editor_cp:false,home,id:id.clone(),title:title.into(),window_id:window_id.into(),active:!home,dirty:false,busy:false,saving:false,ready:false,workspace:workspace.into(),visible:false,bounds:None,library_key:library_key.map(str::to_owned),return_to,handler_ready:false,pending_command:initial_command});
         r.revision+=1;
         previous
@@ -427,7 +430,7 @@ fn deliver_ready_commands(app:&AppHandle){
     let pending={let host=app.state::<Host>();let mut r=host.documents.lock().unwrap();take_ready_commands(&mut r)};
     for (label,command) in pending{if let Some(view)=app.get_webview(&label){let _=view.eval(format!("window.__zhezhiDocumentCommand?.({});",json!(command)));}}
 }
-fn command_valid(command:&str)->bool{matches!(command,"open"|"new"|"save"|"save-file"|"save-file-as"|"save-artwork"|"save-crease"|"undo"|"redo"|"library"|"artwork-overview"|"export"|"settings"|"print"|"workspace:edit"|"workspace:design"|"workspace:tess"|"workspace:sim"|"workspace:diagram"|"workspace:precrease")}
+fn command_valid(command:&str)->bool{matches!(command,"open"|"new"|"save"|"save-file"|"save-file-as"|"save-artwork"|"save-crease"|"undo"|"redo"|"library"|"artwork-overview"|"export"|"settings"|"print"|"workspace:edit"|"workspace:design"|"workspace:tess"|"workspace:sim"|"workspace:diagram"|"workspace:precrease"|"workspace:generate")}
 #[derive(Clone,Copy,Deserialize)]
 struct CssViewport {width:f64,height:f64}
 
@@ -572,7 +575,7 @@ pub(super) async fn desktop_documents(app:AppHandle,view:Webview,host:State<'_,H
     }
     if action=="open-workspace" {
         if caller==Role::Document {mutable_document(&host,document_id(&view).unwrap())?;}
-        let workspace=input["workspace"].as_str().filter(|v|matches!(*v,"edit"|"design"|"tess"|"sim"|"diagram"|"precrease")).ok_or("工作区无效。")?;
+        let workspace=input["workspace"].as_str().filter(|v|matches!(*v,"edit"|"design"|"tess"|"sim"|"diagram"|"precrease"|"generate")).ok_or("工作区无效。")?;
         let transfer=input["transfer"].as_str();
         if transfer.is_some_and(|token|!valid_id(token)){return Err("工作区传递标识无效。".into());}
         let key=library_key(&input["libraryKey"])?;
@@ -598,6 +601,18 @@ pub(super) async fn desktop_documents(app:AppHandle,view:Webview,host:State<'_,H
             Some(if required=="edit"{ReturnOrigin::LocalCP(id.into())}else{ReturnOrigin::Diagram(id.into())})
         }else{None};
         let initial=initial_command(json!({"initialCommand":input["initialCommand"]}))?;
+        // Only plain navigation may reactivate a tool. Transfers and startup
+        // commands must be delivered to a newly created view.
+        if workspace=="generate"&&initial.is_none()&&transfer.is_none()&&key.is_none()&&origin.is_none(){
+            let existing=generator_in_window(&host.documents.lock().unwrap(),&window_id);
+            if let Some(existing)=existing{
+                mutable_document(&host,&existing.id)?;
+                focus_document(&app,&existing)?;
+                // Re-enter the tool even if its library overlay was showing when the user left.
+                if let Some(child)=app.get_webview(&label(&existing.id)){let _=child.eval("window.dispatchEvent(new Event('zhezhi-file-already-open'))");}
+                return Ok(json!({"id":existing.id,"windowId":existing.window_id,"alreadyOpen":true}));
+            }
+        }
         let new_host=origin.is_some();
         let target=if new_host{
             let id=format!("window-{}",Uuid::new_v4());
@@ -644,6 +659,26 @@ struct CloseQuestion {
     token: String,
     owner: String,
     sender: tokio::sync::watch::Sender<CloseAnswer>,
+    save_picker_used: bool,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all="camelCase",deny_unknown_fields)]
+pub(super) struct CloseSave {
+    request_id: String,
+    token: String,
+}
+
+// Saving a generated design always requires a destination. During close only
+// this live question's owner may acquire that picker, exactly once. A picker
+// grant is never a close decision or evidence that a write succeeded.
+pub(super) fn take_generator_close_save(r:&mut Registry,owner:&str,request:&CloseSave)->bool{
+    let Some(id)=owner.strip_prefix("doc-") else {return false;};
+    if !r.closing_documents.contains(id)||!r.documents.get(id).is_some_and(|d|d.workspace=="generate"&&!d.home){return false;}
+    let Some(question)=r.decisions.get_mut(&request.request_id) else {return false;};
+    if question.owner!=owner||question.token!=request.token||question.save_picker_used||question.sender.is_closed(){return false;}
+    question.save_picker_used=true;
+    true
 }
 
 // The probe and the user's decision have different types and independent IDs.
@@ -671,7 +706,7 @@ async fn ask_document(app:&AppHandle,id:&str,token:&str)->CloseAnswer{
     let _=focus_document(app,&doc);
     let key=Uuid::new_v4().to_string();
     let (sender,mut rx)=tokio::sync::watch::channel(CloseAnswer::Waiting);
-    host.documents.lock().unwrap().decisions.insert(key.clone(),CloseQuestion{token:token.into(),owner,sender});
+    host.documents.lock().unwrap().decisions.insert(key.clone(),CloseQuestion{token:token.into(),owner,sender,save_picker_used:false});
     let request=json!({"requestId":key,"token":token,"busy":document_has_active_work(&host,id),"title":doc.title});
     let result=if view.eval(format!("window.__zhezhiDecideClose?.({request});")).is_err(){
         CloseAnswer::Unavailable
@@ -814,7 +849,7 @@ pub(super) fn request_app_close(app:AppHandle){tauri::async_runtime::spawn(async
     async fn close_decisions_require_the_owning_webview_and_are_consumed_once(){
         let mut r=Registry::default();
         let (sender,mut rx)=tokio::sync::watch::channel(CloseAnswer::Waiting);
-        r.decisions.insert("first".into(),CloseQuestion{owner:"doc-a".into(),token:"group".into(),sender});
+        r.decisions.insert("first".into(),CloseQuestion{owner:"doc-a".into(),token:"group".into(),sender,save_picker_used:false});
         assert!(answer_question(&mut r,"doc-b","first","discard").is_err());
         assert!(answer_question(&mut r,"doc-a","stale","saved").is_err());
         assert!(answer_question(&mut r,"doc-a","first","ok").is_err());
@@ -846,6 +881,41 @@ pub(super) fn request_app_close(app:AppHandle){tauri::async_runtime::spawn(async
             assert_eq!(left.size.to_physical::<u32>(1.).width,right.position.to_physical::<i32>(1.).x as u32);
         }
         assert!(CssViewport::read(&json!({"viewport":{"width":0,"height":720}})).is_err());
+    }
+    #[test]
+    fn only_the_pending_generator_close_can_select_one_save_destination(){
+        let mut r=fixture_registry();
+        let (sender,_rx)=tokio::sync::watch::channel(CloseAnswer::Waiting);
+        r.decisions.insert("live".into(),CloseQuestion{owner:"doc-two".into(),token:"group".into(),sender,save_picker_used:false});
+        let request=CloseSave{request_id:"live".into(),token:"group".into()};
+        r.closing_documents.insert("two".into());
+        assert!(!take_generator_close_save(&mut r,"doc-two",&request));
+        r.documents.get_mut("two").unwrap().workspace="generate".into();
+        assert!(!take_generator_close_save(&mut r,"doc-one",&request));
+        assert!(!take_generator_close_save(&mut r,"doc-two",&CloseSave{token:"other".into(),request_id:"live".into()}));
+        assert!(!take_generator_close_save(&mut r,"doc-two",&CloseSave{token:"group".into(),request_id:"old".into()}));
+        r.closing_documents.clear();
+        assert!(!take_generator_close_save(&mut r,"doc-two",&request));
+        r.closing_documents.insert("two".into());
+        assert!(take_generator_close_save(&mut r,"doc-two",&request));
+        assert!(!take_generator_close_save(&mut r,"doc-two",&request));
+        assert_eq!(*r.decisions["live"].sender.borrow(),CloseAnswer::Waiting);
+        answer_question(&mut r,"doc-two","live","cancel").unwrap();
+        assert!(!take_generator_close_save(&mut r,"doc-two",&request));
+    }
+    #[test]fn generator_reuses_only_a_tool_in_the_same_window(){
+        let mut registry=fixture_registry();
+        assert!(command_valid("workspace:generate"));
+        assert!(generator_in_window(&registry,"main").is_none());
+        let doc=registry.documents.get_mut("two").unwrap();
+        doc.workspace="generate".into();
+        assert!(apply_metadata(doc,json!({"workspace":"generate","title":"创作工具","saveContext":"generate-file","hasEditorCP":false})).unwrap());
+        assert_eq!(serde_json::to_value(&*doc).unwrap()["saveContext"],"generate-file");
+        assert!(generator_in_window(&registry,"other").is_none());
+        let tool=generator_in_window(&registry,"main").unwrap();
+        assert!(mark_active(&mut registry,&tool.id).unwrap());
+        assert_eq!(registry.windows["main"].active_id.as_deref(),Some("two"));
+        assert!(!mark_active(&mut registry,&tool.id).unwrap());
     }
     #[test]fn document_commands_are_a_closed_vocabulary(){assert!(command_valid("workspace:diagram"));assert!(command_valid("workspace:precrease"));assert!(command_valid("save-artwork"));for c in ["eval","destroy","exit","workspace:other",""]{assert!(!command_valid(c));}}
     #[test]fn menu_rejects_duplicate_or_executable_payloads(){let item=|id:&str|MenuInput{id:id.into(),label:"项目".into(),enabled:None,checked:None,separator:None};assert!(validate_menu(&[item("save"),item("save")]).is_err());assert!(validate_menu(&[item("javascript:alert(1)")]).is_err());assert!(validate_menu(&[item("merge:11111111-1111-4111-8111-111111111111")]).is_ok());let mut shortcut=item("save");shortcut.label="保存\tCtrl+S".into();assert!(validate_menu(&[shortcut]).is_ok());let mut unsafe_label=item("save");unsafe_label.label="保存\n其它".into();assert!(validate_menu(&[unsafe_label]).is_err());}
@@ -884,7 +954,7 @@ pub(super) fn request_app_close(app:AppHandle){tauri::async_runtime::spawn(async
         assert!(!apply_metadata(&mut doc,json!({"workspace":"edit","dirty":false})).unwrap());
         assert!(serde_json::to_value(&doc).unwrap().get("saveContext").is_none());
         for key in ["crease-library","crease-file","diagram-library","diagram-file","design-library","design-file",
-                    "precrease-library","precrease-file","artwork-library","artwork-file","artwork-json","practice"] {
+                    "precrease-library","precrease-file","generate-file","artwork-library","artwork-file","artwork-json","practice"] {
             assert!(apply_metadata(&mut doc,json!({"saveContext":key})).unwrap());
             assert_eq!(serde_json::to_value(&doc).unwrap()["saveContext"],key);
             assert!(!apply_metadata(&mut doc,json!({"saveContext":key})).unwrap());

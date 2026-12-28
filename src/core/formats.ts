@@ -218,7 +218,10 @@ export function exportDocument(doc: Doc, format: DocumentFormat, options:{cpCoor
   if (format === 'cp') {
     const point=options.cpCoordinates==='original'?(p:Point)=>p:cpPaperCoordinates(doc);
     warnings.push(options.cpCoordinates==='original'?'CP 保留原始坐标；接收软件的参考网格可能需要手动调整。':'CP 已按纸边居中并等比缩放，最长边为 400（−200 到 200），适配原工具的默认网格。非正方形保持比例；CP 不保存网格设置或毫米尺寸。');
-    return { text: doc.segments.map(s => `${assignmentCp[s.assignment]} ${[...point(s.a), ...point(s.b)].map(numeric).join(' ')}`).join('\n') + '\n', warnings };
+    // A round trip of original coordinates must keep a shared point exact,
+    // including angle bisectors whose positions exceed ten decimal places.
+    const coordinate=options.cpCoordinates==='original' ? (n:number)=>String(n) : numeric;
+    return { text: doc.segments.map(s => `${assignmentCp[s.assignment]} ${[...point(s.a), ...point(s.b)].map(coordinate).join(' ')}`).join('\n') + '\n', warnings };
   }
   const lines = doc.segments.map((s, i) => `   <void index="${i}"><object class="oripa.OriLineProxy">\n${Object.entries({ type: assignmentOpx[s.assignment], x0: s.a[0], y0: s.a[1], x1: s.b[0], y1: s.b[1] }).map(([k, v]) => `    <void property="${k}"><${k === 'type' ? 'int' : 'double'}>${numeric(v!)}</${k === 'type' ? 'int' : 'double'}></void>`).join('\n')}\n   </object></void>`).join('\n');
   // Native ORIPA XMLEncoder uses public fields for title/lines and bean setters for numeric metadata.

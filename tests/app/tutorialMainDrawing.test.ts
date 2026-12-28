@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createLearningProject,DIAGRAM_LESSONS} from '../../src/app/diagramLearning';
+import {DIAGRAM_LESSONS} from '../fixtures/legacyDiagramLessons';
+import {createLearningProject} from '../../src/app/diagramLearning';
 import {diagramPresentation} from '../../src/app/diagramDrawing';
 import {prepareDiagramLocalLayerProbe} from '../../src/app/diagramLocalLayerProbe';
 import type {DiagramLineAnnotation} from '../../src/app/diagramAnnotations';

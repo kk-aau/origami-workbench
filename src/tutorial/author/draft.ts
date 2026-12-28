@@ -11,6 +11,10 @@ export type DraftStep=Omit<Step,'modules'>&{modules:DraftModule[];enabled:boolea
 export type Draft=Omit<TutorialDocument,'steps'|'schemaVersion'>&{steps:DraftStep[];names:Record<string,string>;presentation?:Presentation;subflows?:Subflows};
 export type View=Pick<Step,'documentRef'|'workspaceId'|'viewportId'>;
 export const labels:Record<string,string>={'core.creaseCount':'实际山谷折线数','core.activeTool':'当前工具状态','core.assignmentState':'新线山谷折状态','core.workspaceReached':'到达工作视口','core.cpTransfer':'练习 CP 传递检测','core.toolState':'工具切换检测','core.diagramLineStart':'折序线段起笔检测','core.diagramLine':'折序画线结果检测','core.newCrease':'新增折痕检测','core.solvedCP':'折图计算检测','core.highlight':'高亮','core.mask':'蒙版','core.text':'文字','core.marker':'标记','core.foldGuide':'折叠方向','core.mouseGuide':'鼠标引导','core.clickCheck':'点击检测','core.selectionCheck':'选择检测','core.confirm':'实体确认','core.feedback':'反馈','core.view':'视图定位','core.interactionPolicy':'交互限制'};
+labels['core.diagramResult']='折序结果检测';
+labels['core.paperScope']='表层观察与选面检测';
+labels['core.layerOrder']='局部纸层与层序调整检测';
+labels['core.stepAnimation']='观看步骤动画';
 export function blank():Draft{return {id:crypto.randomUUID(),title:'未命名教程',steps:[],targets:[],names:{},workspaceDependencies:[]};}
 export function makeStep(view:View):DraftStep{return {workspaceId:view.workspaceId,documentRef:view.documentRef,viewportId:view.viewportId,id:crypto.randomUUID(),name:'观察',enabled:true,practice:'read-only',allowSkip:false,modules:[],completion:{mode:'manual'}};}
 export function makeModule(type:string):DraftModule{
@@ -51,7 +55,7 @@ export function previewPlan(d:Draft,s:DraftStep,moduleId?:string){
   function visualDoc(modules:DraftModule[]){
     const used=new Set<string>(),todo=modules.flatMap(m=>m.targetIds);
     while(todo.length){const id=todo.pop()!;if(used.has(id))continue;used.add(id);todo.push(...byId.get(id)?.members??[]);}
-    const {flow,dynamicSlots,subflows,...visual}=d;return compile({...visual,targets:d.targets.filter(t=>used.has(t.id)),steps:[{...s,practice:'read-only',completion:{mode:'manual'},modules:modules.map(({after,...m})=>({...m,delayMs:0,lifetime:'step'}))}]});
+    const {resetPractice,...previewStep}=s;const {flow,dynamicSlots,subflows,...visual}=d;return compile({...visual,targets:d.targets.filter(t=>used.has(t.id)),steps:[{...previewStep,practice:'read-only',completion:{mode:'manual'},modules:modules.map(({after,...m})=>({...m,delayMs:0,lifetime:'step'}))}]});
   }
   const good=s.modules.filter(m=>{
     if(!s.enabled||!m.enabled||moduleId&&m.id!==moduleId)return false;

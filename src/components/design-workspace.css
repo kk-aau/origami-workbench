@@ -19,3 +19,109 @@
 .design-node-list.design-virtual-list,.design-edge-list.design-virtual-list{display:block;height:240px;flex-shrink:0}.design-virtual-list button{width:100%;overflow:hidden}.design-virtual-list button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.design-batch-edge{fill:none;stroke:var(--accent);stroke-width:1.8;vector-effect:non-scaling-stroke}.design-batch-edge.selected{stroke-width:3.5}.design-batch-node{fill:var(--paper);stroke:var(--accent);stroke-width:1.6;vector-effect:non-scaling-stroke}.design-batch-node.selected{fill:var(--accent)}.design-batch-label{fill:var(--ink);stroke:var(--paper);stroke-width:3;paint-order:stroke;vector-effect:non-scaling-stroke;pointer-events:none;font-variant-numeric:tabular-nums}
 @media(max-width:1200px){.design-body{grid-template-columns:190px minmax(260px,1fr) 230px}.design-toolbar{padding:8px 12px;gap:6px 8px}.design-kind{display:none}.design-structure,.design-inspector{padding:12px 10px}.design-workspace .number-input{width:100px}}
 @media(max-width:900px){.design-body{grid-template-columns:180px minmax(240px,1fr);overflow:auto}.design-inspector{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;overflow:visible}.design-inspector section,.design-inspector>fieldset{margin-top:0}.design-stage{min-height:460px}.design-structure{overflow:visible}.design-toolbar>input{width:140px}.design-methods>button{gap:16px}.design-methods svg{width:80px}.design-library{padding:24px}.design-library td:nth-child(3),.design-library th:nth-child(3){display:none}}
+
+/* Editor chrome. Keep the library, dialog and canvas gesture surface independent. */
+.design-workspace :is(.design-toolbar,.design-actions,.design-viewbar,.design-draw-tools,.design-canvas-footer,.design-message){
+  padding:5px 10px;
+  gap:var(--cs-gap);
+  min-height:0;
+  flex-shrink:0;
+  background:var(--paper);
+}
+.design-workspace .design-message{background:var(--tint);font-size:12px}
+.design-workspace .design-toolbar{gap:5px 9px}
+.design-workspace .design-toolbar h1{font-size:14px}
+.design-workspace .design-toolbar>input{width:clamp(120px,15vw,190px)}
+.design-workspace .design-tabs{min-height:calc(var(--cs-control) + 6px)}
+.design-workspace :is(.design-tabs,.design-toolbar,.design-actions,.design-body,.design-message) button{
+  min-height:var(--cs-control);
+  padding:2px 7px;
+  font-size:12px;
+  gap:5px;
+}
+.design-workspace :is(.design-actions,.design-toolbar,.design-body) button:focus-visible{outline-offset:-2px}
+.design-workspace .design-tab>[aria-selected=true]{color:var(--accent);font-weight:600}
+.design-workspace .design-separator{height:17px;border-color:var(--cs-border)}
+.design-workspace .design-pane-title{padding:4px 10px;background:var(--surface)}
+.design-workspace .design-canvas-footer{padding:3px 8px}
+.design-viewbar .wb-segment,.design-draw-tools .wb-segment{flex-wrap:wrap;max-width:100%}
+.design-workspace .design-layer-menu summary{
+  min-height:var(--cs-control);
+  line-height:var(--cs-control);
+  padding:0 8px;
+  background:var(--cs-field);
+}
+.design-layer-menu[open] summary{color:var(--accent);background:var(--cs-pressed)}
+.design-workspace .design-layer-menu[open]>div{
+  top:calc(100% + 4px);
+  max-height:45vh;
+  overflow:auto;
+  padding:6px 10px;
+  background:var(--paper);
+}
+.design-workspace :is(.design-structure,.design-inspector){
+  padding:8px 10px;
+  background:var(--paper);
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+  min-width:0;
+}
+.design-workspace :is(.design-section-heading,.design-structure>h2,.design-inspector h2,.design-body legend){
+  line-height:var(--cs-control);
+  margin-bottom:var(--cs-gap);
+  font-weight:600;
+}
+.design-workspace .design-structure>h2,.design-workspace .design-inspector section,.design-body fieldset+fieldset{
+  margin-top:9px;
+  padding-top:6px;
+  border-top:1px solid var(--cs-border);
+}
+.design-body fieldset{margin-top:8px}
+.design-body fieldset+fieldset legend{float:left;width:100%}
+.design-body fieldset+fieldset legend+*{clear:both}
+.design-body :is(.design-node-list,.design-edge-list){margin:6px 0;scrollbar-width:thin}
+.design-workspace .design-body .design-virtual-list button{min-height:32px}
+.design-body :is(.design-node-list,.design-edge-list) button[aria-pressed=true]{
+  color:var(--accent);
+  background:var(--cs-pressed);
+  border-color:transparent;
+  box-shadow:inset 3px 0 var(--accent);
+}
+.design-workspace .design-body .button-pair{gap:var(--cs-gap);margin-block:var(--cs-gap)}
+.design-workspace .design-body .button-pair button{padding-inline:4px}
+.design-body :is(.button-pair,fieldset,section)>button:not(.primary){background:var(--cs-field);border:1px solid transparent}
+.design-body :is(.button-pair,fieldset,section)>button:enabled:hover{background:var(--cs-pressed);color:var(--accent)}
+.design-body :is(fieldset,section)>button{width:100%}
+.design-workspace .design-body :is(.number-field,.design-text-field,.checkbox){
+  min-height:var(--cs-control);
+  margin:var(--cs-gap) 0;
+  gap:var(--cs-gap);
+  color:var(--cs-label);
+}
+.design-workspace .design-body .checkbox{display:flex;align-items:center;flex-direction:row-reverse;justify-content:space-between;cursor:pointer}
+.design-workspace .design-body :is(.number-input,.design-text-field>input,.design-text-field>select){
+  width:58%;
+  min-width:0;
+  height:var(--cs-control);
+  padding:2px 7px;
+  border-radius:var(--radius);
+  background-color:var(--cs-field);
+}
+.design-body .number-field:not(.invalid) .number-input{border-color:transparent}
+.design-body .number-field:not(.invalid) .number-input:hover{border-color:var(--line)}
+.design-workspace .design-body .number-input input{min-width:0;background:transparent}
+.design-body .number-field>span:first-child{color:var(--cs-label);max-width:none}
+.design-workspace .design-draw-tools .number-field{margin:0}
+.design-workspace .design-draw-tools .number-field .number-input{width:76px}
+.design-workspace .design-inspector p{margin:5px 0;line-height:1.5}
+.design-inspector .design-result dl{margin:6px 0;gap:4px 8px}
+@media(max-width:900px){
+  .design-workspace .design-inspector{gap:10px}
+  .design-workspace .design-inspector>:is(section,fieldset){margin-top:0}
+  .design-workspace .design-viewbar{justify-content:flex-end}
+  .design-viewbar .wb-segment{margin-right:auto}
+}
+@media(max-width:540px){
+  .design-workspace .design-inspector{grid-template-columns:minmax(0,1fr)}
+}
+.design-body :is(h2,legend) .canvas-glyph{display:inline-block;vertical-align:-3px;margin-right:6px;color:var(--accent)}

@@ -12,3 +12,7 @@
 | 可追溯材料 | `.runtime/tutorial-main-view/` 包含原始 SHA256、原文件副本、浏览器脚本与日志；`tests/app/tutorialMainDrawing.test.ts` 留存重叠材料身份、错步骤与绘图对象删除的回归。 |
 
 [实际编辑器截图](../../output/教学主图与浮窗/主图折线绑定与浮动编辑器.png) · [历史 CP 面域选取](ISSUE-20261208-01-tutorial-cp-face-pick.md) · [同次反馈的作者浮窗摆放](ISSUE-20261209-02-tutorial-author-panel.md)
+
+## 2026-12-24 关联复核
+
+[本次控件引导](ISSUE-20261224-06-control-access.md)与纸面点位分别定位，保留原几何身份保护。

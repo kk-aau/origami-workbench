@@ -1,3 +1,5 @@
+import {validateTutorialAnimation,recordTutorialAnimation,type TutorialAnimation} from '../app/tutorialAnimation';
+import {StepPlaybackWatch} from './StepPlaybackWatch';
 import {appAsset} from '../app/webRuntime';
 import {useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import type {DiagramStepAnimationClip} from '../app/diagramStepAnimation';
@@ -24,6 +26,8 @@ import AnimationPreparation from './AnimationPreparation';
 import './DiagramStepAnimation.css';
 
 export interface DiagramStepAnimationProps {
+  tutorialAnimation?:unknown;
+  onTutorialPrepared?:(value:TutorialAnimation)=>void;
   blenderDocumentId:string;
   stepId:string;
   patterns?:import('../app/paperPatterns').PaperPatterns;
@@ -31,6 +35,7 @@ export interface DiagramStepAnimationProps {
   revision: string;
   title: string;
   onClose: () => void;
+  onPlaybackComplete?:()=>void;
   onPlayPrevious?: (stepId:string) => void;
   onChangeInsideReverseSpine?: (closed:boolean) => void;
   onCapture?: (capture:SimulationImageCapture,name:string,signal?:AbortSignal) => Promise<void>;
@@ -55,6 +60,13 @@ function PlaybackIcon({kind}:{kind:'play'|'pause'|'replay'}) {
 /** An isolated preview: progress is a target pose; the solver may still settle after the timeline stops. */
 export default function DiagramStepAnimation(props:DiagramStepAnimationProps) {
   const [route,setRoute]=useState<DiagramSinkRoute>();
+  const {tutorialAnimation,project,stepId}=props;
+  const baked=useMemo(()=>validateTutorialAnimation(project,stepId,tutorialAnimation)?tutorialAnimation:undefined,[project,stepId,tutorialAnimation]);
+  if(tutorialAnimation!==undefined&&!baked)return <AppDialog title="本步随课动画暂时无法播放" onClose={props.onClose} size="small">
+    <p role="alert">动画缺失或与当前操作不符。请关闭动画，核对折线、折叠方式、纸层和固定侧，再按课程提示重试。</p>
+    <button type="button" onClick={props.onClose}>关闭并返回本步</button>
+  </AppDialog>;
+  if(baked)return <SingleStepAnimation key={baked.checksum} {...props} baked={baked}/>;
   if(route?.kind==='guide')return <DiagramFullAnimation project={props.project} initialIndex={route.first} onClose={props.onClose}
     sink={{first:route.first,last:route.last,step:props}}/>;
   if(route?.kind==='automatic')return <AutomaticSinkAnimation step={props} operation={route.operation}/>;
@@ -96,14 +108,20 @@ function AutomaticSinkAnimation({step,operation}:{step:DiagramStepAnimationProps
   </AppDialog>;
 }
 
-function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrevious,onCapture,onCaptureFigure,onCaptureFigures,onChangeInsideReverseSpine,blenderDocumentId,stepId,onSink}:DiagramStepAnimationProps&{onSink?:(route:DiagramSinkRoute)=>void}) {
-  const input=useMemo(()=>diagramAnimationPreparation(project,stepId,!!onSink),[project,stepId,onSink]);
+function SingleStepAnimation({baked,onTutorialPrepared,patterns,project,revision,title,onClose,onPlaybackComplete,onPlayPrevious,onCapture,onCaptureFigure,onCaptureFigures,onChangeInsideReverseSpine,blenderDocumentId,stepId,onSink}:DiagramStepAnimationProps&{baked?:TutorialAnimation;onSink?:(route:DiagramSinkRoute)=>void}) {
+  const input=useMemo(()=>{
+    const normal=diagramAnimationPreparation(project,stepId,!!onSink);
+    if(!baked)return {...normal,baked:false};
+    // Never seed the editable document cache with lesson-owned data.
+    return {...normal,baked:true,preparation:{bytes:0,clip:baked.clip,plan:baked.plan}};
+  },[project,stepId,onSink,baked]);
   const numbering=useMemo(()=>project.branchSteps?.length?diagramBranchNumbering(project):undefined,[project]);
   const previousStep=project.steps[input.index-1];
   const [still,setStill]=useState(false);
   const beforeLabel=numbering?.cpLabels.get(project.steps[input.index].beforeId)??'CP'+input.index;
   const afterLabel=numbering?.cpLabels.get(project.steps[input.index].afterId)??'CP'+(input.index+1);
-  const [clip,setClip]=useState<DiagramStepAnimationClip|null>(input.preparation.clip??null);
+  const [generated,setGenerated]=useState<{input:typeof input;clip:DiagramStepAnimationClip}>();
+  const clip=input.preparation.clip??(generated?.input===input?generated.clip:null);
   const dialog = useRef<HTMLElement>(null), iframe = useRef<HTMLIFrameElement>(null), bridge = useRef<SimulatorBridge|null>(null);
   const {apply:applyScene,saveError:sceneSaveError,controls:sceneControls}=useSimulationScene('diagram',command=>bridge.current?.send(command));
   const [coloredCreases,setColoredCreases]=useState(false),coloredCreasesRef=useRef(false);
@@ -122,6 +140,10 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
   const [curvedPreview,setCurvedPreview]=useState(false);
   const captureAbort=useRef<AbortController|null>(null);
   const titleId = useId(), descriptionId = useId();
+  const watch=useRef(new StepPlaybackWatch()), completionRef=useRef(onPlaybackComplete);
+  const preparedRef=useRef({input,onTutorialPrepared});
+  preparedRef.current={input,onTutorialPrepared};
+  completionRef.current=onPlaybackComplete;
   closeRef.current = onClose;
 
   const stopTimeline = useCallback(()=>{
@@ -157,7 +179,7 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
   },[]);
 
   useEffect(()=>{
-    if(input.preparation.clip){setClip(input.preparation.clip);return;}
+    if(input.preparation.clip)return;
     let worker:Worker|undefined,disposed=false;
     const stop=()=>{worker?.terminate();worker=undefined;};
     const fail=(reason:string)=>{if(!disposed)setPlanningError(reason);stop();};
@@ -172,7 +194,7 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
             if('still' in data){setStill(true);stop();return;}
             if('error' in data){fail(data.error);return;}
             const clip={...data.clip,beforeLabel:'CP'+input.index,afterLabel:'CP'+(input.index+1)};
-            input.rememberClip(clip);setClip(clip);stop();
+            input.rememberClip(clip);setGenerated({input,clip});stop();
           };
           worker.onerror=()=>fail('步骤动画准备线程异常，请重新打开。');
           worker.onmessageerror=()=>fail('无法读取步骤动画准备结果。');
@@ -187,16 +209,25 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
     const frame=iframe.current;
     if(!frame||!clip)return;
     let disposed=false, frameDocument:Document|null=null, layerJob:FlatFoldTask|null=null,planningJob:SimulationStepPlanningTask|null=null;
+    watch.current=new StepPlaybackWatch();
     progressRef.current=0;planRef.current=null;
     playingRef.current=false;
     setProgress(0);setPlaying(false);setLoaded(false);setStatus(null);setPausedByUser(false);setCamera('isometric');
-    setPlanningError(null);setPreparing('正在计算折叠路径…');setPathMethod('');setPathBatches([]);setPressAngle(null);setPathWarnings([]);setEndAngleError(null);setCurvedPreview(false);durationRef.current=DURATION_MS;
+    setPlanningError(null);setPreparing(input.baked?'正在载入随课动画…':'正在计算折叠路径…');setPathMethod('');setPathBatches([]);setPressAngle(null);setPathWarnings([]);setEndAngleError(null);setCurvedPreview(false);durationRef.current=DURATION_MS;
     resetCaptures();
+    let reported=false;
     const connection=new SimulatorBridge(frame,next=>{
       if(disposed)return;
       setStatus(next);
       if(next.view)setCamera(next.view);
-      if(next.status==='loaded')setLoaded(true);
+      if(next.status==='loaded'){
+        setLoaded(true);
+        if(!reported&&next.revision===revision&&preparedRef.current.input===input&&preparedRef.current.onTutorialPrepared&&planRef.current){
+          reported=true;
+          try{preparedRef.current.onTutorialPrepared(baked??recordTutorialAnimation(project,stepId,clip,planRef.current));}
+          catch(error){setPlanningError(error instanceof Error?error.message:'无法保存随课动画，请重新试播。');}
+        }
+      }
       if(next.status==='error'){
         playingRef.current=false;
         setPlaying(false);
@@ -292,6 +323,7 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
         // Keep the solver running until it reports that this target has settled.
         playingRef.current=false;
         setPlaying(false);
+        watch.current.finish(completionRef.current);
       }else frameId=requestAnimationFrame(advance);
     };
     frameId=requestAnimationFrame(advance);
@@ -313,6 +345,7 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
     }
     setPausedByUser(false);
     bridge.current?.send({type:'zhezhi-sim-resume'});
+    watch.current.play(progressRef.current);
     playingRef.current=true;
     setPlaying(true);
   }
@@ -322,6 +355,7 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
   }
   function seek(value:number) {
     stopTimeline();setPausedByUser(false);
+    watch.current.seek();
     progressRef.current=value;setProgress(value);
     bridge.current?.send({type:'zhezhi-sim-progress',value});
   }
@@ -357,7 +391,7 @@ function SingleStepAnimation({patterns,project,revision,title,onClose,onPlayPrev
   return <div className="diagram-animation-backdrop" onPointerDown={event=>event.stopPropagation()}>
     <section ref={dialog} tabIndex={-1} className="diagram-animation-dialog ui-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} onKeyDown={keyDown}>
       <header className="diagram-animation-header">
-        <div><p>折序绘图 · 步骤动画</p><h2 id={titleId}>{title||'本步折叠'}</h2></div>
+        <div><p>折序绘图 · 步骤动画{onPlaybackComplete&&ready&&<strong role="status"> · {watch.current.hint(playing,progress)}</strong>}</p><h2 id={titleId}>{title||'本步折叠'}</h2></div>
         <button type="button" className="diagram-animation-close" aria-label="关闭步骤动画" onClick={close}>×</button>
       </header>
       {!clip?<div className="diagram-animation-stage" id={descriptionId}>

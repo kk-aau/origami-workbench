@@ -27,7 +27,7 @@ const ACTION_LABELS:Record<string,string>={
   'desktop.close.wait':'等待应用关闭','desktop.close.force':'强制关闭应用','desktop.close.normal':'正常关闭应用','desktop.renderer.gone':'应用窗口异常退出',
 };
 const LEVEL_LABELS:Record<string,string>={info:'信息',warn:'警告',warning:'警告',error:'错误',success:'成功',debug:'调试'};
-const WORKSPACE_LABELS:Record<string,string>={edit:'折痕编辑',tess:'镶嵌设计',sim:'三维模拟',diagram:'折序绘图'};
+const WORKSPACE_LABELS:Record<string,string>={edit:'折痕编辑',tess:'镶嵌设计',sim:'三维模拟',diagram:'折序绘图',generate:'创作工具'};
 const RESULT_LABELS:Record<string,string>={accepted:'已确认',cancelled:'已取消',failed:'失败',unavailable:'不可用',confirmed:'已确认'};
 const brief=(value:unknown,limit=160)=>typeof value==='string'?value.trim().slice(0,limit)+(value.trim().length>limit?'…':''):typeof value==='number'&&Number.isFinite(value)?String(value):'';
 const label=(labels:Record<string,string>,key:string)=>Object.hasOwn(labels,key)?labels[key]:key;

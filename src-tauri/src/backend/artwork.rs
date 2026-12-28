@@ -170,6 +170,117 @@ fn validate_diagram_insertion(draft:&Value,session:&Value)->Result<(),ApiError>{
     }
     Ok(())
 }
+mod pattern;
+
+/// Validate v1 drafts before replacing disk records. Formula evaluation and
+/// geometry remain generation-time checks, including for dormant rules.
+pub(super) fn validate_pattern(pattern:&Value)->Result<(),ApiError>{
+    use self::pattern::{fields,identifier,tile_key};
+    let bad=||invalid("完整作品的镶嵌设计源稿无效。");
+    if !fields(pattern,&["format","version","name","source","variables","points","edges","circles","faces","constraints","array","spiral","fold","layout"],&["detachedSpiral"])
+        ||pattern["format"]!="zhezhi-pattern"||pattern["version"]!=1
+        ||!pattern["name"].as_str().is_some_and(|s|pattern::text(s,256))
+        ||!matches!(pattern["source"].as_str(),Some("sketch"|"spiral")){return Err(bad())}
+    if let Some(base)=pattern.get("detachedSpiral"){
+        if !exact(base,&["arms","shift","layers","turn","subdivide"])||!base["subdivide"].is_boolean(){return Err(bad())}
+        let arms=base["arms"].as_u64().filter(|v|(3..=24).contains(v)).ok_or_else(bad)?;
+        let shift=base["shift"].as_u64().filter(|v|*v<=21).ok_or_else(bad)?;
+        let layers=base["layers"].as_u64().filter(|v|(1..=3000).contains(v)).ok_or_else(bad)?;
+        if !pattern::spiral_size(arms,shift,layers,base["subdivide"]==true)||
+           !base["turn"].as_f64().is_some_and(|v|v>0.&&v<360./(arms*(shift+1)) as f64){return Err(bad())}
+    }
+    let scalar=pattern::variables(&pattern["variables"]).ok_or_else(bad)?;
+    let parameters=|value:&Value,keys:&[&str]|keys.iter().all(|k|scalar(&value[*k]));
+    let mut ids=HashSet::new();
+    let mut points=HashSet::new();
+    let mut face_points=0;
+    for group in ["points","edges","circles","faces","constraints"]{
+        for item in pattern[group].as_array().filter(|v|v.len()<=4096).ok_or_else(bad)?{
+            let id=item["id"].as_str().filter(|s|identifier(s)).ok_or_else(bad)?;
+            if !ids.insert(id){return Err(bad())}
+            let valid=match group{
+                "points"=>fields(item,&["id","x","y"],&["locked"])&&parameters(item,&["x","y"])
+                    &&item.get("locked").is_none_or(Value::is_boolean)&&points.insert(id),
+                "edges"|"circles"=>{
+                    let (a,b)=if group=="edges"{
+                        if !exact(item,&["id","a","b","kind"])||!matches!(item["kind"].as_str(),Some("segment"|"line")){return Err(bad())}
+                        ("a","b")
+                    }else{
+                        if !exact(item,&["id","center","through"]){return Err(bad())}
+                        ("center","through")
+                    };
+                    item[a]!=item[b]&&[a,b].iter().all(|k|item[*k].as_str().is_some_and(|s|points.contains(s)))
+                },
+                "faces"|"constraints"=>{
+                    let refs=item["points"].as_array().ok_or_else(bad)?;
+                    if !refs.iter().all(|p|p.as_str().is_some_and(|s|points.contains(s))){return Err(bad())}
+                    if group=="faces"{
+                        face_points+=refs.len();
+                        exact(item,&["id","points"])&&(3..=256).contains(&refs.len())&&face_points<=32768
+                            &&refs.iter().filter_map(Value::as_str).collect::<HashSet<_>>().len()==refs.len()
+                    }else{
+                        let arity=match item["kind"].as_str(){
+                            Some("coincident"|"distance"|"horizontal"|"vertical")=>2,
+                            Some("collinear"|"angle")=>3,
+                            Some("cocircular"|"equalLength"|"parallel"|"perpendicular"|"symmetric")=>4,
+                            Some("equalAngle")=>6,_=>return Err(bad()),
+                        };
+                        fields(item,&["id","kind","points"],&["value"])&&refs.len()==arity
+                            &&matches!(item["kind"].as_str(),Some("angle"|"distance"))==item.get("value").is_some()
+                            &&item.get("value").is_none_or(&scalar)
+                    }
+                },
+                _=>false,
+            };
+            if !valid{return Err(bad())}
+        }
+    }
+    let array=&pattern["array"];
+    let spiral=&pattern["spiral"];
+    let fold=&pattern["fold"];
+    if !exact(array,&["kind","columns","rows","ux","uy","vx","vy","cx","cy","count","turn","scale","mirror"])
+        ||!matches!(array["kind"].as_str(),Some("single"|"grid"|"radial"|"spiral"))||!array["mirror"].is_boolean()
+        ||!parameters(array,&["columns","rows","ux","uy","vx","vy","cx","cy","count","turn","scale"])
+        ||!exact(spiral,&["arms","shift","layers","turn","align","subdivide"])
+        ||!parameters(spiral,&["arms","shift","layers","turn"])||!spiral["align"].is_boolean()||!spiral["subdivide"].is_boolean()
+        ||!fields(fold,&["method","angle","scale","width","overrides"],&["paper","remembered","seamOrder","design"])||!parameters(fold,&["angle","scale","width"])
+        ||fold.get("seamOrder").is_some_and(|v|!matches!(v.as_str(),Some("rows"|"columns")))
+        ||!matches!(fold["method"].as_str(),Some("uniform"|"local"|"weave"|"tile"|"dual"|"flagstone"|"woven"|"pleat"|"tiling")){return Err(bad())}
+    let design_nodes=match fold.get("design"){
+        Some(design)=>pattern::design_nodes(design,&scalar).ok_or_else(bad)?,
+        None=>0,
+    };
+    if let Some(saved)=fold.get("remembered"){
+        let method=fold["method"].as_str().ok_or_else(bad)?;
+        for (id,value) in saved.as_object().filter(|m|m.len()<=16).ok_or_else(bad)?{
+            let (owner,key)=id.split_once('.').ok_or_else(bad)?;
+            let (allowed,default):(&[&str],_)=match key{
+                "angle"=>(&["uniform","local","weave","dual","pleat"],"uniform"),
+                "scale"=>(&["uniform","local","weave","dual"],"uniform"),
+                "width"=>(&["tile","weave","flagstone","woven","pleat"],"tile"),
+                "rows"|"columns"=>(&["grid","woven","pleat"],"grid"),
+                _=>return Err(bad())
+            };
+            let active=if allowed.contains(&method){method}else{default};
+            if !allowed.contains(&owner)||owner==active||!scalar(value){return Err(bad());}
+        }
+    }
+    if let Some(paper)=fold.get("paper"){
+        if !fields(paper,&["shape","margin"],&["fit","sides","aspect"])||!paper["margin"].is_number()
+            ||!matches!(paper["shape"].as_str(),Some("square"|"rectangle"|"regular"))
+            ||paper.get("fit").is_some_and(|v|!matches!(v.as_str(),Some("extend"|"inscribed")))
+            ||["sides","aspect"].iter().any(|k|paper.get(*k).is_some_and(|v|!v.is_number())){return Err(bad())}
+    }
+    for (key,tile) in fold["overrides"].as_object().filter(|m|m.len()<=4096).ok_or_else(bad)?{
+        if !tile_key(key)||!exact(tile,&["width","tilt","offset","assignment"])||!parameters(tile,&["width","tilt","offset"])
+            ||!matches!(tile["assignment"].as_str(),Some("M"|"V"|"auto")){return Err(bad())}
+    }
+    for (key,xy) in pattern["layout"].as_object().filter(|m|m.len()<=16384+design_nodes).ok_or_else(bad)?{
+        if !pattern::layout_key(key)||!xy.as_array().is_some_and(|v|v.len()==2&&v.iter().all(Value::is_number)){return Err(bad())}
+    }
+    if serialized_size(pattern)>8*1024*1024{return Err(bad())}
+    Ok(())
+}
 pub(super) fn validate_artwork_value(value:&Value)->Result<(),ApiError>{
     let v2=value["version"]==2;
     let fields=if v2{&["format","version","editor","models","diagram","simulation","construction","design"][..]}else{&["format","version","editor","models","diagram","simulation","construction"][..]};
@@ -187,7 +298,11 @@ pub(super) fn validate_artwork_value(value:&Value)->Result<(),ApiError>{
         if !valid{return Err(invalid("完整作品基础形模型不完整。"))}
     }
     validate_doc(&value["editor"])?;
-    if !exact(&value["construction"],&["tessellation","curve"])||!value["construction"]["tessellation"].is_object(){return Err(invalid("完整作品构造参数无效。"))}
+    let construction=&value["construction"];
+    let pattern=construction.get("pattern");
+    let keys=if pattern.is_some(){&["tessellation","curve","pattern"][..]}else{&["tessellation","curve"][..]};
+    if !exact(construction,keys)||!construction["tessellation"].is_object(){return Err(invalid("完整作品构造参数无效。"))}
+    if let Some(pattern)=pattern{validate_pattern(pattern)?;}
     let curve=&value["construction"]["curve"];
     if !curve.is_null()&&(!exact(curve,&["format","version","name","millimetersPerUnit","query","result"])||curve["format"]!="zhezhi-curve-design"||curve["version"]!=1){return Err(invalid("曲面设计恢复格式无效。"))}
     let models=&value["models"];
@@ -286,7 +401,8 @@ fn artwork_summary(id:&str,revision:&str,updated:&str,artwork:&Value)->Value{
     artwork_summary_bytes(id,revision,updated,artwork,serialized_size(artwork))
 }
 fn artwork_summary_bytes(id:&str,revision:&str,updated:&str,artwork:&Value,bytes:usize)->Value{
-    let name=artwork["editor"]["name"].as_str().unwrap_or("");
+    let name=artwork.pointer("/construction/pattern/name").and_then(Value::as_str)
+        .or_else(||artwork["editor"]["name"].as_str()).unwrap_or("");
     let mut used=0;let name:String=name.chars().take_while(|ch|{used+=ch.len_utf16();used<=160}).collect();
     let step_count=|diagram:&Value|diagram["steps"].as_array().map_or(0,Vec::len)+diagram["branchSteps"].as_array().map_or(0,Vec::len);
     let diagram=&artwork["diagram"];
@@ -379,6 +495,50 @@ impl ArtworkRecovery {
 mod tests{
     use super::*;
     fn artwork()->Value{json!({"format":"zhezhi-artwork","version":1,"editor":{"name":"恢复作品","paper":{"width":200,"height":200},"segments":[]},"models":null,"diagram":null,"simulation":null,"construction":{"tessellation":{},"curve":null}})}
+    #[test]fn pattern_source_reopens_and_invalid_replacements_keep_previous_recovery(){
+        let mut value=artwork();
+        assert!(validate_artwork_value(&value).is_ok());
+        value["construction"]["pattern"]=json!({
+            "format":"zhezhi-pattern","version":1,"name":"斜格","source":"sketch",
+            "points":[{"id":"p1","x":0,"y":0,"locked":true},{"id":"p2","x":"span","y":0},
+                      {"id":"p3","x":"span+0.25","y":1},{"id":"p4","x":0.25,"y":1}],
+            "edges":[{"id":"e1","kind":"segment","a":"p1","b":"p2"}],"circles":[],
+            "faces":[{"id":"f1","points":["p1","p2","p3","p4"]}],
+            "constraints":[{"id":"c1","kind":"distance","points":["p1","p2"],"value":"span"}],
+            "variables":[{"name":"span","value":1,"min":0.5,"max":2}],"layout":{"v:span":[18,35]},
+            "array":{"kind":"grid","columns":2,"rows":2,"ux":"span","uy":0,"vx":0.25,"vy":1,
+                     "cx":0,"cy":0,"count":6,"turn":60,"scale":1,"mirror":false},
+            "spiral":{"arms":6,"shift":0,"layers":3,"turn":30,"align":false,"subdivide":false},
+            "fold":{"method":"uniform","angle":36,"scale":0.3,"width":0.2,"overrides":{},
+                    "remembered":{"woven.columns":3,"pleat.width":0.7,"dual.angle":"span*20"},"seamOrder":"rows"}
+        });
+        let dir=tempfile::tempdir().unwrap();
+        let storage=Storage::new(dir.path().join("data"),false).unwrap();
+        let id="11111111-1111-4111-8111-111111111111";
+        let saved=ArtworkRecovery::new(storage.clone()).put(&json!({"id":id,"expectedRevision":null,"text":value.to_string()})).unwrap();
+        let store=ArtworkRecovery::new(storage);
+        let loaded=store.get(id).unwrap();
+        assert_eq!(saved["name"],"斜格");
+        assert_eq!(loaded["summary"]["name"],"斜格");
+        let mut detached=value.clone();
+        detached["construction"]["pattern"]["detachedSpiral"]=json!({"arms":8,"shift":0,"layers":6,"turn":16.32495,"subdivide":true});
+        assert!(validate_artwork_value(&detached).is_ok());
+        detached["construction"]["pattern"]["detachedSpiral"]["layers"]=json!(0);
+        assert!(validate_artwork_value(&detached).is_err());
+        assert_eq!(serde_json::from_str::<Value>(loaded["text"].as_str().unwrap()).unwrap(),value);
+        for (field,invalid) in [("",json!(null)),("/version",json!(2)),("/edges/0/a",json!("missing")),
+                                ("/points/1/id",json!("p1")),("/faces/0/points/2",json!("p1")),
+                                ("/fold/method",json!("unknown")),("/array/mirror",json!("yes")),("/layout/v:span",json!([1])),
+                                ("/fold/remembered",json!({"grid.columns":2})),("/fold/remembered",json!({"other.width":1})),
+                                ("/fold/remembered",json!({"woven.columns":null})),("/fold/seamOrder",json!("unset"))]{
+            let mut bad=value.clone();
+            *bad["construction"]["pattern"].pointer_mut(field).unwrap()=invalid;
+            assert_eq!(store.put(&json!({"id":id,"expectedRevision":saved["revision"],"text":bad.to_string()})).unwrap_err().status,400);
+        }
+        assert_eq!(store.get(id).unwrap(),loaded);
+        value["construction"]["unknown"]=json!({});
+        assert!(validate_artwork_value(&value).is_err());
+    }
     #[test]fn insertion_recovery_keeps_original_draft_and_rejects_broken_links(){
         let dir=tempfile::tempdir().unwrap();
         let store=ArtworkRecovery::new(Storage::new(dir.path().join("data"),false).unwrap());

@@ -60,7 +60,7 @@ test('changing shape clips crossing creases, counts removed edges and keeps insi
  const before=structuredClone(source),template=createPaperShape('rectangle',[2,1]),templateBefore=structuredClone(template),result=preparePaperShapeChange(source,template),kept=ordinary(result.doc);
  assert.equal(result.clipped,1);assert.equal(result.removed,2);assert.deepEqual(result.doc.paper,{width:100,height:50});assert.deepEqual(result.doc.segments.filter(s=>s.assignment==='B').map(s=>s.a),[[0,25],[100,25],[100,75],[0,75]]);
  assert.deepEqual(kept[0],source.segments[4]);assert.equal(kept[1].assignment,'V');assert.equal(kept[1].angle,123);assert.equal(kept[1].id,'crossing::paper:1');assert.deepEqual(coords(kept.slice(1)),[{a:[50,25],b:[50,75]}]);
- assert.deepEqual(result.doc.objects,source.objects);assert.notEqual(result.doc.objects,source.objects);assert.deepEqual(result.doc.metadata,source.metadata);assert.equal(result.doc.flatFold,undefined);assert.deepEqual(source,before);assert.deepEqual(template,templateBefore);
+ assert.deepEqual(result.doc.objects,source.objects);assert.notEqual(result.doc.objects,source.objects);assert.deepEqual(result.doc.metadata,{...source.metadata,triangularGridReference:{x:0,y:25,width:100,height:50}});assert.equal(result.doc.flatFold,undefined);assert.deepEqual(source,before);assert.deepEqual(template,templateBefore);
 });
 
 test('hole crossings split into stable independent pieces and never bridge the hole or overlap its boundary',()=>{

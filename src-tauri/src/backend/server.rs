@@ -6,12 +6,10 @@ use tokio::{net::TcpListener,sync::{oneshot,Mutex},task::JoinHandle};
 use uuid::Uuid;
 use super::document_workers::DocumentWorkers;
 use super::diagram_open_cache;
-use super::photo_illustration::{PhotoJobs,Options as PhotoOptions};
 
 #[derive(Clone,Debug)]
 pub struct ServerConfig{pub data_root:PathBuf,pub dist_dir:PathBuf,pub engine_executable:PathBuf,pub engine_args:Vec<String>,pub version:String,pub native_dialogs:bool,pub port:u16}
 pub struct AppState{
-    photo_jobs:PhotoJobs,
     diagram_cache_dir:PathBuf,diagram_cache_gate:Mutex<()>,
     pub storage:Storage,pub activity:ActivityLog,pub tess:TessWorker,pub design:TessWorker,pub token:String,
     pub version:String,pub native_dialogs:bool,pub port:u16,pub dist_dir:PathBuf,
@@ -20,7 +18,7 @@ pub struct AppState{
 impl AppState {
     /// Called only after a native document is actually closed, never on a tab
     /// switch or reparent. Retired UUIDs reject delayed requests permanently.
-    pub fn release_document_workers(&self,owner:&str){self.document_workers.release(owner);self.photo_jobs.close(Some(owner));}
+    pub fn release_document_workers(&self,owner:&str){self.document_workers.release(owner);}
 }
 pub struct RunningServer{pub address:SocketAddr,pub state:Arc<AppState>,shutdown:Option<oneshot::Sender<()>>,task:Option<JoinHandle<()>>}
 impl RunningServer{
@@ -28,7 +26,6 @@ impl RunningServer{
         if self.shutdown.is_none()&&self.task.is_none(){return;}
         // Stop accepting work before draining existing requests or closing logs.
         if let Some(tx)=self.shutdown.take(){let _=tx.send(());}
-        self.state.photo_jobs.close(None);
         self.state.document_workers.shutdown().await;
         self.state.tess.stop().await;
         self.state.design.stop().await;
@@ -65,10 +62,9 @@ pub async fn start(config:ServerConfig)->Result<RunningServer,Box<dyn std::error
     let token=format!("{}{}",Uuid::new_v4().simple(),Uuid::new_v4().simple());
     let activity=ActivityLog::new(storage.clone(),config.version.clone(),vec![token.clone()]);
     let listener=TcpListener::bind(("127.0.0.1",config.port)).await?;let address=listener.local_addr()?;
-    let photo_jobs=PhotoJobs::new(config.engine_executable.clone());
     let tess=TessWorker::new(config.engine_executable,config.engine_args);let design=TessWorker::design(std::env::current_exe()?);
     let document_workers=DocumentWorkers::new(tess.clone(),design.clone());
-    let state=Arc::new(AppState{photo_jobs,projects:ProjectStore::new(storage.clone()),artwork:ArtworkRecovery::new(storage.clone()),document_gate:Mutex::new(()),library_gate:Mutex::new(()),document_workers,storage,activity,
+    let state=Arc::new(AppState{projects:ProjectStore::new(storage.clone()),artwork:ArtworkRecovery::new(storage.clone()),document_gate:Mutex::new(()),library_gate:Mutex::new(()),document_workers,storage,activity,
         diagram_cache_dir,diagram_cache_gate:Mutex::new(()),tess,design,token,version:config.version,native_dialogs:config.native_dialogs,port:address.port(),dist_dir:config.dist_dir});
     let app=Router::new().fallback(any(handle)).layer(DefaultBodyLimit::disable()).with_state(state.clone());
     let (stop,stopped)=oneshot::channel();
@@ -126,7 +122,7 @@ async fn dispatch(state:Arc<AppState>,request:Request)->Result<Response,ApiError
     let host=request.headers().get(header::HOST).and_then(|v|v.to_str().ok()).unwrap_or("");
     if host!=format!("127.0.0.1:{}",state.port)&&host!=format!("localhost:{}",state.port){return Err(ApiError::new(403,"只允许本机访问。"))}
     if let Some(origin)=request.headers().get(header::ORIGIN){let origin=origin.to_str().unwrap_or("");if origin!=format!("http://127.0.0.1:{}",state.port)&&origin!=format!("http://localhost:{}",state.port)&&origin!="http://127.0.0.1:5173"{return Err(ApiError::new(403,"已拒绝外部网页访问本地工作台。"))}}
-    if route=="/api/health"&&method==Method::GET{return Ok(json_response(json!({"ok":true,"app":"zhezhi-workbench","version":state.version.split("-tauri.").next(),"releaseVersion":state.version,"runtime":"rust","token":state.token,"tessAvailable":state.tess.available()})))}
+    if route=="/api/health"&&method==Method::GET{return Ok(json_response(json!({"ok":true,"app":"zhezhi-workbench","version":state.version.split("-tauri.").next(),"releaseVersion":state.version,"publicUpdates":crate::public_update_channel(),"runtime":"rust","token":state.token,"tessAvailable":state.tess.available()})))}
     if route.starts_with("/api/"){
         let activity_route=route.starts_with("/api/activity");
         if activity_route&&token(request.headers())!=Some(state.token.as_str()){return Err(ApiError::new(403,"操作日志需要当前本机会话，请刷新页面后重试。"))}
@@ -154,14 +150,6 @@ async fn dispatch(state:Arc<AppState>,request:Request)->Result<Response,ApiError
         }
         let worker_owner=request.headers().get("x-zhezhi-document").map(|value|value.to_str().map(str::to_owned).map_err(|_|ApiError::new(400,"作品计算标识无效。"))).transpose()?;
         if worker_owner.as_ref().is_some_and(|owner|Uuid::parse_str(owner).map(|id|id.to_string()!=*owner).unwrap_or(true)){return Err(ApiError::new(400,"作品标识无效。"))}
-        if let Some(id)=route.strip_prefix("/api/photo-illustration/"){
-            let id=Uuid::parse_str(id).map_err(|_|ApiError::new(400,"无效的照片任务标识。"))?;
-            if method==Method::DELETE{state.photo_jobs.cancel(id,worker_owner.as_deref());return Ok(StatusCode::NO_CONTENT.into_response());}
-            if method!=Method::POST{return Err(ApiError::new(405,"不支持此照片任务操作。"))}
-            let options=PhotoOptions::parse(request.headers().get("x-zhezhi-photo-options").and_then(|v|v.to_str().ok()).unwrap_or(""))?;
-            let bytes=state.photo_jobs.run(id,worker_owner,options,request.into_body()).await?;
-            return Ok(([(header::CONTENT_TYPE,"application/json"),(header::CACHE_CONTROL,"no-store")],bytes).into_response());
-        }
         // Backpressure starts before reading/decoding the HTTP body. The disk
         // mutex alone cannot prevent concurrent million-segment Value trees.
         // Waiting requests retain their streaming bodies and are never dropped.
@@ -170,8 +158,8 @@ async fn dispatch(state:Arc<AppState>,request:Request)->Result<Response,ApiError
         // This is a queue shortcut, not a file-size limit. Ordinary larger or
         // streamed requests retain the complete document queue and body support.
         let small_preference=method==Method::POST&&route=="/api/storage/preferences"&&request.headers().get(header::CONTENT_LENGTH).and_then(|value|value.to_str().ok()).and_then(|value|value.parse::<usize>().ok()).is_some_and(|length|length<=16384);
-        let list_route=method==Method::GET&&(route=="/api/projects"||route=="/api/artwork-recovery"&&!cached_list);
-        let document_route=!list_route&&!cached_list&&!recovery_summary&&!small_preference&&(route=="/api/recovery"||route=="/api/projects"||route.starts_with("/api/projects/")||route=="/api/artwork-recovery"||route.starts_with("/api/artwork-recovery/")||route=="/api/storage/preferences"&&method!=Method::GET);
+        let list_route=method==Method::GET&&(route=="/api/projects"||route=="/api/pattern-solutions"||route=="/api/artwork-recovery"&&!cached_list);
+        let document_route=!list_route&&!cached_list&&!recovery_summary&&!small_preference&&(route=="/api/recovery"||route=="/api/projects"||route.starts_with("/api/projects/")||route=="/api/pattern-solutions"||route.starts_with("/api/pattern-solutions/")||route=="/api/artwork-recovery"||route.starts_with("/api/artwork-recovery/")||route=="/api/storage/preferences"&&method!=Method::GET);
         // A bounded library queue keeps cache misses from creating parallel
         // large trees. It does not hold the document/prefs write queue.
         let _library_guard=if list_route{Some(state.library_gate.lock().await)}else{None};
@@ -230,6 +218,27 @@ async fn dispatch(state:Arc<AppState>,request:Request)->Result<Response,ApiError
         if let Some(path)=route.strip_prefix("/api/artwork-recovery/"){
             if method==Method::GET&&!path.contains('/') {let id=path.to_owned();let s=state.clone();return blocking_json(move||s.artwork.get(&id)).await}
             if method==Method::POST&&path.ends_with("/delete")&&!path[..path.len()-7].contains('/') {let mut input=body(request,Some(16384),false).await?;if !input.as_object().is_some_and(|o|o.len()==1&&o.contains_key("expectedRevision")){return Err(ApiError::new(400,"完整作品恢复删除请求无效。"))}input["id"]=json!(&path[..path.len()-7]);let s=state.clone();return Ok(json_response(blocking(move||s.artwork.delete(&input)).await?))}
+        }
+        if route=="/api/pattern-solutions" {
+            let store=state.projects.clone();
+            if method==Method::GET{return blocking_json(move||store.list_solutions()).await}
+            if method==Method::POST{
+                let item=body(request,Some(super::projects::solutions::MAX_BYTES),false).await?;
+                return blocking_json(move||store.save_solution(item)).await
+            }
+        }
+        if let Some(path)=route.strip_prefix("/api/pattern-solutions/"){
+            let store=state.projects.clone();
+            if method==Method::GET&&!path.contains('/'){
+                let id=path.to_owned();
+                let revision=query.get("revision").cloned();
+                return blocking_json(move||store.get_solution(&id,revision.as_deref())).await
+            }
+            if let Some(id)=path.strip_suffix("/archive").filter(|id|method==Method::POST&&!id.contains('/')){
+                let id=id.to_owned();
+                let input=body(request,Some(16384),false).await?;
+                return blocking_json(move||store.archive_solution(&id,&input)).await
+            }
         }
         if route=="/api/projects"&&method==Method::GET{let s=state.clone();let library=query.get("library").is_some_and(|v|v=="1");return blocking_json(move||match worker_owner{Some(owner)=>s.projects.list_workspace(library,&owner),None=>s.projects.list(library)}).await}
         if (route=="/api/projects"||route=="/api/projects/draft")&&method==Method::POST{let input=body(request,None,false).await?;let draft=route.ends_with("/draft");let s=state.clone();return Ok(json_response(blocking(move||match worker_owner{Some(owner)=>s.projects.save_workspace(&input,draft,&owner),None=>s.projects.save(&input,draft)}).await?))}
@@ -293,6 +302,44 @@ mod shutdown_tests{
 
     async fn service(root:&std::path::Path)->RunningServer{
         start(ServerConfig{data_root:root.join("data"),dist_dir:root.join("dist"),engine_executable:root.join("absent-engine.exe"),engine_args:vec![],version:"shutdown-tests".into(),native_dialogs:false,port:0}).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn pattern_solution_routes_check_write_session_size_and_revisions() {
+        use crate::backend::projects::solutions::{MAX_BYTES,tests::solution};
+        async fn read(response:Response)->Value {
+            let bytes=to_bytes(response.into_body(),MAX_BYTES).await.unwrap();
+            serde_json::from_slice(&bytes).unwrap()
+        }
+        let dir=tempdir().unwrap();
+        let mut server=service(dir.path()).await;
+        let state=server.state.clone();
+        let request=|method:Method,path:&str,payload:Body,authorized:bool| {
+            let mut req=Request::builder().method(method).uri(format!("/api/pattern-solutions{path}"))
+                .header(header::HOST,format!("127.0.0.1:{}",state.port));
+            if authorized { req=req.header("x-zhezhi-token",&state.token); }
+            dispatch(state.clone(),req.body(payload).unwrap())
+        };
+        let item=solution();
+        let path=format!("/{}",item["id"].as_str().unwrap());
+        assert_eq!(request(Method::POST,"",Body::from(item.to_string()),false).await.unwrap_err().status,403);
+        assert_eq!(request(Method::POST,"",Body::from(vec![b' ';MAX_BYTES+1]),true).await.unwrap_err().status,413);
+        let first=read(request(Method::POST,"",Body::from(item.to_string()),true).await.unwrap()).await;
+        let list=read(request(Method::GET,"",Body::empty(),true).await.unwrap()).await;
+        assert_eq!(list,json!({"items":[first],"invalid":0}));
+        let url=format!("{path}?revision={}",first["revision"].as_str().unwrap());
+        let loaded=read(request(Method::GET,&url,Body::empty(),true).await.unwrap()).await;
+        assert_eq!(loaded,json!({"summary":first,"item":item}));
+        let archive=format!("{path}/archive");
+        let edit=json!({"revision":first["revision"],"archived":true}).to_string();
+        let saved=read(request(Method::POST,&archive,Body::from(edit.clone()),true).await.unwrap()).await;
+        assert_eq!(saved["archived"],true);
+        assert_eq!(request(Method::POST,&archive,Body::from(edit),true).await.unwrap_err().status,409);
+        assert_eq!(request(Method::GET,&url,Body::empty(),true).await.unwrap_err().status,409);
+        assert_eq!(request(Method::DELETE,&path,Body::empty(),true).await.unwrap_err().status,404);
+        let opened=read(request(Method::GET,&path,Body::empty(),true).await.unwrap()).await;
+        assert_eq!(opened,json!({"summary":saved,"item":item}));
+        server.shutdown().await;
     }
 
     #[tokio::test]

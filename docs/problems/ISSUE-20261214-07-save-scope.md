@@ -22,3 +22,5 @@
 
 - .runtime/workflow-reliability-20261214/saveroutes.log 中的 3 项分派验证通过。桌面回执的 Windows 隔离开发记录、取消与采样异常见[问题 11](ISSUE-20261214-11-shell-save-context.md)。
 - 最后的导出确认界面随本版构建，未再做交互验证。加入保存时间后的追加磁盘采样未得到完整结果。未覆盖每一类工程的系统原生对话框。
+
+2026-12-28 关联复核见[生成记录和写入确认](ISSUE-20261228-09-generation-history.md)与[创作工具命令分派](ISSUE-20261228-10-generation-navigation.md)。前者须区分浏览器发起下载与原生提交，后者须按前台工作区处理导出。[数字设计的无绑定原生回执](ISSUE-20261228-13-generation-receipt.md)需单独核对已写入文件与宿主时间。

@@ -6,6 +6,7 @@ import type {Doc,FoldGraph,Point,FlatFoldResult} from '../core/types';
 import type {TessGraph,TessResult} from './tessellation';
 import {hasWovenInternalBoundary,readTessParams} from './tessellation';
 import {inspectWovenCutTopology} from './wovenCutTopology';
+import {fieldResultCurrent,isFieldResult} from './pattern/fieldWire';
 import type {FlatSide} from './flatPresentation';
 import type {ModelOverlapReply} from './modelOverlapTask';
 
@@ -14,6 +15,8 @@ export interface TessFlatFrame {id:number;input:TessFlatInput;result:FlatFoldRes
 
 /** Keep the generator's face topology; rebuilding intersections on every frame is unnecessary. */
 export function tessFlatInput(result:TessResult,doc:Doc,key:string,checked:boolean):TessFlatInput {
+  const field=isFieldResult(result);
+  if(field&&!fieldResultCurrent(result,key,doc))throw Error('当前母网折法或折痕图已变化，请重新生成后再验证层序。');
   if(hasWovenInternalBoundary(result)){
     const params=readTessParams((doc.metadata?.tessellation as {parameters?:unknown}|undefined)?.parameters);
     if(!params)throw new Error('切口折痕缺少原构造参数。');
@@ -54,7 +57,10 @@ export function tessFlatInput(result:TessResult,doc:Doc,key:string,checked:boole
   // the solver; circularizedFoldedForm is an illustration, never input here.
   const family=(result.stats as {parameters?:{family?:string}}).parameters?.family;
   let startingFace:number|undefined;
-  if(result.source.paperMethod==='inscribed-pattern-clip-v1'){
+  if(field){
+    // Field sources index the unmodified CP face list, never the mother.
+    startingFace=result.source.design!.root;
+  }else if(result.source.paperMethod==='inscribed-pattern-clip-v1'){
     // Clipping can remove the original anchor or renumber its face. The
     // crop supplies its own anchor in the current crease-face order.
     const face=result.source.paperStartingFace;

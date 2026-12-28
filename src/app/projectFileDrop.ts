@@ -1,7 +1,7 @@
 import {isProjectFileName} from './projectFileRouting';
 
 /** Only external files are captured. Internal tab/symbol drags and existing
- * image/SVG import targets keep their handlers. Always prevent file navigation. */
+ * raster image targets keep their handlers. Always prevent file navigation. */
 export function installProjectFileDrop(target:Window,onFiles:(files:File[])=>void,onHover:(hover:boolean)=>void,onError:(message:string)=>void){
   let depth=0;
   const hasFiles=(event:DragEvent)=>Array.from(event.dataTransfer?.types??[]).includes('Files');
@@ -13,9 +13,13 @@ export function installProjectFileDrop(target:Window,onFiles:(files:File[])=>voi
     if(!hasFiles(event))return;
     event.preventDefault();clear();
     const files=Array.from(event.dataTransfer?.files??[]),projects=files.filter(file=>isProjectFileName(file.name));
+    // These modal pickers can preview a single SVG without changing tabs.
+    // The target handles that file in its own existing, cancellable import path.
+    if(files.length===1&&/\.svg$/i.test(files[0].name)&&
+      (event.target as Element|null)?.closest?.('dialog[open][data-svg-crease-drop]'))return;
     if(projects.length){event.stopImmediatePropagation();onFiles(projects);return;}
-    // Let an existing image import target handle raster/SVG files.
-    if(files.length&&files.every(file=>/^image\//.test(file.type)||/\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.name)))return;
+    // SVG crease patterns have already been routed by their file name above.
+    if(files.length&&files.every(file=>/^image\//.test(file.type)||/\.(png|jpe?g|gif|webp|bmp)$/i.test(file.name)))return;
     event.stopImmediatePropagation();onError('请拖入工程文件；文件夹或当前不支持的文件不能直接打开。');
   };
   target.addEventListener('dragenter',enter,{capture:true});target.addEventListener('dragover',over,{capture:true});

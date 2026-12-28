@@ -44,8 +44,8 @@ export function DenseFeedback({svg,group,children,business=false}:{svg:SVGSVGEle
   },[svg,group]);
   return createPortal(<svg aria-hidden="true" data-tutorial-cp-feedback={business?undefined:''} data-cp-hover-feedback={business?'':undefined} ref={plane} style={{position:'fixed',pointerEvents:'none',contain:'strict',overflow:'hidden',willChange:'transform',zIndex:1101}}><g ref={content}>{children}</g></svg>,svg.ownerDocument.body);
 }
-type Props={drawing?:PlaybackSurface['drawing'];modelScene?:RefObject<SVGGElement|null>;modelIndex?:()=>GeometryTargetIndex;focusView?:PlaybackSurface['focusView'];policy?:boolean;selection?:boolean;editPoints?:readonly SnapPoint[];windowId?:string;doc:Doc;scope:CPScope;svg:RefObject<SVGSVGElement|null>;project:(p:Point)=>Point;scale:number;startPan?:(e:PointerEvent<SVGRectElement>)=>void};
-export default function TutorialCPPicker({drawing,modelScene,modelIndex,doc,scope,svg,project,scale,startPan,editPoints,windowId,focusView,policy,selection:canSelect}:Props){
+type Props=Pick<PlaybackSurface,'strokeStart'|'strokeCursor'>&{drawing?:PlaybackSurface['drawing'];modelScene?:RefObject<SVGGElement|null>;modelIndex?:()=>GeometryTargetIndex;focusView?:PlaybackSurface['focusView'];policy?:boolean;selection?:boolean;editPoints?:readonly SnapPoint[];windowId?:string;doc:Doc;scope:CPScope;svg:RefObject<SVGSVGElement|null>;project:(p:Point)=>Point;scale:number;startPan?:(e:PointerEvent<SVGRectElement>)=>void};
+export default function TutorialCPPicker({drawing,strokeStart,strokeCursor,modelScene,modelIndex,doc,scope,svg,project,scale,startPan,editPoints,windowId,focusView,policy,selection:canSelect}:Props){
   const edit=scope.workspaceId==='edit';
   const local=useLibrary(),[saved,setSaved]=useContext(Library)??local;
   const [open,setOpen]=useState(false),[filter,setFilter]=useState<PickFilter>(modelIndex?'material-face':edit?'auto':'cp-region'),[grain,setGrain]=useState(edit?'source':'atomic');
@@ -101,7 +101,12 @@ export default function TutorialCPPicker({drawing,modelScene,modelIndex,doc,scop
     observer.observe(scene,{attributes:true,attributeFilter:['transform']});
     return ()=>observer.disconnect();
   },[modelScene,svg]);
-  const getSurface=()=>svg.current?{adapter,node:svg.current,drawing,focusView,policy,selection:canSelect??edit}:undefined;
+  const getSurface=()=>svg.current?{adapter,node:svg.current,drawing,strokeStart,strokeCursor,focusView,policy,selection:canSelect??edit}:undefined;
+  // A batched pointer update may commit after the overlay's animation frame.
+  // Notify its visual subscribers once the canvas has published the new snap.
+  useLayoutEffect(()=>{
+    if(strokeStart||drawing)playbackAt(svg.current)?.strokeRendered();
+  });
   const resolution=active&&resolveTargetTree(adapter,active.ref,new Map(localSaved.map(row=>[row.ref.id,row.ref])));
   const candidates=pinned.length?pinned:hover;
   const current=candidates[cursor%Math.max(1,candidates.length)];

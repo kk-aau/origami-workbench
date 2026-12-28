@@ -51,8 +51,15 @@ fn trusted(window: &Webview, host: &Host, labels: &[&str]) -> Result<(), String>
 
 struct NativePicker<'a> {host:&'a Host}
 impl Drop for NativePicker<'_>{fn drop(&mut self){self.host.picker_owner.lock().unwrap().take();self.host.picker_busy.store(false,Ordering::SeqCst);}}
-fn begin_picker<'a>(host:&'a Host,owner:&str)->Result<NativePicker<'a>,String>{
-    {let registry=host.documents.lock().unwrap();if registry.closing_application||owner.strip_prefix("doc-").is_some_and(|id|registry.closing_documents.contains(id)||registry.documents.get(id).is_some_and(|d|registry.closing_windows.contains(&d.window_id))){return Err("作品正在等待关闭确认，未打开文件对话框。".into());}}
+fn begin_picker<'a>(host:&'a Host,owner:&str,close_save:Option<&documents::CloseSave>)->Result<NativePicker<'a>,String>{
+    {
+        let mut registry=host.documents.lock().unwrap();
+        let closing=registry.closing_application||owner.strip_prefix("doc-").is_some_and(|id|
+            registry.closing_documents.contains(id)||registry.documents.get(id).is_some_and(|d|registry.closing_windows.contains(&d.window_id)));
+        if (closing||close_save.is_some())&&!close_save.is_some_and(|request|documents::take_generator_close_save(&mut registry,owner,request)){
+            return Err("作品正在等待关闭确认，未打开文件对话框。".into());
+        }
+    }
     if host.picker_busy.swap(true,Ordering::SeqCst){return Err("请先完成当前文件选择对话框。".into());}
     *host.picker_owner.lock().unwrap()=Some(owner.into());Ok(NativePicker{host})
 }
@@ -187,25 +194,49 @@ fn test_export_selection(_name:&str)->Result<Option<PathBuf>,String>{
     Ok(None)
 }
 
-#[tauri::command]
-async fn desktop_open_project(window: Webview, host: State<'_, Host>, kind: String) -> Result<tauri::ipc::Response, String> {
-    trusted(&window,&host,&["main"])?;
-    let (title, filter, extensions): (&str, &str, &[&str]) = match kind.as_str() {
-        "project" => ("打开文件", "折纸工程、设计与完整作品", &["zcp","zds","oriw","json","fold","cp","opx","ori","orh","tmd","tmd4","tmd5","bps"]),
+fn open_filter(kind:&str) -> Result<(&'static str, &'static str, &'static [&'static str]),String> {
+    Ok(match kind {
+        "project" => ("打开文件", "折纸工程、设计与完整作品", &["zcp","zds","oriw","json","fold","cp","opx","ori","orh","svg","tmd","tmd4","tmd5","bps"]),
         "associated" => ("打开关联文件", "工程文件", &["zcp","zds","ori"]),
-        "crease" => ("打开工程或完整作品", "折纸工程与作品", &["zcp","zds","oriw","json","fold","cp","opx","ori","orh"]),
+        "crease" => ("打开工程或完整作品", "折纸工程与作品", &["zcp","zds","oriw","json","fold","cp","opx","ori","orh","svg"]),
         "diagram" => ("打开折序工程", "折序工程文件", &["zds","json"]),
         "design" => ("打开基础形设计", "基础形设计 / TreeMaker / BPS", &["json","tmd","tmd4","tmd5","bps"]),
         "tool-layout" => ("导入工具排版", "工具排版文件", &["json"]),
         _ => return Err("不支持的文件类型。".into()),
+    })
+}
+
+fn writable_project(kind:&str,path:&Path) -> bool {
+    let allowed:&[&str]=match kind {
+        "project"|"crease"=>&["zcp","zds","oriw","json","fold","cp","opx","ori","orh"],
+        "associated"=>&["zcp","zds","ori"],
+        "diagram"=>&["zds","json"],
+        "design"=>&["json"],
+        _=>&[],
     };
+    path.extension().and_then(|s|s.to_str()).is_some_and(|ext|allowed.iter().any(|item|ext.eq_ignore_ascii_case(item)))
+}
+
+fn generator_close_design(name:&str) -> bool {
+    name.ends_with(".zhezhi.json") || name.ends_with(".hanzi-grid.json") || name.ends_with(".oripixel.json")
+}
+
+fn svg_target(path:&Path) -> bool {
+    path.file_name().and_then(|s|s.to_str()).is_some_and(|name|
+        Path::new(name.trim_end_matches([' ','.'])).extension().and_then(|s|s.to_str()).is_some_and(|ext|ext.eq_ignore_ascii_case("svg")))
+}
+
+#[tauri::command]
+async fn desktop_open_project(window: Webview, host: State<'_, Host>, kind: String) -> Result<tauri::ipc::Response, String> {
+    trusted(&window,&host,&["main"])?;
+    let (title, filter, extensions)=open_filter(&kind)?;
     let associated = kind == "associated";
     let received = if associated {
         if associations::recipient(&host).as_deref() != Some(window.label()) { return Err("只能从文档区接收关联文件。".into()); }
         if !test_hidden() { let _=window.window().unminimize(); let _=window.window().set_focus(); }
         host.shell_files.lock().unwrap().pop_front()
     } else { None };
-    let _picker = if associated { None } else { Some(begin_picker(&host,window.label())?) };
+    let _picker = if associated { None } else { Some(begin_picker(&host,window.label(),None)?) };
     let parent=window.window();
     let exports=host.exports.clone();
     let result=tauri::async_runtime::spawn_blocking(move || {
@@ -218,12 +249,7 @@ async fn desktop_open_project(window: Webview, host: State<'_, Host>, kind: Stri
         let Some(path)=selected else{return Ok(Vec::new())};
         let filename=path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let data=read_snapshot(&path)?;
-        let writable=path.extension().and_then(|ext|ext.to_str()).is_some_and(|ext|match kind.as_str(){
-            "crease"|"associated"=>extensions.iter().any(|allowed|ext.eq_ignore_ascii_case(allowed)),
-            "project"=>["zcp","zds","oriw","json","fold","cp","opx","ori","orh"].iter().any(|allowed|ext.eq_ignore_ascii_case(allowed)),
-            "diagram"|"design"=>ext.eq_ignore_ascii_case("json") || kind=="diagram" && ext.eq_ignore_ascii_case("zds"),
-            _=>false,
-        });
+        let writable=writable_project(&kind,&path);
         let binding=if writable{Some(exports.opened_project(path,&data)?)}else{None};
         let name=serde_json::to_vec(&json!({"name":filename,"binding":binding})).map_err(|e|e.to_string())?;
         // A binary IPC envelope avoids JSON arrays and their huge per-byte cost.
@@ -239,7 +265,7 @@ async fn desktop_open_project(window: Webview, host: State<'_, Host>, kind: Stri
 async fn desktop_pick_directory(window: Webview, host: State<'_, Host>, kind: String) -> Result<Value, String> {
     trusted(&window,&host,&["main"])?;
     if !["projectsDir","diagramsDir","dataDir"].contains(&kind.as_str()) {return Err("保存目录类别无效。".into());}
-    let _picker=begin_picker(&host,window.label())?;
+    let _picker=begin_picker(&host,window.label(),None)?;
     let parent=window.window();
     let chosen=tauri::async_runtime::spawn_blocking(move || {let result=match test_selection("ZHEZHI_TAURI_TEST_PICK_DIRECTORY")? {Some(path)=>Some(path),None=>rfd::FileDialog::new().set_parent(&parent).set_title("选择保存目录").pick_folder()};let _=parent.set_focus();Ok::<_,String>(result)}).await.map_err(|e|e.to_string())??;
     trusted(&window,&host,&["main"])?;
@@ -247,10 +273,13 @@ async fn desktop_pick_directory(window: Webview, host: State<'_, Host>, kind: St
 }
 
 #[tauri::command]
-async fn desktop_prepare_export(window: Webview, host: State<'_, Host>, name: String, bytes: u64, project_file:Option<bool>, binding:Option<String>, verify_only:Option<bool>, size_ticket:Option<String>, blender: Option<bool>, blender_step: Option<String>) -> Result<Value,String> {
+async fn desktop_prepare_export(window: Webview, host: State<'_, Host>, name: String, bytes: u64, project_file:Option<bool>, binding:Option<String>, verify_only:Option<bool>, size_ticket:Option<String>, blender: Option<bool>, blender_step: Option<String>, close_save: Option<documents::CloseSave>) -> Result<Value,String> {
     trusted(&window,&host,&["main"])?;
     if host.closing.load(Ordering::SeqCst){return Err("应用正在关闭，未保存导出文件。".into());}
     validate_name(&name)?;
+    if close_save.is_some()&&(!generator_close_design(&name)||binding.is_some()||verify_only==Some(true)||size_ticket.is_some()||blender==Some(true)){
+        return Err("关闭确认期间只能保存当前数字设计、汉字网格或向心翻色板设计。".into());
+    }
     if let Some(ticket)=size_ticket {
         if project_file!=Some(true)||binding.is_some()||blender==Some(true){return Err("工程保存请求无效。".into());}
         host.exports.set_project_size(window.label(),&ticket,bytes)?;
@@ -276,7 +305,7 @@ async fn desktop_prepare_export(window: Webview, host: State<'_, Host>, name: St
         let ticket=host.exports.prepare_project(window.label(),None,Some(id),bytes)?;
         return Ok(json!({"cancelled":false,"ticket":ticket,"chunkBytes":CHUNK_BYTES}));
     }
-    let _picker=begin_picker(&host,window.label())?;
+    let _picker=begin_picker(&host,window.label(),close_save.as_ref())?;
     let parent=window.window();
     let selected=tauri::async_runtime::spawn_blocking(move || {
         let mut dialog=rfd::FileDialog::new().set_parent(&parent).set_title(if project_file==Some(true){"保存工程文件"}else{"导出作品 · 另存为"}).set_file_name(&name);
@@ -285,6 +314,7 @@ async fn desktop_prepare_export(window: Webview, host: State<'_, Host>, name: St
     }).await.map_err(|e|e.to_string());
     trusted(&window,&host,&["main"])?;
     let Some(target)=selected?? else {return Ok(json!({"cancelled":true}));};
+    if project_file==Some(true) && svg_target(&target){return Err("不能将工程保存为 SVG，请选择工程文件名。".into());}
     if host.closing.load(Ordering::SeqCst){return Err("应用正在关闭，未保存导出文件。".into());}
     let exports=host.exports.clone();let owner=window.label().to_string();
     let file_name=target.file_name().map(|s|s.to_string_lossy().into_owned());
@@ -521,6 +551,40 @@ pub fn run() -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn generator_close_accepts_only_editable_design_suffixes() {
+        assert!(generator_close_design("2026-24等分.zhezhi.json"));
+        let grid="汉字网格-明-12格.hanzi-grid.json";
+        assert!(generator_close_design(grid));
+        assert!(open_filter("project").unwrap().2.contains(&"json"));
+        assert!(writable_project("project",Path::new(grid)));
+        for name in ["明.json","明.hanzi.json","明.hanzi-grid.svg","明.hanzi-grid.json.cp","明.hanzi-grid.json ","明hanzi-grid.json","数字.cp"] {
+            assert!(!generator_close_design(name),"{name}");
+        }
+    }
+    #[test]
+    fn oripixel_close_requires_design_suffix_even_when_legacy_json_can_open() {
+        let design="向心翻色板-16×16.oripixel.json";
+        assert!(validate_name(design).is_ok());
+        assert!(generator_close_design(design));
+        assert!(open_filter("project").unwrap().2.contains(&"json"));
+        for name in ["旧版层序.json","翻色板.oripixel.json.cp","翻色板.oripixel.svg","翻色板.oripixel.json ","翻色板oripixel.json","翻色板.oripixel.JSON"] {
+            assert!(!generator_close_design(name),"{name}");
+        }
+    }
+    #[test]
+    fn svg_import_is_read_only() {
+        for kind in ["project","crease"] {
+            assert!(open_filter(kind).unwrap().2.contains(&"svg"));
+            assert!(!writable_project(kind,Path::new("折痕.SvG")));
+            assert!(writable_project(kind,Path::new("折痕.CP")));
+        }
+        assert!(!open_filter("associated").unwrap().2.contains(&"svg"));
+        assert!(!writable_project("project",Path::new("model.tmd")));
+        assert!(svg_target(Path::new("折痕.SVG")));
+        assert!(svg_target(Path::new("折痕.svg. ")));
+        assert!(!svg_target(Path::new("折痕.svg.zcp")));
+    }
     #[test]
     fn native_export_accepts_webview2_json_byte_fallback_and_rejects_invalid_chunks(){
         use tauri::ipc::InvokeBody;

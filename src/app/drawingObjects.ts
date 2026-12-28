@@ -26,6 +26,6 @@ export function objectsSVG(doc: Doc,markLineWidth=.3): string {
   return (doc.objects ?? []).map(o => o.kind === 'circle'
     ? `<circle cx="${o.center[0]}" cy="${o.center[1]}" r="${o.radius}" fill="none" stroke="${o.color}" stroke-width="0.3"/>`
     : o.kind === 'mark'
-      ? `<line x1="${o.a[0]}" y1="${o.a[1]}" x2="${o.b[0]}" y2="${o.b[1]}" stroke="${o.color}" stroke-width="${markLineWidth}"/>`
+      ? `<line x1="${o.a[0]}" y1="${o.a[1]}" x2="${o.b[0]}" y2="${o.b[1]}" stroke="${o.color}" stroke-width="${markLineWidth}" data-cp-annotation="mark"/>`
       : `<text x="${o.position[0]}" y="${o.position[1]}" font-family="sans-serif" font-size="${o.fontSize}" fill="${o.color}" xml:space="preserve">${textLines(o.text).map((line, i) => `<tspan x="${o.position[0]}" y="${textLineY(o, i)}">${escape(line)}</tspan>`).join('')}</text>`).join('');
 }

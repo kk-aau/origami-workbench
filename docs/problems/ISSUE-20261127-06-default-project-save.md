@@ -24,3 +24,5 @@
 | 立体模拟和镶嵌设计 | 使用同一库编号保存完整工程和工作区类型。普通保存保留构造参数、模型、折序及实际三维姿态，旧版折痕记录仍可读取。真实 Rust HTTP、自定义磁盘目录、浏览器 IndexedDB 和工作线程都已覆盖。19 项工程存储、11 项相关 Rust 检查以及 32 项前端关联测试通过。见 `.runtime/crease-save-location-1127/artwork/real-http.log` 与 `backend/artwork-ui-qa.txt`。 |
 | 教学练习 | 教学进度仍由课程记录。主动点击“保存工程”时，创建或更新练习者在折序库的同一份工程。Edge 组件验证首次和第二次保存均未请求位置，另存才调用选择器。见 `.runtime/default-project-save-1127/other-workspace-saves.log`。 |
 | 桌面窗口与真实文件 | 使用隔离的 Tauri/WebView2 实例与自定义折痕目录。折痕新建、改名后普通保存、另存后继续写副本、从卡片物理删除原文件全部通过。镶嵌工程普通保存、从库恢复工作区与构造参数、删除对应文件也通过。另存选择目标用调试宿主指向隔离目录。脚本与结果在 `.runtime/default-project-save-1127/native-check.mjs` 和同目录各次执行的 `desktop-*/result.json`。 |
+
+[20261227-09 正式工程目录混入当前窗口的私有草稿](ISSUE-20261227-09-official-project-list.md) 修正正式目录与读取范围不一致，普通文档库继续保留私有草稿。

@@ -4,12 +4,18 @@ import {decodeDraft} from '../author/storage';
 import {compile} from '../author/draft';
 import {validateSnapshot,limitedJSON,snapshotLimit} from './portable';
 import {importParsedDocument} from '../../core/formats';
-export interface GuideAsset{key:string;id:string;revision:string;mode:'isolated';schema:2;capabilities:string[];title:string;summary:string;workspace:string;steps:number;draft:string;project:string;digest:string;draftHash:string;projectHash:string;releaseId:string}
+export interface GuideAsset{key:string;id:string;revision:string;mode:'isolated';schema:2;capabilities:string[];title:string;summary:string;workspace:string;steps:number;draft:string;project:string;digest:string;draftHash:string;projectHash:string;releaseId:string;baked?:string;bakedHash?:string}
 const manifests=import.meta.glob<GuideAsset>('./guides/*.manifest.json',{eager:true,import:'default'});
 const content=import.meta.glob<string>('./guides/*.json',{query:'?raw',import:'default'});
 export const builtins=Object.freeze(Object.values(manifests));
+const read=async(name:string,hash:string)=>{const get=content['./guides/'+name];if(!get)throw Error('随应用提供的案例文件缺失');let text:string;try{text=await get();}catch{throw Error('无法读取内置案例资源 '+name+'，请检查应用文件');}if(await sha(text)!==hash)throw Error('案例资源摘要不匹配，请修复应用资源');return text;};
+export async function builtinResults(hash:string){
+  const asset=builtins.find(g=>g.projectHash===hash);
+  if(!asset?.baked&&!asset?.bakedHash)return;
+  if(!asset.baked||!asset.bakedHash)throw Error('课程缺少随课计算资源。');
+  return read(asset.baked,asset.bakedHash);
+}
 export async function builtinEntry(repo:Repository,g:GuideAsset):Promise<{e:Entry;r:Release}>{
- const read=async(name:string,hash:string)=>{const get=content['./guides/'+name];if(!get)throw Error('随应用提供的案例文件缺失');let text:string;try{text=await get();}catch{throw Error('无法读取内置案例资源 '+name+'，请检查应用文件');}if(await sha(text)!==hash)throw Error('案例资源摘要不匹配，请修复应用资源');return text;};
  const [raw,project]=await Promise.all([read(g.draft,g.draftHash),read(g.project,g.projectHash)]),d=decodeDraft(raw),doc=compile(d);
  if(g.schema!==doc.schemaVersion||g.mode!=='isolated'||!Array.isArray(g.capabilities))throw Error('本应用无法加载此版本的软件教程');
  if(doc.steps.length!==g.steps||doc.steps.some(s=>s.workspaceId!==g.workspace))throw Error('清单与教程不一致');

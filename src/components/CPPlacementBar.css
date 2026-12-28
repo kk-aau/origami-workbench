@@ -1,0 +1,45 @@
+.cpi-bar {
+  flex:none;min-width:0;max-height:40vh;overflow:auto;z-index:5;container-type:inline-size;
+  background:var(--paper);color:var(--ink);border-bottom:1px solid var(--line);
+  font:12px/1.5 "Microsoft YaHei UI",sans-serif;padding:6px 10px;
+}
+.cpi-controls {display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.cpi-bar :is(button,select,input[type=number]) {
+  font-size:12px;min-height:28px;padding:3px 7px;border:1px solid var(--line);
+  border-radius:4px;color:var(--ink);background:var(--surface,var(--paper));
+}
+.cpi-bar button:enabled:hover,.cpi-bar button[aria-pressed=true],.cpi-bar button[aria-expanded=true] {
+  background:var(--tint);border-color:var(--accent);color:var(--accent)
+}
+.cpi-bar .cpi-source {
+  max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  display:block;color:var(--accent);font-weight:600;
+}
+.cpi-bar label {display:inline-flex;align-items:center;gap:4px;margin:0 2px}
+.cpi-bar input[type=number] {width:75px;font:12px Consolas,monospace;text-align:right}
+.cpi-bar input[aria-invalid=true] {border-color:var(--danger)}
+.cpi-bar input:focus-visible,.cpi-bar select:focus-visible {outline:2px solid var(--accent);outline-offset:0}
+.cpi-actions {display:flex;margin-left:auto;gap:5px}
+.cpi-bar .cpi-pin[data-fixed] {color:#a54810;background:#fff1de;border-color:#d47d45}
+/* Updating the numerical readout cannot resize the canvas under a pointer.
+   Both the hint and the measured values have reserved, fixed-height rows. */
+.cpi-bar .cpi-hint {display:grid;grid-template-columns:minmax(0,1fr) 285px;align-items:center;gap:5px;margin-top:4px;color:var(--muted)}
+.cpi-bar .cpi-hint>* {min-width:0;line-height:18px;height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpi-bar output {color:var(--accent);font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+@container (max-width:790px){
+  .cpi-bar .cpi-hint {grid-template-columns:minmax(0,1fr);gap:1px}
+  .cpi-bar output {text-align:left}
+}
+@container (max-width:480px){
+  .cpi-bar .cpi-hint>span {white-space:normal;height:36px}
+}
+.cpi-bar [role=alert] {color:var(--danger)}
+.cpi-bar .cpi-extra {border-top:1px solid var(--line);padding-top:5px;margin-top:5px}
+.cpi-bar .cpi-actions button.primary {background:var(--ui-dialog-primary);color:var(--ui-dialog-on-primary);border-color:var(--ui-dialog-primary)}
+.cpi-bar .cpi-actions button.primary:hover:enabled {filter:brightness(1.12)}
+.cpi-bar .cpi-extra small {color:var(--muted);font-size:11px}
+.cp-insert-entry {display:flex;align-items:center;gap:4px;margin:3px 6px}
+.cp-insert-entry button {border:1px solid var(--line);min-height:30px;padding:3px 7px;font-size:12px}
+.cp-insert-entry button:first-child {flex:1;color:var(--accent);font-weight:600}
+.cp-insert-entry button:hover:not(:disabled) {border-color:var(--accent);background:var(--tint)}
+.cp-insert-entry svg {width:15px;height:15px}

@@ -82,11 +82,13 @@ if(prepareOnly){console.log(JSON.stringify(prepared,null,2));process.exit(0);}
 // A unique stage avoids mixing stale files into a new freeze. Never remove a
 // prior delivered archive or copy private runtime directories into the source.
 const run=Date.now().toString(),stage=path.join(base,`stage-${run}`);await mkdir(stage,{recursive:true});
-const inputPaths=['src','src-tauri','desktop','desktop-tauri','scripts','backend','tests','migration/tests','simulator','public','docs','vendor','AGENTS.md','MIGRATION.md','server.mjs','tess-worker.mjs','index.html','package.json','package-lock.json','vite.config.ts','tsconfig.json','requirements.txt','requirements-lock.txt','requirements-build.txt','LICENSE','THIRD_PARTY_NOTICES.md','README.md','启动独立迁移版.cmd'];
+const inputPaths=['src','src-tauri','desktop','desktop-tauri','scripts','backend','tests','migration/tests','simulator','public','docs','vendor','AGENTS.md','MIGRATION.md','server.mjs','tess-worker.mjs','index.html','package.json','package-lock.json','vite.config.ts','tsconfig.json','requirements.txt','requirements-lock.txt','requirements-build.txt','LICENSE','THIRD_PARTY_NOTICES.md','README.md','README.en.md','启动独立迁移版.cmd'];
 const inputHashes=[];
+// Personal library backups kept beside the public examples are user data.
+const privateExamples=path.join(root,'docs','镶嵌示例','本人录入');
 for(const relative of inputPaths){
  const source=path.join(root,relative);if(!await exists(source))throw Error(`Required source missing: ${relative}`);
- const skip=(_file,item)=>excluded.has(item.name)||item.name.endsWith('.pyc')||item.name.endsWith('.tsbuildinfo');
+ const skip=(file,item)=>file===privateExamples||excluded.has(item.name)||item.name.endsWith('.pyc')||item.name.endsWith('.tsbuildinfo');
  await copy(source,path.join(stage,relative),skip);
  const selected=(await stat(source)).isDirectory()?await files(source,skip):[source];
  for(const file of selected)inputHashes.push({path:posix(path.relative(root,file)),sha256:await sha(file),bytes:(await stat(file)).size});
@@ -133,6 +135,8 @@ await writeFile(path.join(licenses,'NPM-PACKAGES.json'),JSON.stringify(npmPackag
 const site=path.join(root,'.venv','Lib','site-packages');
 for(const file of await files(site,(_file,item)=>item.isDirectory()&&['__pycache__','.git'].includes(item.name))){
  const rel=path.relative(site,file);
+ // Existing development environments may still have the retired wheel installed.
+ if(/^(?:cv2|opencv_python_headless-.*?\.dist-info)$/i.test(rel.split(path.sep)[0]))continue;
  if(licensePattern.test(path.basename(file))||/\.dist-info[\\/]METADATA$/i.test(rel))await copy(file,path.join(licenses,'python-packages',rel));
 }
 const pythonLicense=path.join(pythonInfo.base,'LICENSE_PYTHON.txt');
@@ -143,26 +147,9 @@ await copy(pythonLicense,path.join(licenses,'python-runtime','LICENSE_PYTHON.txt
 // previously validated, byte-identical engine.
 const extra=path.join(preparation,'additional-notices');
 const extraSource=path.join(preparation,'additional-source');
-// Earlier releases gathered the optional OpenCV video plugin and its sources.
-// Select the still-image runtime's two archives independently of that cache.
-const photoCache=path.join(extraSource,'native','opencv-photo'),photoNotice=path.join(extra,'opencv-photo');
-if(await exists(extra))await copy(extra,path.join(licenses,'additional'),name=>name===photoNotice);
-if(await exists(extraSource))await copy(extraSource,path.join(stage,'third-party','additional'),name=>name===photoCache);
-const photoInfoFile=path.join(root,'scripts','opencv-photo-source.json');
-const photoInfo=JSON.parse(await readFile(photoInfoFile,'utf8'));
-if(await sha(path.join(root,'build','tessellation','zhezhi-tess','_internal','cv2','cv2.pyd'))!==photoInfo.wheelCv2)throw Error('OpenCV runtime differs from its corresponding-source metadata');
-for(const item of photoInfo.upstream){
- const bundled=path.join(root,photoInfo.sourceDelivery,item.included),cached=path.join(photoCache,item.included);
- const file=await exists(bundled)?bundled:cached;
- if(!await exists(file)||await sha(file)!==item.archiveSHA256)throw Error(`Expected matching OpenCV source at ${file} from ${item.upstream}`);
- await copy(file,path.join(stage,photoInfo.sourceDelivery,item.included));
-}
-const currentPhotoNotice=path.join(licenses,'additional','opencv-photo');
-await copy(photoInfoFile,path.join(currentPhotoNotice,'SOURCE.json'));
-// The full unmodified wheel licenses and METADATA are in licenses/python-packages.
-const upstreamLicense='OpenCV-LICENSE.txt';
-const archivedLicense=path.join(root,'licenses','additional','opencv-photo',upstreamLicense);
-await copy(await exists(archivedLicense)?archivedLicense:path.join(photoNotice,upstreamLicense),path.join(currentPhotoNotice,upstreamLicense));
+// Ignore stale OpenCV archives from previous engine preparation directories.
+if(await exists(extra))await copy(extra,path.join(licenses,'additional'),name=>name===path.join(extra,'opencv-photo'));
+if(await exists(extraSource))await copy(extraSource,path.join(stage,'third-party','additional'),name=>name===path.join(extraSource,'native','opencv-photo'));
 const toolInfo={node:process.version,cargo:command(cargo,['--version'],{env}),rustc:command(path.join(root,'.toolchain','cargo','bin','rustc.exe'),['--version'],{env}),python:pythonInfo.version};
 const info={app:pkg.version,candidate,architecture:'Tauri / Rust / Windows WebView2',platform:'Windows x64',created:new Date().toISOString(),tools:toolInfo,cargoLockSha256:lockHash,npmLockSha256:await sha(path.join(root,'package-lock.json')),pythonLockSha256:await sha(path.join(root,'requirements-lock.txt')),sourceInputs:inputHashes,rustPackages:rustPackages.length+localRustPackages.length,localRustPackages,npmPackages:npmPackages.length};
 await writeFile(path.join(stage,'BUILD-INFO.json'),JSON.stringify(info,null,2)+'\n');

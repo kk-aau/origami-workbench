@@ -1,6 +1,8 @@
-import {useLayoutEffect,useRef} from 'react';
+import {useContext,useLayoutEffect,useRef} from 'react';
+import {Registry,Semantic} from './tutorialAuthor/Semantic';
 type Props={label:string;items:readonly (readonly [string,string])[];value:string;onChange:(value:string)=>void};
 export default function TabletPanelBar({label,items,value,onChange}:Props){
+  const area=useContext(Registry)?.scope.workspaceId;
   const bar=useRef<HTMLElement>(null);
   useLayoutEffect(()=>{
     const element=bar.current,root=element?.closest<HTMLElement>('.diagram-workspace,.app');
@@ -12,7 +14,7 @@ export default function TabletPanelBar({label,items,value,onChange}:Props){
     return()=>{observer.disconnect();window.removeEventListener('resize',update);root.style.removeProperty('--tablet-sheet-top');};
   },[]);
   return <nav ref={bar} className="tablet-panel-bar" aria-label={label}>
-    {items.map(([id,title])=><button type="button" key={id} aria-expanded={value===id} onClick={()=>onChange(value===id?'':id)}>{title}</button>)}
+    {items.map(([id,title])=><Semantic key={id} anchor={area+'.tablet.'+id} label={title} role="control"><button type="button" data-teach={id==='cp'?'cp-open':undefined} aria-expanded={value===id} onClick={()=>onChange(value===id?'':id)}>{title}</button></Semantic>)}
     {value&&<button type="button" className="tablet-panel-dismiss" onClick={()=>onChange('')}>收起面板</button>}
   </nav>;
 }

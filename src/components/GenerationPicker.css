@@ -1,0 +1,74 @@
+.generation[data-tool="home"] {display:block;overflow:auto;background:var(--paper);scrollbar-width:thin}
+.gen-picker {box-sizing:border-box;padding:32px 42px 48px}
+.gen-picker-inner>header {display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:24px}
+.generation .gen-picker h1 {font-size:25px;font-weight:650;letter-spacing:.035em;line-height:1.35}
+.generation .gen-open {display:inline-flex;align-items:center;padding:7px 14px;gap:8px;min-height:36px;white-space:nowrap;border:1px solid var(--line);color:var(--accent);background:var(--surface)}
+.gen-launcher {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(255px,100%),1fr));align-items:stretch;gap:20px}
+.generation .gen-launcher>button {
+  --mark-tone:#476cd2;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  min-width:0;gap:0;padding:0;overflow:hidden;
+  border:1px solid var(--line);border-radius:8px;
+  background:var(--paper);color:var(--ink);text-align:left;white-space:normal;
+}
+.gen-launcher .gen-tile-art {
+  flex:none;display:grid;place-items:center;height:clamp(156px,17cqw,184px);border-bottom:1px solid var(--gen-hair);
+  --grid:color-mix(in srgb,var(--mark-tone) 7%,transparent);
+  background-color:color-mix(in srgb,var(--mark-tone) 4%,var(--paper));
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:18px 18px;background-position:center;
+}
+.generation .gen-launcher>button[data-launch="hanzi-grid"] {--mark-tone:#db5d32}
+.generation .gen-launcher>button[data-launch="pixel-board"] {--mark-tone:#18836b}
+.generation .gen-launcher>button:hover:enabled,.generation .gen-launcher>button:focus-visible {
+  border-color:color-mix(in srgb,var(--mark-tone) 75%,var(--line));background:var(--paper);color:var(--ink);
+  box-shadow:0 5px 16px #193d3012;
+}
+.generation .gen-launcher .gen-tool-mark {width:clamp(94px,10cqw,116px);height:auto;display:block;overflow:visible}
+.gen-tool-copy {display:flex;flex-direction:column;min-width:0;gap:5px;padding:14px 16px 16px}
+.gen-tool-copy strong {font-size:16px;font-weight:650;display:flex;align-items:center;gap:8px;line-height:1.5;flex-wrap:wrap}
+.gen-tool-copy small {font-size:12px;font-weight:500;color:var(--accent);margin-left:auto}
+.gen-tool-copy small:before,.gen-tool-dot {display:inline-block;width:6px;height:6px;background:var(--warn,#c08134);border-radius:50%}
+.gen-tool-copy small:before {content:"";vertical-align:2px;margin-right:6px}
+.gen-tool-copy>span {font-size:13px;line-height:1.65;color:var(--muted)}
+.gen-picker-inner>p[role=alert] {color:var(--danger);font-size:14px;margin-top:15px}
+@media(prefers-reduced-motion:no-preference){
+  .gen-launcher>button {transition:box-shadow .16s ease,border-color .16s ease}
+  .gen-launcher .gen-tool-mark {transition:transform .16s ease-out}
+  .gen-launcher>button:is(:hover,:focus-visible) .gen-tool-mark {transform:translateY(-3px) scale(1.04)}
+}
+@container generation (max-width:900px) {
+  .gen-picker {padding:26px 24px}
+  .gen-launcher {gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .gen-tool-copy {padding:12px}
+  .gen-tool-copy>span {font-size:12px}
+  .gen-launcher .gen-tile-art {height:140px}
+}
+@container generation (max-width:565px) {
+  .gen-picker {padding:20px 14px}
+  .gen-picker-inner>header {margin-bottom:16px}
+  .gen-launcher {grid-template-columns:repeat(auto-fill,minmax(min(147px,100%),1fr))}
+  .gen-tool-copy strong {font-size:14px}
+  .gen-tool-copy small {margin-left:0}
+  .gen-launcher .gen-tile-art {height:112px}
+  .generation .gen-launcher .gen-tool-mark {width:76px}
+}
+.generation .gen-back {display:flex;align-items:center;gap:5px;white-space:nowrap;font-weight:600;font-size:14px;padding-inline:2px 5px}
+.gen-tools button {display:flex;position:relative;align-items:center}
+.generation .gen-tools .gen-tool-mark {width:24px;height:24px;flex:none}
+.generation .gen-header {gap:14px}
+.generation .gen-tools {padding-left:14px;gap:4px}
+.gen-tools .gen-tool-dot {position:absolute;right:3px;top:5px}
+@container generation (min-width:961px) and (max-width:1100px){
+  .generation .gen-header {gap:7px}
+  .generation .gen-tools {padding-left:7px;gap:0}
+  .generation .gen-tools button {font-size:12px;padding-inline:6px}
+  .generation .gen-tools .gen-tool-mark {width:20px;height:20px}
+}
+@container generation (max-width:570px){
+  .generation .gen-header {display:flex;flex-direction:column;align-items:flex-start;height:auto;overflow:visible;gap:2px;padding-top:5px;padding-bottom:0}
+  .generation .gen-tools {padding-left:0;gap:0;height:42px;max-width:100%;overflow-x:auto}
+  .gen-tools:before {display:none}
+  .generation .gen-tools button {font-size:12px;padding:4px;gap:4px;flex-shrink:0}
+  .generation .gen-tools .gen-tool-mark {width:19px;height:19px}
+}

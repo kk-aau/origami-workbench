@@ -60,8 +60,15 @@ export default function AppDialog({title,onClose,children,footer,size='medium',b
     };
   },[]);
   return createPortal(<dialog {...props} ref={element} tabIndex={-1} className={`ui-dialog ${className}`.trim()} data-ui-shell data-ui-unwrapped={unwrapped||undefined} data-size={size} aria-modal="true" aria-labelledby={props['aria-label']?props['aria-labelledby']:props['aria-labelledby']??titleId} aria-busy={busy}
-    onCancel={event=>{event.preventDefault();onCancel?.(event);if(!locked.current)close.current();}}
-    onClose={()=>{if(mounted.current&&!locked.current)close.current();}}
+    onCancel={event=>{
+      // React portals propagate through the logical parent even for native,
+      // non-bubbling dialog events. Escape belongs to the top dialog only.
+      if(event.target!==event.currentTarget)return;
+      event.preventDefault();onCancel?.(event);if(!locked.current)close.current();
+    }}
+    onClose={event=>{
+      if(event.target===event.currentTarget&&mounted.current&&!locked.current)close.current();
+    }}
     onKeyDown={event=>{onKeyDown?.(event);event.stopPropagation();}}>
     <header className="ui-dialog-header"><h2 id={titleId}>{title}</h2><button type="button" className="ui-dialog-close" aria-label={closeLabel} disabled={closeDisabled} onClick={onClose} autoFocus={!initialFocusRef}><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg></button></header>
     {unwrapped?children:<div className={`ui-dialog-body ${bodyClassName}`.trim()} style={bodyStyle}>{children}</div>}

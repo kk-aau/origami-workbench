@@ -1,11 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DIAGRAM_LESSONS,createLearningProject,diagramGuideChoices,learningBottomFace,learningFixedCPFace,loadLearningProgress,saveLearningProgress,type LearningObservation} from '../../src/app/diagramLearning';
+import {DIAGRAM_LESSONS,diagramGuideChoices} from '../fixtures/legacyDiagramLessons';
+import {createLearningProject,DIAGRAM_LESSONS as installed,learningBottomFace,learningFixedCPFace,loadLearningProgress,saveLearningProgress,type LearningObservation} from '../../src/app/diagramLearning';
 import {fixedDiagramCPSelection} from '../../src/app/diagramCPSelection';
 import {setPreferenceService} from '../../src/app/preferenceStorage';
 import {buildDiagramFold} from '../../src/core/geometry';
-const observation:LearningObservation={comparison:false,editCP:null,tool:'line',selectedLineCount:0,side:'front'};
-test('首次对折在全局与折序目录直达原课，保留其他课程和工作区过滤',()=>{
+const observation:LearningObservation={cpPanelOpen:false,editCP:null,tool:'line',selectedLineCount:0,side:'front'};
+test('旧版内置课程已撤下',()=>{
+ assert.deepEqual(installed,[]);
+});
+test('保存自建课程进度时保留已撤下的课程记录，损坏的进度文件拒绝覆盖',()=>{
+ const key='zhezhi.diagram-learning.v1',values=new Map<string,string>();
+ setPreferenceService({getItem:k=>values.get(k)??null,setItem:(k,v)=>{values.set(k,v);}});
+ try{
+  const project=createLearningProject(DIAGRAM_LESSONS[0]);
+  const custom={task:0,completed:[],skipped:[],project};
+  saveLearningProgress({cp:{...custom,task:1,completed:['compare']}});
+  const before=JSON.parse(values.get(key)!).lessons.cp;
+  assert.deepEqual(loadLearningProgress(),{});
+  saveLearningProgress({custom});
+  const saved=JSON.parse(values.get(key)!).lessons;
+  assert.deepEqual(saved.cp,before);
+  assert.equal(saved.custom.task,0);
+  for(const raw of ['{','{"version":1,"lessons":[]}','{"version":2,"lessons":{}}']){
+   values.set(key,raw);
+   assert.throws(()=>saveLearningProgress({custom}));
+   assert.equal(values.get(key),raw);
+  }
+ }finally{setPreferenceService(undefined);}
+});
+test('历史兼容 · 首次对折在全局与折序目录直达原课，保留其他课程和工作区过滤',()=>{
  const first=DIAGRAM_LESSONS.find(l=>l.id==='fold')!;
  for(const area of ['','diagram'])for(const q of ['',' 完成第一次对折 ','新手','固定纸面'])assert.equal(diagramGuideChoices(area,q).first,first);
  assert.deepEqual(diagramGuideChoices('edit',''),{first:undefined,titles:[]});
@@ -29,7 +53,7 @@ test('selected-line state cannot count as setting future scope, and a wrong mate
 });
 test('progress roundtrips validated practice projects and task baselines without touching regular library keys',()=>{
  const values=new Map<string,string>();setPreferenceService({getItem:k=>values.get(k)??null,setItem:(k,v)=>{values.set(k,v);}});
- try{const p=createLearningProject(DIAGRAM_LESSONS[0]);saveLearningProgress({cp:{task:1,completed:['compare'],skipped:[],project:p,baseline:p}});const restored=loadLearningProgress();assert.equal(restored.cp.task,1);assert.deepEqual(restored.cp.project.states,p.states);assert.deepEqual(restored.cp.baseline?.states,p.states);assert.deepEqual(restored.cp.project.steps[0].pose?.result.geometry.vertices,p.steps[0].pose?.result.geometry.vertices);assert.equal(restored.cp.project.steps[0].pose?.result.layers.status,'unknown','restoring a snapshot must not trust an old layer certificate');assert.deepEqual([...values.keys()],['zhezhi.diagram-learning.v1']);}finally{setPreferenceService(undefined);}
+ try{const p=createLearningProject(DIAGRAM_LESSONS[0]);saveLearningProgress({cp:{task:1,completed:['compare'],skipped:[],project:p,baseline:p}}); const restored=loadLearningProgress(DIAGRAM_LESSONS);assert.equal(restored.cp.task,1);assert.deepEqual(restored.cp.project.states,p.states);assert.deepEqual(restored.cp.baseline?.states,p.states);assert.deepEqual(restored.cp.project.steps[0].pose?.result.geometry.vertices,p.steps[0].pose?.result.geometry.vertices);assert.equal(restored.cp.project.steps[0].pose?.result.layers.status,'unknown','restoring a snapshot must not trust an old layer certificate');assert.deepEqual([...values.keys()],['zhezhi.diagram-learning.v1']);}finally{setPreferenceService(undefined);}
 });
 test('fold teaching requires the pending after-CP face through the current fixed-paper action',()=>{
  const mainLesson=DIAGRAM_LESSONS[1],p=createLearningProject(mainLesson),s=p.steps[0];
@@ -45,7 +69,7 @@ test('第一次对折：选中右上纸面或打开工具栏不能代替固定�
  const lesson=DIAGRAM_LESSONS.find(l=>l.id==='fold')!,p=createLearningProject(lesson),step=p.steps[0];
  const after=p.states.find(s=>s.id===step.afterId)!;
  after.doc.segments.push({id:'diagonal',a:[0,0],b:[200,200],assignment:'V',angle:180});
- const index=learningFixedCPFace(p),selected={...observation,comparison:true,cpSelection:{stateId:step.afterId,kind:'face',index}};
+ const index=learningFixedCPFace(p),selected={...observation,cpPanelOpen:true,cpSelection:{stateId:step.afterId,kind:'face',index}};
  const check=lesson.tasks.find(t=>t.id==='fixed')!.check!;
  assert.equal(check(p,selected),false);
  assert.equal(check(p,{...selected,cpSelection:null}),false);
@@ -73,4 +97,12 @@ test('CP fixed-side lesson starts unfolded and can fix a pending after-CP face t
  s.foldLink!.fixed=fixedDiagramCPSelection(s.pose!,after,{kind:'face',index:learningFixedCPFace(p)},0,after.doc,[150,50],before);
  assert.equal(lesson.tasks[0].check!(p,observation),true);
  assert.equal(s.pose!.result.geometry.faces.length,1,'selecting the fixed side must not fold the main drawing');
+});
+
+test('认识主图与 CP 需要实际选中操作后纸面',()=>{
+ const lesson=DIAGRAM_LESSONS.find(l=>l.id==='cp')!,p=createLearningProject(lesson),s=p.steps[0],check=lesson.tasks[0].check!;
+ const open={...observation,cpPanelOpen:true};
+ assert.equal(check(p,open),false);
+ assert.equal(check(p,{...open,cpSelection:{stateId:s.beforeId,kind:'face',index:0}}),false);
+ assert.equal(check(p,{...open,cpSelection:{stateId:s.afterId,kind:'face',index:0}}),true);
 });

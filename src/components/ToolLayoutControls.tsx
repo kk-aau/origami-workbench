@@ -1,3 +1,4 @@
+import {CanvasGlyph} from './CanvasSectionTitle';
 import {PracticeContext} from './tutorialAuthor/PracticeContext';
 import {useContext,useEffect,useId,useRef,useState} from 'react';
 import {MAX_TOOL_LAYOUT_TEMPLATES,type ToolLayoutSide} from '../app/toolLayoutPreferences';
@@ -19,10 +20,10 @@ export default function ToolLayoutControls({layout,side,search,onSearch,onLibrar
  return <div className="tool-layout-controls" data-layout-controls={side}>
   <div className={`tool-layout-picker${hasSearch?' has-search':''}`}>
    <select aria-label={`${label}工具排版模板`} title={practice?'练习中保留当前排版':`排版：${template.name}`} disabled={practice||layout.fileBusy} value={template.id} onChange={event=>layout.selectTemplate(event.target.value)}>{layout.preferences.templates.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
-   {hasSearch&&<input className="tool-layout-search" aria-label="查找工具" title="查找工具" disabled={editing||layout.fileBusy} type="search" value={search} onChange={event=>onSearch(event.target.value)} placeholder="查找"/>}
-   <button className="tool-layout-new" type="button" aria-label={`${label}新建工具排版`} title="新建排版：保留默认分类，工具全部待放置" disabled={practice||layout.fileBusy||layout.preferences.templates.length>=MAX_TOOL_LAYOUT_TEMPLATES} onClick={()=>{setMore(false);layout.createTemplate();}}>新建</button>
-   <button type="button" aria-label={`${label}编辑工具排版`} title="编辑当前排版" aria-pressed={editing} disabled={practice||editing||layout.fileBusy} onClick={()=>{setMore(false);layout.begin();}}>编辑</button>
-   <button className="tool-layout-more" disabled={practice} type="button" aria-label={`${label}排版更多操作`} title="导入、导出排版与工具目录" aria-expanded={more} aria-controls={actionsId} onClick={()=>setMore(value=>!value)}>⋯</button>
+   {hasSearch&&<label className="tool-layout-search-field"><CanvasGlyph name="search"/><input className="tool-layout-search" aria-label="查找工具" title="查找工具" disabled={editing||layout.fileBusy} type="search" value={search} onChange={event=>onSearch(event.target.value)} placeholder="查找"/></label>}
+   <button className="tool-layout-new" type="button" aria-label={`${label}新建工具排版`} title="新建排版：保留默认分类，工具全部待放置" disabled={practice||layout.fileBusy||layout.preferences.templates.length>=MAX_TOOL_LAYOUT_TEMPLATES} onClick={()=>{setMore(false);layout.createTemplate();}}><CanvasGlyph name="add"/><span>新建</span></button>
+   <button type="button" aria-label={`${label}编辑工具排版`} title="编辑当前排版" aria-pressed={editing} disabled={practice||editing||layout.fileBusy} onClick={()=>{setMore(false);layout.begin();}}><CanvasGlyph name="edit"/><span>编辑</span></button>
+   <button className="tool-layout-more" disabled={practice} type="button" aria-label={`${label}排版更多操作`} title="导入、导出排版与工具目录" aria-expanded={more} aria-controls={actionsId} onClick={()=>setMore(value=>!value)}><CanvasGlyph name="more"/></button>
   </div>
   {more&&<div className="tool-layout-file-actions" id={actionsId}>
    <button type="button" disabled={layout.fileBusy} onClick={()=>fileAction(layout.importTemplates)}>导入排版</button>

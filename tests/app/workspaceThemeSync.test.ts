@@ -114,3 +114,16 @@ test('工作区没有独立键时仍读取旧版全局主题',async()=>{
   view.dispose();
 });
 
+test('创作工具继承旧主题，独立修改后不影响其他工作区',async()=>{
+  const {store,disk,view,pending,updates}=setup();
+  disk.set(THEME_KEY,raw('dark'));await store.refresh!();
+  view.refresh('generate');pending[0].resolve(null);await settled();
+  assert.deepEqual(updates,[['generate','dark']]);
+  saveTheme('light',store,'generate');
+  await store.refresh!();
+  assert.equal(disk.get(key('generate')),raw('light'));
+  assert.equal(readTheme(store,'generate'),'light');
+  assert.equal(readTheme(store,'edit'),'dark');
+  assert.equal(disk.get(THEME_KEY),raw('dark'));
+  view.dispose();
+});

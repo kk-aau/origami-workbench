@@ -1,0 +1,43 @@
+{
+  "format": "zhezhi-pattern",
+  "version": 1,
+  "name": "六臂错层",
+  "source": "spiral",
+  "variables": [],
+  "points": [],
+  "edges": [],
+  "circles": [],
+  "faces": [],
+  "constraints": [],
+  "array": {
+    "kind": "single",
+    "mirror": false,
+    "columns": 2,
+    "rows": 2,
+    "ux": 1,
+    "uy": 0,
+    "vx": 0,
+    "vy": 1,
+    "cx": 0,
+    "cy": 0,
+    "count": 6,
+    "turn": 60,
+    "scale": 1
+  },
+  "spiral": {
+    "arms": 6,
+    "shift": 1,
+    "layers": 3,
+    "turn": 24,
+    "align": false,
+    "subdivide": false
+  },
+  "fold": {
+    "method": "uniform",
+    "angle": 36,
+    "scale": 0.3,
+    "width": 0.2,
+    "overrides": {}
+  },
+  "layout": {}
+}

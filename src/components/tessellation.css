@@ -180,3 +180,113 @@
 .tess-unit-side .select-field select{width:85px}
 @media(max-height:750px){.tess-controls:has([aria-label="单位四边形指定边"]) .tess-families button{min-height:23px;padding:2px 4px}.tess-controls:has([aria-label="单位四边形指定边"]) .tess-actions button{min-height:23px;padding:2px 4px}.tess-controls:has([aria-label="单位四边形指定边"]) section:last-child{padding-top:2px!important;padding-bottom:2px!important}.tess-controls:has([aria-label="单位四边形指定边"]) section:last-child>.note{display:none}}
 @media(max-height:750px){.tess-controls:has([aria-label="铺石类型"]) .tess-families button{min-height:24px;padding:2px 4px}.tess-controls:has([aria-label="铺石类型"]) section{padding-top:3px!important;padding-bottom:3px!important}}
+
+/* Keep nested mother editors and standalone construction dialogs independent. */
+.inspector .tess-controls {
+  background:var(--paper);
+  color:var(--ink);
+  font-size:12px;
+  line-height:1.45;
+  font-variant-numeric:tabular-nums;
+}
+.inspector .tess-controls > section {
+  min-width:0;
+  margin:0;
+  padding:6px 12px 9px!important;
+  border:0;
+}
+.inspector .tess-controls > section + section {border-top:1px solid var(--line)}
+.inspector .tess-controls :is(.tess-section-title,.tess-title-actions,.tess-checks,.tess-actions) {
+  flex-wrap:wrap;
+  align-items:center;
+  gap:var(--cs-gap);
+}
+.inspector .tess-controls .tess-section-title {margin-bottom:var(--cs-gap)}
+.inspector .tess-controls h2 {
+  font-size:13px;
+  font-weight:600;
+  color:var(--ink);
+  letter-spacing:normal;
+}
+.inspector .tess-controls .tess-section-title button {
+  color:var(--accent);
+  background:transparent;
+  border:0;
+  padding:2px 3px;
+  min-height:var(--cs-control);
+}
+.inspector .tess-controls > section .tess-families {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,67px),1fr));
+  gap:var(--cs-gap);
+}
+.inspector .tess-controls > section :is(.tess-families,.tess-actions) button {
+  min-width:0;
+  min-height:var(--cs-control);
+  height:auto;
+  justify-content:center;
+  padding:3px 2px;
+  font-size:11px;
+  line-height:1.35;
+  letter-spacing:normal;
+  white-space:normal;
+  overflow:visible;
+  overflow-wrap:anywhere;
+  border-radius:var(--radius);
+}
+.inspector .tess-controls .tess-actions > button {flex:1 1 72px}
+.inspector .tess-controls .tess-actions[aria-label="原版参数阵列构造"] {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  padding-top:6px;
+  border-top:1px solid var(--cs-border);
+}
+.inspector .tess-controls .tess-families button {
+  background:var(--cs-field);
+  color:var(--cs-label);
+  border:1px solid transparent;
+}
+.inspector .tess-controls :is(.tess-families,.tess-section-title) button:enabled:hover {
+  background:var(--cs-pressed);
+  color:var(--accent);
+}
+.inspector .tess-controls .tess-families button[aria-pressed=true] {
+  background:var(--cs-pressed);
+  color:var(--accent);
+  border-color:color-mix(in srgb,var(--accent) 40%,transparent);
+  font-weight:600;
+}
+.inspector .tess-controls .tess-pair {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px}
+.inspector .tess-controls :is(.select-field,.tess-number label) {
+  min-width:0;
+  font-size:12px;
+  color:var(--cs-label);
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.inspector .tess-controls :is(.select-field select,.tess-number input[type=number]) {
+  min-width:0;
+  max-width:100%;
+  height:var(--cs-control);
+  padding:2px 5px;
+  font:inherit;
+  font-variant-numeric:tabular-nums;
+  color:var(--ink);
+  border:1px solid transparent;
+  border-radius:var(--radius);
+  background-color:var(--cs-field);
+}
+.inspector .tess-controls .tess-number input[type=number] {flex:none;text-align:right}
+.inspector .tess-controls .tess-number input[type=range] {accent-color:var(--accent)}
+.inspector .tess-controls :is(.select-field select,.tess-number input[type=number]):hover {border-color:var(--cs-border)}
+.inspector .tess-controls .tess-number input[type=number][aria-invalid=true] {border-color:var(--danger)}
+.inspector .tess-controls :is(button,input,select):focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+.inspector .tess-controls .note {line-height:1.45;overflow-wrap:anywhere}
+.inspector .tess-controls .tess-checks span {
+  background:var(--cs-field);
+  color:var(--cs-label);
+  border-radius:var(--radius);
+}
+.inspector .tess-controls .tess-checks span[data-good=true] {background:var(--cs-pressed);color:var(--accent)}
+.inspector .tess-controls .tess-checks span[data-status=failed] {background:color-mix(in srgb,var(--danger) 10%,var(--paper));color:var(--danger)}
+.inspector .tess-controls h2:has(>.canvas-glyph) {display:flex;align-items:center;gap:6px}
+.tess-number input[type=number]:not(:hover):not(:focus)::-webkit-inner-spin-button {opacity:0}

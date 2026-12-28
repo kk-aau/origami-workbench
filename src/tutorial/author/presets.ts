@@ -2,6 +2,10 @@ import {catalog,makeModule,type DraftStep} from './draft';
 const templates={
  '观察区域':{key:'observe',modules:['highlight','text'],areas:[],purpose:'观察真实对象后手动继续'},
  '点击目标':{key:'activate',modules:['highlight','text','mouseGuide','clickCheck','feedback'],areas:[],purpose:'激活绑定的控件或几何目标'},
+ '观察局部层序':{key:'local-order',modules:['highlight','mouseGuide','text','layerOrder','feedback'],areas:['diagram'],purpose:'在主图标记处悬停，核对右上角显示的纸层'},
+ '表层观察与选面':{key:'paper-scope',modules:['text','paperScope','feedback'],areas:['diagram'],purpose:'观察主图表层与操作后 CP 的对应关系'},
+ '观看步骤动画':{key:'step-animation',modules:['text','stepAnimation'],areas:['diagram'],purpose:'观看指定步骤的动画并关闭'},
+ '折序结果检测':{key:'diagram-result',modules:['text','diagramResult'],areas:['diagram'],purpose:'完成指定步骤的折序操作'},
  '实体折叠确认':{key:'physical',modules:['foldGuide','text','confirm'],areas:[],purpose:'作者说明与人工确认'},
  '切换工具':{key:'tool',modules:['highlight','text','mouseGuide','toolState'],areas:['edit'],purpose:'实际切换线段或选择工具'},
  '设置山谷折':{key:'assignment',modules:['highlight','text','mouseGuide','assignmentState'],areas:['edit'],purpose:'确认新折痕类型或本步实际切换'},
@@ -18,6 +22,9 @@ const templates={
 export type Preset=keyof typeof templates;
 export const presets=Object.fromEntries(Object.entries(templates).map(([k,v])=>[k,v.modules])) as Record<Preset,string[]>;
 const targetHints:Record<Preset,string>={
+ '观察局部层序':'在主图圈选区域，按从上到下的顺序填写面号',
+ '表层观察与选面':'开启选面、主图悬停或操作后 CP 选表层',
+ '观看步骤动画':'指定折序步号，无需绑定目标','折序结果检测':'指定折序步号，可从目标提取坐标',
  '观察区域':'共享一个可解析的区域或对象','点击目标':'共享可激活的控件或几何目标','实体折叠确认':'折叠引导目标，可单独绑定',
  '切换工具':'线段或选择工具按钮','设置山谷折':'新线类型控件','绘制折痕':'两个模型端点，可输出本次新增边集合',
  '主图线段起笔':'一个真实主图顶点','主图画线提交':'两个真实主图端点','选择纸面或折痕':'可选材料面、点或线段集合',
@@ -41,6 +48,7 @@ export function presetModules(name:Preset,visualTargets=true){
  const detector=modules.find(m=>catalog.registry.get(m.type).role==='detector');
  const feedback=modules.find(m=>m.type==='core.feedback');if(feedback&&detector)feedback.config.sourceModule=detector.id;
  const text=modules.find(m=>m.type==='core.text');if(text)text.config.body=templates[name].purpose+'。';
+ if(name==='观察局部层序'&&visualTargets)modules.find(m=>m.type==='core.mouseGuide')!.config.gesture='hover';
  if(name==='点击目标'&&visualTargets)Object.assign(modules[0].config,{fill:true,animation:'breathe',mask:'dim'});
  if(detector?.type==='core.cpTransfer')detector.config.direction=name==='转出 CP'?'open':'apply';
  return {modules,detector};
@@ -51,6 +59,7 @@ export function insertPreset(step:DraftStep,name:Preset,completion:'keep'|'repla
   if(completion==='all'&&'condition'in prior)step.completion={mode:'condition',condition:{op:'all',children:[prior.condition,leaf]}};
   else if(completion==='replace'||!step.modules.length||prior.mode==='manual')step.completion={mode:'condition',condition:leaf};
  }
- if(['切换工具','设置山谷折','绘制折痕','执行折图计算','转出 CP','回写 CP'].includes(name))step.practice='isolated';
- step.modules.push(...modules);return modules[0].id;
+ if(['观察局部层序','表层观察与选面','观看步骤动画','折序结果检测','切换工具','设置山谷折','绘制折痕','执行折图计算','转出 CP','回写 CP'].includes(name))step.practice='isolated';
+ step.modules.push(...modules);
+ return name==='观察局部层序'||name==='表层观察与选面'||name==='观看步骤动画'||name==='折序结果检测'?detector!.id:modules[0].id;
 }

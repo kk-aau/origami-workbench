@@ -68,6 +68,17 @@ export const browserPreferences:Preferences={
   getItem:key=>preferences.get(key)??null,
   setItem(key,value){if(writeFailure)throw writeFailure;preferences.set(key,value);void enqueue(()=>writePreferences([[key,value]]));},
   compareAndSet(key,expected,value){if((preferences.get(key)??null)!==expected)return false;browserPreferences.setItem(key,value);return true;},
+  async compareAndSetAsync(key,expected,value){
+    // Keep the existing synchronous cache publication for other workspaces.
+    if(key!=='zhezhi.hydrangea-library.v1'&&key!=='zhezhi.hydrangea-works.v1'&&key!=='zhezhi.cp-components.v1')return browserPreferences.compareAndSet!(key,expected,value);
+    try{
+      await commitBrowserPreferences(expected===null?[]:[[key,expected]],[[key,value]]);
+      return true;
+    }catch(error){
+      if((error as {code?:string})?.code==='DIAGRAM_LIBRARY_CONFLICT')return false;
+      throw error;
+    }
+  },
 };
 /** A worker stages complete immutable documents. Publish only after IDB commits. */
 export function commitBrowserPreferences(baseline:[string,string][],updates:[string,string][]):Promise<void>{

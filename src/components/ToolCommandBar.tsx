@@ -173,10 +173,10 @@ function ToolCommandBarInner<T extends string=Tool>(
         onCompositionStart={()=>{composing.current=true;}}
         onCompositionEnd={()=>{composing.current=false;}} onKeyDown={keyDown}/></Semantic>
     </div>
-    {help&&<button type="button" className="tool-command-help-button" aria-label="当前工具说明" aria-expanded={helpOpen} aria-controls={helpOpen?helpId:undefined} disabled={disabled}
+    {help&&<Semantic anchor="command.help" role="control" label="当前工具说明"><button type="button" className="tool-command-help-button" aria-label="当前工具说明" aria-expanded={helpOpen} aria-controls={helpOpen?helpId:undefined} disabled={disabled}
       onClick={()=>{setOpen(false);setHelpOpen(value=>!value);}}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 8a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3v.1"/></svg>
-    </button>}
+    </button></Semantic>}
     {helpOpen&&<div className="tool-command-help" id={helpId} role="region" aria-label="当前工具操作说明"><strong>{current?.name??tool}</strong><div>{help}</div><small>命令输入支持方向键选择、Tab 补全、Enter 执行、Esc 返回画布。</small></div>}
     {open&&!disabled&&error&&<div className="tool-command-error" id={errorId} role="alert" title={error}>{error}</div>}
     {showList&&<ul className="tool-command-options" id={listId} role="listbox" aria-label={`${ariaLabel}候选`}>

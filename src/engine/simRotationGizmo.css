@@ -1,0 +1,31 @@
+/* The frame has its own document. Mirror the control dimensions of its Vite host. */
+.sim-rotation-host{position:fixed;left:12px;bottom:48px;z-index:30}
+.sim-rotation-host .diagram-rotation-gizmo{left:0;bottom:34px}
+.sim-rotation-host>button,body #view-actions button{
+  min-height:26px;padding:3px 8px;border:1px solid #dce3db;border-radius:5px;
+  background:#fffefb;color:#37514a;font:12px/1.45 "Microsoft YaHei UI",sans-serif;cursor:pointer;
+}
+.sim-rotation-host>button{position:absolute;left:0;bottom:0;white-space:nowrap}
+.sim-rotation-host>button[aria-pressed=true],body #view-actions button[aria-pressed=true]{
+  color:#355e4b;background:#e5eee8;border-color:#c7d8cd;
+}
+.sim-rotation-host>button:hover,body #view-actions button:enabled:hover{border-color:#709783}
+body #view-actions{
+  anchor-name:--sim-actions;padding:3px;gap:3px;border-radius:8px;
+  background:#fffefb;border:1px solid #dce3db;box-shadow:0 2px 8px #183e2410;
+}
+body #view-actions button:not([aria-pressed=true]){background:transparent;border-color:transparent}
+body #hint{left:auto;right:16px;bottom:auto;top:96px;text-align:right}
+@supports (top:anchor(bottom)){
+  body #hint{position-anchor:--sim-actions;top:anchor(bottom);margin-top:5px}
+}
+@media(max-width:660px){
+  .sim-rotation-host .diagram-rotation-gizmo{width:122px}
+  .sim-rotation-host .diagram-rotation-gizmo>svg{width:108px;height:108px}
+}
+@media(max-width:475px){
+  .sim-rotation-host{bottom:46vh}
+  .sim-rotation-host .diagram-rotation-gizmo{width:108px}
+  .sim-rotation-host .diagram-rotation-gizmo>svg{width:92px;height:92px}
+  .sim-rotation-host .diagram-rotation-gizmo small{display:none}
+}

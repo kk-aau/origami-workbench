@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {draftingGlyph} from './draftingGlyph';
 import './draftingGlyph.css';
-export function NumberField({label,value,onChange,onDraftChange,min=-1e6,max=1e6,step=1,suffix='',disabled=false,preservePrecision=false,restoreOnInvalid=false}:{label:string;value:number;onChange:(n:number)=>void;onDraftChange?:()=>void;min?:number;max?:number|null;step?:number|'any';suffix?:string;disabled?:boolean;preservePrecision?:boolean;restoreOnInvalid?:boolean}) {
+import {Semantic} from './tutorialAuthor/SemanticWorkspace';
+export function NumberField({label,semanticAnchor,value,onChange,onDraftChange,min=-1e6,max=1e6,step=1,suffix='',disabled=false,preservePrecision=false,restoreOnInvalid=false}:{label:string;semanticAnchor?:string;value:number;onChange:(n:number)=>void;onDraftChange?:()=>void;min?:number;max?:number|null;step?:number|'any';suffix?:string;disabled?:boolean;preservePrecision?:boolean;restoreOnInvalid?:boolean}) {
   const [text,setText]=useState(String(value)),[error,setError]=useState('');
   const skipCommit=useRef(false),edited=useRef(false);
   useEffect(()=>{setText(preservePrecision?String(value):String(Number(value.toFixed(5))));setError('');},[value,preservePrecision]);
@@ -17,7 +18,8 @@ export function NumberField({label,value,onChange,onDraftChange,min=-1e6,max=1e6
     if(restoreOnInvalid)setText(String(n));
     setError('');edited.current=false;onChange(n);
   }
-  return <label className={'number-field'+(error?' invalid':'')}><span>{label}</span><span className="number-input"><input aria-label={label} type="number" value={text} min={min} max={max??undefined} step={step} disabled={disabled} onChange={e=>{edited.current=true;setText(e.target.value);onDraftChange?.();}} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();edited.current=true;e.currentTarget.blur();}if(e.key==='Escape'){e.preventDefault();skipCommit.current=true;setText(String(value));setError('');e.currentTarget.blur();}}} aria-invalid={!!error}/>{suffix&&<small>{suffix}</small>}</span>{error&&<small className="field-error" role="alert">{error}</small>}</label>;
+  const input=<input aria-label={label} type="number" value={text} min={min} max={max??undefined} step={step} disabled={disabled} onChange={e=>{edited.current=true;setText(e.target.value);onDraftChange?.();}} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();edited.current=true;e.currentTarget.blur();}if(e.key==='Escape'){e.preventDefault();skipCommit.current=true;setText(String(value));setError('');e.currentTarget.blur();}}} aria-invalid={!!error}/>;
+  return <label className={'number-field'+(error?' invalid':'')}><span>{label}</span><span className="number-input">{semanticAnchor?<Semantic anchor={semanticAnchor} role="parameter" label={label}>{input}</Semantic>:input}{suffix&&<small>{suffix}</small>}</span>{error&&<small className="field-error" role="alert">{error}</small>}</label>;
 }
 export function Icon({name}:{name:string}) {
  const glyph=draftingGlyph(name);

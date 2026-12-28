@@ -4,6 +4,8 @@ import {exportModelCollection,prepareModelCollection} from './modelCollectionFil
 import {emptyFoldedModelCollection,foldedModelCollectionReducer,type FoldedModelCollection} from './foldedModelCollection';
 import {exportDiagramProject,importDiagramProject,type DiagramProject} from './diagramProject';
 import {readTessParams,type TessParams} from './tessellation';
+import {readPattern} from './pattern/document';
+import type {PatternDocument} from './pattern/model';
 import {parseCurveDesign,type CurveDesign} from './curveDesign';
 import {validateSimulationPose,type SimulationPose} from '../engine/simPose';
 import {exportModelSnapshot} from '../core/modelSnapshot';
@@ -11,7 +13,7 @@ import {validateBaseDesign,type BaseDesignProject} from './baseDesign';
 import {readPaperPatterns,withPaperPatterns} from './paperPatterns';
 
 export const ARTWORK_FORMAT='zhezhi-artwork';
-export interface ArtworkConstruction {tessellation:TessParams;curve:CurveDesign|null}
+export interface ArtworkConstruction {tessellation:TessParams;curve:CurveDesign|null;pattern?:PatternDocument}
 /** Sources remain independent: a saved model or drawing can predate the editor CP. */
 export interface ArtworkProject {
   editor:Doc;
@@ -27,9 +29,13 @@ function record(value:unknown,keys:string[],label:string):Record<string,unknown>
   return value as Record<string,unknown>;
 }
 function construction(value:unknown):ArtworkConstruction {
-  const raw=record(value,['tessellation','curve'],'作品构造参数'),tessellation=readTessParams(raw.tessellation);
+  // Preserve the exact old construction section when no pattern source exists.
+  const hasPattern=value!==null&&typeof value==='object'&&Object.hasOwn(value,'pattern');
+  const raw=record(value,hasPattern?['tessellation','curve','pattern']:['tessellation','curve'],'作品构造参数');
+  const tessellation=readTessParams(raw.tessellation);
   if(!tessellation)throw new Error('作品中的镶嵌构造参数无效，未替换当前作品。');
-  return {tessellation:structuredClone(tessellation),curve:raw.curve===null?null:parseCurveDesign(raw.curve)};
+  return {tessellation:structuredClone(tessellation),curve:raw.curve===null?null:parseCurveDesign(raw.curve),
+    ...(hasPattern?{pattern:readPattern(raw.pattern)}:{})};
 }
 
 /** The standalone collection requires a selected model. Artwork also preserves

@@ -60,10 +60,10 @@ export interface DiagramCPInteractiveProps {
   scopeFaces?:number[];
   scopePicking?:boolean;
   scopeRevisionKey?:string;
-  onSweepScopeFaces?:(faces:number[],mode:'add'|'remove')=>void;
+  onSweepScopeFaces?:(faces:number[],mode:'add'|'remove',event?:Event)=>void;
   onDetach?:()=>void;
   onHover:(hit:DiagramCPHit|null,point?:Point)=>void;
-  onSelect:(hit:DiagramCPHit,point?:Point)=>void;
+  onSelect:(hit:DiagramCPHit,point?:Point,event?:Event)=>void;
 }
 
 // Draw only the hovered primitive on the existing composited feedback plane.
@@ -354,7 +354,7 @@ export default function DiagramCPInteractive({tutorialScope,changes,diagnosticHi
     const port=playbackAt(svg.current),m=svg.current?.getScreenCTM();
     const xy=point&&m?new DOMPoint(...project(point)).matrixTransform(m):null;
     if(port?.restricted&&(!xy||!port.allowAt(xy.x,xy.y)))return;
-    onSelect(hit,point);
+    onSelect(hit,point,event);
     if(port&&xy&&!scopePicking&&!equal(selected,hit))port.selectedAt(event,xy.x,xy.y,hit.kind==='vertex'?'point':hit.kind==='face'?'material-face':'edge');
   }
   const interaction=(hit:DiagramCPHit)=>{
@@ -409,8 +409,8 @@ export default function DiagramCPInteractive({tutorialScope,changes,diagnosticHi
       const active=sweep.current;
       if(active?.id===e.pointerId){
         extendSweep(e.nativeEvent);sweep.current=null;active.end();setSweptFaces([]);
-        if(active.dragging){if(active.visited.size)onSweepScopeFaces?.([...active.visited],active.mode);}
-        else if(active.firstFace!==null)onSelect({kind:'face',index:active.firstFace},pointerPoint(e));
+        if(active.dragging){if(active.visited.size)onSweepScopeFaces?.([...active.visited],active.mode,e.nativeEvent);}
+        else if(active.firstFace!==null)onSelect({kind:'face',index:active.firstFace},pointerPoint(e),e.nativeEvent);
       }
       if(pan.current?.id===e.pointerId){movePan(e);finishPan(true);}
       if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
@@ -459,5 +459,5 @@ export default function DiagramCPInteractive({tutorialScope,changes,diagnosticHi
     <DiagnosticMarks doc={doc} marks={diagnosticHighlights} project={project} units={units}/>{junctions&&<JunctionMarks issues={junctions} units={units} project={project}/>}
     </g>
   </svg>;
-  return <>{expanded?<div className="diagram-cp-viewport">{board}</div>:board}{localHover&&!disabled&&doc.segments.length>=800&&<DenseCPHover key={JSON.stringify([cameraKey,expanded])} svg={svg} doc={doc}/>} {tutorialScope&&!disabled&&<TutorialCPPicker key={JSON.stringify([tutorialScope.documentRef,tutorialScope.businessStepId,tutorialScope.branchId,tutorialScope.stateId,tutorialScope.phase,tutorialScope.viewportId])} scope={tutorialScope} doc={doc} svg={svg} project={project} scale={scale} selection={!scopePicking&&!pickSinkCrease} policy={!scopePicking&&!pickSinkCrease} focusView={expanded?focusView:undefined} startPan={beginPan}/>}{expanded&&!dragToPan&&<div className="diagram-cp-zoom" role="group" aria-label="对照 CP 缩放"><span>滚轮缩放 · 中键平移</span><button type="button" aria-label="缩小对照 CP" onClick={()=>zoom(1.25)}>−</button><button type="button" onClick={()=>setCamera({x:0,y:0,size:256})}>适配 CP</button><button type="button" aria-label="放大对照 CP" onClick={()=>zoom(.8)}>＋</button><output>{Math.round(256/camera.size*100)}%</output></div>}</>;
+  return <>{expanded?<div className="diagram-cp-viewport">{board}</div>:board}{localHover&&!disabled&&doc.segments.length>=800&&<DenseCPHover key={JSON.stringify([cameraKey,expanded])} svg={svg} doc={doc}/>} {tutorialScope&&!disabled&&<TutorialCPPicker key={JSON.stringify([tutorialScope.documentRef,tutorialScope.businessStepId,tutorialScope.branchId,tutorialScope.stateId,tutorialScope.phase,tutorialScope.viewportId])} scope={tutorialScope} doc={doc} svg={svg} project={project} scale={scale} selection={!scopePicking&&!pickSinkCrease} policy={!scopePicking&&!pickSinkCrease} focusView={expanded?focusView:undefined} startPan={beginPan}/>}</>;
 }

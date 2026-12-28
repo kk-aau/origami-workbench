@@ -7,8 +7,8 @@ import {workspaceStyleKey,type WorkspaceStyleScope} from '../../src/app/workspac
 
 test('all workspace style keys use the version suffix accepted by desktop preference storage',()=>{
   for(const base of [CREASE_DISPLAY_KEY,GRID_APPEARANCE_KEY,DISPLAY_LAYERS_KEY,'zhezhi.simulation-preferences.v1','zhezhi.theme.v1'] as const){
-    const keys=['edit','diagram','tess','design','sim'].map(scope=>workspaceStyleKey(base,scope as WorkspaceStyleScope));
-    assert.equal(new Set(keys).size,5);
+    const keys=['edit','diagram','tess','design','sim','precrease','generate'].map(scope=>workspaceStyleKey(base,scope as WorkspaceStyleScope));
+    assert.equal(new Set(keys).size,7);
     for(const key of keys)assert.match(key,/^zhezhi\.[a-z-]+\.v1$/);
   }
 });
@@ -19,13 +19,13 @@ function checkIsolation<T>(key:string,legacy:T,edit:T,diagram:T,
   const legacyText=JSON.stringify({version:1,settings:legacy});
   const entries=new Map([[key,legacyText]]);
   const storage={getItem:(name:string)=>entries.get(name)??null,setItem:(name:string,value:string)=>{entries.set(name,value);}};
-  for(const scope of ['edit','diagram','tess','design','sim'] as const)assert.deepEqual(read(storage,scope),legacy);
+  for(const scope of ['edit','diagram','tess','design','sim','precrease','generate'] as const)assert.deepEqual(read(storage,scope),legacy);
   save(edit,storage,'edit');
   assert.deepEqual(read(storage,'diagram'),legacy);
   save(diagram,storage,'diagram');
   assert.deepEqual(read(storage,'edit'),edit);
   assert.deepEqual(read(storage,'diagram'),diagram);
-  for(const scope of ['tess','design','sim'] as const)assert.deepEqual(read(storage,scope),legacy);
+  for(const scope of ['tess','design','sim','precrease','generate'] as const)assert.deepEqual(read(storage,scope),legacy);
   assert.equal(entries.get(key),legacyText);
   assert.equal(entries.size,3);
 }

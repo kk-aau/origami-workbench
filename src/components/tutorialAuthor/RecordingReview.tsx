@@ -1,4 +1,6 @@
 import {useState,type ReactNode} from 'react';
+import {frameLabel} from '../../tutorial/workFrames';
+import {workDifference} from '../../tutorial/author/workEditing';
 import {catalog} from '../../tutorial/author/draft';
 import {maxRecordingCandidates,type Candidate} from '../../tutorial/author/recordingCandidates';
 import {recordingReviewSummary} from './recordingReviewSummary';
@@ -39,8 +41,12 @@ export function RecordingReview({rows,set,status,confirm,repick,busy,children}:P
  <label>显示<select value={filter} onChange={e=>show(e.target.value)}><option value="all">全部操作</option><option value="issues">待配置或已撤销</option><option value="undone">已撤销</option><option value="failed">失败的提交</option><option value="enabled">将生成的步骤</option></select></label>
  <ol>{rows.map((r,i)=>!matches(r)?null:<li key={r.key} data-candidate={r.key}>
  <label><input type="checkbox" aria-label={'纳入 '+r.name} checked={r.include} onChange={e=>update(r.key,{include:e.target.checked})}/>{r.name}</label>
+ {r.fact.work&&<p className="record-state">操作前　{frameLabel(r.fact.work.before)}{r.fact.work.after&&<><br/>操作后　{frameLabel(r.fact.work.after)} · {workDifference(r.fact.work.before,r.fact.work.after)}</>}</p>}
  {r.issue&&<span> · {r.issue}</span>}{r.producer&&<span> · 引用绘线 #{r.producer}</span>}{r.group&&<span> · 已合并</span>}
- <details open={openKey===r.key}><summary onClick={e=>{e.preventDefault();setOpenKey(openKey===r.key?undefined:r.key);}}>证据与参数</summary><pre data-record-fact>{JSON.stringify(r.fact)}</pre>{openKey===r.key&&<div className="record-selected"><p>事实 #{r.fact.seq} · {r.fact.area} / {r.fact.viewport} · {r.fact.action.kind} · {r.targets.map(t=>String(t.locator.anchor??t.kind)).join('、')||'业务状态'}</p>
+ <details open={openKey===r.key}><summary onClick={e=>{e.preventDefault();setOpenKey(openKey===r.key?undefined:r.key);}}>证据与参数</summary>
+ <details><summary>查看原始记录</summary><pre data-record-fact>{JSON.stringify(r.fact)}</pre></details>
+ {openKey===r.key&&<div className="record-selected"><p>第 {r.fact.seq} 项 · {r.fact.area==='diagram'?'折序绘图':'折痕编辑'}
+ {r.targets.filter(t=>t.kind==='ui').map(t=><span key={t.id}> · 控件 ID <code>{String(t.locator.anchor)}{t.locator.itemKey?' / '+String(t.locator.itemKey):''}</code></span>)}</p>
  <label>步骤名称<input value={r.name} maxLength={160} onChange={e=>update(r.key,{name:e.target.value})}/></label>
  <label>提示文字<textarea aria-label="提示文字" value={r.text} maxLength={4096} onChange={e=>update(r.key,{text:e.target.value})}/></label>
  <p>{r.manual?'手动继续':presetInfo(presetFor(r.detector,r.config.direction)).purpose}</p>

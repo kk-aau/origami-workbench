@@ -69,7 +69,7 @@ export function RecordingPanel({history,client,proofs,close,done}:Props){
    proofs.current=known;done();close();
   }finally{pending.current=false;setBusy(false);}
  }
- return <dialog ref={dialog} open aria-label="录制操作" className="record-author"><h2>录制操作</h2>{!status?<><p>从当前工作区复制未保存的工程状态，在独立练习中演示。折痕练习从选择工具、山折开始，正式学习使用相同初始设置。停止后可审阅操作并决定是否生成草稿。</p>
+ return <dialog ref={dialog} open aria-label="录制操作" className="record-author"><h2>录制操作</h2>{!status?<><p>从当前工程、视图和工具开始，在独立副本中操作。点一次工具记一步，画完一条线记一步。停止后可查看每步的操作前后状态，再决定是否生成草稿。</p>
  <p>一次最多录制 {recordingLimits.activeMs/60000} 分钟、{recordingLimits.facts} 条操作、{recordingLimits.bytes/1048576} MiB。暂停不计时，达到上限后可审阅已录入的完整操作。</p>
  <button disabled={busy} onClick={()=>void command('start')}>开始录制</button><button disabled={busy} onClick={close}>关闭</button></>:<>
  {status.phase!=='review'&&<p data-record-summary={JSON.stringify(status)}>{({preparing:'准备中',recording:'正在录制',paused:'已暂停',interrupted:'录制已中断',cancelled:'已取消'})[status.phase]} · {status.count} 条事实 · {status.area==='edit'?'折痕编辑':'折序绘图'}</p>}

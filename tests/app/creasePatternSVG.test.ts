@@ -6,7 +6,8 @@ import {defaultCreaseDisplay} from '../../src/app/creaseDisplay';
 import {defaultDisplayLayers} from '../../src/app/displayLayers';
 import {defaultGridAppearance} from '../../src/app/gridAppearance';
 import {diagonalGridFamilies,paperGridGeometry,triangularGridTile} from '../../src/app/gridGeometry';
-import {getPaperBounds,getGridReferenceBounds} from '../../src/app/paper';
+import {getPaperBounds,getGridReferenceBounds,paperOutline} from '../../src/app/paper';
+import {createPaperShape,preparePaperShapeChange} from '../../src/app/paperShapes';
 import {blankDoc,exampleDoc,line} from '../../src/app/state';
 const parse=(text:string)=>new XMLParser({ignoreAttributes:false}).parse(text).svg;
 
@@ -14,9 +15,9 @@ test('square and triangular export grids retain exact spacing through 512 divisi
  const doc=blankDoc('密网格导出',320,160),before=structuredClone(doc),display=defaultCreaseDisplay();
  for(const pattern of ['square','triangular'] as const){
   for(const divisions of [128,129,256,512]){
-   const svg=parse(creasePatternSVG(doc,display,undefined,undefined,undefined,{divisions,pattern})),tile=svg.g.defs.pattern,step=320/divisions;
+   const svg=parse(creasePatternSVG(doc,display,undefined,undefined,undefined,{divisions,pattern})),tile=svg.g.defs.pattern,step=pattern==='square'?320/divisions:320/divisions/Math.sqrt(3);
    assert.equal(Number(tile['@_width']),step);
-   const height=pattern==='square'?step:step*Math.sqrt(3);
+   const height=pattern==='square'?step:320/divisions;
    assert.ok(Math.abs(Number(tile['@_height'])-height)<1e-12);
    assert.equal(tile['@_patternTransform'],'translate(0 0)');assert.equal(svg.g.path['@_d'],svg.path['@_d']);
   }
@@ -34,7 +35,7 @@ test('grid reference stays fixed through removed, partial, distant and reclosed 
  for(const format of ['square','triangular'] as const){
   const options={divisions:6,pattern:format,rotation:33,diagonal:true};
   const initialSVG=parse(creasePatternSVG(initial,display,undefined,undefined,undefined,options)),expectedPattern=initialSVG.g.defs.pattern;
-  assert.equal(Number(expectedPattern['@_width']),50);
+  assert.equal(Number(expectedPattern['@_width']),format==='square'?50:100/Math.sqrt(3));
   for(const [index,doc] of stages.entries()){
    const before=structuredClone(doc),svg=parse(creasePatternSVG(doc,display,undefined,undefined,undefined,options)),plain=parse(creasePatternSVG(doc,display));
    assert.deepEqual(svg.g.defs.pattern,expectedPattern,'cell size, origin and rotation centre never follow boundary/object edits');
@@ -57,7 +58,7 @@ test('explicit square and diagonal grid exports keep equal cell sides while rota
  const doc=exampleDoc(),display=defaultCreaseDisplay();
  for(const segment of doc.segments)for(const p of [segment.a,segment.b]){p[0]=p[0]*2-300;p[1]-=50;}
  doc.paper={...doc.paper,width:400,height:200};
- const before=structuredClone(doc),plain=parse(creasePatternSVG(doc,display)),centre=[200,100];
+ const before=structuredClone(doc),plain=parse(creasePatternSVG(doc,display)),centre=[-100,50]; // centre of the translated sheet
  for(const rotation of [0,22.5,45,90,-30,360])for(const diagonal of [false,true]){
   const normalized=((rotation+180)%360+360)%360-180,radians=normalized*Math.PI/180;
   const origin=[centre[0]-200*Math.cos(radians)+100*Math.sin(radians),centre[1]-200*Math.sin(radians)-100*Math.cos(radians)];
@@ -106,9 +107,9 @@ test('triangular export tiles remain equilateral on shifted rectangular paper an
  doc.paper={...doc.paper,width:400,height:200};
  const before=structuredClone(doc),options={divisions:8,pattern:'triangular' as const,appearance:{...defaultGridAppearance(),gridColor:'#123456',lineWidth:1.2}};
  const text=creasePatternSVG(doc,display,undefined,undefined,undefined,options),svg=parse(text),pattern=svg.g.defs.pattern;
- const side=50,height=side*Math.sqrt(3)/2;
+ const height=25,side=2*height/Math.sqrt(3);
  assert.equal(svg.g['@_data-grid-pattern'],'triangular');assert.equal(Number(pattern['@_width']),side);
- assert.ok(Math.abs(Number(pattern['@_height'])-height*2)<1e-10,'row spacing comes from equilateral triangles, not the rectangular paper height');
+ assert.ok(Math.abs(Number(pattern['@_height'])-height*2)<1e-10,'row spacing divides the fixed paper height');
  assert.equal(pattern['@_patternTransform'],'translate(0 0)','grid reference does not follow a shifted boundary');
  assert.equal(pattern.path['@_stroke'],'#123456');assert.equal(Number(pattern.path['@_stroke-width']),1.2*DISPLAY_PIXEL_MM);
  assert.equal(pattern.path['@_d'],triangularGridTile(paperGridGeometry(getGridReferenceBounds(doc),8,{pattern:'triangular'})).path);
@@ -136,6 +137,21 @@ test('triangular export preserves holes and uses one bounded periodic tile even 
  assert.ok(text.length<20000);assert.ok(!Array.isArray(canvas.g.defs.pattern));
  assert.deepEqual(canvas.g.rect,{'@_x':'-100000000','@_y':'-100000000','@_width':'200000000','@_height':'200000000','@_fill':'url(#cp-export-grid)'});
  for(const pattern of ['hexagon','',null])assert.throws(()=>creasePatternSVG(doc,display,undefined,undefined,undefined,{divisions:8,pattern:pattern as never}),/网格/);
+});
+test('triangular exports use the canvas paper frame for centred templates and both clipping modes',()=>{
+ for(const kind of ['rectangle','triangle','regular'] as const){
+  const doc=preparePaperShapeChange(blankDoc(),createPaperShape(kind,[2,1],6)).doc;
+  const options={divisions:5,pattern:'triangular' as const,rotation:-45};
+  const grid=paperGridGeometry(getGridReferenceBounds(doc,'triangular'),5,options,paperOutline(doc).ring);
+  if(kind==='regular')assert.equal(grid.rotation,30);
+  if(kind==='rectangle')assert.deepEqual(grid.origin,[0,75]);
+  for(const scope of ['paper','canvas'] as const){
+   const svg=parse(creasePatternSVG(doc,defaultCreaseDisplay(),undefined,undefined,undefined,{...options,scope})),tile=svg.g.defs.pattern;
+   assert.equal(Number(tile['@_width']),grid.stepX);assert.equal(Number(tile['@_height']),2*grid.stepY);
+   assert.equal(tile['@_patternTransform'],`translate(${grid.origin.join(' ')})${grid.rotation?' rotate('+grid.rotation+')':''}`);
+   if(scope==='paper')assert.equal(svg.g.path['@_d'],svg.path['@_d']);else assert.ok(svg.g.rect);
+  }
+ }
 });
 
 test('custom grid angles export the same periodic line families without unbounded path enumeration',()=>{
@@ -184,13 +200,18 @@ test('full-area grid covers export bounds and paper grid preserves holes without
  const open=parse(creasePatternSVG(doc,defaultCreaseDisplay(),crop,undefined,undefined,{divisions:4}));assert.equal(open.path['@_d'],'');assert.ok(open.g.rect);
  for(const divisions of [0,513,1.5,NaN])assert.throws(()=>creasePatternSVG(doc,defaultCreaseDisplay(),undefined,undefined,undefined,{divisions}),/网格/);
 });
-test('crease image export with adaptation disabled shares exact legacy styles and physical widths, preserving document data',()=>{
+test('crease image export preserves physical pen widths and keeps round-cap dashes readable even with legacy disabled preferences',()=>{
  const doc=exampleDoc();doc.segments.push({...line([20,20],[40,40],'A'),displayColor:'#abcdef'});const before=structuredClone(doc);
  const svg=parse(creasePatternSVG(doc,{...defaultCreaseDisplay(),lineWidth:4,auxLineWidth:2,roundedEnds:true,lineStyle:'BLACK_TWO_DOT'},undefined,undefined,{enabled:false}));
  assert.equal(svg['@_width'],'200mm');assert.equal(svg['@_viewBox'],'0 0 200 200');
  const mountain=svg.line.find((stroke:Record<string,string>)=>stroke['@_x1']==='50'&&stroke['@_x2']==='50'),aux=svg.line.find((stroke:Record<string,string>)=>stroke['@_x1']==='20'&&stroke['@_y1']==='20'&&stroke['@_x2']==='40'&&stroke['@_y2']==='40');
  assert.equal(mountain['@_stroke'],'#000000');assert.equal(mountain['@_stroke-linecap'],'round');assert.equal(Number(mountain['@_stroke-width']),4*DISPLAY_PIXEL_MM);
- assert.deepEqual(mountain['@_stroke-dasharray'].split(' ').map(Number),[10,3,3,3,3,3].map(n=>n*DISPLAY_PIXEL_MM));
+ // The two round caps cover four pixels of each gap. Auto adaptation must
+ // leave 0.7 px clear and scale all six entries by the same amount.
+ const pattern=mountain['@_stroke-dasharray'].split(' ').map(Number);
+ assert.equal(pattern.length,6);
+ for(const [i,n] of [10,3,3,3,3,3].entries())assert.ok(Math.abs(pattern[i]-n*(4+.7)/3*DISPLAY_PIXEL_MM)<1e-10);
+ assert.equal(mountain['@_data-cp-assignment'],'M');
  assert.equal(aux['@_stroke'],'#abcdef');assert.equal(Number(aux['@_stroke-width']),2*DISPLAY_PIXEL_MM);assert.deepEqual(doc,before);
 });
 test('solid style removes M/V dashes and crop retains requested origin and physical dimensions',()=>{

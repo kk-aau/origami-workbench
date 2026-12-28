@@ -1,0 +1,69 @@
+.pattern-inspector {
+  box-sizing:border-box;display:flex;flex-direction:column;min-width:0;min-height:0;
+  width:100%;height:100%;overflow:hidden;
+  background:var(--paper);font-size:12px;line-height:1.45;color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+.pattern-inspector .pi-scroll {
+  flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  container:pattern-fields / inline-size;
+}
+.pattern-inspector :is(.pi-heading,.pi-title,.pi-row,.pi-derived) {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;
+}
+.pattern-inspector .pi-heading {
+  flex:none;min-height:33px;padding:0 12px;background:var(--cs-field);border-bottom:1px solid var(--line);
+}
+.pattern-inspector .pi-heading span {font-size:11px;color:var(--muted)}
+.pattern-inspector .pi-section {padding:6px 12px 9px;margin:0;min-width:0;border:0}
+.pattern-inspector .pi-section+.pi-section {border-top:1px solid var(--line)}
+.pattern-inspector .pi-title {min-height:var(--cs-control);flex-wrap:wrap;row-gap:0}
+.pattern-inspector .pi-body:not([hidden]),.pattern-inspector .pi-sub {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:var(--cs-gap);margin-top:5px;
+}
+.pattern-inspector .pi-body[hidden]{display:none}
+.pattern-inspector .pi-sub:not(:first-child) {border-top:1px dashed var(--line);padding-top:8px}
+.pattern-inspector .pi-row {min-height:var(--cs-control);overflow-wrap:anywhere}
+.pattern-inspector .pi-check {cursor:pointer}
+.pattern-inspector .pi-field,.pattern-inspector .pi-pair,.pattern-inspector .pi-points,.pattern-inspector :is(.pi-pair,.pi-points)>label {
+  display:grid;align-items:center;gap:var(--cs-gap);min-width:0;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.pattern-inspector .pi-field {grid-template-columns:84px minmax(0,1fr)}
+.pattern-inspector .pi-pair .pi-field,.pattern-inspector :is(.pi-pair,.pi-points)>label {grid-template-columns:max-content minmax(0,1fr)}
+.pattern-inspector .pi-derived {grid-column:1/-1;flex-wrap:wrap;row-gap:1px;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.pattern-inspector :is(input[type=text],select) {width:100%;font:inherit}
+.pattern-inspector select {min-width:0}
+.pattern-inspector :is(small,output) {overflow-wrap:anywhere}
+.pattern-inspector small {font-size:11px;color:var(--muted);line-height:1.55}
+.pattern-inspector output {color:var(--accent)}
+.pattern-inspector [role=alert] {color:var(--danger)}
+.pattern-inspector button:not(.canvas-section-toggle,.wb-segment>button) {
+  box-sizing:border-box;min-height:var(--cs-control);min-width:0;border-radius:var(--radius);
+  border:1px solid var(--cs-border);background:var(--cs-field);padding:2px 6px;color:var(--ink);
+  font:inherit;white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+}
+.pattern-inspector button.pi-link:not(.canvas-section-toggle,.wb-segment>button) {
+  border:0;padding:0;background:transparent;color:var(--accent);text-align:left;
+}
+.pattern-inspector .pi-row>.pi-link:last-child {flex:none;max-width:80%}
+.pattern-inspector button:not(.canvas-section-toggle):enabled:hover {color:var(--accent);background:var(--tint)}
+@container pattern-fields (max-width:250px) {
+  .pattern-inspector .pi-section {padding-inline:9px}
+  .pattern-inspector .pi-field {grid-template-columns:76px minmax(0,1fr)}
+}
+@container pattern-fields (min-width:338px) {
+  .pattern-inspector .pi-points {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.pattern-inspector .pi-field.pi-slider {grid-template-columns:74px minmax(0,1fr) clamp(60px,25cqi,96px)}
+.pattern-inspector .pi-slider input[type=range] {
+  width:100%;min-width:0;height:var(--cs-control);margin:0;accent-color:var(--accent);
+  touch-action:none;cursor:pointer;
+}
+.pattern-inspector .pi-slider input[type=range]:disabled {opacity:.55;cursor:default}
+.pattern-inspector .pi-slider input[type=range]:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+.pattern-inspector .pi-slider input[type=text] {min-width:0;text-align:right;padding-inline:5px}
+@container pattern-fields (max-width:230px) {
+  .pattern-inspector .pi-field.pi-slider {grid-template-columns:76px minmax(0,1fr);row-gap:0}
+  .pattern-inspector .pi-slider input[type=range] {grid-row:2;grid-column:1/-1}
+}

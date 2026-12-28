@@ -64,7 +64,7 @@ export function installAppearance(readOnly?:ReadAppearance){
     channel=new BroadcastChannel('zhezhi-workbench-appearance-v1');
     channel.onmessage=({data})=>{
       if(data?.appearance===true)refreshView();
-      if(['edit','diagram','design','sim','tess','precrease'].includes(data?.scope)){
+      if(['edit','diagram','design','sim','tess','precrease','generate'].includes(data?.scope)){
         for(const listener of modeListeners)listener(data.scope);
       }
     };

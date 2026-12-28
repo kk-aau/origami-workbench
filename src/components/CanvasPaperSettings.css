@@ -1,19 +1,84 @@
-.canvas-paper-heading{display:flex;align-items:center;gap:8px}
-.canvas-paper-heading>h3{flex:none;margin:0}
-.canvas-paper-heading>select{flex:1;min-width:0;width:0;height:29px;padding:3px 5px;border:1px solid var(--line,#d3ded2);border-radius:var(--radius,5px);background:var(--paper,#fffefb);color:inherit;font:inherit}
-.canvas-paper-preview{display:block;width:100%;height:72px;margin-top:7px;border:1px solid var(--line,#d3ded2);border-radius:3px;background:var(--paper,#fffefb)}
-.canvas-paper-preview>path{fill:var(--tint,#e1ede2);stroke:var(--ink,#263b31);stroke-width:1.2}
-.canvas-paper-ratio{display:flex;gap:8px;margin-top:7px}
-.canvas-paper-ratio>label{display:flex;align-items:center;gap:4px;flex:1;min-width:0;white-space:nowrap}
-.canvas-paper-ratio input{width:0;flex:1;min-width:0}
-.canvas-paper-sides{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px}
-.canvas-paper-sides>input{width:calc(3ch + 14px)}
-.canvas-paper-settings :is(.canvas-paper-ratio input,.canvas-paper-sides input,.canvas-paper-save input){box-sizing:border-box;height:29px;padding:3px 6px;border:1px solid var(--line,#d3ded2);border-radius:var(--radius,5px);background:var(--paper,#fffefb);color:inherit;font:inherit;font-variant-numeric:tabular-nums}
-.canvas-paper-ratio input,.canvas-paper-sides>input{appearance:textfield;-moz-appearance:textfield}
-.canvas-paper-ratio input::-webkit-inner-spin-button,.canvas-paper-ratio input::-webkit-outer-spin-button,.canvas-paper-sides>input::-webkit-inner-spin-button,.canvas-paper-sides>input::-webkit-outer-spin-button{margin:0;-webkit-appearance:none}
-.canvas-paper-apply-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.canvas-paper-apply-row>span{flex:1;min-width:0;font-size:10px;color:var(--muted,#637366);overflow-wrap:anywhere}
-.canvas-paper-settings :is(.canvas-paper-apply-row,.canvas-paper-save)>button{min-height:29px;flex:none;padding:3px 6px;border:1px solid var(--line,#d3ded2);border-radius:var(--radius,5px);background:var(--paper,#fffefb);color:inherit;font:inherit;white-space:nowrap}
-.canvas-paper-settings :is(.canvas-paper-apply-row,.canvas-paper-save)>button:hover:not(:disabled){background:var(--tint,#e1ede2)}
-.canvas-paper-save{display:flex;align-items:center;gap:6px;margin-top:6px}
-.canvas-paper-save>input{flex:1;min-width:0;width:0}
+.canvas-paper-dimensions{
+  min-width:0;text-align:right;color:var(--wb-ui-dim,var(--muted));font-size:11px;
+  overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
+}
+.canvas-paper-editor{
+  display:grid;grid-template-columns:calc(var(--cs-control) * 2 + var(--cs-gap)) minmax(0,1fr);
+  align-items:center;gap:var(--cs-gap) 8px;
+}
+.canvas-paper-thumbnail{
+  display:grid;place-items:center;grid-row:1 / span 2;aspect-ratio:1;width:100%;
+  border-radius:var(--radius);border:1px solid var(--cs-border);
+  background:radial-gradient(var(--line) .7px,transparent .9px) center/7px 7px,var(--cs-field);
+}
+.canvas-paper-editor:not(:has(form)){grid-template-columns:38px minmax(0,1fr)}
+.canvas-paper-editor:not(:has(form)) .canvas-paper-thumbnail{grid-row:1}
+.canvas-paper-settings .canvas-paper-apply-row select{padding-inline:5px;overflow:hidden;text-overflow:ellipsis}
+/* A base-select's anonymous flex item otherwise paints a long saved name over Apply. */
+@supports (appearance:base-select){
+  @media (forced-colors:none){
+    .canvas-paper-settings .canvas-paper-apply-row select{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px}
+    .canvas-paper-apply-row select::picker-icon{
+      grid-column:2;grid-row:1;margin-right:-5px;padding-inline:4px 6px;
+      background:var(--cs-field);box-shadow:-3px 0 3px var(--cs-field),5px 0 0 var(--cs-field);z-index:1;
+    }
+  }
+}
+@container canvas-panel (min-width:225px) and (max-width:264px){
+  .canvas-paper-editor:has(.canvas-paper-apply-row[data-clipped=true]){grid-template-columns:38px minmax(0,1fr);column-gap:5px}
+}
+.canvas-paper-preview{display:block;width:80%;height:80%}
+.canvas-paper-preview>path{fill:var(--tint);stroke:var(--accent);stroke-width:1.2;stroke-linejoin:round}
+.canvas-paper-apply-row,.canvas-paper-save{
+  display:grid;min-width:0;grid-template-columns:minmax(0,1fr) auto;gap:var(--cs-gap);margin:0;
+}
+.canvas-paper-settings :is(.canvas-paper-apply-row,.canvas-paper-save)>button{
+  margin:0;min-height:var(--cs-control);min-width:42px;padding:2px 6px;font:inherit;
+  color:var(--accent);background:var(--cs-pressed);border:1px solid transparent;
+}
+.canvas-paper-settings .canvas-paper-apply-row>button:enabled,
+.canvas-paper-settings .canvas-paper-save>button:enabled:hover{color:var(--on-accent);background:var(--accent)}
+.canvas-paper-settings .canvas-paper-apply-row>button:enabled:hover{filter:brightness(1.08)}
+.canvas-paper-settings .canvas-paper-apply-row>button:disabled{background:var(--cs-field);color:var(--muted);opacity:.72}
+.canvas-paper-ratio,.canvas-paper-sides,.canvas-paper-ratio>label{
+  display:flex;align-items:center;gap:6px;flex:1;min-width:0;white-space:nowrap;color:var(--cs-label);
+}
+.canvas-paper-settings .canvas-paper-sides>input{width:60px;margin-left:auto}
+.canvas-paper-settings .paper-pattern-controls{margin:4px 0 0;gap:var(--cs-gap)}
+.canvas-paper-settings .paper-pattern-controls legend{
+  padding:0;margin:0 0 5px;color:var(--wb-ui-dim,var(--muted));font-size:11px;
+}
+.canvas-paper-settings .paper-face-settings{
+  grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--cs-gap);min-width:0;
+}
+.canvas-paper-settings .paper-mode-row{gap:var(--cs-gap);white-space:nowrap;color:var(--cs-label)}
+.canvas-paper-settings .paper-mode-switch{width:66px;overflow:visible}
+.canvas-paper-settings .paper-mode-switch>button{padding-inline:0;font-size:11px}
+.canvas-paper-settings .paper-face-options{flex-wrap:nowrap}
+.canvas-paper-settings .paper-face-material{flex:1;gap:4px}
+.canvas-paper-settings .paper-face-material.is-disabled{display:none}
+.canvas-paper-settings .paper-face-material select{flex:1;max-width:none;padding-inline:4px}
+.canvas-paper-settings .color-picker{
+  gap:0;background:var(--cs-field);border-radius:var(--radius);
+}
+.canvas-paper-settings .color-picker>input[type=color]{
+  width:24px;height:var(--cs-control);padding:3px;background:transparent;border:none;
+}
+.canvas-paper-settings .color-picker .color-picker-trigger{
+  min-width:20px;width:20px;height:var(--cs-control);padding:2px;border:0;
+  color:var(--cs-label);background:transparent;
+}
+.canvas-paper-settings .color-picker .color-picker-trigger:is(:hover,[aria-expanded=true]){background:var(--tint);color:var(--accent)}
+.canvas-paper-settings .paper-image-upload{
+  justify-content:center;flex:1;background:var(--cs-field);color:var(--accent);border:0;
+  min-height:var(--cs-control);border-radius:var(--radius);
+}
+@container canvas-panel (max-width:224px){
+  .canvas-paper-settings .paper-face-settings{grid-template-columns:1fr;gap:3px}
+  .canvas-paper-settings .paper-mode-switch{margin-left:auto}
+  .canvas-paper-settings .canvas-paper-editor,.canvas-paper-editor:not(:has(form)){grid-template-columns:minmax(0,1fr);gap:4px}
+  .canvas-paper-editor .canvas-paper-thumbnail{display:flex;height:42px;grid-row:1;justify-content:center;aspect-ratio:auto}
+}
+.app.web-tablet .canvas-paper-settings .color-picker>input[type=color],
+.app.web-tablet .canvas-paper-settings .color-picker .color-picker-trigger{width:38px}
+.app.web-tablet .canvas-paper-settings .paper-mode-switch{width:90px}

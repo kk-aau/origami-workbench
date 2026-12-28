@@ -1,6 +1,6 @@
 import type {Doc,FoldGraph,FlatFoldResult} from '../core/types';
 import {copyModelView,validateModelBoardPlacement,type ModelBoardPlacement,type ModelViewState} from './modelViewState';
-import {emptyFoldedModelHistory,foldedModelHistoryReducer,hasUnsavedModelEdits,type FoldedModelHistory,type FoldedModelAction} from './foldedModelHistory';
+import {emptyFoldedModelHistory,foldedModelHistoryReducer,hasUnsavedModelEdits,sameModel,type FoldedModelHistory,type FoldedModelAction} from './foldedModelHistory';
 import {foldSourceCpKey,validateFoldSourceCpKey} from './foldSelection';
 
 export interface FoldedModelEntry {
@@ -27,6 +27,14 @@ export function modelAnalysisTicket(state:FoldedModelCollection):ModelAnalysisTi
   const active=activeFoldedModel(state);
   return active?.history.present?{id:active.id,generation:state.generation,revision:active.history.revision,source:active.source}:null;
 }
+/** An explicit edit follows the marked result. A background analysis can
+ * follow an inactive result, but a dialog must never write after re-selection. */
+export function currentModelLayerEdit(state:FoldedModelCollection,ticket:ModelAnalysisTicket){
+  const target=activeFoldedModel(state);
+  return target&&target.id===ticket.id&&state.generation===ticket.generation&&
+    target.history.revision===ticket.revision&&target.source===ticket.source&&
+    target.history.present?.geometry.status==='ready'?target:null;
+}
 export type ModelCollectionAction=
   |{type:'add';id:string;name:string;source:FoldedModelEntry['source'];result:FlatFoldResult}
   |{type:'snapshot-copy';id:string;name:string}
@@ -38,6 +46,7 @@ export type ModelCollectionAction=
   |{type:'board';id:string;placement:ModelBoardPlacement}
   |{type:'edit';action:Exclude<FoldedModelAction,{type:'analysis'}>}
   |{type:'analysis';ticket:ModelAnalysisTicket;result:FlatFoldResult}
+  |{type:'apply-layers';ticket:ModelAnalysisTicket;result:FlatFoldResult}
   |{type:'clear'};
 
 /** UI must confirm destructive remove/clear. New results are bounded per CP;
@@ -83,6 +92,13 @@ export function foldedModelCollectionReducer(state:FoldedModelCollection,action:
   if(action.type==='rename'){
     const name=action.name.trim();if(!name||!state.entries.some(e=>e.id===action.id&&e.name!==name))return state;
     return next(state.entries.map(e=>e.id===action.id?{...e,name}:e));
+  }
+  if(action.type==='apply-layers'){
+    const target=currentModelLayerEdit(state,action.ticket);
+    const before=target?.history.present;
+    if(!before||before===action.result||action.result.layers.status!=='solved'||
+      !sameModel(before,action.result))return state;
+    return foldedModelCollectionReducer(state,{type:'edit',action:{type:'commit',result:action.result}});
   }
   const target=action.type==='analysis'&&action.ticket.source?state.entries.find(e=>e.id===action.ticket.id&&e.source===action.ticket.source):active;
   if(!target)return state;

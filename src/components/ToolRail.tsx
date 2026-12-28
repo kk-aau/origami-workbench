@@ -1,3 +1,4 @@
+import './editingTools.css';
 import {useState,type ReactNode} from 'react';
 import type {Tool} from '../app/tools';
 import {defaultToolShortcuts,type ToolShortcuts} from '../app/toolShortcuts';
@@ -14,6 +15,6 @@ export default function ToolRail({layout,actions,tool,drawingSwap=false,onTool,b
   {typeControls&&!layout.template.groups.some(group=>group.id==='types'&&group.side==='left')&&<div className="dock-nonlayout-controls tool-category-fallback" inert={layout.editing}><span>新线类型</span>{typeControls}</div>}
   <CustomToolGroups layout={layout} side="left" actions={actions} query={query} collapsible groupLeading={typeControls?{types:typeControls}:undefined} {...props}/>
   <div className="dock-nonlayout-controls" inert={layout.editing}>{trailing}</div>
-  <div className="dock-rail-footer"><div className="dock-history-controls" inert={layout.editing}>{leading}</div><button disabled={layout.editing} onClick={()=>onTool('select')} aria-pressed={tool==='select'} title="选择工具 V"><Icon name="select"/>选择</button><button onClick={onRemove} disabled={layout.editing||!canRemove}><Icon name="trash"/>删除所选</button></div>
+  <div className="dock-rail-footer"><div className="dock-history-controls" inert={layout.editing}>{leading}</div><Semantic anchor="edit.rail.select" role="control" label="选择工具"><button disabled={layout.editing} onClick={()=>onTool('select')} aria-pressed={tool==='select'} title="选择工具 V"><Icon name="select"/>选择</button></Semantic><button onClick={onRemove} disabled={layout.editing||!canRemove}><Icon name="trash"/>删除所选</button></div>
  </aside></Semantic>;
 }

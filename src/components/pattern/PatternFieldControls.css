@@ -1,0 +1,39 @@
+.pattern-inspector .pi-design {
+  display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--cs-gap);
+  border:0;min-inline-size:0;margin:0;padding:0;
+}
+.pattern-inspector .pi-design .pi-actions {align-items:stretch}
+.pattern-inspector .pi-design .pi-actions>button {flex:1 1 0;white-space:normal}
+.pattern-inspector .pi-design button:disabled {opacity:.58}
+.pattern-inspector .pi-lock {
+  display:grid;gap:1px;min-width:0;
+  border-bottom:1px solid var(--line);padding-bottom:3px;
+}
+.pattern-inspector .pi-reading {
+  display:flex;align-items:center;justify-content:space-between;gap:2px 6px;flex-wrap:wrap;
+  min-height:22px;color:var(--muted);font-size:11px;
+}
+.pattern-inspector .pi-reading output {overflow-wrap:anywhere;font-size:11px}
+.pattern-inspector .pi-rules {border-top:1px dashed var(--line);padding-top:4px}
+.pattern-inspector .pi-groups {min-width:0}
+.pattern-inspector .pi-groups summary {
+  cursor:pointer;color:var(--accent);line-height:var(--cs-control);font-weight:600;
+}
+.pattern-inspector .pi-groups summary:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+.pattern-inspector .pi-group-body {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:var(--cs-gap);
+  padding:0 0 5px;
+}
+.pattern-inspector .pi-design .pi-groups .pi-create-group {
+  color:var(--accent);background:var(--cs-pressed);border-color:transparent;font-weight:600;
+}
+.pattern-inspector .pi-design .pi-slider input[type=text]:focus {text-align:left}
+.pattern-inspector .pi-design .pi-slider input[type=text]:not(:focus) {text-overflow:ellipsis}
+.pattern-inspector .pi-design .pi-kite-scale .pi-slider {grid-template-columns:74px minmax(0,1fr);row-gap:0}
+.pattern-inspector .pi-design .pi-kite-scale input[type=range] {grid-row:2;grid-column:1/-1}
+.pattern-inspector .pi-design .pi-kite-scale input[type=text] {font-size:11px}
+@container pattern-fields (max-width:270px) {
+  .pattern-inspector .pi-design .pi-field.pi-slider {grid-template-columns:84px minmax(0,1fr);row-gap:0}
+  .pattern-inspector .pi-design .pi-kite-scale .pi-field.pi-slider {grid-template-columns:72px minmax(0,1fr)}
+  .pattern-inspector .pi-design .pi-slider input[type=range] {grid-row:2;grid-column:1/-1}
+}

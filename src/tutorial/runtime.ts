@@ -22,8 +22,10 @@ interface Binding {
   overlays: Set<{hide():void; display():void}>;
 }
 interface Entry {
+  arrival?:'completed'|'skipped'|'debug-skipped'|'back'|'replay'|'retry';
   address: Address; scope: ResourceScope; release: () => void; step: Step; index: number;
   departing?:string;
+  accessing?:boolean;
   adapter?: WorkspaceAdapter; ticket?: Ticket; unsubscribe?: () => void;
   bindings: Binding[]; timers: Countdown[]; seen: Set<string>; states: Map<string, boolean>;
   condition?: ConditionProgress; satisfied: boolean;
@@ -102,7 +104,7 @@ export class FlowRuntime {
     const e=this.entry;
     return {status:this.status,stepIndex:e?.index,stepCount:this.doc.steps.length,allowSkip:e?.step.allowSkip===true,canBack:this.route?this.route.canBack:(e?.index??0)>0,graph:this.route?{visit:this.route.current.id,path:this.route.path.map(v=>v.step),terminal:this.route.terminal,completedSteps:new Set(this.route.journal.moves.filter(v=>v.action==='completed').map(v=>v.from)).size,edgeCounts:Object.fromEntries(this.route.counts),outputs:this.route.path.flatMap(v=>v.outputs??[]).map(v=>({slot:v.slotId,visit:v.visit,action:v.action,before:v.before,after:v.after,segments:v.rows.filter(r=>r.kind==='edge').map(r=>r.locator.segmentId)})),transitions:this.route.journal.moves.map(m=>({from:m.from,to:m.to,edge:m.edge,action:m.action,guards:m.guards,errorCode:m.errorCode}))}:undefined,
       condition:e?.condition?.snapshot(e.states),modules:e?.bindings.map(b=>({id:b.spec.id,type:b.spec.type,state:b.activated?'active':b.started?'starting':b.armed?'delayed':'waiting',targets:b.spec.targetIds.filter((_,i)=>b.targets[i]?.status==='resolved'),satisfied:b.definition.detection==='state'?e.states.get(b.spec.id)===true:b.matched===true,leases:b.overlays.size}))??[],stepId:e?.step.id,completionMode:e?.step.completion.mode,activeTimers:e?.timers.filter(t=>t.scheduled).length??0, address:e ? {...e.address} : undefined,
-      ticket:e?.ticket ? {...e.ticket} : undefined, canConfirm:this.status==='active' && !!e &&
+      arrival:e?.arrival,accessing:!!e?.accessing,ticket:e?.ticket ? {...e.ticket} : undefined, canConfirm:this.status==='active' && !!e &&
         (e.step.completion.mode==='manual' || e.step.completion.mode==='hybrid' && e.satisfied),
       diagnostics:this.diagnostics.map(d=>({...d})), outcomes:this.history.map(h=>({...h})),
       learnerProgress:this.options.mode==='learn'?this.history.filter(h=>h.outcome!=='debug-skipped').map(h=>({...h})):[]};
@@ -173,12 +175,13 @@ export class FlowRuntime {
       generation:0,workspaceId:step.workspaceId,documentRef:step.documentRef,viewportId:step.viewportId};
     const scope=new ResourceScope(error=>this.addDiagnostic({code:'cleanup',message:String(error),stepId:step.id}));
     const release=this.sessionScope!.own(()=>scope.dispose());
-    const e: Entry={index,step,address,scope,release,bindings:[],timers:[],seen:new Set(),states:new Map(),satisfied:false};
+    const e: Entry={index,step,address,arrival:action,scope,release,bindings:[],timers:[],seen:new Set(),states:new Map(),satisfied:false};
     this.entry=e;this.status='entering';
-    const deadline=scope.own(this.clock.schedule(this.timeout,()=>{
+    const deadline=new Countdown(this.timeout,this.clock,()=>{
       if (this.status==='entering') this.fail(e,'工作区或模块准备超时','timeout');
-    }));
-    void this.prepare(e).then(deadline,error=>{deadline();this.fail(e,error,'prepare');});
+    });
+    const cancel=scope.own(()=>deadline.dispose());deadline.resume();
+    void this.prepare(e,deadline).then(cancel,error=>{cancel();this.fail(e,error,'prepare');});
   }
   private verify(e:Entry) {
     const c=e.adapter!.context();
@@ -209,7 +212,14 @@ export class FlowRuntime {
     };
     return spec.targetIds.map(resolve);
   }
-  private async prepare(e:Entry) {
+  private access(e:Entry,specs:readonly ModuleSpec[]){
+    if(!e.ticket||!e.adapter?.waitForAccess||!e.step.viewportId.endsWith('-window'))return;
+    const ids=new Set(specs.flatMap(m=>m.targetIds));
+    for(const ref of this.doc.targets)if(ids.has(ref.id))for(const child of ref.members??[])ids.add(child);
+    const refs=this.doc.targets.filter(t=>ids.has(t.id)&&t.kind==='ui'&&t.locator.locatorVersion===2);
+    if(refs.length)return e.adapter.waitForAccess(refs,e.ticket,e.scope.signal);
+  }
+  private async prepare(e:Entry,deadline:Countdown) {
     const key=await this.host.activate(Object.freeze({...e.address}),e.step.practice,e.scope.signal);
     if (!this.valid(e)) return;
     e.adapter=this.adapters.get(key);
@@ -230,6 +240,21 @@ export class FlowRuntime {
     this.restored=[];
     const carried=[...this.leases.values()].filter(l=>sameView(l.ticket,e.step) && l.ticket.windowId===c.windowId);
     const specs=[...carried.map(l=>l.spec),...e.step.modules];
+    const access=this.access(e,specs);
+    if(access){
+      // Finding a toolbar item is user time, not a slow workspace startup.
+      deadline.pause();e.accessing=true;this.changed();
+      await access;
+      if(!this.valid(e))return;
+      e.accessing=false;deadline.resume();
+      const context=this.verify(e);
+      // No input or detector was armed during disclosure. A background CP
+      // solve may have completed while the menu was shut. Issue the first
+      // usable ticket only after re-checking the exact document/window, and
+      // resolve every target against its current revision below.
+      e.ticket=Object.freeze({...e.address,windowId:context.windowId,revision:context.revision});
+      this.checkCapabilities(e);
+    }
     const live=new Set<string>(),resolved=new Map<string,Resolution>();
     for (const spec of specs) {
       const def=this.modules.get(spec.type);
@@ -250,9 +275,9 @@ export class FlowRuntime {
         return release;
       };
       const context: ModuleContext={
-        stepId:e.step.id,moduleId:spec.id,mode:this.options.mode,
+        stepId:e.step.id,moduleId:spec.id,mode:this.options.mode,work:e.step.work,
         scope:moduleScope,sessionSignal:this.sessionScope!.signal,get ticket(){return e.ticket!;},targets:()=>targets,
-        read:k=>e.adapter!.read?.(k),
+        read:(key,config)=>e.adapter!.read?.(key,config),
         feedback:(state,message)=>{if(this.valid(e)&&this.status==='active')e.adapter!.feedback?.(e.ticket!,spec.id,state,message);},
         show:style=>lease(()=>e.adapter!.overlay(style,targets,e.ticket!,{moduleId:spec.id,targetIds:spec.targetIds,order:specs.indexOf(spec)})),
         present:(kind,params)=>{
@@ -408,6 +433,18 @@ export class FlowRuntime {
       const context=this.verify(e);
       if(context.revision!==e.ticket.revision)issue('stale','文档修订已改变，请重试以重新绑定目标');
       this.checkCapabilities(e);
+      const access=this.access(e,e.bindings.map(b=>b.spec));
+      if(access){
+        e.accessing=true;
+        this.control('pause',e.address);
+        void access.then(()=>{
+          if(!this.valid(e))return;
+          e.accessing=false;
+          if(this.verify(e).revision!==e.ticket?.revision)issue('stale','查找控件期间工程已改变，请重试本步');
+          this.control('resume',e.address);
+        }).catch(error=>this.fail(e,error,'targets'));
+        return;
+      }
       const resolved=new Map<string,Resolution>();
       for(const b of e.bindings)b.targets.splice(0,b.targets.length,...this.resolve(e,b.spec,resolved));
     } catch(error){this.fail(e,error,'targets');}
@@ -425,7 +462,7 @@ export class FlowRuntime {
   }
   /** Complete a verified navigation using the source ticket captured before leaving its surface. */
   get navigating(){return !!this.entry?.departing;}
-  beginDeparture(actionId:string) {
+  beginDeparture(actionId:string,control?:{identity?:string;activation:string}) {
     const entry=this.entry;
     if(!entry?.ticket||this.status!=='active'||this.options.mode==='preview'||entry.departing)return;
     try{if(this.verify(entry).revision!==entry.ticket.revision)return;}catch(err){this.fail(entry,err,'navigation');return;}
@@ -433,8 +470,14 @@ export class FlowRuntime {
     entry.departing=actionId;entry.timers.forEach(timer=>timer.pause());
     return (payload:EventEnvelope['payload']|null)=>{
       if(!this.valid(entry)||entry.ticket!==ticket||entry.departing!==actionId||this.status!=='active')return;
+      if(!payload&&control){
+        entry.departing=undefined;
+        entry.timers.forEach(timer=>timer.resume());
+        this.changed();return;
+      }
       if(!payload){this.fail(entry,'导航已取消或目的视口未就绪，可重试本步','navigation');return;}
-      const event:EventEnvelope={...ticket,eventId:crypto.randomUUID(),actionId,type:'workspace.arrived',source:'learner',timestamp:this.clock.now(),payload};
+      const event:EventEnvelope={...ticket,eventId:crypto.randomUUID(),actionId,type:control?'ui.activated':'workspace.arrived',source:'learner',timestamp:this.clock.now(),
+        payload:control?{...payload,identities:control.identity?[control.identity]:[],button:'primary',activation:control.activation}:payload};
       const changes=new Map<string,boolean>();
       for(const binding of entry.bindings)if(binding.activated&&binding.definition.role==='detector'){
         const value=binding.instance.event?.(event);
@@ -484,7 +527,9 @@ export class FlowRuntime {
       if (action==='retry' && this.status==='blocked') {this.enter(e.index,'retry');return;}
       if (action==='back' && this.status==='blocked' && e.index>0) {this.persistMove(e,e.index-1,()=>this.enter(e.index-1,'back'));return;}
       if (!this.valid(e)) return;
+      if(e.departing&&action==='pause')return;
       if (action==='resume' && this.status==='paused') {
+        if(e.accessing)return;
         const c=this.verify(e);
         this.checkCapabilities(e);
         e.ticket=Object.freeze({...e.address,windowId:c.windowId,revision:c.revision});

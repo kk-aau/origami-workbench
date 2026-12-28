@@ -191,17 +191,17 @@ export default forwardRef<SimulationControlsHandle,{status:SimulatorStatus|null;
   };
   const animationDuration=preferences.animation.reduce((total,step)=>total+step.duration,0);
 
-  return <div className="sim-controls" aria-label="三维模拟控制">
+  return <div className="sim-controls wb-fields wb-switches wb-ranges" aria-label="三维模拟控制">
     <div className="sim-progress-line"><strong>目标折叠</strong>
-      <input aria-label="目标折叠比例" type="range" min={stepAnimation?0:-100} max="100" step="1" value={progress} disabled={!ready} onChange={e=>seek(Number(e.target.value))}/>
+      <input aria-label="目标折叠比例" type="range" style={{'--level':(stepAnimation?progress:(progress+100)/2)+'%'} as React.CSSProperties} min={stepAnimation?0:-100} max="100" step="1" value={progress} disabled={!ready} onChange={e=>seek(Number(e.target.value))}/>
       <label><NumberInput label="目标折叠比例数字" value={Number(progress.toFixed(1))} min={stepAnimation?0:-100} max={100} disabled={!ready} onEdit={stopPlayback} onChange={seek}/>%</label>
       {mode==='strain'&&<StrainLegend clip={display.strainClip} compact/>}
       {status?.angleDiagnostics?.status==='available'&&<span className="sim-angle-readout" title="当前实际折角与目标角的最大绝对差；并非碰撞检测结果">最大偏差 {status.angleDiagnostics.maxAbsoluteErrorDegrees.toFixed(1)}°</span>}
     </div>
     <div className="sim-toolbar-row">
-      <div role="group" aria-label="显示模式" className="sim-mode-buttons">{viewModes.map(([key,label,short])=><button key={key} className="outline" aria-label={label} aria-pressed={mode===key} disabled={!ready} onClick={()=>chooseMode(key)}>{short}</button>)}</div>
-      <div role="group" aria-label="折痕样式" className="sim-crease-buttons">{([['diagram','主图绘图样式','主图'],['assignment','红蓝山谷样式','红蓝'],['crease','真实折痕样式','折痕']] as const).map(([key,label,short])=><button key={key} className="outline" aria-label={label} aria-pressed={creaseStyle===key} disabled={!ready} onClick={()=>chooseStyle(key)}>{short}</button>)}</div>
-      <div role="group" aria-label="视角" className="sim-camera-buttons">{viewDirections.filter(([key])=>['front','back','isometric'].includes(key)).map(([key,label])=><button key={key} className="outline" aria-label={`${label}视角`} aria-pressed={camera===key} disabled={!ready} onClick={()=>chooseCamera(key)}>{label}</button>)}</div>
+      <div role="group" aria-label="显示模式" className="sim-mode-buttons wb-segment">{viewModes.map(([key,label,short])=><button key={key} className="outline" aria-label={label} aria-pressed={mode===key} disabled={!ready} onClick={()=>chooseMode(key)}>{short}</button>)}</div>
+      <div role="group" aria-label="折痕样式" className="sim-crease-buttons wb-segment">{([['diagram','主图绘图样式','主图'],['assignment','红蓝山谷样式','红蓝'],['crease','真实折痕样式','折痕']] as const).map(([key,label,short])=><button key={key} className="outline" aria-label={label} aria-pressed={creaseStyle===key} disabled={!ready} onClick={()=>chooseStyle(key)}>{short}</button>)}</div>
+      <div role="group" aria-label="视角" className="sim-camera-buttons wb-segment">{viewDirections.filter(([key])=>['front','back','isometric'].includes(key)).map(([key,label])=><button key={key} className="outline" aria-label={`${label}视角`} aria-pressed={camera===key} disabled={!ready} onClick={()=>chooseCamera(key)}>{label}</button>)}</div>
       <div className="sim-action-buttons">
         <button className="outline" aria-label={playing?'停止播放':'播放目标'} aria-pressed={playing} disabled={!ready||stepAnimation} onClick={startPlayback}>{playing?'停止':'播放'}</button>
         <button className="outline" disabled={!ready} onClick={()=>{stopPlayback();send({type:status?.status==='running'?'zhezhi-sim-pause':'zhezhi-sim-resume'});}}>{status?.status==='running'?'暂停':'继续'}</button>

@@ -1,4 +1,4 @@
-export type DesktopDocumentWorkspace='edit'|'design'|'tess'|'sim'|'diagram'|'precrease';
+export type DesktopDocumentWorkspace='edit'|'design'|'tess'|'sim'|'diagram'|'precrease'|'generate';
 export type DesktopDocumentLayout='tabs'|'horizontal'|'vertical'|'grid';
 export type DesktopDocumentCommand='open'|'new'|'save'|'save-file'|'save-file-as'|'save-artwork'|'save-crease'|'undo'|'redo'|'library'|'artwork-overview'|'export'|'settings'|'print'|`workspace:${DesktopDocumentWorkspace}`;
 export interface DesktopDocumentBounds {id:string;x:number;y:number;width:number;height:number;visible:boolean}

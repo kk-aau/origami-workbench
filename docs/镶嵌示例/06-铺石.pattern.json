@@ -1,0 +1,199 @@
+{
+  "format": "zhezhi-pattern",
+  "version": 1,
+  "name": "铺石",
+  "source": "sketch",
+  "variables": [],
+  "points": [
+    {
+      "id": "p-5fe2c23b-31bc-47bf-9669-d6c391b08d90",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "p-a4332893-c2fc-4c7a-8d9d-8190e46cef33",
+      "x": 0.5,
+      "y": 0
+    },
+    {
+      "id": "p-67185a91-65bc-4234-843e-15d6347b6230",
+      "x": 1,
+      "y": 0
+    },
+    {
+      "id": "p-03149fce-3bc7-4f17-96c8-9cb59a627866",
+      "x": 0,
+      "y": 0.5
+    },
+    {
+      "id": "p-4edc5417-dcca-433f-8943-c86befefb51c",
+      "x": 0.5,
+      "y": 0.5
+    },
+    {
+      "id": "p-73a00ffc-d4df-4687-aeed-c90d5dd147a0",
+      "x": 1,
+      "y": 0.5
+    },
+    {
+      "id": "p-7291870c-deef-4467-b0d3-22f1bc457aeb",
+      "x": 0,
+      "y": 1
+    },
+    {
+      "id": "p-b9b16acc-c964-4e3f-82d9-66199ac9723a",
+      "x": 0.5,
+      "y": 1
+    },
+    {
+      "id": "p-72bad85b-a5f8-42a5-9833-93734785f46b",
+      "x": 1,
+      "y": 1
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-221b5d1f-d9c3-4cb9-b54e-2acd50339d0d",
+      "kind": "segment",
+      "a": "p-5fe2c23b-31bc-47bf-9669-d6c391b08d90",
+      "b": "p-a4332893-c2fc-4c7a-8d9d-8190e46cef33"
+    },
+    {
+      "id": "e-ace90faa-b785-48bd-98ed-ef3553dc9c7b",
+      "kind": "segment",
+      "a": "p-a4332893-c2fc-4c7a-8d9d-8190e46cef33",
+      "b": "p-4edc5417-dcca-433f-8943-c86befefb51c"
+    },
+    {
+      "id": "e-5d3db80e-e5fb-4713-9f2c-6b2447125c53",
+      "kind": "segment",
+      "a": "p-4edc5417-dcca-433f-8943-c86befefb51c",
+      "b": "p-03149fce-3bc7-4f17-96c8-9cb59a627866"
+    },
+    {
+      "id": "e-6b7d169b-209f-4783-8bd7-4d343692cd40",
+      "kind": "segment",
+      "a": "p-03149fce-3bc7-4f17-96c8-9cb59a627866",
+      "b": "p-5fe2c23b-31bc-47bf-9669-d6c391b08d90"
+    },
+    {
+      "id": "e-e9b33774-a75e-4977-9a07-836eee72a801",
+      "kind": "segment",
+      "a": "p-a4332893-c2fc-4c7a-8d9d-8190e46cef33",
+      "b": "p-67185a91-65bc-4234-843e-15d6347b6230"
+    },
+    {
+      "id": "e-f817fd10-27e0-415d-a1d7-1519cb3f1f7d",
+      "kind": "segment",
+      "a": "p-67185a91-65bc-4234-843e-15d6347b6230",
+      "b": "p-73a00ffc-d4df-4687-aeed-c90d5dd147a0"
+    },
+    {
+      "id": "e-f9f751d1-d952-4ec9-b556-6b94ee611b5e",
+      "kind": "segment",
+      "a": "p-73a00ffc-d4df-4687-aeed-c90d5dd147a0",
+      "b": "p-4edc5417-dcca-433f-8943-c86befefb51c"
+    },
+    {
+      "id": "e-88ef6e04-97e3-48a0-b3e6-ed787f55dd7a",
+      "kind": "segment",
+      "a": "p-4edc5417-dcca-433f-8943-c86befefb51c",
+      "b": "p-b9b16acc-c964-4e3f-82d9-66199ac9723a"
+    },
+    {
+      "id": "e-a8188e60-bcf4-42e7-b034-3cbc137a7c23",
+      "kind": "segment",
+      "a": "p-b9b16acc-c964-4e3f-82d9-66199ac9723a",
+      "b": "p-7291870c-deef-4467-b0d3-22f1bc457aeb"
+    },
+    {
+      "id": "e-c7d7d9a5-d25e-4951-8ef0-f913f0400db1",
+      "kind": "segment",
+      "a": "p-7291870c-deef-4467-b0d3-22f1bc457aeb",
+      "b": "p-03149fce-3bc7-4f17-96c8-9cb59a627866"
+    },
+    {
+      "id": "e-568aa5de-71bd-4417-816b-eed4495a544b",
+      "kind": "segment",
+      "a": "p-73a00ffc-d4df-4687-aeed-c90d5dd147a0",
+      "b": "p-72bad85b-a5f8-42a5-9833-93734785f46b"
+    },
+    {
+      "id": "e-f4cd26d2-d70b-4c95-b3d7-7170b806581d",
+      "kind": "segment",
+      "a": "p-72bad85b-a5f8-42a5-9833-93734785f46b",
+      "b": "p-b9b16acc-c964-4e3f-82d9-66199ac9723a"
+    }
+  ],
+  "circles": [],
+  "faces": [
+    {
+      "id": "f-da777d5a-cc17-41e7-9e0e-0b3b6e41a668",
+      "points": [
+        "p-5fe2c23b-31bc-47bf-9669-d6c391b08d90",
+        "p-a4332893-c2fc-4c7a-8d9d-8190e46cef33",
+        "p-4edc5417-dcca-433f-8943-c86befefb51c",
+        "p-03149fce-3bc7-4f17-96c8-9cb59a627866"
+      ]
+    },
+    {
+      "id": "f-807225f3-56a9-45b3-8795-a54df6667d69",
+      "points": [
+        "p-a4332893-c2fc-4c7a-8d9d-8190e46cef33",
+        "p-67185a91-65bc-4234-843e-15d6347b6230",
+        "p-73a00ffc-d4df-4687-aeed-c90d5dd147a0",
+        "p-4edc5417-dcca-433f-8943-c86befefb51c"
+      ]
+    },
+    {
+      "id": "f-18d8659e-fb70-403e-8352-58ebb8f7c4e3",
+      "points": [
+        "p-03149fce-3bc7-4f17-96c8-9cb59a627866",
+        "p-4edc5417-dcca-433f-8943-c86befefb51c",
+        "p-b9b16acc-c964-4e3f-82d9-66199ac9723a",
+        "p-7291870c-deef-4467-b0d3-22f1bc457aeb"
+      ]
+    },
+    {
+      "id": "f-d3b57754-c2de-4a87-aaf0-a122581fb818",
+      "points": [
+        "p-4edc5417-dcca-433f-8943-c86befefb51c",
+        "p-73a00ffc-d4df-4687-aeed-c90d5dd147a0",
+        "p-72bad85b-a5f8-42a5-9833-93734785f46b",
+        "p-b9b16acc-c964-4e3f-82d9-66199ac9723a"
+      ]
+    }
+  ],
+  "constraints": [],
+  "array": {
+    "kind": "single",
+    "mirror": false,
+    "columns": 2,
+    "rows": 2,
+    "ux": 1,
+    "uy": 0,
+    "vx": 0,
+    "vy": 1,
+    "cx": 0,
+    "cy": 0,
+    "count": 6,
+    "turn": 60,
+    "scale": 1
+  },
+  "spiral": {
+    "arms": 6,
+    "shift": 0,
+    "layers": 3,
+    "turn": 30,
+    "align": false,
+    "subdivide": false
+  },
+  "fold": {
+    "method": "flagstone",
+    "angle": 36,
+    "scale": 0.3,
+    "width": 0.2,
+    "overrides": {}
+  },
+  "layout": {}
+}

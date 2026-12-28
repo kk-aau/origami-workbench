@@ -11,7 +11,7 @@ export function NumberInput({label,value,min,max,step=1,disabled=false,onChange,
 
 export function NumberSetting({label,value,min,max,step,help,disabled,onChange}:{label:string;value:number;min:number;max:number;step:number;help:string;disabled:boolean;onChange:(value:number)=>void}){
   return <div className="sim-number-setting"><span>{label}<small>{help}</small></span>
-    <input type="range" aria-label={label} min={min} max={max} step={step} value={value} disabled={disabled} onChange={e=>onChange(Number(e.target.value))}/>
+    <input type="range" style={{'--level':(value-min)*100/(max-min)+'%'} as React.CSSProperties} aria-label={label} min={min} max={max} step={step} value={value} disabled={disabled} onChange={e=>onChange(Number(e.target.value))}/>
     <NumberInput label={`${label}数字`} value={value} min={min} max={max} step={step} disabled={disabled} onChange={onChange}/>
   </div>;
 }

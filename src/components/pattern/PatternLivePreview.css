@@ -1,0 +1,129 @@
+.pattern-live-preview {
+  container: live-preview / size;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.pattern-live-panes {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: repeat(2,minmax(0,1fr));
+  min-height: 280px;
+  flex: 1 0 0;
+  background: var(--line);
+  gap: 1px;
+}
+.pattern-live-panes > section {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr);
+  grid-template-columns: minmax(0,1fr);
+  background: var(--paper);
+  min-height: 0;
+  min-width: 0;
+}
+.pattern-live-panes header,.pattern-live-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  background: var(--surface);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.pattern-live-panes header { border-bottom: 1px solid var(--line) }
+.pattern-live-panes header strong { color: var(--ink); padding-left: 2px; white-space: nowrap }
+.pattern-live-panes header span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  margin-left: 3px;
+}
+.pattern-live-preview button,.pattern-surface-note button {
+  flex: none;
+  font-size: 12px;
+  min-height: 24px;
+  padding: 2px 5px;
+  color: var(--ink);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.pattern-live-preview button[aria-pressed=true],.pattern-live-preview button:enabled:hover {
+  color: var(--accent);
+  background: var(--tint);
+}
+.pattern-live-preview [data-expand] { display: inline-flex; align-items: center; justify-content: center; color: var(--muted) }
+.pattern-live-preview .canvas-view-controls { display: none }
+.pattern-live-preview .pattern-output-stage > .tess-flat-drawing {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.pattern-live-preview .pattern-output-stage > .tess-flat-drawing > svg {
+  position: static;
+  flex: 1;
+  min-height: 0;
+}
+.pattern-live-preview .pattern-output-stage .pattern-surface-note {
+  position: static;
+  transform: none;
+  align-self: center;
+  flex: none;
+  padding: 0 2px 2px;
+  max-width: 100%;
+  border: 0;
+  background: none;
+}
+.pattern-live-preview .pattern-surface-note button { min-height: 19px; padding: 0 2px }
+.pattern-live-message {
+  margin: auto;
+  color: var(--muted);
+  max-height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  overflow-wrap: anywhere;
+}
+.pattern-live-preview > .pattern-live-message { margin: 0; max-height: 65px; flex: none }
+.pattern-live-preview [data-failed=true] { color: var(--danger) }
+.pattern-live-actions {
+  box-sizing: border-box;
+  min-height: 31px;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+.pattern-live-preview:not([data-phase=preview]) .pattern-live-actions:empty { display: none }
+.pattern-live-actions > :first-child:not(:only-child) { margin-right: auto }
+.pattern-live-actions button { border: 1px solid var(--line); background: var(--paper) }
+.pattern-live-actions button:last-child { color: var(--accent) }
+
+@container live-preview ((min-aspect-ratio: 1/1) and (min-width: 310px)) or ((max-height: 310px) and (min-width: 235px)) or (max-height: 200px) {
+  .pattern-live-panes {
+    grid-template-rows: minmax(0,1fr);
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    min-height: 91px;
+  }
+}
+@container live-preview (max-height: 310px) and (max-width: 440px) {
+  .pattern-live-panes header { padding: 2px; gap: 1px; font-size: 11px }
+  .pattern-live-panes header button { padding: 1px 3px; font-size: 11px }
+  .pattern-live-panes [data-preview=fold] header span { display: none }
+  .pattern-live-panes [data-preview=fold] header strong { flex: 1 }
+}
+@container live-preview (max-width: 250px) or (max-height: 200px) {
+  .pattern-live-actions { gap: 2px; padding: 2px 3px; font-size: 11px }
+  .pattern-live-actions button { font-size: 11px; padding-inline: 3px }
+}
+@container live-preview (max-width: 202px) {
+  .pattern-live-actions button span { display: none }
+}

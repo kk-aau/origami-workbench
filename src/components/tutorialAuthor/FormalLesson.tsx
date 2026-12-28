@@ -1,4 +1,6 @@
+import {adaptPlaybackCards} from '../../tutorial/cardViews';
 import {coverWorkbench} from './PracticeContext';
+import {adaptLegacyControlViews} from '../../tutorial/library/controlViews';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import type {DiagramWorkspaceHandle} from '../DiagramWorkspace';
 import {useTutorialOwner} from './useTutorialOwner';
@@ -28,14 +30,16 @@ export function FormalLesson({repo,e,r,resume,workspace,captureEdit,close}:Props
      const doc=await repo.definition(r),dependency=manifest(doc,r.snapshot),key=await progressKey(e,r,practice),raw=await repo.head(key);
      const prior=resume&&raw?parseProgress(raw,e,r,practice,doc):undefined;
      if(resume&&!prior?.step)throw Error('没有可继续的步骤');
+     adaptPlaybackCards(doc);
      const expected=prior?.project??r.snapshot;
      if(prior&&!prior.project)throw Error('缺少对应练习检查点');
      const native=await repo.raw(expected);
-     let initial:DiagramProject|undefined,edit:Doc|undefined;const modifies=doc.steps.some(s=>s.modules.some(m=>['core.diagramLineStart','core.diagramLine','core.newCrease','core.solvedCP','core.toolState'].includes(m.type)));
+     let initial:DiagramProject|undefined,edit:Doc|undefined;const modifies=doc.steps.some(s=>s.modules.some(m=>['core.diagramLineStart','core.diagramLine','core.diagramResult','core.newCrease','core.solvedCP','core.toolState'].includes(m.type)));
      if(resume&&modifies)throw Error('此操作练习需从案例初始状态重新开始，请返回目录选择重新学习');
      if(dependency.workspace==='diagram'||dependency.workspace==='edit'&&(workspace!==dependency.workspace||modifies||doc.steps.some(s=>s.practice==='isolated'))){
-       if(dependency.workspace==='diagram'){initial=validateSnapshot(native);for(const t of doc.targets)if(t.kind==='ui'&&t.locator.anchor==='diagram.view.compare')t.locator.windowId=window.desktop?.documentId??'main';}else {const value=limitedJSON(native,snapshotLimit,'edit');validateDoc(value);edit=value;for(const t of doc.targets)if(t.kind==='ui'&&['edit.tool.line','edit.view.focus-canvas'].includes(String(t.locator.anchor)))t.locator.windowId=window.desktop?.documentId??'main';}
+       if(dependency.workspace==='diagram'){initial=validateSnapshot(native);}else {const value=limitedJSON(native,snapshotLimit,'edit');validateDoc(value);edit=value;for(const t of doc.targets)if(t.kind==='ui'&&['edit.tool.line','edit.view.focus-canvas'].includes(String(t.locator.anchor)))t.locator.windowId=window.desktop?.documentId??'main';}
        for(const row of [...doc.steps,...doc.targets,...doc.workspaceDependencies]){if(row.documentRef===dependency.document)row.documentRef=scope;else if(row.documentRef)throw Error('教程含其他工程依赖');}
+       adaptLegacyControlViews(doc,[{id:scope,viewports:[dependency.viewport]}]);
      }else if(dependency.workspace!=='edit'||await sha(JSON.stringify(captureEdit()))!==expected)throw Error('当前折痕工程与保存的版本不一致，请打开原文档或在作者目标库重绑');
      if(live){project.current=initial;editDoc.current=edit;setLoaded({doc,initial,edit,expected,head:raw});}
    })().catch(err=>{if(live)say(String(err));});return ()=>{live=false;};
@@ -47,7 +51,11 @@ export function FormalLesson({repo,e,r,resume,workspace,captureEdit,close}:Props
    try{const port=surface.get();if(!port)throw Error('等待工作视口');
      const refs=new Map(loaded.doc.targets.map(t=>[t.id,t])),local=new LocalPlayback(()=>port,refs);
      for(const capability of r.capabilities??[])if(!local.capabilities.has(capability))throw Error('当前视口缺少本教程所需能力 '+capability);
-     for(const t of refs.values()){const hit=resolveTargetTree(port.adapter,t,refs);if(hit.status!=='resolved')throw Error(t.kind+' · '+hit.reason+'。请返回目标库重绑');}
+     for(const t of refs.values()){
+       const hit=resolveTargetTree(port.adapter,t,refs);
+       if(hit.status==='not-ready'&&port.adapter.semanticAccess?.(t))continue;
+       if(hit.status!=='resolved')throw Error(t.kind+' · '+hit.reason+'。请返回目标库重绑');
+     }
      for(const s of loaded.doc.steps)for(const m of s.modules){const def=catalog.registry.get(m.type);if(!def.capabilities.every(c=>local.capabilities.has(c)))throw Error(s.name+' · 工作区缺少所需能力');}
      const capture=async()=>{if(loaded.edit){if(!editDoc.current)throw Error('练习文档尚未就绪');validateDoc(editDoc.current);return repo.put(JSON.stringify(editDoc.current));}if(loaded.initial){if(!project.current)throw Error('独立练习未就绪');const raw=exportDiagramProject(diagramEditor.current?.capture({flush:false})??project.current);validateSnapshot(raw);return repo.put(raw);}
        const hash=await sha(JSON.stringify(captureEdit()));if(hash!==loaded.expected)throw Error('折痕工程内容已改变，请恢复原文档后重试');return hash;};

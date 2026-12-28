@@ -6,6 +6,24 @@ fn doc(name:&str)->Value{json!({"version":1,"name":name,"paper":{"width":100,"he
 fn store()->(tempfile::TempDir,Storage,ProjectStore){let dir=tempfile::tempdir().unwrap();let storage=Storage::new(dir.path().join("data"),false).unwrap();let store=ProjectStore::new(storage.clone());(dir,storage,store)}
 
 #[test]
+fn saved_workspace_list_keeps_official_summary_when_an_owner_has_a_private_draft(){
+    let (_dir,_storage,store)=store();
+    let saved=store.save(&json!({"id":ID,"doc":doc("正式版本")}),false).unwrap();
+    store.save_workspace(&json!({"id":ID,"doc":doc("私有草稿"),"baseRevision":saved["revision"]}),true,A).unwrap();
+    assert_eq!(store.list_workspace(true,A).unwrap()["projects"][0]["name"],"私有草稿");
+    assert_eq!(store.get_workspace(ID,false,A).unwrap()["doc"]["name"],"正式版本");
+    assert_eq!(store.list_workspace(false,"invalid").unwrap_err().status,400);
+    assert_eq!(store.list_workspace(false,A).unwrap(),store.list(false).unwrap());
+}
+#[test]
+fn saved_workspace_list_excludes_an_owners_draft_only_project(){
+    let (_dir,_storage,store)=store();
+    store.save_workspace(&json!({"id":ID,"doc":doc("仅私有草稿")}),true,A).unwrap();
+    assert_eq!(store.list_workspace(true,A).unwrap()["projects"][0]["id"],ID);
+    assert_eq!(store.get_workspace(ID,false,A).unwrap_err().status,404);
+    assert_eq!(store.list_workspace(false,A).unwrap()["projects"],json!([]));
+}
+#[test]
 fn peers_editing_the_same_saved_project_keep_independent_drafts_and_shared_revision(){
     let(_dir,storage,store)=store();let saved=store.save(&json!({"id":ID,"doc":doc("正式版本")}),false).unwrap();let head=&saved["revision"];
     let a=store.save_workspace(&json!({"id":ID,"doc":doc("作品甲草稿"),"baseRevision":head}),true,A).unwrap();

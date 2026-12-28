@@ -1,6 +1,7 @@
 import type {Resolution,TargetRef,WorkspaceContext} from '../contracts';
 import type {TargetAdapter} from './adapter';
 import {semanticLocator,validSemantic,type SemanticSpec} from './semantic';
+import {controlAccess,revealControls,type LiveControl} from './controlAccess';
 export type AnchorScope=Pick<WorkspaceContext,'workspaceId'|'documentRef'|'windowId'|'revision'>&{viewportId:string};
 const key=(s:AnchorScope,anchor:string,role?:unknown,item?:unknown)=>JSON.stringify(role?[s.windowId,s.workspaceId,s.documentRef,s.viewportId,anchor,role,item??null]:[s.windowId,s.workspaceId,s.documentRef,s.viewportId,anchor]);
 export function uiReference(s:AnchorScope,anchor:string,id=crypto.randomUUID() as string):TargetRef{
@@ -37,6 +38,33 @@ export class UIAnchors {
     return {identity,rows:[...this.nodes.get(identity)??[]].filter(r=>r.node.isConnected)};
   }
   adapter(s:AnchorScope):TargetAdapter{
+    const disclosures=()=>{
+      const result:LiveControl[]=[];
+      for(const rows of this.nodes.values()){
+        if(rows.size!==1)continue;
+        const r=rows.values().next().value;
+        if(!r?.spec||r.spec.role!=='control'||!r.node.isConnected||r.key!==key(s,r.anchor,r.spec.role,r.spec.itemKey))continue;
+        if(r.node.localName==='summary'||r.node.hasAttribute('aria-expanded'))result.push({element:r.node,label:r.spec.label});
+      }
+      return result;
+    };
+    const semanticAccess=(ref:TargetRef)=>{
+      if(ref.locator.locatorVersion!==2)return;
+      const matches=this.matching(s,ref);
+      if(!matches||matches.rows.length>1)return;
+      const item=matches.rows[0];
+      if(item?.spec){
+        const direct=controlAccess({element:item.node,label:item.spec.label},disclosures);
+        if(direct||item.node.getClientRects().length)return direct;
+      }
+      for(const parent of revealControls(ref)){
+        const locator=semanticLocator({...parent,role:'control',label:''});
+        const menu=this.matching(s,{...ref,locator})?.rows;
+        if(menu?.length!==1||!menu[0].spec||menu[0].node.getAttribute('aria-expanded')!=='false')continue;
+        const next=controlAccess({element:menu[0].node,label:menu[0].spec.label},disclosures,true);
+        if(next)return next;
+      }
+    };
     const context=()=>({workspaceId:s.workspaceId,documentRef:s.documentRef,windowId:s.windowId,revision:s.revision,viewportIds:[s.viewportId],active:true,canvasReady:true});
     const resolveTarget=(ref:TargetRef,members:readonly Resolution[]=[]):Resolution=>{
       if(ref.kind==='collection'&&ref.workspaceId===s.workspaceId&&ref.documentRef===s.documentRef&&ref.viewportId===s.viewportId&&members.length){
@@ -60,7 +88,11 @@ export class UIAnchors {
       }
       return {status:'resolved',kind:'ui',identity:matched.identity,revision:s.revision,geometry:{space:'client',rect:[left,top,width,height],toClient:[1,0,0,1,0,0]}};
     };
-    return {context,semanticReference:e=>{const hit=this.candidates(s,e.target instanceof Element?e.target:null).find(h=>h.ref.locator.role!=='container');if(hit&&resolveTarget(hit.ref).status==='resolved')return hit.ref;},semanticNodes:ref=>this.matching(s,ref)?.rows.map(r=>r.node)??[],semanticActivation:e=>{const hit=this.candidates(s,e.target instanceof Element?e.target:null).find(h=>h.ref.locator.role!=='container');if(!hit||!['control','menu-item'].includes(String(hit.ref.locator.role)))return;const r=resolveTarget(hit.ref);return r.status==='resolved'?r.identity:undefined;},capabilities:new Set(['target.ui',...(s.viewportId.endsWith('-window')?['target.semantic-ui.v2']:[])]),resolveTarget,hitTest:(v,[x,y],kinds)=>
+    return {context,semanticAccess,semanticLabel:ref=>this.matching(s,ref)?.rows[0]?.spec?.label,
+      semanticReference:e=>{const hit=this.candidates(s,e.target instanceof Element?e.target:null).find(h=>h.ref.locator.role!=='container');if(hit&&resolveTarget(hit.ref).status==='resolved')return hit.ref;},
+      semanticNodes:ref=>this.matching(s,ref)?.rows.map(r=>r.node)??[],
+      semanticActivation:e=>{const hit=this.candidates(s,e.target instanceof Element?e.target:null).find(h=>h.ref.locator.role!=='container');if(!hit||!['control','menu-item'].includes(String(hit.ref.locator.role)))return;const r=resolveTarget(hit.ref);return r.status==='resolved'?r.identity:undefined;},
+      capabilities:new Set(['target.ui',...(s.viewportId.endsWith('-window')?['target.semantic-ui.v2']:[])]),resolveTarget,hitTest:(v,[x,y],kinds)=>
       v===s.viewportId&&kinds.includes('ui')?this.candidates(s,this.owner.elementFromPoint(x,y)).map(h=>h.ref).filter(r=>resolveTarget(r).status==='resolved'):[]};
   }
 }

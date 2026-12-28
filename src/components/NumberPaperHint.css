@@ -1,0 +1,15 @@
+.number-paper-hint {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:4px 16px;
+  min-height:30px;
+  padding:4px 12px;
+  color:var(--muted);
+  background:var(--surface);
+  border-bottom:1px solid var(--line);
+  font-size:12px;
+}
+.number-paper-hint strong {color:var(--ink)}
+.number-paper-hint span:first-of-type {color:var(--accent);font-weight:650}
+.number-paper-hint button {color:var(--accent);background:var(--tint);min-height:24px;padding:2px 8px;margin-left:auto;font-size:12px}

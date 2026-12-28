@@ -1,4 +1,7 @@
 import {businessHost,subscribeBusiness} from './business';
+import {isStepCommand,observeStepCommand,stepCommandTarget,type StepOutcome} from './stepCommand';
+import type {ModuleRegistry} from './contracts';
+import type {AccessPrompt} from './targets/controlAccess';
 import type {EventEnvelope,Fields,OverlayBinding,Resolution,TargetKind,TargetRef,Ticket,WorkspaceAdapter} from './contracts';
 import type {TargetAdapter} from './targets/adapter';
 import {resolveTargetTree} from './targets/adapter';
@@ -9,9 +12,15 @@ import {isTutorialAuthorInput} from './targets/authorInput';
 
 export type Resolved=Extract<Resolution,{status:'resolved'}>;
 export interface DrawLease {guideOrigin?:Point;spec:Fields;targets:readonly Resolution[];binding:OverlayBinding}
-export interface PlaybackSurface {drawing?:{
+export interface PlaybackSurface {
+  /** Live model coordinates for visual feedback only. */
+  strokeStart?:()=>Point|null;
+  strokeCursor?:()=>Point|null;
+  /** Present only for a recorded control with a committed state change. */
+  activationResult?:()=>boolean;
+  drawing?:{
   start:()=>Point|null;
-  line:(id:string)=>{a:Point;b:Point;style:string}|null;
+  line:(id:string)=>{a:Point;b:Point;style:string;foldAction?:'fold'|'precrease'}|null;
 };adapter:TargetAdapter;node:Element;bounds?:Element;selection?:boolean;policy?:boolean;focusView?:(targets:readonly Resolved[],zoom:number,restore:boolean)=>()=>void}
 type Sender={ticket:Readonly<Ticket>;receive:(event:EventEnvelope)=>void};
 const buttons=['primary','middle','secondary'];
@@ -41,7 +50,72 @@ export class LocalPlayback implements WorkspaceAdapter{
   private owner?:Window;
   private refresh?:()=>void;
   readonly refs:Map<string,TargetRef>;
-  constructor(private surface:()=>PlaybackSurface,refs:ReadonlyMap<string,TargetRef>){this.refs=new Map(refs);}
+  constructor(private surface:()=>PlaybackSurface,refs:ReadonlyMap<string,TargetRef>,private modules?:ModuleRegistry,
+    private stepTransition?:(identity:string,activation:string,action:string,anchor:string)=>((ok:StepOutcome)=>void)|undefined){this.refs=new Map(refs);}
+  stepPrompt?:string;
+  private switchingStep=false;
+  accessPrompt?:string;
+  waitForAccess(refs:readonly TargetRef[],ticket:Readonly<Ticket>,signal:AbortSignal){
+    const registry=this.modules,win=this.element.ownerDocument.defaultView;
+    if(!registry||!win||signal.aborted||!this.surface().adapter.semanticAccess)return;
+    const next=()=>{
+      const adapter=this.surface().adapter;
+      for(const ref of refs){
+        const prompt=adapter.semanticAccess?.(ref);
+        if(prompt)return prompt;
+      }
+    };
+    const first=next();
+    if(!first)return;
+    return new Promise<void>((resolve,reject)=>{
+      let frame=0,last='',track:HTMLElement|undefined,off:(()=>void)[]=[];
+      const clear=()=>{for(const remove of off)remove();off=[];};
+      const finish=(error?:unknown)=>{
+        win.cancelAnimationFrame(frame);signal.removeEventListener('abort',abort);
+        this.accessPrompt=undefined;clear();this.changed();
+        if(error)reject(error);else resolve();
+      };
+      const abort=()=>finish(new Error('已停止查找控件'));
+      const present=(hint:AccessPrompt)=>{
+        const signature=JSON.stringify([hint.message,...hint.rect,hint.drag?.to]);
+        if(signature===last&&track===hint.drag?.track)return;
+        last=signature;track=hint.drag?.track;clear();
+        this.accessPrompt=hint.message;
+        // Access aids are temporary overlay leases only. They are never in
+        // the target table, and no learner detector subscribes to them.
+        const region=(rect:number[]):Resolved=>({status:'resolved',kind:'region',identity:'access-guide',
+          revision:ticket.revision,geometry:{space:'client',rect,toClient:[1,0,0,1,0,0]}});
+        const box=region(hint.rect);
+        const show=(kind:string,config:Fields,targets=[box])=>{
+          const spec={...registry.get('core.'+kind).defaults!(),kind,...config};
+          off.push(this.overlay(spec,targets,ticket,{moduleId:'access-'+kind,targetIds:[],order:off.length}));
+        };
+        show('highlight',{animation:'breathe',fill:true,color:'#087458',width:3,mask:'off',padding:3});
+        show('text',{body:hint.message});
+        if(hint.kind==='open')show('mouseGuide',{gesture:'click'});
+        else if(hint.drag){
+          const {track:bar,x,from,to}=hint.drag;
+          bar.setAttribute('data-guide-scroll','');
+          off.push(()=>bar.removeAttribute('data-guide-scroll'));
+          show('mouseGuide',{gesture:'drag'},[region([x-1,from-1,2,2]),region([x-1,to-1,2,2])]);
+        }
+      };
+      const poll=()=>{
+        try{
+          const context=this.context();
+          if(!context.active||!context.canvasReady)throw Error('工作区已隐藏，请打开对应工作区后重试。');
+          if(context.documentRef!==ticket.documentRef||context.windowId!==ticket.windowId||
+             context.workspaceId!==ticket.workspaceId||!context.viewportIds.includes(ticket.viewportId))
+            throw Error('工作窗口或练习文档已切换，请重新进入本步。');
+          const hint=next();
+          if(!hint){finish();return;}
+          present(hint);frame=win.requestAnimationFrame(poll);
+        }catch(error){finish(error);}
+      };
+      signal.addEventListener('abort',abort,{once:true});
+      try{present(first);frame=win.requestAnimationFrame(poll);}catch(error){finish(error);}
+    });
+  }
   mountResults(rows:readonly TargetRef[]){for(const r of rows)if(this.refs.has(r.id))throw Error('动态结果身份冲突');for(const r of rows)this.refs.set(r.id,r);return ()=>{for(const r of rows)if(this.refs.get(r.id)===r)this.refs.delete(r.id);};}
   get capabilities(){
     const s=this.surface();
@@ -111,11 +185,11 @@ export class LocalPlayback implements WorkspaceAdapter{
     if(!event.isTrusted||event.button!==0||!origin||!this.surface().drawing)return;
     this.send(origin,type,payload,this.actionIds.get(event));
   }
-  read(key:string){
+  read(key:string,config?:Fields){
     const drawing=this.surface().drawing;
     if(key==='drawing.start')return drawing?.start()??null;
     if(key.startsWith('drawing.line/'))return drawing?.line(key.slice('drawing.line/'.length))??null;
-    return businessHost(this.context().documentRef)?.read(key)??null;
+    return businessHost(this.context().documentRef)?.read(key,config)??null;
   }
   context(){const s=this.surface(),c=s.adapter.context();return {...c,active:c.active&&s.node.isConnected&&s.node.checkVisibility({checkVisibilityCSS:true,checkOpacity:true})&&s.node.getClientRects().length>0};}
   resolveTarget(ref:TargetRef,members:readonly Resolution[]){return this.surface().adapter.resolveTarget(ref,members);}
@@ -123,6 +197,16 @@ export class LocalPlayback implements WorkspaceAdapter{
   changed(){for(const f of this.listeners)f();}
   get resources(){return {mounted:!!this.node,framePending:!!this.frame,policies:this.policies.size,leases:this.layers.size,subscribed:!!this.sender};}
   get element(){return this.surface().node;}
+  private readonly strokeListeners=new Set<()=>void>();
+  watchStroke(listener:()=>void){
+    this.strokeListeners.add(listener);
+    return ()=>{this.strokeListeners.delete(listener);};
+  }
+  strokeRendered(){for(const listener of this.strokeListeners)listener();}
+  strokePreview(){
+    const s=this.surface();
+    return {start:s.strokeStart?s.strokeStart():s.drawing?.start()??null,cursor:s.strokeCursor?.()??null};
+  }
   get bounds(){return (this.surface().bounds??this.element).getBoundingClientRect();}
   overlay(spec:Fields,targets:readonly Resolution[],ticket:Readonly<Ticket>,binding?:OverlayBinding){
     if(!binding)throw Error('模块租约缺少绑定');
@@ -209,7 +293,36 @@ export class LocalPlayback implements WorkspaceAdapter{
         const origin=p&&!p.drag&&p.button===0&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<=4?p.s:(!p&&e.detail===0?key?.sender:undefined);
         if(!origin||origin!==this.sender)return;
         const hit=surface.adapter.semanticActivation?.(e);if(!hit||hit!==(p?.identity??key?.identity))return;
-        this.origins.set(e,origin);this.send(origin,'ui.activated',{identities:[hit],button:'primary',activation:e.detail?'pointer':'keyboard'},p?.actionId);return;
+        this.origins.set(e,origin);
+        const activation=e.detail?'pointer':'keyboard',result=surface.activationResult;
+        const target=surface.adapter.semanticReference?.(e);
+        if(this.stepTransition&&target&&isStepCommand(target.locator.anchor)){
+          const alias=stepCommandTarget(target);
+          const primary=alias!==target?surface.adapter.resolveTarget(alias,[]):undefined;
+          const identity=primary?.status==='resolved'?primary.identity:hit;
+          observeStepCommand(origin.ticket.documentRef,e,()=>{
+            const finish=this.stepTransition?.(identity,activation,p?.actionId??crypto.randomUUID(),String(alias.locator.anchor));
+            if(!finish)return;
+            this.switchingStep=true;this.stepPrompt='正在切换折序，请等待计算完成…';this.changed();
+            return outcome=>{
+              this.switchingStep=false;this.stepPrompt=undefined;this.changed();
+              finish(outcome);
+            };
+          });
+          return;
+        }
+        const submit=(ok=true)=>this.send(origin,'ui.activated',{identities:[hit],button:'primary',activation,...ok?{}:{result:false}},p?.actionId);
+        if(!result)submit();
+        else {
+          // The capture listener runs before the button command. Check the
+          // real committed state once React has finished that same input.
+          setTimeout(()=>{
+            if(this.sender!==origin)return;
+            let ok=false;try{ok=result();}catch{/* A closed document cannot confirm a change. */}
+            submit(ok);
+          },0);
+        }
+        return;
       }
       if(node.localName==='button'){
         const sender=p&&!p.drag?p.s:!p&&e.detail===0?(keyboard?keyboard.sender:this.sender):undefined;
@@ -246,6 +359,11 @@ export class LocalPlayback implements WorkspaceAdapter{
       const track=(time:number)=>{const active=new Set<string>(),targets:TargetRef[]=[];
         const visit=(id:string)=>{if(active.has(id))return;active.add(id);const ref=this.refs.get(id);if(ref?.kind==='ui')targets.push(ref);else ref?.members?.forEach(visit);};
         for(const layer of this.layers)layer.binding.targetIds.forEach(visit);
+        if(!this.switchingStep){
+          const mode=targets.some(ref=>ref.locator.anchor==='diagram.step.next')&&node.querySelector('[data-fixed-guide]')?.getAttribute('data-fixed-guide');
+          const prompt=mode==='paper'?'请在主图点击保持不动的纸面':mode==='cp'?'请在操作后 CP 选择并确认固定纸面':undefined;
+          if(this.stepPrompt!==prompt){this.stepPrompt=prompt;this.changed();}
+        }
         const next=targets.flatMap(ref=>nodes(ref).map(el=>{const r=el.getBoundingClientRect();return [el.checkVisibility(),!!el.closest('[hidden],[inert],[aria-hidden="true"]'),el.matches(':disabled,[aria-disabled="true"]'),r.x,r.y,r.width,r.height];}));
         if(time-checkedAt>=120){visibility=targets.map(ref=>surface.adapter.resolveTarget(ref,[]).status).join(',');checkedAt=time;}
         const value=JSON.stringify(next)+visibility;if(value!==signature){signature=value;this.invalidate();}frame=win.requestAnimationFrame(track);};

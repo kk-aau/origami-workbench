@@ -23,7 +23,7 @@ export function decide(message:string,options:Options):Promise<Choice>{
   if(!show||active||!message.trim()||options.signal?.aborted)return Promise.resolve('cancel');
   return new Promise<Choice>(resolve=>{
     const cancel=()=>request.answer('cancel');
-    const request:Pending={...options,message,author:!!document.querySelector('.composer'),answer(value){
+    const request:Pending={...options,message,author:!!document.querySelector('.composer, .composer-library'),answer(value){
       if(active!==request)return;
       options.signal?.removeEventListener('abort',cancel);
       active=undefined;
