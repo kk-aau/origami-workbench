@@ -142,7 +142,6 @@ PERFORMANCE OF THIS SOFTWARE.
 
 | 包 | 版本 | 安装元数据／原声明 |
 |---|---|---|
-| opencv-python-headless | 4.13.0.92 | 照片转折图使用 OpenCV 的静态图像解码和处理功能。Windows 引擎保留 `cv2.pyd`，构建时排除可选视频插件。随包提供原始 wheel 的完整许可和发行元数据；独立源码附件含 OpenCV 及 Python 绑定的对应源码。 |
 | fastcluster | 1.3.0 | `BSD-2-clause OR GPL-2.0-or-later`，另见 `COPYING.txt` |
 | pycairo | 1.29.1 | `LGPL-2.1-only OR MPL-1.1`；不能按 MIT 处理 |
 | tqdm | 4.70.1 | `MPL-2.0 AND MIT`，另见 `LICENCE` |
