@@ -1,12 +1,12 @@
 {
   "edition": "browser",
   "version": "0.13.53",
-  "candidate": "tauri.134",
-  "releaseId": "0.13.53-tauri.134",
+  "candidate": "tauri.136",
+  "releaseId": "0.13.53-tauri.136",
   "source": {
     "file": "origami-web-source.zip",
-    "bytes": 17499996,
-    "sha256": "79a5f0f8f1e2b1ecb8c6cd701ffc2b983e70835b1c5ea487c8ee80fa3d5a5857"
+    "bytes": 20553451,
+    "sha256": "feb6cb2e07d1e5720320551848de600b84ab0c6f72e9f64844cc25942b4ded4d"
   },
   "repository": "https://github.com/kk-aau/origami-workbench",
   "npmPackages": [
@@ -43,6 +43,11 @@
     {
       "name": "fflate",
       "version": "0.8.3",
+      "license": "MIT"
+    },
+    {
+      "name": "polyclip-ts",
+      "version": "0.16.8",
       "license": "MIT"
     },
     {
@@ -94,6 +99,16 @@
       "name": "xml-naming",
       "version": "0.3.0",
       "license": "MIT"
+    },
+    {
+      "name": "bignumber.js",
+      "version": "9.3.1",
+      "license": "MIT"
+    },
+    {
+      "name": "splaytree-ts",
+      "version": "1.0.2",
+      "license": "BDS-3-Clause"
     },
     {
       "name": "use-sync-external-store",
