@@ -218,7 +218,8 @@ fn writable_project(kind:&str,path:&Path) -> bool {
 }
 
 fn generator_close_design(name:&str) -> bool {
-    name.ends_with(".zhezhi.json") || name.ends_with(".hanzi-grid.json") || name.ends_with(".oripixel.json")
+    name.ends_with(".zhezhi.json") || name.ends_with(".hanzi-grid.json") ||
+        name.ends_with(".oripixel.json") || name.ends_with(".maze.json") || name.ends_with(".relief.json")
 }
 
 fn svg_target(path:&Path) -> bool {
@@ -278,7 +279,7 @@ async fn desktop_prepare_export(window: Webview, host: State<'_, Host>, name: St
     if host.closing.load(Ordering::SeqCst){return Err("应用正在关闭，未保存导出文件。".into());}
     validate_name(&name)?;
     if close_save.is_some()&&(!generator_close_design(&name)||binding.is_some()||verify_only==Some(true)||size_ticket.is_some()||blender==Some(true)){
-        return Err("关闭确认期间只能保存当前数字设计、汉字网格或向心翻色板设计。".into());
+        return Err("关闭确认期间只能保存当前创作工具的可编辑设计。".into());
     }
     if let Some(ticket)=size_ticket {
         if project_file!=Some(true)||binding.is_some()||blender==Some(true){return Err("工程保存请求无效。".into());}
@@ -553,6 +554,14 @@ mod tests {
     use super::*;
     #[test]
     fn generator_close_accepts_only_editable_design_suffixes() {
+        assert!(generator_close_design("立方体凸出-阶梯.relief.json"));
+        for name in ["阶梯.relief.json.svg","阶梯.relief.json ","阶梯.obj","阶梯relief.json"] {
+            assert!(!generator_close_design(name),"{name}");
+        }
+        assert!(generator_close_design("折纸迷宫-123.maze.json"));
+        for name in ["迷宫.json","迷宫.maze.json.svg","迷宫.maze.json ","迷宫.maze.fold","迷宫maze.json"] {
+            assert!(!generator_close_design(name),"{name}");
+        }
         assert!(generator_close_design("2026-24等分.zhezhi.json"));
         let grid="汉字网格-明-12格.hanzi-grid.json";
         assert!(generator_close_design(grid));

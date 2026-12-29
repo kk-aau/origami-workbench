@@ -1,9 +1,10 @@
 /** Verify stored starting geometries through the actual editor's contact and
  * visibility engines. Usage: node --import tsx scripts/verify-number-origami.ts 2026 2027
  * Omit the arguments for all four-digit inputs. The CSV is written to stdout.
- * --depth-index verifies all inputs and prints only the measured depths JSON. */
+ * --depth-index rebuilds only the base table, preserving its original side
+ * ordering. The full CSV always verifies the active catalogue. */
 import assert from 'node:assert/strict';
-import {generateNumberOrigami} from '../src/app/numberOrigami';
+import {generateNumberBase,generateNumberOrigami} from '../src/app/numberOrigami';
 import {numberDivisionChoices} from '../src/app/numberOrigamiDivisions';
 import {analyzeNumberOrigami} from '../src/app/numberOrigamiAnalysis';
 import {flatFoldPublication} from '../src/app/flatFoldPublication';
@@ -19,11 +20,11 @@ const index:number[][]=[];
 const targets=args.length?args:Array.from({length:10000},(_,i)=>String(i).padStart(4,'0'));
 if(!rebuild)console.log('数字,方纸等分,最厚层数,线段数含边界,正面可见面,实际纸面,重叠纸面对,认证区域,非45度斜折段,最厚区格数,折痕总长格数,22.5度与67.5度段,默认推荐');
 for(const text of targets){
-  const {verified,recommended,depths}=numberDivisionChoices(text);
+  const {verified,recommended,depths,previous}=numberDivisionChoices(text);
   const measured:number[]=[];
   if(!rebuild)assert.ok(verified.includes(recommended),text);
-  for(const side of verified){
-    const model=generateNumberOrigami(text,undefined,undefined,side);
+  for(const side of rebuild?Object.keys(previous.depths).map(Number):verified){
+    const model=rebuild?generateNumberBase(text,side):generateNumberOrigami(text,undefined,undefined,side);
     assert.equal(model.text,text);
     assert.equal(model.divisions,side);
     measured.push(model.maxDepth);

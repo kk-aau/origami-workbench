@@ -1,5 +1,8 @@
 import {hanziGridPatterns} from './hanziGridPatterns';
-import {expandGrid,gridStats,isGridChar,type GridGlyph,type GridSize,type HanziGridDoc} from './hanziGrid';
+import {expandGrid,gridDocument,gridStats,isGridChar,type GridGlyph,type GridSize,type HanziGridDoc} from './hanziGrid';
+import {copyShape} from './hanziGridShape';
+import {obliquePattern} from './hanziObliquePatterns';
+import {bitmapSlants} from './hanziBitmapSlants';
 import {centerBitmap,structuralGrid} from './hanziGridCenter';
 import {slopingGlyph} from './hanziGridStrokes';
 import {glyphKey,type GlyphLibrary} from './hanziGlyphLibrary';
@@ -104,17 +107,20 @@ function systemBitmap(char:string,n:GridSize):GridGlyph{
   const raw=crop(pixels,canvas.width,n);
   if(!raw||sameInk(pixels,drawRaster(ctx,'\u{10ffff}',n,strike)))
     throw Error('本机字体缺少「'+char+'」，请更换文字或安装对应字体。');
-  if(raw.values.every(v=>v===0||v===1))return {char,source:'bitmap',rows:centerBitmap(oneCellBitmap(raw,.5))};
+  const traced=(bitmap:string[])=>bitmapSlants(bitmap,centerBitmap(bitmap));
+  if(raw.values.every(v=>v===0||v===1))return {char,source:'bitmap',...traced(oneCellBitmap(raw,.5))};
   const font='"Microsoft YaHei Light","Noto Sans CJK SC","PingFang SC",sans-serif';
   const outline=drawRaster(ctx,char,n,font);
   const alt=crop(outline,canvas.width,n);
   const useAlt=alt&&!sameInk(outline,drawRaster(ctx,'\u{10ffff}',n,font));
-  return {char,source:'outline',rows:centerBitmap(outlineRows(useAlt?alt:raw))};
+  return {char,source:'outline',...traced(outlineRows(useAlt?alt:raw))};
 }
 export function mapGridGlyph(char:string,size:GridSize,library?:GlyphLibrary):GridGlyph{
   if(!isGridChar(char))throw Error('请输入汉字、字母或数字。');
   const custom=library?.get(glyphKey(char,size));
-  if(custom)return {char,rows:custom.rows.slice(),source:'library'};
+  if(custom)return {char,...copyShape(custom),source:'library'};
+  const oblique=obliquePattern(char,size);
+  if(oblique)return {char,source:'pattern',...oblique};
   const centered=structuralGrid(char,size)??slopingGlyph(char,size);
   if(centered)return {char,rows:centered,source:'pattern'};
   const pattern=size===12?hanziGridPatterns[char]:undefined;
@@ -123,20 +129,27 @@ export function mapGridGlyph(char:string,size:GridSize,library?:GlyphLibrary):Gr
 }
 /** Reuse edits per occurrence when text changes. Repeated characters remain
  * independently editable and previously selected characters never stand in for missing ones. */
-export function mapGridText(text:string,size:GridSize,previous?:HanziGridDoc,library?:GlyphLibrary):HanziGridDoc{
+export function mapGridText(text:string,size:GridSize,previous?:HanziGridDoc,library?:GlyphLibrary,caret?:number):HanziGridDoc{
   const letters=Array.from(text.normalize('NFC').replace(/\s+/gu,''));
   if(!letters.length)throw Error('输入汉字开始映射。');
   const kept=new Map<string,GridGlyph[]>(),cache=new Map<string,GridGlyph>();
-  if(previous?.size===size)for(const glyph of previous.glyphs){
+  const oldGlyphs=previous?.size===size?previous.glyphs:[];
+  // selectionStart is a UTF-16 offset after the edit. Reserve the unchanged
+  // suffix first: deleting the first 明 in 明明 must retain the second drawing.
+  const at=caret===undefined?letters.length:Array.from(text.slice(0,caret).normalize('NFC').replace(/\s+/gu,'')).length;
+  let suffix=0;
+  while(letters.length-suffix>at&&oldGlyphs.at(-1-suffix)?.char===letters.at(-1-suffix))suffix++;
+  for(const glyph of oldGlyphs.slice(0,oldGlyphs.length-suffix)){
     if(!kept.has(glyph.char))kept.set(glyph.char,[]);
     kept.get(glyph.char)!.push(glyph);
   }
-  const glyphs=letters.map(char=>{
+  const glyphs=letters.map((char,i)=>{
+    if(i>=letters.length-suffix)return oldGlyphs[oldGlyphs.length-letters.length+i];
     const old=kept.get(char)?.shift();
     if(old)return old;
     let g=cache.get(char);
     if(!g){g=mapGridGlyph(char,size,library);cache.set(char,g);}
-    return {...g,rows:g.rows.slice()};
+    return {...g,...copyShape(g)};
   });
-  return {format:'hanzi-grid',version:2,size,glyphs};
+  return gridDocument(size,glyphs);
 }

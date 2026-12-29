@@ -1,14 +1,17 @@
 import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {numberDivisionFactors,numberGridGuide} from '../app/numberOrigamiDivisions';
-import {numberFoldGuide,numberLayerDistribution} from '../app/numberOrigamiDisplay';
+import {numberFoldGuide,numberLayerDistribution,numberTurnPins} from '../app/numberOrigamiDisplay';
 import type {NumberOrigamiModel} from '../app/numberOrigamiPaper';
+import {numberShortcutGuide,type NumberShortcutEdge} from '../app/numberOrigamiShortcutGuide';
 import {addNumberEntry,openNumberDesign,pendingNumberEntries,type NumberEntry} from '../app/numberOrigamiWorkspace';
 import {numberPaperGuide as paper} from '../app/numberOrigamiPaperGuide';
 import {rememberNativeSave} from '../app/nativeSaveReceipt';
 import {selectProjectFile} from '../app/selectProjectFile';
 import {importDocument} from '../core/formats';
 import {confirmWorkbench} from '../ui/decisions';
-import {useNumberOrigamiTool,type View} from './useNumberOrigamiTool';
+import {identifySavedFamily} from '../app/numberOrigamiTask';
+import {numberFamilyCells} from '../app/numberOrigamiFamilyIndex';
+import {families,familyOf,useNumberOrigamiTool,type View} from './useNumberOrigamiTool';
 import {Creases,FoldedSurface,Target} from './NumberOrigamiViews';
 import type {GenerationHandle,GenerationProps} from './GenerationWorkspace';
 
@@ -24,6 +27,8 @@ const glyph={
   stop:'M6 6h12v12H6Z',
   reset:'M4 5v5h5M4 10a8 8 0 1 1 1 7',
   new:'M12 4v16M4 12h16',
+  prevEdge:'m15 6-6 6 6 6',
+  nextEdge:'m9 6 6 6-6 6',
 };
 function Mark({name}:{name:keyof typeof glyph}){
   return <svg className="gen-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
@@ -62,6 +67,40 @@ function LayerDistribution({shares,maxDepth}:{shares:number[];maxDepth:number}){
   </section>;
 }
 
+function gridSegment(x1:number,y1:number,x2:number,y2:number){
+  function value(n:number){
+    const rounded=Number(n.toFixed(4));
+    return rounded===n?String(n):'≈'+rounded;
+  }
+  return '('+value(x1)+','+value(y1)+') → ('+value(x2)+','+value(y2)+')';
+}
+
+function ShortcutControls({edges,selected,onSelect}:{
+  edges:NumberShortcutEdge[];selected?:NumberShortcutEdge;onSelect:(edge?:NumberShortcutEdge)=>void;
+}){
+  const count=edges.length,index=selected?edges.indexOf(selected):-1;
+  const browse=selected&&count>1;
+  return <div className="gen-shortcuts" role="group" aria-label="折棱替边追踪">
+    <div>
+      <button aria-label="折棱替边" disabled={!count} aria-pressed={!!selected}
+        title="在成品和原纸上同时标出由折棱形成的整格色界"
+        onClick={()=>onSelect(selected?undefined:edges[0])}>折棱替边</button>
+      {browse&&<button aria-label="上一段" title="上一段" onClick={()=>onSelect(edges[(index+count-1)%count])}><Mark name="prevEdge"/></button>}
+      <output>{selected?(index+1)+' / '+count:count?count+' 段':'无整格替边'}</output>
+      {browse&&<button aria-label="下一段" title="下一段" onClick={()=>onSelect(edges[(index+1)%count])}><Mark name="nextEdge"/></button>}
+    </div>
+    {selected&&<>
+      <dl aria-live="polite">
+        <div><dt>成品</dt><dd>{gridSegment(...selected.edge)}</dd></div>
+        {selected.folds.map(([kind,x1,y1,x2,y2],i)=><div key={i}>
+          <dt>原纸 {kind}</dt><dd>{gridSegment(x1,y1,x2,y2)}</dd>
+        </div>)}
+      </dl>
+      <p>橙线标出由折棱形成的整格色界，全段都没有纸边重合。坐标从各自左上角向右、向下数格。</p>
+    </>}
+  </div>;
+}
+
 const views:[View,string][]=[['color','双色'],['seams','纸面接缝'],['depth','层厚图']];
 const NumberGenerator=forwardRef<GenerationHandle,GenerationProps>(function NumberGenerator({native,active,onSave,onAdopt,onStatus},ref){
   const [entries,setEntries]=useState<NumberEntry[]>([]);
@@ -81,26 +120,34 @@ const NumberGenerator=forwardRef<GenerationHandle,GenerationProps>(function Numb
     }),
     onGenerated:show,
   });
-  const {ready,valid,raw,choices,divisions,automatic,selected,gridError,running,action,view}=tool;
+  const {family,ready,valid,raw,choices,divisions,automatic,selected,gridError,running,action,view}=tool;
   const busy=tool.busy||loading;
   const pending=pendingNumberEntries(entries,ready);
   const dirty=pending.count>0;
   const problem=tool.error||gridError||(raw?tool.parsed.error:'');
   const planned=ready?.divisions??divisions??choices?.recommended;
   const guide=useMemo(()=>ready&&numberFoldGuide(ready),[ready]);
+  const turnPins=useMemo(()=>ready?numberTurnPins(ready):[],[ready]);
+  const edges=useMemo(()=>ready?numberShortcutGuide(ready):[],[ready]);
+  const [tracked,setTracked]=useState<NumberShortcutEdge>();
+  const [locate,setLocate]=useState(false);
+  const cells=useMemo(()=>family?numberFamilyCells(family.states):[],[family]);
+  const marked=family&&locate&&view==='color'?cells:undefined;
+  // Matching by object identity also distinguishes histories with the same digits and grid.
+  const shortcut=view==='color'&&!marked&&tracked&&edges.includes(tracked)?tracked:undefined;
   const layers=useMemo(()=>ready&&numberLayerDistribution(ready),[ready]);
   const feedback=problem||tool.status;
   useEffect(()=>{
     // Generate the first example with the real worker. Opening the workspace
     // alone should not create an unsaved project.
     if(!firstVisit.current||!active)return;
-    if(raw!=='2026'||busy||selected!==undefined||tool.factor||current){firstVisit.current=false;return;}
+    if(family||raw!=='2026'||busy||selected!==undefined||tool.factor||current){firstVisit.current=false;return;}
     const frame=requestAnimationFrame(()=>{
       firstVisit.current=false;
       void tool.generate(true);
     });
     return ()=>cancelAnimationFrame(frame);
-  },[active,raw,busy,selected,tool.factor,current]);
+  },[family,active,raw,busy,selected,tool.factor,current]);
   function recall(entry:NumberEntry){
     if(busy)return;
     setEntries(items=>[entry,...items.filter(item=>item!==entry)]);
@@ -120,6 +167,11 @@ const NumberGenerator=forwardRef<GenerationHandle,GenerationProps>(function Numb
       if(!/\.json$/i.test(selected.name))throw Error('请打开数字设计文件（.zhezhi.json）。CP 只有折线，需在折痕编辑中打开。');
       const data=importDocument(await selected.text(),'json');
       const result=openNumberDesign(data.doc);
+      if(families.some(group=>group.side===result.divisions&&group.states.includes(result.text))){
+        const id=await identifySavedFamily(result.doc).catch(()=>undefined);
+        const group=families.find(item=>item.id===id);
+        if(group)familyOf.set(result,group);
+      }
       show(result,true);
       tool.restore(result,'已核对并恢复设计的折痕和层序。');
     }catch(error){tool.setError(error instanceof Error?error.message:String(error));}
@@ -153,6 +205,28 @@ const NumberGenerator=forwardRef<GenerationHandle,GenerationProps>(function Numb
     <div className="gen-body">
       <aside className="gen-settings" aria-label="数字生成设置">
         <section>
+          <div className="gen-mode" role="group" aria-label="生成方式">
+            <button disabled={busy} aria-pressed={!family} onClick={()=>family&&tool.chooseFamily()}>单独生成</button>
+            <button id="gen-family-toggle" disabled={busy} aria-pressed={!!family} onClick={()=>{
+              if(family)return;
+              const match=families.find(group=>group.states.includes(valid?.text??''));
+              tool.chooseFamily(match??families[0],match?valid?.text:undefined);
+            }}>同图换字</button>
+          </div>
+          {family?<div className="gen-family">
+            <div className="gen-row"><label htmlFor="gen-family">折痕组</label><span>共 {families.length} 组</span></div>
+            <select id="gen-family" disabled={busy} value={family.id} onChange={event=>{
+              const next=families.find(item=>item.id===event.target.value);
+              tool.chooseFamily(next,next?.states.includes(raw)?raw:undefined);
+            }}>
+              {families.map(group=><option key={group.id} value={group.id}>{group.states[0]} 组 · {group.side} 等分 · {group.peak} 层</option>)}
+            </select>
+            <div className="gen-family-states" role="group" aria-label="同图数字">
+              {family.states.map(text=><button key={text} disabled={busy} aria-pressed={raw===text}
+                onClick={()=>{if(text!==raw)tool.chooseFamily(family,text);}}>{text}</button>)}
+            </div>
+            <p>同组共用一张 CP，纸层顺序随数字变化。请分别保存设计，CP 不含层序。尚未验证实纸切换。</p>
+          </div>:<>
           <div className="gen-row">
             <label htmlFor="gen-digits">四位数字</label>
             <button className="gen-shuffle" disabled={busy} onClick={()=>tool.chooseDigits(String(Math.floor(Math.random()*10000)).padStart(4,'0'))}><Mark name="shuffle"/>随机</button>
@@ -162,10 +236,12 @@ const NumberGenerator=forwardRef<GenerationHandle,GenerationProps>(function Numb
             value={raw} disabled={busy} onChange={event=>tool.edit(event.target.value)}
             onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing){event.preventDefault();void tool.generate();}}}/>
           <div className="gen-examples" role="group" aria-label="示例数字">
-            {['2026','2027','0007','8888'].map(text=><button key={text} disabled={busy} aria-pressed={valid?.text===text} onClick={()=>tool.chooseDigits(text)}>{text}</button>)}
+            {['2026','2027','0007','8888','9053','8008','0881','6053','4881','7522','2714','0284'].map(text=><button key={text} disabled={busy} aria-pressed={valid?.text===text} onClick={()=>tool.chooseDigits(text)}>{text}</button>)}
           </div>
+          </>}
         </section>
         <section className="gen-grid">
+          {family?<div className="gen-row"><h3>{family.side} 等分</h3><span>峰值 {ready?.maxDepth??family.peak} 层</span></div>:<>
           <div className="gen-row"><h3>方纸等分</h3>{choices&&<span>{choices.min}–{choices.max} 等分</span>}</div>
           <span className="gen-caption">倍数筛选</span>
           <div id="gen-factor" className="gen-factors" role="group" aria-label="倍数筛选">
@@ -174,17 +250,29 @@ const NumberGenerator=forwardRef<GenerationHandle,GenerationProps>(function Numb
           </div>
           <label className="gen-caption" htmlFor="gen-divisions">每边等分数</label>
           <select id="gen-divisions" disabled={busy||!choices} aria-invalid={active&&!!gridError||undefined} aria-describedby="gen-feedback"
-            value={selected??''} onChange={event=>{tool.setSelected(Number(event.target.value)||undefined);tool.clearResult();}}>
+            value={tool.selection} onChange={event=>tool.chooseDivision(event.target.value)}>
             <option value="">{choices&&!tool.options.length?'无可用等分':automatic?'自动 · '+tool.optionLabel(automatic):
-              choices?'自动 · '+choices.recommended+' 等分（推荐）':'自动'}</option>
+              choices?'自动 · '+choices.recommended+' 等分'+(choices.optimized.includes(choices.recommended)?'（优化推荐）':'（推荐）'):'自动'}</option>
             {selected!==undefined&&(!choices||tool.invalidSelection)&&<option disabled value={selected}>{selected} 等分 · 不可用</option>}
             {tool.options.map(n=><option key={n} value={n}>{tool.optionLabel(n)}</option>)}
+            {tool.angleOptions.length>0&&<optgroup label="角平分线折法">
+              {tool.angleOptions.map(({side,peak})=><option key={side} value={'angle-'+side}>{side} · 角平分线 · {peak} 层</option>)}
+            </optgroup>}
           </select>
+          {tool.options.includes(24)&&<p className="gen-guide">24 等分适用全部四位数字，最厚不超过 14 层。</p>}
+          {tool.angleOptions.length>0&&!String(tool.selection).startsWith('angle-')&&
+            <p className="gen-guide">可在等分列表中选择角平分线折法。</p>}
+          </>}
           {planned&&!gridError&&<p className="gen-guide">{numberGridGuide(planned)}</p>}
           {guide&&<p className="gen-guide">
             <span style={{display:'inline-block'}}>{guide.total}，</span><span style={{display:'inline-block'}}>{guide.detail}</span>
             <br/>{guide.points}<br/>指向斜线查看端点坐标和角度
           </p>}
+          {turnPins.length>0&&<details key={current?.owner} className="gen-turn-pins">
+            <summary>精确定位 · {turnPins.length} 个特殊折点</summary>
+            <p>从左上角向右、向下数格。√2 是一格的对角线长，√2/2 是它的一半。</p>
+            <ol>{turnPins.map(({x,y})=><li key={x+','+y}>({x}, {y})</li>)}</ol>
+          </details>}
         </section>
         <section className="gen-solve">
           {running?<button className="gen-cta" onClick={tool.cancel}><Mark name="stop"/>停止生成</button>:
@@ -197,12 +285,12 @@ const NumberGenerator=forwardRef<GenerationHandle,GenerationProps>(function Numb
           <div className="gen-row"><h3>最近生成</h3><span>{pending.count?pending.count+' 份未保存':'本次会话'}</span></div>
           <div>{entries.map(item=><button key={item.owner} disabled={busy} aria-pressed={item.model===ready}
             onClick={()=>recall(item)} data-unsaved={!item.saved} title={'恢复 '+item.model.text+' · '+item.model.divisions+' 等分 · '+item.model.doc.segments.length+' 段'+(item.saved?'':' · 未保存')}>
-            <Target rows={item.model.rows} text={item.model.text}/><small>{item.model.divisions} 等分 · {item.model.doc.segments.length} 段</small>
+            <Target rows={item.model.rows} text={item.model.text}/><small>{familyOf.has(item.model)&&<>{familyOf.get(item.model)?.states[0]} 组<br/></>}{item.model.divisions} 等分 · {item.model.doc.segments.length} 段</small>
           </button>)}</div>
         </section>}
       </aside>
       <section className="gen-stage" aria-label="折痕画布" aria-busy={running}>
-        {ready?<Creases key={current?.owner} model={ready} workspace/>:<div className="gen-wait">
+        {ready?<Creases key={current?.owner} model={ready} workspace shortcut={shortcut}/>:<div className="gen-wait">
           {valid?<Target rows={valid.rows} text={valid.text}/>:<Mark name="fold"/>}
           <b>{running?'正在计算折痕和层序':valid?'目标字形 '+valid.text:'输入四位数字'}</b>
           <span>{running?'正在核对纸面覆盖和折后颜色':valid?'点击「生成折痕图」或按 Enter':'支持 0000 至 9999'}</span>
@@ -215,11 +303,17 @@ const NumberGenerator=forwardRef<GenerationHandle,GenerationProps>(function Numb
             {ready&&<span className="gen-verified" title={ready.oblique?'已按实际折后分区复核层序、颜色和覆盖':'复核了全部 300 个三角区域的层序、颜色和覆盖'}><Mark name="check"/>显色吻合</span>}
           </div>
           <div className="gen-preview-paper" data-waiting={!ready}>
-            {ready?<FoldedSurface model={ready} view={view}/>:valid?<Target rows={valid.rows} text={valid.text}/>:<span>等待输入</span>}
+            {ready?<FoldedSurface model={ready} view={view} shortcut={shortcut} cells={marked}/>:valid?<Target rows={valid.rows} text={valid.text}/>:<span>等待输入</span>}
           </div>
           <div className="gen-views" role="group" aria-label="折后视图">
             {views.map(([id,label])=><button key={id} disabled={!ready} aria-pressed={view===id} onClick={()=>tool.setView(id)}>{label}</button>)}
           </div>
+          {ready&&view==='color'&&family&&<div className="gen-shortcuts gen-locate">
+            <div><button aria-pressed={locate} onClick={()=>{setTracked(undefined);setLocate(!locate);}}>定位换色格</button>
+              <output>共 {cells.length} 格</output></div>
+            {marked&&<p>以左上格为 (0,0)，组内换色位置为 {cells.map(({x,y})=>'('+x+','+y+')').join('、')}。</p>}
+          </div>}
+          {ready&&view==='color'&&<ShortcutControls edges={edges} selected={shortcut} onSelect={edge=>{setLocate(false);setTracked(edge);}}/>}
           {ready&&view==='depth'&&<div className="gen-scale">1 层<i/>20 层</div>}
         </section>
         <PaperGuide/>
@@ -230,6 +324,7 @@ const NumberGenerator=forwardRef<GenerationHandle,GenerationProps>(function Numb
             <dt>折后尺寸</dt><dd>{ready.surface.width} × {ready.surface.height} 格</dd>
             <dt>正面可见纸面</dt><dd>{ready.visibleFaces} 个</dd>
             <dt>平均层厚</dt><dd>{layers.mean.toFixed(1)} 层</dd>
+            <dt>最厚区面积</dt><dd>{Number((layers.shares[ready.maxDepth-1]*ready.surface.width*ready.surface.height).toPrecision(4))} 格²</dd>
           </dl>
           <LayerDistribution key={current?.owner} shares={layers.shares} maxDepth={ready.maxDepth}/>
           <p>已验证静态平折，尚未实纸试折。建议先用大张薄纸。</p>

@@ -1,0 +1,36 @@
+.voxel-model {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  user-select: none;
+}
+.voxel-model > canvas, .voxel-model > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.voxel-model > canvas[data-face] { cursor: pointer; }
+.voxel-model > canvas[data-target-error] { cursor: not-allowed; }
+.voxel-model > canvas:active { cursor: grabbing; }
+.voxel-model > svg { stroke-linejoin: round; }
+.voxel-model > svg, .voxel-model > span { pointer-events: none; }
+.voxel-model > span {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  padding: 4px 9px;
+  background: #813f2f;
+  color: white;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.voxel-model > .voxel-height {
+  background: #21584e;
+}

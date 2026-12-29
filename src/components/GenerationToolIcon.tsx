@@ -44,7 +44,29 @@ function Flaps(){
     <path d="M24 24H72V72H24Z" stroke="#075548" strokeWidth="1.8" fill="none"/>
   </g>;
 }
-const marks={digits:Ribbon,'hanzi-grid':Glyph,'pixel-board':Flaps};
+function Maze(){
+  return <g strokeLinejoin="round">
+    <path fill="#473779" d="M4 60 49 34 92 60V68L48 93 4 68Z"/>
+    <path fill="#ddd6f3" d="M4 60 48 85 92 60 48 35Z"/>
+    <path fill="#55418d" d="M48 10 86 32V58L48 36Z M23 24 37 32V58L23 50Z M36 46 48 53V79L36 72Z M60 32 73 39V65L60 58Z"/>
+    <path fill="#8d71d5" d="M10 32 48 10V36L10 58Z M23 39 48 25V51L23 65Z M48 53 86 32V58L48 79Z"/>
+    <path fill="none" stroke="#b9a5f2" strokeWidth="4" d="M10 32 48 10 86 32 48 53 36 46 60 32 M23 39 48 25"/>
+  </g>;
+}
+function Steps(){
+  return <g strokeLinejoin="round" strokeWidth=".85" stroke="#fff5d6">
+    <path fill="#8d471b" d="M4 62 48 39 92 62V68L48 91 4 68Z"/>
+    <path fill="#ffe2a2" d="M4 62 48 39 92 62 48 85Z"/>
+    {[0,1,2].map(i=><g key={i} transform={'translate('+(29+i*15)+' '+(57-i*25)+')'}>
+      <path fill="#ffca62" d="M-15 0 0-8 15 0 0 8Z"/>
+      {Array.from({length:i+1},(_,layer)=><g key={layer} transform={'translate(0 '+layer*17+')'}>
+        <path fill="#e99a36" d="M-15 0 0 8V25L-15 17Z"/>
+        <path fill="#b86420" d="M0 8 15 0V17L0 25Z"/>
+      </g>)}
+    </g>)}
+  </g>;
+}
+const marks={digits:Ribbon,'hanzi-grid':Glyph,'pixel-board':Flaps,maze:Maze,relief:Steps};
 export default function GenerationToolIcon({id}:{id:GenerationToolId}){
   const Mark=marks[id];
   return <svg className="gen-tool-mark" aria-hidden="true" viewBox="0 0 96 96" focusable="false" width="96" height="96"><Mark/></svg>;

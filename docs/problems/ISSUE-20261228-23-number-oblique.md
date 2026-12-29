@@ -134,3 +134,12 @@
 | [tests/app/numberOrigamiWorkspace.test.ts](../../tests/app/numberOrigamiWorkspace.test.ts) | `C7DE3461C7FF1BF724ECFB07F89E01D777CA42EA6999910CC93FFE0E66876440` | `56BD8C7911583EEE6A37880B8E2F880E4DD0EA75BD7706FEFD06DBF37737723C` |
 
 </details>
+
+
+## 后续关联
+
+[2026-12-29 四位数字布局更新](ISSUE-20261229-01-number-shortcuts.md)沿用斜折求解器，扩展到几何镜像与折棱替边，2027 的 20 等分由 14 层减为 12 层。
+
+## 后续关联 · 2026-12-29
+
+[四位数字的纸边改道、厚区与同图换字](ISSUE-20261229-03-number-material-and-layers.md)在同一转向区的外框内重新分配纸面，增加可选角平分线折法，并复核特殊折点坐标。

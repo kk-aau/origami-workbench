@@ -8,6 +8,9 @@ import type {ExportSaveResult} from '../app/api';
 import NumberGenerator from './NumberGenerator';
 import HanziGridGenerator from './HanziGridGenerator';
 import PixelBoardGenerator from './PixelBoardGenerator';
+import ReliefGenerator from './ReliefGenerator';
+import MazeGenerator from './MazeGenerator';
+import type {Doc} from '../core/types';
 import './GenerationWorkspace.css';
 import './GenerationPicker.css';
 
@@ -30,6 +33,7 @@ export interface GenerationProps {
   onSave:(model:NumberOrigamiModel,design?:boolean,onSaved?:(result:ExportSaveResult)=>void)=>Promise<string>;
   onSaveGridFile:(file:{name:string;text:string;mime:string},design:boolean)=>Promise<ExportSaveResult>;
   onAdopt:(model:NumberOrigamiModel)=>Promise<boolean>;
+  onDesignTransfer?:(doc:Doc,target:'edit'|'sim')=>Promise<boolean>;
   onStatus:()=>void;
 }
 
@@ -38,9 +42,11 @@ const tools:readonly Tool[]=[
   {id:'digits',title:'横向四字生成',blurb:'输入四位数字，生成横排双色折痕图',component:NumberGenerator},
   {id:'hanzi-grid',title:'汉字网格',blurb:'将汉字转成网格，按笔画修整字形',component:HanziGridGenerator},
   {id:'pixel-board',title:'向心翻色板',blurb:'绘制 16 × 16 像素图案，查看纸层',component:PixelBoardGenerator},
+  {id:'maze',title:'折纸迷宫',blurb:'用文字或墙线生成立体迷宫',component:MazeGenerator},
+  {id:'relief',title:'立方体凸出',blurb:'堆叠方块，生成多层浮雕折痕',component:ReliefGenerator},
 ];
 function makeRefs(){
-  return {digits:createRef<GenerationHandle>(),'hanzi-grid':createRef<GenerationHandle>(),'pixel-board':createRef<GenerationHandle>()};
+  return {digits:createRef<GenerationHandle>(),'hanzi-grid':createRef<GenerationHandle>(),'pixel-board':createRef<GenerationHandle>(),maze:createRef<GenerationHandle>(),relief:createRef<GenerationHandle>()};
 }
 
 const GenerationWorkspace=forwardRef<GenerationHandle,GenerationProps>(function GenerationWorkspace(props,ref){
@@ -81,7 +87,7 @@ const GenerationWorkspace=forwardRef<GenerationHandle,GenerationProps>(function 
       if(!input)return;
       const id=generationFileTool(await input.text());
       const next=tools.find(t=>t.id===id);
-      if(!next)throw Error('请选择数字设计、汉字网格或向心翻色板的设计 JSON 文件。');
+      if(!next)throw Error('请选择数字设计、汉字网格、向心翻色板、折纸迷宫或立方体凸出的设计 JSON 文件。');
       if(handles[next.id].current?.status().busy)throw Error('该工具正在处理，请稍后再打开。');
       if(next===tool){await current()?.open(input);return;}
       enterFile.current={id:next.id,file:input};
@@ -104,7 +110,7 @@ const GenerationWorkspace=forwardRef<GenerationHandle,GenerationProps>(function 
     exportCP:async()=>{await current()?.exportCP();},
     newDesign:async()=>{if(tool)await current()?.newDesign();else setFeedback('请先选择要使用的工具。');},
     open,home,
-    acceptsDrop:file=>/\.(?:oripixel|hanzi-grid)\.json$/i.test(file.name),
+    acceptsDrop:file=>/\.(?:oripixel|hanzi-grid|maze|relief)\.json$/i.test(file.name),
   }));
   useLayoutEffect(()=>{
     sync();
@@ -114,7 +120,7 @@ const GenerationWorkspace=forwardRef<GenerationHandle,GenerationProps>(function 
     void current()?.open(file);
   },[tool,picking]);
   return <section className="generation" aria-label="创作工具" data-tool={tool?.id??'home'}>
-    <input type="file" ref={picker} hidden accept=".json,.oripixel.json,.hanzi-grid.json,.zhezhi.json" aria-label="打开创作工具设计"
+    <input type="file" ref={picker} hidden accept=".json,.oripixel.json,.hanzi-grid.json,.zhezhi.json,.maze.json,.relief.json" aria-label="打开创作工具设计"
       onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void open(f);}}/>
     {!tool?<div className="gen-picker">
       <div className="gen-picker-inner">

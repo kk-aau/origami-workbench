@@ -1,6 +1,8 @@
 import type {Doc,Segment,Point} from '../core/types';
 import {digitRandom,digitTarget,findNumberLayout,type NumberLayout} from './numberOrigamiSearch';
-import {hasNumberLayout,inverseDigits,numberDivisionChoices} from './numberOrigamiDivisions';
+import {solveNumberShortcut} from './numberOrigamiShortcuts';
+import {hasNumberLayout,inverseDigits,numberDivisionChoices,shortcutRecipe,refinedSide,numberAngleOptions} from './numberOrigamiDivisions';
+import {solveNumberRefinement} from './numberOrigamiRefinements';
 import {numberRoutes} from './numberOrigamiRoute';
 import {fillNumberLattice} from './numberOrigamiLattice';
 import {unpackNumberLayout} from './numberOrigamiLayout';
@@ -15,6 +17,35 @@ import {obliqueParts} from './numberObliqueParts';
 
 export type {NumberOrigamiModel};
 export {digitTarget as parseNumberOrigami};
+
+// The original catalogue remains available for rechecking earlier
+// geometries and rebuilding its own index independently of refinements.
+export function generateNumberBase(raw:string,side:number):NumberOrigamiModel{
+  const {text,rows}=digitTarget(raw);
+  const depth=numberDivisionChoices(text).previous.depths[side];
+  if(!depth)throw Error('基础布局库没有该数字与等分。');
+  const extra=shortcutRecipe(text,side);
+  if(extra)return solveNumberShortcut(text,rows,extra,depth);
+  const grid=hasNumberLayout(text,side)?findNumberLayout(rows,unpackNumberLayout(text,side)):null;
+  const result=chooseObliqueNumber(text,side,grid??undefined);
+  if(result)return result;
+  if(!acceptable(grid))throw Error('基础布局未通过纸面与层序检查。');
+  return assembleNumberOrigami(text,grid);
+}
+
+/** Explicit alternate on one verified side. Never substitute it for a
+ * regular solve or silently change the requested paper division. */
+export function generateAngleNumber(raw:string,side:number):NumberOrigamiModel{
+  const {text,rows}=digitTarget(raw);
+  const variant=numberAngleOptions(text).find(a=>a.side===side);
+  if(!variant)throw Error('当前数字在该等分下没有额外的角平分线方案。');
+  const model=solveNumberRefinement(text,rows,side,variant.peak,()=>generateNumberOrigami(text,undefined,undefined,side));
+  if(!model.doc.segments.some(({a,b,assignment})=>{
+    const x=Math.abs(a[0]-b[0]),y=Math.abs(a[1]-b[1]);
+    return assignment!=='B'&&Math.abs(Math.atan2(Math.min(x,y),Math.max(x,y))-Math.PI/8)<1e-9;
+  }))throw Error('该方案未保留角平分折线。');
+  return model;
+}
 
 function creaseKey(s:Segment){
   return [s.a.join(','),s.b.join(',')].sort().join('|');
@@ -40,7 +71,7 @@ export function generateNumberOrigami(raw:string,progress?:(s:string)=>void,prev
   const {text,rows}=digitTarget(raw);
   const choices=numberDivisionChoices(text);
   if(divisions!==undefined&&!choices.options.includes(divisions))
-    throw Error('请选择 '+choices.min+' 至 '+choices.max+' 等分内的可用倍数，推荐 '+choices.recommended+' 等分。');
+    throw Error('请选择 '+choices.min+' 至 '+choices.max+' 等分内的可用方案，推荐 '+choices.recommended+' 等分。');
   const random=digitRandom(Number(text));
   if(previous){
     const prior=readNumberDesign(previous);
@@ -87,15 +118,13 @@ export function generateNumberOrigami(raw:string,progress?:(s:string)=>void,prev
   }
   progress?.('正在选择斜折结构，核对纸层与各区域的可见颜色…');
   const side=divisions??choices.recommended;
-  const grid=hasNumberLayout(text,side)?findNumberLayout(rows,unpackNumberLayout(text,side)):null;
-  if(!grid){
-    const compact=chooseObliqueNumber(text,side);
-    if(compact)return compact;
-  }
-  const solution=grid??searchFixed(text,rows,side,random,progress);
+  const refined=refinedSide(text,side);
+  if(refined)return solveNumberRefinement(text,rows,side,refined[1]);
+  if(choices.previous.depths[side])return generateNumberBase(text,side);
+  const solution=searchFixed(text,rows,side,random,progress);
   if(!acceptable(solution))throw Error('本次未找到 '+side+' 等分下完整显色且不超过 20 层的方案。已验证的等分有 '+choices.verified.join('、')+'。');
   progress?.('正在分散厚区，复核折后显色和纸层嵌套…');
-  const thin=grid??thinNumberLayout(text,rows,solution);
+  const thin=thinNumberLayout(text,rows,solution);
   return chooseObliqueNumber(text,side,thin)??assembleNumberOrigami(text,thin);
 }
 

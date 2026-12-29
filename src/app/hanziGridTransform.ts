@@ -1,4 +1,28 @@
 import {blankRows,maskAt} from './hanziGrid';
+import type {GridShape,GridVertex} from './hanziGridShape';
+
+export type MirrorMode='none'|'x'|'y'|'xy';
+export function mirrorRings(ring:GridVertex[],size:number,mode:MirrorMode){
+  const rings=[ring];
+  if(mode==='x'||mode==='xy')rings.push(ring.map(([x,y])=>[size-x,y]));
+  if(mode==='y'||mode==='xy')rings.push(...rings.map(r=>r.map(([x,y]):GridVertex=>[x,size-y])));
+  return rings;
+}
+
+export function shiftShape(shape:GridShape,dx:number,dy:number):GridShape|null{
+  const rows=translateGlyph(shape.rows,dx,dy);
+  if(!rows)return null;
+  if(!shape.regions)return {rows};
+  const regions=shape.regions.map(p=>p.map(r=>r.map(([x,y]):GridVertex=>[x+dx/2,y+dy/2])));
+  if(regions.some(p=>p.some(r=>r.some(point=>point.some(v=>v<0||v>rows.length/2)))))return null;
+  return {rows,regions};
+}
+export function flipShape(shape:GridShape,axis:'horizontal'|'vertical'):GridShape{
+  const rows=reflectGlyph(shape.rows,axis),n=rows.length/2;
+  if(!shape.regions)return {rows};
+  const regions=shape.regions.map(p=>p.map(r=>r.map(([x,y]):GridVertex=>axis==='horizontal'?[n-x,y]:[x,n-y])));
+  return {rows,regions};
+}
 
 /** 偏移单位为半格。空白可移出边界，任何三角区被裁切则整笔拒绝。 */
 export function translateGlyph(rows:string[],dx:number,dy:number):string[]|null {
@@ -29,7 +53,7 @@ export function reflectGlyph(rows:string[],axis:'horizontal'|'vertical'):string[
 }
 
 /** 仅传播本笔改变的三角区。直接编辑优先，镜像之间互相抵消时保留原色。 */
-export function mirrorEdit(before:string[],after:string[],mode:'none'|'x'|'y'|'xy'):string[] {
+export function mirrorEdit(before:string[],after:string[],mode:MirrorMode):string[] {
   if(mode==='none')return after.slice();
   const n=before.length;
   const add=new Uint8Array(n*n),remove=new Uint8Array(n*n);

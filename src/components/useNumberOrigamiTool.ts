@@ -3,9 +3,16 @@ import {digitTarget as parseNumberOrigami} from '../app/numberOrigamiSearch';
 import type {NumberOrigamiModel} from '../app/numberOrigamiPaper';
 import {openNumberDesign} from '../app/numberOrigamiWorkspace';
 import {startNumberOrigami} from '../app/numberOrigamiTask';
-import {numberDivisionChoices,recommendNumberSide} from '../app/numberOrigamiDivisions';
+import {numberAngleOptions,numberDivisionChoices,recommendNumberSide,usesNumberBisector} from '../app/numberOrigamiDivisions';
 import {download,safeName} from '../app/api';
 import type {Doc} from '../core/types';
+import {numberFamilies} from '../app/numberOrigamiFamilyIndex';
+
+const priority=['family-8888','family-2026','family-9999','family-7497'];
+const rank=(id:string)=>priority.includes(id)?priority.indexOf(id):priority.length;
+export const families=numberFamilies().sort((a,b)=>rank(a.id)-rank(b.id));
+type Family=typeof families[number];
+export const familyOf=new WeakMap<NumberOrigamiModel,Family>();
 
 export type View='color'|'seams'|'depth';
 export interface NumberToolProps {
@@ -25,10 +32,13 @@ export function useNumberOrigamiTool({onSave,onSaveDesign,onAdopt,newTab=false,i
     if(!initialDesign?.metadata?.numberOrigami)return null;
     try{return openNumberDesign(initialDesign);}catch{return null;}
   });
-  const [raw,setRaw]=useState(initialText??restored?.text??'2026');
+  const [normalText,setRaw]=useState(initialText??restored?.text??'2026');
+  const [shared,setShared]=useState<{family:Family;text:string}>();
+  const family=shared?.family,raw=shared?.text??normalText;
   const [factor,setFactor]=useState(0);
   const [selected,setSelected]=useState<number|undefined>(restored?.divisions);
-  const [model,setModel]=useState<NumberOrigamiModel|null>(restored);
+  const [angle,setAngle]=useState(false);
+  const [{model,isRestored},setResult]=useState({model:restored,isRestored:!!restored});
   const [view,setView]=useState<View>('color');
   const depth=view==='depth';
   const [running,setRunning]=useState(false);
@@ -43,14 +53,23 @@ export function useNumberOrigamiTool({onSave,onSaveDesign,onAdopt,newTab=false,i
   const valid=parsed.value;
   const choices=useMemo(()=>valid?numberDivisionChoices(valid.text):undefined,[valid]);
   const options=choices?.options.filter(n=>!factor||n%factor===0)??[];
+  const angleOptions=valid?numberAngleOptions(valid.text).filter(a=>options.includes(a.side)):[];
+  const angled=!family&&angle&&angleOptions.some(a=>a.side===selected);
+  const selection=angled?'angle-'+selected:selected??'';
   const automatic=choices&&factor
-    ?recommendNumberSide(options,choices.depths)??[24,28,32,25,26,30,...options].find(n=>options.includes(n)):undefined;
-  const divisions=selected??automatic;
+    ?recommendNumberSide(options,choices.depths,choices.optimized,choices.originalDepths,choices.previous)??[24,28,32,25,26,30,...options].find(n=>options.includes(n)):undefined;
+  const divisions=family?.side??selected??automatic;
   const invalidSelection=!!choices&&selected!==undefined&&!options.includes(selected);
-  const gridError=!choices?'':invalidSelection?selected+' 等分不适用于当前数字或倍数，请重新选择等分。'
+  const gridError=family||!choices?'':invalidSelection?selected+' 等分不适用于当前数字或倍数，请重新选择等分。'
     :!options.length?'当前范围内没有符合条件的等分，请更换倍数。':'';
-  const optionLabel=(n:number)=>n+' · '+(choices?.depths[n]?'已验证 · '+choices.depths[n]+' 层':'需搜索');
   const ready=valid&&!gridError&&model?.text===valid.text&&(divisions===undefined||model.divisions===divisions)?model:null;
+  function optionLabel(n:number){
+    // A saved design can have different creases even at the same grid and peak.
+    if(isRestored&&ready&&selected===n)return n+' · 当前设计 · '+ready.maxDepth+' 层';
+    if(valid&&choices&&usesNumberBisector(valid.text,n))return n+' · 角平分线 · '+choices.depths[n]+' 层';
+    return n+' · '+(choices?.depths[n]
+      ?(choices.optimized.includes(n)?'已优化':'已验证')+' · '+choices.depths[n]+' 层':'需搜索');
+  }
   const busy=running||!!action;
   useLayoutEffect(()=>()=>{const current=task.current;task.current=null;current?.cancel();},[]);
   const selectInput=useRef(true);
@@ -60,16 +79,32 @@ export function useNumberOrigamiTool({onSave,onSaveDesign,onAdopt,newTab=false,i
     input.current?.focus();input.current?.select();
   },[raw]);
   function clearResult(){
-    setModel(null);setView('color');setStatus('');setError('');
+    setResult({model:null,isRestored:false});setView('color');setStatus('');setError('');
+  }
+  function chooseDivision(value:string){
+    if(locked.current||task.current)return;
+    const special=value.startsWith('angle-');
+    setAngle(special||!!(value==='24'&&valid&&usesNumberBisector(valid.text,24)));
+    setSelected(value?Number(special?value.slice(6):value):undefined);
+    clearResult();
+  }
+  function chooseFamily(next?:Family,text=next?.states[0]){
+    if(locked.current||task.current)return;
+    setShared(next&&text?{family:next,text}:undefined);
+    clearResult();
   }
   function edit(next:string){
     if(locked.current||task.current||next===raw)return;
-    setRaw(next);clearResult();
+    setRaw(next);
+    // Every digit has an exact bisector at 24 divisions. Keep this explicit
+    // choice through intermediate input and through primary-only layouts.
+    if(selected!==24)setAngle(false);
+    clearResult();
   }
   function changeFactor(next:number){
     if(locked.current||task.current)return;
     setFactor(next);
-    if(next&&selected!==undefined&&selected%next!==0)setSelected(undefined);
+    if(next&&selected!==undefined&&selected%next!==0){setSelected(undefined);setAngle(false);}
     clearResult();
   }
   function chooseDigits(next:string){
@@ -88,12 +123,16 @@ export function useNumberOrigamiTool({onSave,onSaveDesign,onAdopt,newTab=false,i
     try{
       current=startNumberOrigami(raw,progress=>{
         if(task.current===current)setStatus(progress);
-      },divisions);task.current=current;
+      },divisions,family?.id,angled);task.current=current;
       const result=await current.promise;
       if(task.current!==current)return;
       if(result.text!==valid.text||result.rows.join('\n')!==valid.rows.join('\n'))throw Error('折后显色与输入不一致，请重新生成。');
       if(divisions!==undefined&&result.divisions!==divisions)throw Error('生成结果不符合指定等分，请重新生成。');
-      setModel(result);setView('color');onGenerated?.(result,example);
+      if(family){
+        if(result.maxDepth!==family.peak)throw Error('生成结果与所选组的层厚不符。');
+        familyOf.set(result,family);
+      }
+      setResult({model:result,isRestored:false});setView('color');onGenerated?.(result,example);
       setStatus('折后显色与目标一致。');
     }catch(cause){
       if(task.current===current){setError(message(cause));setStatus('');}
@@ -121,11 +160,13 @@ export function useNumberOrigamiTool({onSave,onSaveDesign,onAdopt,newTab=false,i
   }
   function restore(result:NumberOrigamiModel|null,notice=''){
     if(task.current||locked.current)return;
-    setRaw(result?.text??'');setSelected(result?.divisions);setFactor(0);
-    setModel(result);setView('color');setError('');setStatus(notice);
+    const group=result&&familyOf.get(result);
+    setShared(group&&result?{family:group,text:result.text}:undefined);
+    setRaw(result?.text??'');setSelected(group?undefined:result?.divisions);setAngle(false);setFactor(0);
+    setResult({model:result,isRestored:!!result});setView('color');setError('');setStatus(notice);
     selectInput.current=!result;
   }
-  return {input,raw,valid,busy,edit,chooseDigits,generate,cancel,running,ready,action,useResult,
-    choices,options,selected,setSelected,automatic,changeFactor,factor,clearResult,invalidSelection,optionLabel,divisions,
+  return {family,chooseFamily,input,raw,valid,busy,edit,chooseDigits,generate,cancel,running,ready,action,useResult,
+    choices,options,selected,selection,chooseDivision,angleOptions,automatic,changeFactor,factor,clearResult,invalidSelection,optionLabel,divisions,
     error,status,parsed,gridError,view,setView,depth,restore,setError,setStatus};
 }

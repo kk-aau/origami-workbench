@@ -7,11 +7,12 @@ import {checkNet,joinNumberNet,type NumberNet} from './numberObliqueNet';
 // one facet of that junction: (paper x,y, image u,v), and its normal. The
 // remaining paper is a continuous grid routed around the same interface.
 // Several facets can therefore supply different parts of one stroke.
-const junctions=junction as [NumberNet['points'],number][][];
+export type NumberJunction=[NumberNet['points'],number][];
+const junctions=junction as NumberJunction[];
 
-export function unfoldNumberBand(encoded:string):NumberNet{
+export function unfoldNumberBand(encoded:string,replacement?:NumberJunction):NumberNet{
   const {side,vertices,centers,start,style,mirrors}=decodeNumberLayout(encoded,true);
-  const pieces=junctions[style];
+  const pieces=replacement??junctions[style];
   checkNet(start>=0&&start+6<=side&&pieces);
   const points:NumberNet['points']=[],ids=new Map<number,number>();
   const edges=new Map<number,[number,number,number]>();

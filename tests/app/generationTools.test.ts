@@ -29,6 +29,7 @@ test('one click never pretends to save unrelated drafts or an unfinished task',(
 test('picker recognizes editable designs by content including original board JSON',()=>{
   assert.equal(generationFileTool('\uFEFF{"format":"oripixel-1"}'),'pixel-board');
   assert.equal(generationFileTool('{"format":"hanzi-grid"}'),'hanzi-grid');
+  assert.equal(generationFileTool('{"format":"origami-relief"}'),'relief');
   assert.equal(generationFileTool('{"metadata":{"numberOrigami":{}}}'),'digits');
   for(const input of ['{}','{"paper":{},"segments":[]}','null','{'])assert.equal(generationFileTool(input),null);
 });

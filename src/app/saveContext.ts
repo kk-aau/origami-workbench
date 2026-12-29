@@ -1,6 +1,6 @@
 /** Display only. Never put native bindings, document names or paths in host messages. */
 const destinations = {
-  'generate-file': ['创作工具 · 选择位置', 'Ctrl+S 保存可编辑的设计。汉字网格可导出 SVG。数字设计和向心翻色板会保存纸层顺序，导出 CP 仅保留折痕。'],
+  'generate-file': ['创作工具 · 选择位置', 'Ctrl+S 保存可编辑的设计。汉字网格可导出 SVG。数字设计和向心翻色板可保存纸层顺序。CP 仅保留折痕，折纸迷宫和立方体凸出要保留折角请选择 FOLD。'],
   'crease-library': ['折痕 · 文档库', 'Ctrl+S 更新折痕文档库中的当前工程，不包含独立的折序与模型。'],
   'crease-file': ['折痕 · 原文件', 'Ctrl+S 写回当前绑定的折痕文件，沿用原格式。要保留其他工作区内容，请导出完整作品。'],
   'diagram-library': ['折序 · 文档库', 'Ctrl+S 保存当前绘图的步骤、CP、纸层、符号和图片到折序文档库。'],

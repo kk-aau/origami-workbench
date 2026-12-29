@@ -1,12 +1,18 @@
+import {readRegions,regionPath,type GridShape} from './hanziGridShape';
+
 /** A logical cell contains 2 × 2 half-cells. Each nibble describes a half-cell
  * clockwise from its top triangle. The screen y-axis points down. */
 export const hanziGridSizes=[12,13,14,15,16] as const;
 export type GridSize=typeof hanziGridSizes[number];
 export type GridSource='pattern'|'bitmap'|'outline'|'manual'|'library';
-export interface GridGlyph {char:string; rows:string[]; source:GridSource}
-export interface HanziGridDoc {format:'hanzi-grid'; version:2; size:GridSize; glyphs:GridGlyph[]}
+export interface GridGlyph extends GridShape {char:string; source:GridSource}
+export interface HanziGridDoc {format:'hanzi-grid'; version:2|3; size:GridSize; glyphs:GridGlyph[]}
+export function gridDocument(size:GridSize,glyphs:GridGlyph[]):HanziGridDoc{
+  return {format:'hanzi-grid',version:glyphs.some(g=>g.regions?.length)?3:2,size,glyphs};
+}
 export interface GridPoint {x:number; y:number; d:number; u?:number; v?:number}
-export type GridBrush='stroke'|'cell'|'half'|'triangle'|'erase'|'detail';
+export type MaskBrush='stroke'|'cell'|'half'|'triangle'|'erase'|'detail';
+export type GridBrush=MaskBrush|'polygon';
 export const gridBits=[0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4];
 export function maskAt(rows:readonly string[],x:number,y:number){
   return parseInt(rows[y]?.[x]||'0',16);
@@ -19,7 +25,7 @@ export function isGridChar(c:unknown):c is string {
 export function readHanziGrid(text:string):HanziGridDoc{
   let data;
   try{data=JSON.parse(text);}catch{throw Error('无法解析文件，请选择已保存的汉字网格 JSON。');}
-  if(data?.format!=='hanzi-grid'||![1,2].includes(data.version)||!hanziGridSizes.includes(data.size)||
+  if(data?.format!=='hanzi-grid'||![1,2,3].includes(data.version)||!hanziGridSizes.includes(data.size)||
     !Array.isArray(data.glyphs)||!data.glyphs.length)throw Error('请选择有效的汉字网格设计（.hanzi-grid.json）。');
   const size:GridSize=data.size,side=data.version===1?size:2*size;
   const glyphs=data.glyphs.map((g:GridGlyph,i:number)=>{
@@ -27,9 +33,13 @@ export function readHanziGrid(text:string):HanziGridDoc{
       !Array.isArray(g.rows)||g.rows.length!==side||
       !g.rows.every(r=>typeof r==='string'&&r.length===side&&/^[0-9a-f]+$/.test(r)))
       throw Error('第 '+(i+1)+' 个字的字符或网格数据无效。');
-    return {char:g.char,source:g.source,rows:data.version===1?expandGrid(g.rows):g.rows.slice()};
+    if(g.regions!==undefined&&data.version!==3)throw Error('旧版网格不能包含多边形轮廓。');
+    return {char:g.char,source:g.source,rows:data.version===1?expandGrid(g.rows):g.rows.slice(),
+      ...(g.regions!==undefined?{regions:readRegions(g.regions,size)}:{})};
   });
-  return {format:'hanzi-grid',version:2,size,glyphs};
+  const doc=gridDocument(size,glyphs);
+  if(data.version===3&&doc.version!==3)throw Error('多边形网格缺少轮廓。');
+  return doc;
 }
 export function gridPoint(x:number,y:number,n:number):GridPoint{
   const i=Math.max(0,Math.min(n-1,Math.floor(x))),j=Math.max(0,Math.min(n-1,Math.floor(y)));
@@ -64,17 +74,17 @@ export function expandGrid(base:readonly string[]){
   return rows;
 }
 const halves=[[15,15,0,0],[0,15,0,15],[0,0,15,15],[15,0,15,0]];
-function shape(brush:GridBrush,d:number){
+function shape(brush:MaskBrush,d:number){
   return brush==='half'?halves[d]:brush==='triangle'?quadrants[1<<d]:quadrants[15];
 }
 function putBlock(rows:string[],x:number,y:number,block:number[],remove=false){
   for(let i=0;i<4;i++)if(block[i])stamp(rows,x+i%2,y+(i>>1),block[i],remove);
 }
-export function brushFilled(rows:string[],p:GridPoint,brush:GridBrush){
+export function brushFilled(rows:string[],p:GridPoint,brush:MaskBrush){
   if(brush==='detail')return !!(maskAt(rows,p.x,p.y)&(1<<p.d));
   return shape(brush,p.d).every((m,i)=>(maskAt(rows,2*p.x+i%2,2*p.y+(i>>1))&m)===m);
 }
-export function brushStroke(base:string[],a:GridPoint,b:GridPoint,brush:GridBrush,remove=false){
+export function brushStroke(base:string[],a:GridPoint,b:GridPoint,brush:MaskBrush,remove=false){
   const rows=base.slice();
   if(brush==='detail'){
     // Here pointer coordinates address the stored half-grid directly.
@@ -157,6 +167,7 @@ export function gridLines(n:number){
   for(let i=1;i<n;i++)path+='M'+i+' 0V'+n+'M0 '+i+'H'+n;
   return path;
 }
+export function shapePath(shape:GridShape){return gridInkPath(shape.rows)+regionPath(shape.regions);}
 export function gridSheet(doc:HanziGridDoc,showGrid=true){
   const n=doc.size,cols=Math.min(doc.glyphs.length,5),cell=n+2;
   const width=cell*cols,height=cell*Math.ceil(doc.glyphs.length/cols);
@@ -164,7 +175,7 @@ export function gridSheet(doc:HanziGridDoc,showGrid=true){
   const groups=doc.glyphs.map((g,i)=>{
     if(!isGridChar(g.char))throw Error('字形标签无效。');
     return '<g transform="translate('+(1+i%cols*cell)+' '+(1+Math.floor(i/cols)*cell)+')">'+
-      '<title>'+g.char+'</title><path transform="scale(.5)" fill="#152f3a" d="'+gridInkPath(g.rows)+'"/>'+
+      '<title>'+g.char+'</title><path transform="scale(.5)" fill="#152f3a" d="'+shapePath(g)+'"/>'+
       (showGrid?'<path stroke="#aabbbe" stroke-width=".018" fill="none" d="'+gridLines(n)+'"/>'+
         '<rect width="'+n+'" height="'+n+'" fill="none" stroke="#738a87" stroke-width=".03"/>':'')+'</g>';
   });

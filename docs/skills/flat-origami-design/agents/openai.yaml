@@ -1,6 +1,0 @@
-interface:
-  display_name: "折形谱 · 平面折纸设计"
-  short_description: "从图案反推单纸平面折痕，选择构造方法并复核层序、显色与厚度"
-  default_prompt: "使用 $flat-origami-design 分析目标图案与用纸约束，选择合适的平面折纸构造，给出可复核的折痕和验证边界。"
-policy:
-  allow_implicit_invocation: true

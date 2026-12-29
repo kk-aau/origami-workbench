@@ -1,5 +1,25 @@
 import type {NumberOrigamiModel} from './numberOrigamiPaper';
 import type {Point} from '../core/types';
+import type {NumberNet} from './numberObliqueNet';
+import type {TurnCoord} from './numberObliqueRadical';
+
+function markedCoordinate([c,d]:TurnCoord){
+  if(!d)return String(c/2);
+  const magnitude=Math.abs(d);
+  const term=magnitude===1?'√2/2':magnitude===2?'√2':magnitude%2?magnitude+'√2/2':(magnitude/2)+'√2';
+  return (c?String(c/2):'')+(d<0?'−':c?'+':'')+term;
+}
+
+// Use the original coefficients, not the rounded cursor coordinates.
+// The other two coefficients describe the folded surface and are not
+// distances to mark on the flat paper.
+export function numberTurnPins(model:NumberOrigamiModel){
+  const record=model.doc.metadata?.numberOrigami as (NumberNet&{version:number})|undefined;
+  if(record?.version!==3||!record.turns)return [];
+  return record.turns.filter(([,p])=>p[0][1]||p[1][1])
+    .map(([id,[x,y]])=>({x:markedCoordinate(x),y:markedCoordinate(y),at:record.points[id]}))
+    .sort((a,b)=>a.at[1]-b.at[1]||a.at[0]-b.at[0]);
+}
 
 export function numberLayerDistribution(model:NumberOrigamiModel){
   const areas=Array<number>(Math.max(20,model.maxDepth)).fill(0);

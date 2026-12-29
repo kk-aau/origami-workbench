@@ -1,7 +1,8 @@
 import type {GridSize} from './hanziGrid';
+import {copyShape,sameShape as same,type GridShape} from './hanziGridShape';
 import {
   glyphKey,readLibrary,writeLibrary,mergeLibrary,GlyphLibraryError,HANZI_LIBRARY_CONFLICT,
-  type GlyphLibrary,type LibraryChange,type LibraryEntry,
+  type GlyphLibrary,type LibraryChange,
 } from './hanziGlyphLibrary';
 
 export interface LibraryStorage {
@@ -17,7 +18,6 @@ export interface LibrarySnapshot {
   conflict:boolean;
 }
 const message=(error:unknown)=>error instanceof Error?error.message:String(error);
-const same=(a:LibraryEntry|undefined,b:LibraryEntry|undefined)=>a===b||!!a&&!!b&&a.rows.join('')===b.rows.join('');
 
 /** The current drawing is visible immediately. Only a successful transaction
  * advances the saved baseline. A second stroke may arrive while the first is
@@ -69,10 +69,11 @@ export class HanziLibrarySession {
     if(!this.changed.size&&this.snapshot.error){void this.refresh();return;}
     void this.flush();
   }
-  put(char:string,size:GridSize,rows:string[]|null){
+  put(char:string,size:GridSize,shape:GridShape|string[]|null){
     const key=glyphKey(char,size),entries=new Map(this.snapshot.entries),old=entries.get(key);
-    if(!rows&&!old||rows&&old?.rows.join('')===rows.join(''))return;
-    if(rows)entries.set(key,{char,size,rows:rows.slice(),updated:Date.now()});
+    const next=Array.isArray(shape)?{rows:shape}:shape;
+    if(same(old,next??undefined))return;
+    if(next)entries.set(key,{char,size,...copyShape(next),updated:Date.now()});
     else entries.delete(key);
     this.stage(entries,[{char,size}]);
   }

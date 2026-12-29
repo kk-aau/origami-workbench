@@ -5,6 +5,7 @@ import type {NumberLattice} from './numberOrigamiLattice';
 import {validateDoc,type Point,type Segment,type Doc} from '../core/types';
 import {numberPaperMetadata} from './numberOrigamiPaperGuide';
 import {readObliqueDesign} from './numberOblique';
+import {gridShortcutGuide,type NumberShortcutEdge} from './numberOrigamiShortcutGuide';
 
 export interface NumberOrigamiModel {
   text:string;
@@ -14,6 +15,7 @@ export interface NumberOrigamiModel {
   over20:number;
   visibleFaces:number;
   doc:Doc;
+  shortcutGuide?:NumberShortcutEdge[];
   surface:{
     width:number;height:number;
     triangles:{x:number;y:number;d:number;depth:number;dark:boolean}[];
@@ -175,6 +177,6 @@ export function assembleNumberOrigami(raw:string,layout:NumberLayout):NumberOrig
       edges.set(key,f);
     }
   }
-  return {text,rows:visible,divisions:n,doc,maxDepth:mesh.peak,over20:mesh.over20,visibleFaces:exposed.size,
+  return {text,rows:visible,divisions:n,doc,maxDepth:mesh.peak,over20:mesh.over20,visibleFaces:exposed.size,shortcutGuide:gridShortcutGuide(layout),
     surface:{width,height,triangles,seams}};
 }

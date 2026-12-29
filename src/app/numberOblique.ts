@@ -5,6 +5,7 @@ import type {NumberOrigamiModel} from './numberOrigamiPaper';
 import {numberPaperMetadata} from './numberOrigamiPaperGuide';
 import {checkNet,numberStep,prepareNumberNet,type NumberNet,type PreparedNumberNet} from './numberObliqueNet';
 import {numberOverlay,type NumberOverlay} from './numberObliqueOverlay';
+import {obliqueShortcutGuide} from './numberOrigamiShortcutGuide';
 
 interface RecordData extends NumberNet {
   version:3;
@@ -122,6 +123,7 @@ function assemble(raw:string,net:NumberNet,saved?:string){
     if(l>=0&&r>=0&&orders[l][0]!==orders[r][0])seams.push([...unscale(map.vertices[a]),...unscale(map.vertices[b])]);
   }
   const model:NumberOrigamiModel={text,rows,divisions:side,doc,maxDepth,over20:0,visibleFaces,
+    shortcutGuide:obliqueShortcutGuide(prepared,overlay,orders),
     surface:{width:15,height:5,triangles,seams},oblique:{count,regions:pieces}};
   const oblique:ObliqueCertificate={xy,uv,faces,front,above};
   return {model,oblique,layout:undefined};
@@ -129,6 +131,13 @@ function assemble(raw:string,net:NumberNet,saved?:string){
 
 export function generateObliqueNumber(text:string,net:NumberNet){
   return assemble(text,net)?.model;
+}
+
+/** Same material and projected vertices, with a particular layer order.
+ * Recompute every fold and check the supplied ranks, contacts and colours. */
+export function generateObliqueNumberFromRanks(text:string,net:NumberNet,ranks:string){
+  checkNet(typeof ranks==='string');
+  return assemble(text,net,ranks)?.model;
 }
 
 export function readObliqueDesign(doc:Doc){

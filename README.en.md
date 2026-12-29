@@ -4,8 +4,8 @@
 
 <p align="center">
   <strong><a href="https://kk-aau.github.io/origami-workbench/">Try it online</a></strong> ·
-  <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.134/Zhezhi-Workbench-Tauri-0.13.53-tauri.134-Portable.exe">Windows portable</a> ·
-  <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.134/Zhezhi-Workbench-Tauri-0.13.53-tauri.134-Setup.exe">Installer</a> ·
+  <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.136/Zhezhi-Workbench-Tauri-0.13.53-tauri.136-Portable.exe">Windows portable</a> ·
+  <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.136/Zhezhi-Workbench-Tauri-0.13.53-tauri.136-Setup.exe">Installer</a> ·
   <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Origami-Workbench-Quickstart-zh-CN-en.zip">Legacy starter kit</a> ·
   <a href="README.md">简体中文</a>
 </p>
@@ -26,12 +26,14 @@ Open **使用教程** (Tutorials), find **认识折叠和预折的区别** (Fold
 
 ## Try the creation tools
 
-Open **创作工具** (Creation tools) and choose one of three tools. The web edition computes locally in the browser.
+Open **创作工具** (Creation tools) and choose one of five tools. The web edition computes locally in the browser.
 
 | Tool | First exercise |
 |---|---|
-| [Four digits](docs/四位数字折纸.md) | Enter `2027`. A square divided into 20 units gives a peak of 14 layers. Choose 21 or 22 units for a peak of 12. Hover over oblique creases for their endpoints and angles. Mark the sheet with the digit color facing up. |
-| [Chinese character grid](docs/汉字网格.md) | Refine a stroke and save the glyph in your personal library. A glyph defines the target image. Its crease pattern needs a separate construction. |
+| [Cube extrusion](docs/创作工具-立方体凸出与折纸迷宫.md) | Open 小汽车 (Car) and select 折后纸面 (Folded paper) to inspect the roof and wheels in stages. Left-click to add a block, right-click to remove one, or click a side to build an overhang. |
+| [Origami maze](docs/创作工具-立方体凸出与折纸迷宫.md) | Type `123` or draw walls, rotate the maze, then export a FOLD file with target angles. |
+| [Four digits](docs/四位数字折纸.md) | Enter `2027` to compare layer thickness at different grid sizes. Open 同图换字 to find digits that share a crease pattern. |
+| [Chinese character grid](docs/汉字网格.md) | Trace a glyph, join points into polygons, adjust strokes in sixteenths of a cell and save the result in your own library. |
 | [Pixel board](docs/向心翻色板.md) | Flip individual pixels on a 16 × 16 grid and trace them to the unfolded paper. Mark the white side facing up. |
 
 Layer counts use an ideal, zero-thickness flat fold. Save the complete design to preserve layer order. CP files store the creases and paper boundary. [FlatFold Atlas](https://github.com/kk-aau/flatfold-atlas) documents design methods, limits and examples in Chinese.
@@ -53,9 +55,9 @@ Flat folding checks how the layers stack when pressed flat. The 3D view helps yo
 | What you want to do | Where to start |
 |:--|:--|
 | Edit a CP, try flat folding, animate a sequence or view it in 3D | [Open the web app](https://kk-aau.github.io/origami-workbench/). Projects stay in this browser. Download a backup before switching devices or clearing site data. |
-| Work offline, design bases or tessellations, or plan precreases | [Get the Windows edition](https://github.com/kk-aau/origami-workbench/releases/tag/v0.13.53-tauri.134). Requires Windows 10 or 11 x64 and Microsoft Edge WebView2 Runtime. |
+| Work offline, design bases or tessellations, or plan precreases | [Get the Windows edition](https://github.com/kk-aau/origami-workbench/releases/tag/v0.13.53-tauri.136). Requires Windows 10 or 11 x64 and Microsoft Edge WebView2 Runtime. |
 
-**0.13.53-tauri.134** · [Portable app](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.134/Zhezhi-Workbench-Tauri-0.13.53-tauri.134-Portable.exe) · [Installer](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.134/Zhezhi-Workbench-Tauri-0.13.53-tauri.134-Setup.exe) · [SHA256 checksums](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.134/SHA256SUMS.txt). The executables are unsigned. This build skipped package acceptance testing.
+**0.13.53-tauri.136** · [Portable app](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.136/Zhezhi-Workbench-Tauri-0.13.53-tauri.136-Portable.exe) · [Installer](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.136/Zhezhi-Workbench-Tauri-0.13.53-tauri.136-Setup.exe) · [SHA256 checksums](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.136/SHA256SUMS.txt). The executables are unsigned. Tests, type checking and packaged-app acceptance were skipped for this build.
 
 Save a full project as `.oriw`. Save editable precrease plans separately as `.precrease.json` and keep separate copies of tutorial drafts. The web app exports image-based PDFs at 300 dpi. Use SVG for vector crease patterns.
 
@@ -65,7 +67,7 @@ Save a full project as `.oriw`. Save editable precrease plans separately as `.pr
 
 For the web app, install Node.js 24, then run `npm ci` and `npm run dev -- --mode web` from the repository root. Open `http://127.0.0.1:5173/origami-workbench/`. Run `npm run build:web` to build the static site in `build/web/`.
 
-The desktop app uses Tauri, Rust, WebView2 and a local Python engine. For the complete corresponding source, choose the **Source.zip** or **Source.7z** attachment in the [release](https://github.com/kk-aau/origami-workbench/releases/tag/v0.13.53-tauri.134). The automatic repository archives omit the bundled dependencies. [Desktop build notes (Chinese)](MIGRATION.md) · [Packaging and verification (Chinese)](docs/打包与体积控制要求.md)
+The desktop app uses Tauri, Rust, WebView2 and a local Python engine. For the complete corresponding source, choose the **Source.zip** or **Source.7z** attachment in the [release](https://github.com/kk-aau/origami-workbench/releases/tag/v0.13.53-tauri.136). The automatic repository archives omit the bundled dependencies. [Desktop build notes (Chinese)](MIGRATION.md) · [Packaging and verification (Chinese)](docs/打包与体积控制要求.md)
 
 Thanks to [Oriedita](https://github.com/oriedita/oriedita) for drawing tool inspiration, [Rabbit Ear](https://github.com/rabbit-ear/rabbit-ear) for folding geometry, [Ori Studio](https://github.com/zacharyfmarion/ori-studio) and [Origami Simulator](https://github.com/amandaghassaei/OrigamiSimulator) for simulation, and [Pleat](https://github.com/imagirom/pleat) for tessellation algorithms.
 

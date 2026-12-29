@@ -1,0 +1,7 @@
+.generation .relief-top[aria-pressed=true] {background:var(--tint)}
+.relief-placement {position:absolute;left:8px;top:4px;gap:0;border:1px solid var(--line);border-radius:6px;background:var(--paper);cursor:default}
+.generation .relief-placement button {min-height:24px;border:none}
+.generation .relief-placement button:nth-child(2) {width:auto;font-size:12px;padding-inline:3px}
+.generation .relief-placement[data-elevated=true] {border-color:var(--accent)}
+.generation .relief-placement[data-elevated=true] button:nth-child(2) {font-weight:600;color:var(--accent)}
+.generation .relief-top {min-height:24px;font-size:12px;padding:3px 5px;color:var(--accent)}

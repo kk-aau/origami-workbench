@@ -11,3 +11,7 @@ logs/
 __pycache__/
 *.pyc
 *.tsbuildinfo
+
+# FlatFold Atlas is maintained separately.
+/docs/skills/flat-origami-design
+/docs/skills/origami-design

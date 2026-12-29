@@ -54,6 +54,7 @@
     "earcut": "3.0.2",
     "fast-xml-parser": "5.11.1",
     "fflate": "0.8.3",
+    "polyclip-ts": "0.16.8",
     "rabbit-ear": "0.9.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",

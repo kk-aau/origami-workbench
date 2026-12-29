@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {generateNumberOrigami} from '../../src/app/numberOrigami';
+import {generateAngleNumber,generateNumberBase,generateNumberOrigami} from '../../src/app/numberOrigami';
 import {numberDivisionChoices,recommendNumberSide} from '../../src/app/numberOrigamiDivisions';
 import {numberFoldPositions,numberLayerDistribution} from '../../src/app/numberOrigamiDisplay';
 import {readNumberDesign} from '../../src/app/numberOrigamiPaper';
@@ -14,7 +14,7 @@ import {flatExactProof} from '../../src/core/flatExactProof';
 import {walkExactCoverage} from '../../src/core/modelExactTopology';
 import type {NumberNet} from '../../src/app/numberObliqueNet';
 
-test('20 等分斜折保留整格定位的七段转向，21、22 等分可减至 12 层',()=>{
+test('2027 保留整格定位的七段转向，20、21、22 等分均不超过 12 层',()=>{
   const {recommended,verified,depths}=numberDivisionChoices('２０２７');
   assert.equal(recommended,20);
   for(const side of [20,21,22]){
@@ -22,7 +22,7 @@ test('20 等分斜折保留整格定位的七段转向，21、22 等分可减至
     const m=generateNumberOrigami('2027',undefined,undefined,side);
     assert.equal(m.divisions,side);
     assert.equal(m.maxDepth,depths[side]);
-    assert.ok(m.maxDepth<=(side===20?14:12));
+    assert.ok(m.maxDepth<=12);
     const {lines}=numberFoldPositions(m);
     assert.equal(lines.length,7);
     const slopes=lines.map(({a,b})=>{
@@ -55,9 +55,9 @@ test('共用斜折接口能生成不同的前后数字，不能把同一套纸�
   assert.equal(next.divisions,20);
 });
 
-for(const [text,side,count] of [['0284',27,8],['0287',24,1]] as const){
-  test(text+' 的角平分线保持原坐标、完整显色及折后覆盖',()=>{
-    const m=generateNumberOrigami(text,undefined,undefined,side);
+for(const [text,side,count,legacy] of [['0284',27,8,false],['0287',24,1,true],['0287',24,2,false]] as const){
+  test((legacy?'旧版 ':'')+text+' 的角平分线保持原坐标、完整显色及折后覆盖',()=>{
+    const m=legacy?generateNumberBase(text,side):text==='0287'?generateAngleNumber(text,side):generateNumberOrigami(text,undefined,undefined,side);
     const {lines,other}=numberFoldPositions(m);
     const turns=lines.filter(l=>l.bisector);
     assert.equal(turns.length,count);

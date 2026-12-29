@@ -84,7 +84,7 @@
 .generation #gen-digits:focus {background:var(--paper);border-color:var(--accent);outline:2px solid var(--tint);outline-offset:0}
 .generation :is(#gen-digits,#gen-divisions)[aria-invalid=true] {border-color:var(--danger)}
 .gen-examples,.gen-factors,.gen-views {display:grid;gap:5px;grid-template-columns:repeat(4,minmax(0,1fr))}
-.generation :is(.gen-examples,.gen-factors) button {
+.generation :is(.gen-examples,.gen-factors,.gen-family-states) button {
   min-height:30px;
   border:1px solid var(--line);
   background:var(--paper);
@@ -92,9 +92,9 @@
   font:14px/1.25 var(--gen-mono);
 }
 .generation .gen-factors button:first-child {font-family:inherit;font-size:12px}
-.generation :is(.gen-examples,.gen-factors) button[aria-pressed=true],.generation .gen-recent button[aria-pressed=true] {color:var(--accent);background:var(--tint);border-color:color-mix(in srgb,var(--accent) 56%,var(--tint));font-weight:600}
+.generation :is(.gen-examples,.gen-factors,.gen-family-states) button[aria-pressed=true],.generation .gen-recent button[aria-pressed=true] {color:var(--accent);background:var(--tint);border-color:color-mix(in srgb,var(--accent) 56%,var(--tint));font-weight:600}
 .gen-caption {display:block;margin:14px 0 6px}
-.generation #gen-divisions {
+.generation :is(#gen-divisions,#gen-family) {
   width:100%;
   min-height:36px;
   font-size:13px;
@@ -105,6 +105,12 @@
   background:var(--paper);
 }
 .generation .gen-guide {margin-top:7px}
+.gen-turn-pins {margin-top:8px;font-size:12px;line-height:1.65}
+.gen-turn-pins summary {cursor:pointer;color:var(--accent);font-weight:600}
+.gen-turn-pins p {margin-block:5px}
+.gen-turn-pins ol {margin:4px 0 0;padding-left:20px;font-variant-numeric:tabular-nums}
+.gen-locate button[aria-pressed]::before {border:2px solid #ed8018;width:9px;height:9px}
+.gen-locate p {margin-top:6px}
 .generation .gen-settings>section.gen-solve {padding-top:0;border-top:0}
 .generation .gen-cta {
   width:100%;
@@ -194,9 +200,24 @@
 }
 .gen-preview-paper svg {width:100%;display:block;aspect-ratio:3;filter:drop-shadow(0 3px 4px #193e301f)}
 .gen-preview-paper[data-waiting=true] {color:var(--muted)}
-.gen-views {grid-template-columns:1fr 1.2fr 1fr;gap:2px;padding:3px;background:var(--gen-desk);border-radius:7px}
-.generation .gen-views button {padding:3px 0;min-height:28px;font-size:12px;color:var(--muted);border-radius:5px}
-.generation .gen-views button[aria-pressed=true] {background:var(--paper);font-weight:650;color:var(--accent);box-shadow:0 1px 3px #162c221a}
+:is(.gen-views,.gen-mode) {grid-template-columns:1fr 1.2fr 1fr;gap:2px;padding:3px;background:var(--gen-desk);border-radius:7px}
+.generation :is(.gen-views,.gen-mode) button {padding:3px 0;min-height:28px;font-size:12px;color:var(--muted);border-radius:5px}
+.generation :is(.gen-views,.gen-mode) button[aria-pressed=true] {background:var(--paper);font-weight:650;color:var(--accent);box-shadow:0 1px 3px #162c221a}
+.gen-shortcuts {margin-top:10px;font-size:12px}
+.gen-shortcuts>div {display:flex;gap:4px;align-items:center}
+.generation .gen-shortcuts button {
+  min-height:28px;min-width:26px;border:1px solid var(--line);
+  padding:3px 4px;font-size:12px;background:var(--paper);
+}
+.generation .gen-shortcuts button:first-child {margin-right:auto;padding-inline:7px}
+.generation .gen-shortcuts button[aria-pressed=true] {color:var(--accent);border-color:var(--accent);background:var(--tint)}
+.gen-shortcuts button[aria-pressed]::before {content:"";width:10px;border-top:3px solid #ed8018;border-radius:2px}
+.gen-shortcuts button:disabled::before {border-color:var(--muted)}
+.gen-shortcuts output {color:var(--muted);text-align:center;white-space:nowrap}
+.gen-shortcuts dl {margin:8px 0 5px}
+.gen-shortcuts dl>div {display:flex;justify-content:space-between;gap:6px;line-height:1.75}
+.gen-shortcuts dt {color:var(--muted);white-space:nowrap}
+.gen-shortcuts dd {font-family:var(--gen-mono);text-align:right;overflow-wrap:anywhere}
 .gen-scale {display:flex;gap:10px;align-items:center;margin-top:10px}
 .gen-scale i {height:7px;flex:1;background:linear-gradient(to right,#ebf5e4,#1e6550);border-radius:2px}
 .gen-stock {display:flex;align-items:center;gap:14px;margin-top:12px}
@@ -306,3 +327,8 @@
 @media (forced-colors:active) {
   .gen-bars i {border:1px solid CanvasText}
 }
+
+.generation .gen-mode {display:grid;grid-template-columns:1fr 1fr;margin-bottom:12px}
+.gen-settings>section,.gen-family select {min-width:0}
+.gen-family select {margin:8px 0}
+.gen-family-states {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;margin-bottom:9px}

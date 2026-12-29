@@ -648,8 +648,11 @@ export default function App(){
   }
   async function adoptNumberOrigami(model:NumberOrigamiModel){
     const adoptionNotice=model.text+' · '+model.divisions+' 等分，'+numberPaperGuide.instruction+'。点击「计算平折」查看折后纸面。';
+    return transferGeneratedDesign(model.doc,'edit',adoptionNotice);
+  }
+  async function transferGeneratedDesign(generated:Doc,target:'edit'|'sim',adoptionNotice=generated.name+' · 已打开独立折痕副本，保留目标折角。'){
     if(windowMode&&(numberOrigami?.library||mode==='generate')){
-      await launchWorkspaceFile('edit',{kind:'cp',doc:model.doc,adoptionNotice});
+      await launchWorkspaceFile(target,target==='sim'?{kind:'workspace-source',doc:generated}:{kind:'cp',doc:generated,adoptionNotice});
       setNumberOrigami(null);return true;
     }
     const source=docRef.current,collection=modelsRef.current,request=openRequest.current,navigation=workspaceNavigation.current;
@@ -657,9 +660,10 @@ export default function App(){
     const active=()=>identity===scope.current&&mode===workspaceMode.current&&source===docRef.current&&collection===modelsRef.current&&
       request===openRequest.current&&navigation===workspaceNavigation.current&&!saveLock.current&&!artworkSaveLock.current&&!exportLock.current;
     if(!active()||!await checkpointCreaseDraft()||!active()||!await approveReplace()||!await approveModelDiscard()||!active())return false;
-    if(!replaceApproved(model.doc,null,false,false,true))return false;
+    if(!replaceApproved(generated,null,false,false,true))return false;
     insertion.cancel();setTabletPanel('');setNumberOrigami(null);setShowFlat(false);selectFlatNavigation('crease');
-    setBrowserMode(null);setMode('edit');inform(adoptionNotice);
+    setBrowserMode(null);setMode(target);inform(adoptionNotice);
+    if(target==='sim'&&simMounted)await loadSimulation();
     return true;
   }
   const insertion=useCPInsertion({
@@ -2069,7 +2073,7 @@ export default function App(){
       const file=await takeWorkspaceFile(token);
       if(!file)throw Error('没有找到待打开的文件。');
       if(windowMode==='generate'){
-        if(file.kind!=='blank')throw Error('请在创作工具中打开数字设计文件。');
+        if(file.kind!=='blank')throw Error('请在创作工具中打开设计文件。');
         return;
       }
       if(file.kind==='file'&&file.fileType){await openProjectFileHere(file.file,file.fileType);return;}
@@ -2578,7 +2582,7 @@ export default function App(){
     {generationVisited&&<div id="generation-workspace" style={{display:mode==='generate'?'flex':'none',flex:1,minHeight:0,minWidth:0}}>
       <Suspense fallback={<div role="status" style={{padding:24}}>正在打开创作工具…</div>}>
         <GenerationWorkspace ref={generationRef} active={mode==='generate'&&!browserMode&&documentPresentation.visible}
-          native={!!windowMode} onAdopt={adoptNumberOrigami} onSave={saveNumberOrigami} onSaveGridFile={saveGridFile} onStatus={updateWebSaveContext}/>
+          native={!!windowMode} onAdopt={adoptNumberOrigami} onDesignTransfer={transferGeneratedDesign} onSave={saveNumberOrigami} onSaveGridFile={saveGridFile} onStatus={updateWebSaveContext}/>
       </Suspense>
     </div>}
     {precreaseVisited&&<div id="precrease-workspace" style={{display:mode==='precrease'?'flex':'none',flex:1,minHeight:0,minWidth:0}}><Suspense fallback={<div role="status" style={{padding:24}}>正在打开自动预折…</div>}><PrecreaseWorkspace ref={precreaseRef} active={mode==='precrease'&&!browserMode} native={!!windowMode} doc={doc} onMessage={inform} onDiagram={openPrecreaseDiagram}/></Suspense></div>}

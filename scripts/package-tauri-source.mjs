@@ -58,7 +58,7 @@ const localRustPackages=metadata.packages.filter(p=>!p.source&&Object.hasOwn(pat
  return {name,version,license:crate.license,repository:crate.repository,source:`path:vendor/${name}`,patched:true};
 });
 for(const item of rustPackages){if(!await exists(path.join(rustVendor,`${item.name}-${item.version}`,'Cargo.toml')))throw Error(`Cargo vendor missing ${item.name} ${item.version}`);}
-const npmPackages=[],seen=new Set(),queue=[...Object.keys(pkg.dependencies??{}),'react','react-dom','earcut','fast-xml-parser','rabbit-ear','fflate'].map(name=>({name,from:root}));
+const npmPackages=[],seen=new Set(),queue=[...Object.keys(pkg.dependencies??{}),'react','react-dom','earcut','fast-xml-parser','rabbit-ear','fflate','polyclip-ts'].map(name=>({name,from:root}));
 function packageDirectory(name,from){
  let directory=from;
  while(directory.startsWith(root)){
@@ -86,9 +86,12 @@ const inputPaths=['src','src-tauri','desktop','desktop-tauri','scripts','backend
 const inputHashes=[];
 // Personal library backups kept beside the public examples are user data.
 const privateExamples=path.join(root,'docs','镶嵌示例','本人录入');
+// FlatFold Atlas has its own Git history and release cycle. Neither its
+// working tree nor the compatibility junction belongs to Workbench.
+const atlasPaths=new Set(['flat-origami-design','origami-design'].map(name=>path.join(root,'docs','skills',name)));
 for(const relative of inputPaths){
  const source=path.join(root,relative);if(!await exists(source))throw Error(`Required source missing: ${relative}`);
- const skip=(file,item)=>file===privateExamples||excluded.has(item.name)||item.name.endsWith('.pyc')||item.name.endsWith('.tsbuildinfo');
+ const skip=(file,item)=>file===privateExamples||atlasPaths.has(file)||excluded.has(item.name)||item.name.endsWith('.pyc')||item.name.endsWith('.tsbuildinfo');
  await copy(source,path.join(stage,relative),skip);
  const selected=(await stat(source)).isDirectory()?await files(source,skip):[source];
  for(const file of selected)inputHashes.push({path:posix(path.relative(root,file)),sha256:await sha(file),bytes:(await stat(file)).size});

@@ -1,6 +1,7 @@
 import {hanziGridSizes,isGridChar,readHanziGrid,type GridSize} from './hanziGrid';
+import {copyShape,readRegions,sameShape,type GridShape} from './hanziGridShape';
 
-export interface LibraryEntry {char:string;size:GridSize;rows:string[];updated:number}
+export interface LibraryEntry extends GridShape {char:string;size:GridSize;updated:number}
 export type GlyphLibrary=ReadonlyMap<string,LibraryEntry>;
 export interface LibraryChange {
   char:string;
@@ -31,26 +32,28 @@ function fields(value:unknown,keys:string[]):value is Record<string,unknown>{
 }
 
 function checkedEntry(value:unknown,key?:string):LibraryEntry{
-  if(!fields(value,['char','size','rows','updated']))throw Error('字库条目的字段不完整或包含未知字段。');
+  const required=['char','size','rows','updated'];
+  if(!fields(value,required)&&!fields(value,[...required,'regions']))throw Error('字库条目的字段不完整或包含未知字段。');
   const {char,size,rows,updated}=value;
   if(!isGridChar(char)||!hanziGridSizes.some(n=>n===size)||typeof size!=='number'||
     typeof updated!=='number'||!Number.isSafeInteger(updated)||updated<0||updated>8.64e15||
     !Array.isArray(rows)||rows.length!==2*size||
     !Array.from(rows).every(r=>typeof r==='string'&&r.length===2*size&&/^[0-9a-f]+$/.test(r)))
     throw Error('字库字符、格数、时间或半格数据无效。');
-  const entry={char,size:size as GridSize,rows:rows.slice(),updated};
+  const entry:LibraryEntry={char,size:size as GridSize,rows:rows.slice(),updated};
+  if(Object.hasOwn(value,'regions'))entry.regions=readRegions(value.regions,size);
   if(key!==undefined&&key!==glyphKey(entry.char,entry.size))throw Error('字库记录与字符或格数不一致。');
   return entry;
 }
 
-function sameRows(a:LibraryEntry,b:LibraryEntry){
-  return a.rows.every((row,i)=>row===b.rows[i]);
+function libraryVersion(entries:LibraryEntry[]){
+  return entries.some(e=>e.regions)?2:1;
 }
 
 export function serializeLibrary(library:GlyphLibrary):string{
   const entries=Array.from(library,([key,entry])=>checkedEntry(entry,key));
   entries.sort((a,b)=>a.size-b.size||a.char.codePointAt(0)!-b.char.codePointAt(0)!);
-  return JSON.stringify({format,version:1,entries});
+  return JSON.stringify({format,version:libraryVersion(entries),entries});
 }
 
 export function parseLibrary(text:string):GlyphLibrary{
@@ -60,14 +63,15 @@ export function parseLibrary(text:string):GlyphLibrary{
   if(data?.format==='hanzi-grid'){
     const {glyphs,size}=readHanziGrid(text);
     const updated=Date.now();
-    entries=glyphs.map(({char,rows})=>({char,size,rows,updated}));
-  }else if(fields(data,['format','version','entries'])&&data.format===format&&data.version===1&&Array.isArray(data.entries)){
+    entries=glyphs.map(g=>({char:g.char,size,...copyShape(g),updated}));
+  }else if(fields(data,['format','version','entries'])&&data.format===format&&Array.isArray(data.entries)){
     entries=data.entries.map((v:unknown)=>checkedEntry(v));
+    if(data.version!==libraryVersion(entries))throw Error('字库版本与字形数据不匹配。');
   }else throw Error('请选择有效的汉字字库或汉字网格设计文件。');
   const result=new Map<string,LibraryEntry>();
   for(const entry of entries){
     const key=glyphKey(entry.char,entry.size),old=result.get(key);
-    if(old&&!sameRows(old,entry))throw Error('文件中「'+entry.char+'」在 '+entry.size+' 格下有多个不同字形，请先保留其中一个。');
+    if(old&&!sameShape(old,entry))throw Error('文件中「'+entry.char+'」在 '+entry.size+' 格下有多个不同字形，请先保留其中一个。');
     if(!old||entry.updated>old.updated)result.set(key,entry);
   }
   return result;
@@ -79,7 +83,7 @@ export function mergeLibrary(current:GlyphLibrary,incoming:GlyphLibrary,overwrit
   for(const [key,value] of incoming){
     const entry=checkedEntry(value,key),old=current.get(key);
     if(old){
-      if(sameRows(old,entry))continue;
+      if(sameShape(old,entry))continue;
       conflicts++;
       if(!overwrite)continue;
       replaced++;
@@ -146,7 +150,7 @@ export async function readLibrary():Promise<GlyphLibrary>{
   return result;
 }
 
-/** Validate and snapshot before the first await, including any expected old rows. */
+/** Validate and snapshot before the first await, including any expected old shape. */
 export function prepareLibraryChanges(changes:readonly LibraryChange[]):(LibraryChange & {key:string})[]{
   const keys=new Set<string>();
   return changes.map(({char,size,entry,expected})=>{
@@ -162,7 +166,7 @@ export function prepareLibraryChanges(changes:readonly LibraryChange[]):(Library
 export function checkLibraryExpected(change:LibraryChange,old:LibraryEntry|null|undefined):void{
   const {char,expected}=change;
   if(expected===undefined)return;
-  if(expected===null?!old:old&&old.updated===expected.updated&&sameRows(old,expected))return;
+  if(expected===null?!old:old&&old.updated===expected.updated&&sameShape(old,expected))return;
   throw new GlyphLibraryError(HANZI_LIBRARY_CONFLICT,'其他窗口已修改「'+char+'」，请刷新字库后重试。');
 }
 

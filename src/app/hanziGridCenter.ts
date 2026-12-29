@@ -18,7 +18,7 @@ export function boxLimits(char:string,n:GridSize){
 // are authoritative, including those from earlier versions of the editor.
 export function measuredBox(glyph:GridGlyph,n:GridSize){
   const limits=boxLimits(glyph.char,n);
-  if(!limits||glyph.source!=='pattern')return;
+  if(!limits||glyph.source!=='pattern'||glyph.regions?.length)return;
   const {rows}=glyph;
   const left=rows.reduce<number>((best,row)=>row.includes('f')?Math.min(best,row.indexOf('f')):best,n);
   const first=rows.findIndex(r=>r[left]==='f');

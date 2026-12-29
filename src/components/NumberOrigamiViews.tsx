@@ -1,10 +1,12 @@
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {NumberOrigamiModel} from '../app/numberOrigamiPaper';
+import type {NumberShortcutEdge} from '../app/numberOrigamiShortcutGuide';
 import {nearestNumberSlant,numberFoldPositions} from '../app/numberOrigamiDisplay';
 import {numberPaperGuide as paper} from '../app/numberOrigamiPaperGuide';
 import type {View} from './useNumberOrigamiTool';
 
 const colors={B:'#263b31',M:paper.mountain,V:paper.valley};
+const shortcutColor='#ed8018';
 
 // Walk each contiguous run clockwise around the cell. Adjacent triangles
 // share one contour, and all cells of one colour use a single SVG fill.
@@ -34,7 +36,9 @@ function depthColor(depth:number){
   const t=(depth-1)/19;
   return 'rgb('+[235-205*t,245-144*t,228-148*t].map(Math.round).join(',')+')';
 }
-export function FoldedSurface({model,view}:{model:NumberOrigamiModel;view:View}){
+export function FoldedSurface({model,view,shortcut,cells}:{
+  model:NumberOrigamiModel;view:View;shortcut?:NumberShortcutEdge;cells?:readonly {x:number;y:number}[];
+}){
   const {width,height,triangles,seams}=model.surface;
   const depth=view==='depth';
   const regions=model.oblique?.regions;
@@ -67,20 +71,33 @@ export function FoldedSurface({model,view}:{model:NumberOrigamiModel;view:View})
     viewBox={'0 0 '+width+' '+height} shapeRendering="geometricPrecision">
     {paths}
     {boundaries&&<path d={boundaries} fill="none" stroke="#a3b1ab" strokeWidth={.85} vectorEffect="non-scaling-stroke"/>}
+    {cells?.map(({x,y})=><g key={x+'-'+y} className="gen-family-cell" fill="none">
+      <title>换色格（{x}, {y}）</title>
+      <rect x={x+.1} y={y+.1} width={.8} height={.8} rx={.1} stroke="white" strokeWidth={.2}/>
+      <rect x={x+.1} y={y+.1} width={.8} height={.8} rx={.1} stroke={shortcutColor} strokeWidth={.12}/>
+    </g>)}
+    {shortcut&&<g strokeLinecap="round" fill="none">
+      <line x1={shortcut.edge[0]} y1={shortcut.edge[1]} x2={shortcut.edge[2]} y2={shortcut.edge[3]}
+        vectorEffect="non-scaling-stroke" stroke="white" strokeWidth={5}/>
+      <line className="gen-shortcut-edge" x1={shortcut.edge[0]} y1={shortcut.edge[1]} x2={shortcut.edge[2]} y2={shortcut.edge[3]}
+        vectorEffect="non-scaling-stroke" stroke={shortcutColor} strokeWidth={3}/>
+    </g>}
   </svg>;
 }
 
-export function Creases({model,workspace=false}:{model:NumberOrigamiModel;workspace?:boolean}){
+export function Creases({model,workspace=false,shortcut}:{model:NumberOrigamiModel;workspace?:boolean;shortcut?:NumberShortcutEdge}){
   const canvas=useRef<HTMLCanvasElement>(null);
   const [grid,setGrid]=useState(true);
   const [hint,setHint]=useState('');
   const gridOn=useRef(grid);
+  const tracked=useRef(shortcut);
   const controls=useRef<{zoom:(factor:number)=>void;reset:()=>void;redraw:()=>void} | null>(null);
   const [percent,setPercent]=useState(100);
   useLayoutEffect(()=>{
     gridOn.current=grid;
+    tracked.current=shortcut;
     controls.current?.redraw();
-  },[grid]);
+  },[grid,shortcut]);
   useLayoutEffect(()=>{
     const el=canvas.current!,ctx=el.getContext('2d')!;
     const positions=model.oblique?numberFoldPositions(model):undefined;
@@ -151,6 +168,20 @@ export function Creases({model,workspace=false}:{model:NumberOrigamiModel;worksp
       view={left,top,scale};
       highlight=locate();
       setHint(highlight?.hint??'');
+      // Keep the paper's M/V strokes on top. Changing the selected edge
+      // only schedules a redraw and preserves the existing pan and zoom.
+      if(tracked.current){
+        const unit=model.doc.paper.width/model.divisions;
+        ctx.save();
+        ctx.lineCap='round';
+        ctx.beginPath();
+        for(const [,x1,y1,x2,y2] of tracked.current.folds){
+          ctx.moveTo(x1*unit,y1*unit);ctx.lineTo(x2*unit,y2*unit);
+        }
+        ctx.strokeStyle='white';ctx.lineWidth=9/scale;ctx.stroke();
+        ctx.strokeStyle=shortcutColor;ctx.lineWidth=6/scale;ctx.stroke();
+        ctx.restore();
+      }
       if(highlight){
         ctx.strokeStyle=colors[highlight.assignment];ctx.lineWidth=2.5/scale;
         ctx.beginPath();ctx.moveTo(...highlight.a);ctx.lineTo(...highlight.b);ctx.stroke();

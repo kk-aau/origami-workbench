@@ -56,6 +56,18 @@ test('同一字被改时整批拒绝，旧窗口无法覆盖新笔画',async t=>
   assert.equal(disk.raw,encode(other));
 });
 
+test('桌面原键升降版本，时间和网格相同但斜边不同仍拒绝过期写入',async t=>{
+  const {disk}=host(t);
+  const old=glyph('明'),next:LibraryEntry={...old,regions:[[[[1,1],[9,3],[2,7]]]]};
+  disk.raw=encode(old);
+  await writeNativeLibrary([{...add(next),expected:old}]);
+  assert.equal(disk.raw,encode(next));
+  assert.deepEqual((await readNativeLibrary()).get('12:明'),next);
+  await assert.rejects(writeNativeLibrary([{...add(old),expected:old}]),{code:HANZI_LIBRARY_CONFLICT});
+  await writeNativeLibrary([{...add(old),expected:next}]);
+  assert.equal(disk.raw,encode(old));
+});
+
 test('损坏字库和缺少原生接口都不能静默当作空库',async t=>{
   const {disk,setWindow}=host(t);
   disk.raw='broken';

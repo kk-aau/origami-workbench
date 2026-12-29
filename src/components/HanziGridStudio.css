@@ -33,11 +33,35 @@ dialog.hg-import {border:1px solid var(--line);border-radius:10px;max-width:min(
 .hg-import>div {display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:16px}
 .hg-doc-library {display:flex;flex-wrap:wrap;gap:6px;padding-block-end:10px}
 .hg-doc-library button {flex:1;white-space:nowrap}
-.hg-fix .hg-stage {grid-template-rows:auto auto minmax(0,1fr) auto}
+.hg-fix .hg-stage,.hg-stage.hg-edit-grid {grid-template-rows:auto auto minmax(0,1fr) auto}
 .hg-fix-status,.hg-split,.hg-jump {display:flex;align-items:center;gap:8px}
-.hg-fix-status {background:var(--gen-desk);padding:9px 16px 2px;color:var(--accent);font-size:13px}
+.hg-fix-status {background:var(--gen-desk);padding:9px 16px 2px;color:var(--accent);font-size:13px;flex-wrap:wrap}
 .hg-fix-status b {font-size:20px;color:var(--ink)}
-.hg-fix-status label {margin-left:auto;color:var(--ink)}
+.hg-traces,.hg-poly-controls {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;color:var(--ink)}
+.hg-traces {margin-left:auto}
+.hg-traces label,.hg-poly-controls label,.hg-caption>label {white-space:nowrap}
+.hg-traces input[type=range] {width:74px;margin:0;accent-color:var(--accent);cursor:pointer}
+.hg-traces input[type=range]:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.hg-caption:has(.hg-poly-controls) {flex-wrap:wrap;row-gap:5px}
+.hg-poly-controls {gap:4px 6px}
+.hg-poly-controls>span {margin-right:3px;color:var(--accent)}
+.hg-poly-controls>span.hg-warn {color:var(--warn,#8e490f)}
+.generation .hg-poly-controls button {font-size:12px;padding:3px 7px;min-height:26px;border:1px solid var(--line);white-space:nowrap}
+.hg-grid.hg-poly-grid {overflow:visible}
+.hg-grid .hg-snap-border {pointer-events:all}
+@container generation (max-width:1190px){
+ .generation .hg-tools button {padding-inline:5px}
+ .hg-traces {gap:5px 8px}
+ .hg-fix-status {padding-inline:10px}
+ .hg-poly-controls {order:1;width:100%;justify-content:center}
+}
+@container generation (max-width:705px) {
+ .hg-stage.hg-edit-grid {grid-template-rows:auto auto auto auto}
+ .hg-traces {margin-left:0}
+ .hg-caption:has(.hg-poly-controls) {padding:6px 9px}
+ .hg-poly-controls>span {flex:1 0 100%}
+ .hg-poly-controls {justify-content:start}
+}
 .hg-fix .hg-split {justify-content:space-between}
 .hg-split>span {color:var(--muted);font-size:12px}
 .hg-jump {margin-top:12px}

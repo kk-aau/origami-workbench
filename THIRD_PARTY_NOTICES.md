@@ -66,6 +66,9 @@ v0.11.0：新增 `tessellation_meshes.py`、`tessellation_advanced.py`、`tessel
 | react / react-dom | 19.3.0 / 19.3.0 | MIT |
 | scheduler | 0.28.0 | MIT |
 | earcut | 3.0.2 | ISC |
+| polyclip-ts | 0.16.8 | MIT |
+| bignumber.js | 9.3.1 | MIT |
+| splaytree-ts | 1.0.2 | BSD-3-Clause |
 | fast-xml-parser | 5.11.1 | MIT |
 | @nodable/entities | 3.0.0 | MIT |
 | fast-xml-builder | 1.3.1 | MIT |
@@ -82,6 +85,8 @@ v0.11.0：新增 `tessellation_meshes.py`、`tessellation_advanced.py`、`tessel
 下列版权声明与其后完整 MIT 条款对应各相应组件，不改变原作者归属：
 
 - React、React DOM、scheduler：Copyright (c) Meta Platforms, Inc. and affiliates.
+- polyclip-ts — Copyright (c) 2022 Luiz Felipe Machado Barboza
+- bignumber.js — Copyright © 2025 Michael Mclaughlin
 - fast-xml-parser：Copyright (c) 2017 Amit Kumar Gupta
 - fast-xml-builder、is-unsafe、anynum、xml-naming：Copyright (c) 2026 Natural Intelligence
 - strnum：Copyright (c) 2021 Natural Intelligence
@@ -110,6 +115,40 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+### splaytree-ts 1.0.2
+
+```text
+BSD 3-Clause License
+
+Copyright (c) 2022, Luiz Felipe Machado Barboza
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ### Earcut 3.0.2

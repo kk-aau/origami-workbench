@@ -186,6 +186,46 @@ test('写失败后继续手改和删除，不自动冲掉错误或丢掉最新�
   assert.equal(s.get().pending,0);
 });
 
+test('仅斜边变化也保存，合并跳过相同字形，重试保留外部未冲突字形',async()=>{
+  const db=new Storage(),s=new HanziLibrarySession(db);
+  const shape=(x:number):LibraryEntry=>({...glyph('甲','0'),regions:[[[[1,1],[x,3],[1,8]]]]});
+  db.data=library(shape(6),glyph('乙','1'));
+  await s.refresh();
+  const next=shape(7);
+  s.put('甲',12,next);
+  next.regions![0][0][1][0]=9;
+  await tick();
+  assert.deepEqual(s.get().entries.get(key('甲'))?.regions,shape(7).regions);
+  s.put('甲',12,shape(7));
+  assert.equal(db.batches.length,1);
+  db.data=library(shape(8),glyph('乙','2'));
+  s.merge(library(shape(9),glyph('乙','1')),true);
+  await tick();
+  assert.deepEqual(db.batches[1].map(q=>q.char),['甲']);
+  await s.retry();
+  assert.equal(s.get().conflict,true);
+  await s.retry('local');
+  assert.deepEqual(db.data.get(key('甲'))?.regions,shape(9).regions);
+  assert.deepEqual(db.data.get(key('乙')),glyph('乙','2'));
+  const reopened=new HanziLibrarySession(db);
+  await reopened.refresh();
+  assert.deepEqual(reopened.get().entries,db.data);
+});
+
+test('只加新字保留已有的个人字形和修改时间，只提交新增项',async()=>{
+  const db=new Storage(),s=new HanziLibrarySession(db);
+  const old=glyph('甲','1',12,7),other=glyph('乙','2',12,8);
+  db.data=library(old,other);
+  await s.refresh();
+  const incoming:LibraryEntry={...old,regions:[[[[1,1],[7,3],[1,8]]]]};
+  const added:LibraryEntry={...incoming,char:'丙'};
+  const result=s.merge(library(incoming,{...other,updated:10},added),false);
+  await tick();
+  assert.equal(result.conflicts,1);
+  assert.deepEqual(db.batches.map(batch=>batch.map(q=>q.char)),[['丙']]);
+  assert.deepEqual(db.data,library(old,other,added));
+});
+
 test('多窗口编辑不同键互不覆盖，刷新后能同时看到两边的版本',async()=>{
   const db=new Storage(),a=new HanziLibrarySession(db),b=new HanziLibrarySession(db);
   await Promise.all([a.refresh(),b.refresh()]);

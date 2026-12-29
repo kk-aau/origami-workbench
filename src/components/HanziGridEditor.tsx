@@ -1,8 +1,12 @@
-import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react';
+import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {
-  blankRows,gridSheet,gridStats,gridText,hanziGridSizes,readHanziGrid,
+  blankRows,gridDocument,gridSheet,gridText,hanziGridSizes,readHanziGrid,
   type GridBrush,type GridSize,type HanziGridDoc,
 } from '../app/hanziGrid';
+import {copyShape,sameShape,type GridShape} from '../app/hanziGridShape';
+import {formatArea,shapeStats} from '../app/hanziGridPaint';
+import {usePolygonDraft} from './HanziPolygon';
+import {TraceOptions,useTrace} from './HanziTraceOptions';
 import {mapGridGlyph,mapGridText} from '../app/hanziGridRaster';
 import {measuredBox,structuralGrid} from '../app/hanziGridCenter';
 import type {GenerationHandle} from './GenerationWorkspace';
@@ -59,8 +63,14 @@ const HanziGridEditor=forwardRef<HanziGridEditorHandle,HanziGridEditorProps>(fun
   const dirty=documentDirty||snapshot.pending>0;
   const saving=busy||snapshot.pending>0&&!snapshot.error;
   const custom=snapshot.entries.get(glyphKey(glyph.char,size));
-  const matchesCustom=custom?.rows.join('')===glyph.rows.join('');
+  const matchesCustom=sameShape(custom,glyph);
+  const trace=useTrace();
+  const original=useMemo(()=>{
+    if(!trace.reference||gallery)return;
+    try{return mapGridGlyph(glyph.char,size);}catch{return;}
+  },[trace.reference,gallery,glyph.char,size]);
   const aligned=raw.normalize('NFC').replace(/\s+/gu,'')===text&&!inputProblem;
+  const draft=usePolygonDraft([owner.current,index,size,glyph.char].join(':'),glyph,!gallery&&aligned&&brush==='polygon',replaceShape);
   const clearStatus=()=>{setError('');setNote('');};
   useEffect(()=>{
     if(!active)return;
@@ -93,27 +103,28 @@ const HanziGridEditor=forwardRef<HanziGridEditorHandle,HanziGridEditorProps>(fun
   }
   function travel(back:boolean){
     if(working.current)return;
+    if(draft.pending){if(back)draft.back();return;}
     const next=back?past.at(-1):future[0];
     if(!next)return;
     setHistory(back?{past:past.slice(0,-1),frame:next,future:[frame,...future]}:
       {past:[...past,frame],frame:next,future:future.slice(1)});
     setRaw(gridText(next.doc));setInputProblem('');clearStatus();
   }
-  function map(value:string,n:GridSize=size,fromGallery=false){
+  function map(value:string,n:GridSize=size,fromGallery=false,caret?:number){
     if(working.current)return;
     clearStatus();setRaw(value);
     try{
-      const next=mapGridText(value,n,fromGallery||starter.current?undefined:doc,snapshot.entries);
-      const i=next.glyphs.findIndex((g,j)=>g.char!==doc.glyphs[j]?.char);
+      const next=mapGridText(value,n,fromGallery||starter.current?undefined:doc,snapshot.entries,caret);
+      const i=next.glyphs.findIndex((g,j)=>caret===undefined?g.char!==doc.glyphs[j]?.char:g!==doc.glyphs[j]);
       change({doc:next,index:fromGallery?0:i>=0?i:Math.min(index,next.glyphs.length-1)});
     }catch(e){setInputProblem(problem(e));}
   }
-  function replaceRows(rows?:string[]){
-    if(working.current||!aligned||rows?.join('')===glyph.rows.join(''))return;
+  function replaceShape(shape?:GridShape){
+    if(working.current||!aligned||sameShape(shape,glyph))return;
     try{
       const glyphs=doc.glyphs.slice();
-      glyphs[index]=rows?{char:glyph.char,rows,source:'manual'}:mapGridGlyph(glyph.char,size);
-      change({doc:{...doc,glyphs},index});
+      glyphs[index]=shape?{char:glyph.char,...copyShape(shape),source:'manual'}:mapGridGlyph(glyph.char,size);
+      change({doc:gridDocument(size,glyphs),index});
     }catch(e){setError(problem(e));}
   }
   async function run(task:()=>Promise<void>){
@@ -164,17 +175,24 @@ const HanziGridEditor=forwardRef<HanziGridEditorHandle,HanziGridEditorProps>(fun
   useEffect(()=>{
     if(!active||gallery)return;
     const handle=(e:globalThis.KeyboardEvent)=>{
-      if(!(e.ctrlKey||e.metaKey)||e.altKey||e.isComposing||document.querySelector('dialog[open],[role="dialog"][aria-modal="true"]'))return;
+      if(e.altKey||e.isComposing||e.target instanceof HTMLSelectElement||
+        document.querySelector('dialog[open],[role="dialog"][aria-modal="true"]'))return;
+      if(e.target instanceof HTMLInputElement&&!['checkbox','range'].includes(e.target.type))return;
+      if(draft.shortcut(e))return;
+      if(e.target instanceof HTMLInputElement)return;
+      if(!e.ctrlKey&&!e.metaKey){
+        if(/^[1-7]$/.test(e.key)&&aligned&&!busy){e.preventDefault();e.stopPropagation();setBrush(brushes[Number(e.key)-1][0]);}
+        return;
+      }
       const key=e.key.toLowerCase();
       if(key==='z'||key==='y'){
-        if(e.target instanceof HTMLInputElement)return;
         e.preventDefault();e.stopPropagation();travel(key==='z'&&!e.shiftKey);
       }
     };
     window.addEventListener('keydown',handle,true);
     return ()=>window.removeEventListener('keydown',handle,true);
-  },[active,history,gallery]);
-  const {ink,thick}=gridStats(glyph.rows);
+  });
+  const {area:ink,thick}=useMemo(()=>shapeStats(glyph),[glyph]);
   const dimensions=measuredBox(glyph,size);
   const resizable=aligned&&dimensions;
   const adjusted=dimensions&&structuralGrid(glyph.char,size)?.join('')!==glyph.rows.join('');
@@ -184,7 +202,7 @@ const HanziGridEditor=forwardRef<HanziGridEditorHandle,HanziGridEditorProps>(fun
     if(!next)return;
     const glyphs=doc.glyphs.slice();
     glyphs[index]={...glyph,rows:next};
-    change({doc:{...doc,glyphs},index});
+    change({doc:gridDocument(size,glyphs),index});
   }
   const mark=brushes.find(([b])=>brush===b)!;
   const fileInput=<input ref={picker} hidden type="file" aria-label="打开汉字网格文件" accept=".json,.hanzi-grid.json"
@@ -223,11 +241,11 @@ const HanziGridEditor=forwardRef<HanziGridEditorHandle,HanziGridEditorProps>(fun
           <input id="hg-text" type="text" spellCheck={false} autoComplete="off" placeholder="输入一个或多个字" value={raw}
             disabled={busy} aria-invalid={!!inputProblem}
             onCompositionStart={()=>{composing.current=true;}}
-            onCompositionEnd={e=>{composing.current=false;map(e.currentTarget.value);}}
-            onChange={e=>{if(composing.current)setRaw(e.target.value);else map(e.target.value);}}
+            onCompositionEnd={e=>{composing.current=false;map(e.currentTarget.value,size,false,e.currentTarget.selectionStart??undefined);}}
+            onChange={e=>{if(composing.current)setRaw(e.target.value);else map(e.target.value,size,false,e.target.selectionStart??undefined);}}
             onKeyDown={e=>{if(e.key==='Escape'){setRaw(text);setInputProblem('');}}}/>
           <div className="hg-examples" aria-label="示例文字">
-            {['明','主','甲','凯','洛','依'].map(ch=><button key={ch} aria-pressed={aligned&&text===ch} disabled={busy} onClick={()=>map(ch)}>{ch}</button>)}
+            {['明','主','甲','凯','洛','依','入'].map(ch=><button key={ch} aria-pressed={aligned&&text===ch} disabled={busy} onClick={()=>map(ch)}>{ch}</button>)}
           </div>
           {inputProblem&&<p role="alert" className="hg-warn">{inputProblem} <button onClick={()=>{setRaw(text);setInputProblem('');}}>返回上次输入</button></p>}
         </div>
@@ -263,17 +281,23 @@ const HanziGridEditor=forwardRef<HanziGridEditorHandle,HanziGridEditorProps>(fun
           <p>网格文件保留所有字及修改，重新打开后可继续编辑。</p>
         </div>
       </aside>
-      <section className="hg-stage" aria-label="网格编辑">
+      <section className="hg-stage hg-edit-grid" aria-label="网格编辑">
         <div className="hg-tools" role="group" aria-label="编辑工具">
           {brushes.map(([id,label,d,tip])=><button key={id} disabled={busy||!aligned} aria-pressed={brush===id} title={tip} onClick={()=>setBrush(id)}><Mark d={d}/>{label}</button>)}
           <span className="hg-rule"/>
-          <button title="撤销 Ctrl+Z" aria-label="撤销" disabled={busy||!past.length} onClick={()=>travel(true)}><Mark d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/></button>
-          <button title="重做 Ctrl+Y" aria-label="重做" disabled={busy||!future.length} onClick={()=>travel(false)}><Mark d="M16 4l5 5-5 5M21 9H10a6 6 0 0 0 0 12h3"/></button>
+          <button title="撤销 Ctrl+Z" aria-label="撤销" disabled={busy||!draft.pending&&!past.length} onClick={()=>travel(true)}><Mark d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/></button>
+          <button title="重做 Ctrl+Y" aria-label="重做" disabled={busy||draft.pending||!future.length} onClick={()=>travel(false)}><Mark d="M16 4l5 5-5 5M21 9H10a6 6 0 0 0 0 12h3"/></button>
         </div>
-        {aligned?<Paper rows={glyph.rows} brush={brush} commit={replaceRows} locked={busy||!active}/>:<div className="hg-empty">输入文字后显示网格</div>}
+        <div className="hg-fix-status">
+          <b>{aligned?glyph.char:''}</b>
+          {draft.pending&&<span>轮廓未闭合，闭合后计入文稿</span>}
+          <TraceOptions trace={trace} hasDefault={aligned&&(!trace.reference||!!original)}/>
+        </div>
+        {aligned?<Paper shape={glyph} brush={brush} commit={replaceShape} locked={busy||!active} draft={draft}
+          trace={trace.overlay(glyph.char)} reference={original}/>:<div className="hg-empty">输入文字后显示网格</div>}
         <div className="hg-footer"><span>{mark[3]}</span>
-          <div><button disabled={busy||!aligned||!ink} onClick={()=>replaceRows(blankRows(2*size))}>清空本字</button>
-          <button disabled={busy||!aligned||glyph.source!=='manual'&&!adjusted} onClick={()=>replaceRows()}>还原字形</button></div>
+          <div><button disabled={busy||!aligned||!ink} onClick={()=>replaceShape({rows:blankRows(2*size)})}>清空本字</button>
+          <button disabled={busy||!aligned||glyph.source!=='manual'&&!adjusted} onClick={()=>replaceShape()}>还原字形</button></div>
         </div>
       </section>
       <aside className="hg-review" aria-label="字形对照">
@@ -283,23 +307,23 @@ const HanziGridEditor=forwardRef<HanziGridEditorHandle,HanziGridEditorProps>(fun
           </div>
           <div className="hg-reference">
             <h3>网格效果</h3>
-            <svg viewBox={'0 0 '+size+' '+size} aria-label={glyph.char+' 的网格效果'} role="img"><Ink rows={glyph.rows}/></svg>
+            <svg viewBox={'0 0 '+size+' '+size} aria-label={glyph.char+' 的网格效果'} role="img"><Ink shape={glyph}/></svg>
           </div>
           <div className="hg-facts">
             <div><span>当前字形</span><b>{sources[glyph.source]}</b></div>
-            <div><span>着色面积</span><b>{ink/16} 格</b></div>
+            <div><span>着色面积</span><b>{formatArea(ink)}</b></div>
             <div><span>基本笔宽</span><b>1 格</b></div>
             {thick>0&&<p className="hg-warn">有相邻两行两列都填满的区域，可用三角区修整或增加格数。</p>}
           </div>
           <div className="hg-doc-library">
             <button className="hg-primary" disabled={busy||snapshot.loading||matchesCustom}
-              onClick={()=>{session.put(glyph.char,size,glyph.rows);setNote('请在字形总表的「我的修改」中查看。');}}>
+              onClick={()=>{session.put(glyph.char,size,glyph);setNote('请在字形总表的「我的修改」中查看。');}}>
               {matchesCustom?snapshot.pending?'保存中…':snapshot.error?'本次修改未写入':'已存入字库':custom?'更新字库中的「'+glyph.char+'」':'存入我的字库'}
             </button>
             {custom&&!matchesCustom&&<button disabled={busy} onClick={()=>{
               const glyphs=doc.glyphs.slice();
               glyphs[index]=mapGridGlyph(glyph.char,size,snapshot.entries);
-              change({doc:{...doc,glyphs},index});
+              change({doc:gridDocument(size,glyphs),index});
             }}>使用字库版</button>}
           </div>
         </>}

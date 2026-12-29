@@ -1,6 +1,6 @@
 import {useLayoutEffect,useMemo,useRef,useState,type RefObject} from 'react';
 import {gridCatalog,sampleCount,sampleGroups} from '../app/hanziGridCatalog';
-import {gridInkPath,gridLines,hanziGridSizes,isGridChar,type GridSize} from '../app/hanziGrid';
+import {shapePath,gridLines,hanziGridSizes,isGridChar,type GridSize} from '../app/hanziGrid';
 import {mapGridGlyph} from '../app/hanziGridRaster';
 import {glyphKey,type GlyphLibrary} from '../app/hanziGlyphLibrary';
 import type {HanziLibrarySession,LibrarySnapshot} from '../app/hanziLibrarySession';
@@ -18,8 +18,8 @@ export interface GalleryPosition {
 }
 function makePreview(char:string,n:GridSize,entries:GlyphLibrary){
   try{
-    const {rows,source}=mapGridGlyph(char,n,entries);
-    return {char,path:gridInkPath(rows),custom:source==='library'};
+    const glyph=mapGridGlyph(char,n,entries);
+    return {char,path:shapePath(glyph),custom:glyph.source==='library'};
   }catch{return {char,path:null,custom:false};}
 }
 function SheetGroup({name,chars,size,showGrid,selected,onSelect,multi,entries,disabled,recent}:{

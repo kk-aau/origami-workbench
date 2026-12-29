@@ -1,0 +1,28 @@
+.maze-board {
+  display:block;
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
+  flex:1 1 auto;
+  touch-action:none;
+  user-select:none;
+  cursor:crosshair;
+  --maze-track:#c4d4ce;
+  --maze-joint:#91aba2;
+  --maze-wall:#184b43;
+}
+.maze-board[aria-disabled="true"] {cursor:inherit;pointer-events:none}
+:root[data-theme="dark"] .maze-board {
+  --maze-track:#415c54;
+  --maze-joint:#729287;
+  --maze-wall:#a3dfcd;
+}
+.maze-tracks path {
+  stroke:var(--maze-track);
+}
+.maze-joints {stroke:var(--maze-joint)}
+.maze-walls {stroke:var(--maze-wall)}
+.maze-add {stroke:#22b684}
+.maze-remove {stroke:#ee715b}
+

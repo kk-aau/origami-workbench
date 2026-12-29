@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {union} from 'polyclip-ts';
+import {shapeArea,shapeStats} from '../../src/app/hanziGridPaint';
 import {
-  blankRows,brushFilled,brushStroke,expandGrid,gridBits,gridInkPath,gridPoint,gridSheet,gridStats,gridText,hanziGridSizes,maskAt,readHanziGrid,slopeBitmap,
+  blankRows,brushFilled,brushStroke,expandGrid,gridBits,gridInkPath,gridPoint,gridSheet,gridStats,gridText,hanziGridSizes,maskAt,readHanziGrid,shapePath,slopeBitmap,
 } from '../../src/app/hanziGrid';
 import {mapGridGlyph,mapGridText,oneCellBitmap} from '../../src/app/hanziGridRaster';
 import {hanziGridPatterns} from '../../src/app/hanziGridPatterns';
@@ -59,10 +61,11 @@ test('一格字形不出现 2×2 实心粗块，所有字形往返保留四三�
   const labels=[...Object.keys(hanziGridPatterns),...structuralChars,...strokeChars];
   assert.ok(labels.length>=13);
   const all=mapGridText(labels.join(''),12);
-  assert.equal(new Set(all.glyphs.map(g=>g.rows.join(''))).size,labels.length);
+  assert.equal(new Set(all.glyphs.map(shapePath)).size,labels.length);
   for(const g of all.glyphs){
-    assert.ok(gridStats(g.rows).ink>0,g.char);
-    assert.equal(gridStats(g.rows).thick,0,g.char);
+    const stats=shapeStats(g);
+    assert.ok(stats.area>0,g.char);
+    assert.equal(stats.thick,0,g.char);
     assert.ok(g.rows.length===24&&g.rows.every(r=>/^[0-9a-f]{24}$/.test(r)),g.char);
   }
   assert.deepEqual(readHanziGrid(JSON.stringify(all)),all);
@@ -222,9 +225,31 @@ function pieces(rows:string[]){
   }
   return sizes;
 }
-test('入的斜起笔和分叉相接，八的两笔分开，太和犬的点保持独立',()=>{
+test('新版斜笔保留入的连通、八的间距和太犬的独立点，真斜线在各尺寸下不退化成 45°',()=>{
+  for(const size of hanziGridSizes){
+    const doc=mapGridText('人入八大太犬',size);
+    assert.deepEqual(readHanziGrid(JSON.stringify(doc)),doc);
+    const [ren,ru,ba,da,tai,quan]=doc.glyphs;
+    assert.notEqual(shapePath(ren),shapePath(ru));
+    for(const [i,count] of [1,1,2,1,2,2].entries()){
+      const g=doc.glyphs[i];
+      assert.equal(union(g.regions!).length,count,g.char+size);
+      assert.equal(shapeStats(g).thick,0,g.char+size);
+      assert.ok(g.regions!.some(([ring])=>ring.some(([x,y],j)=>{
+        const [u,v]=ring[(j+1)%ring.length];
+        return x!==u&&y!==v&&Math.abs(x-u)!==Math.abs(y-v);
+      })));
+    }
+    assert.ok(ba.regions!.every(([ring])=>ring.every(([x])=>Math.abs(x-size/2)>=.5)));
+    for(const dotted of [tai,quan]){
+      assert.deepEqual(dotted.regions!.slice(0,-1),da.regions);
+      assert.ok(Math.abs(shapeArea(dotted)-shapeArea(da)-1.5)<1e-8);
+    }
+  }
+});
+test('旧版 45° 模板保持连通和点画分离，保留旧文稿的三角细分',()=>{
   for(const n of hanziGridSizes){
-    const [ren,ru,ba,da,tai,quan]=mapGridText('人入八大太犬',n).glyphs.map(g=>g.rows);
+    const [ren,ru,ba,da,tai,quan]=Array.from('人入八大太犬',c=>structuralGrid(c,n)!);
     assert.notDeepEqual(ren,ru);
     assert.equal(pieces(ru).length,1);
     assert.equal(pieces(ba).length,2);
@@ -239,9 +264,9 @@ test('入的斜起笔和分叉相接，八的两笔分开，太和犬的点保�
     assert.deepEqual(tai.slice(0,n),da.slice(0,n));
     assert.deepEqual(quan.slice(n),da.slice(n));
     for(const c of strokeChars){
-      const rows=mapGridGlyph(c,n).rows;
-      assert.ok(rows.every(row=>row.length===2*n));
-      assert.equal(gridStats(rows).thick,0,c+n);
+      const glyph=mapGridGlyph(c,n);
+      assert.ok(glyph.rows.every(row=>row.length===2*n));
+      assert.equal(shapeStats(glyph).thick,0,c+n);
     }
   }
 });

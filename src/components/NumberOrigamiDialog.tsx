@@ -8,7 +8,7 @@ import './NumberOrigamiDialog.css';
 export default function NumberOrigamiDialog(props:NumberToolProps&{onClose:()=>void}){
   const {onClose,newTab,onSaveDesign}=props;
   const {input,raw,valid,busy,edit,chooseDigits,generate,cancel,running,ready,action,useResult,
-    choices,options,selected,setSelected,automatic,changeFactor,factor,clearResult,invalidSelection,optionLabel,divisions,
+    choices,options,selected,selection,chooseDivision,angleOptions,automatic,changeFactor,factor,invalidSelection,optionLabel,divisions,
     error,status,parsed,gridError,view,setView,depth}=useNumberOrigamiTool(props);
   const guide=ready&&numberFoldGuide(ready);
   const suggested=factor?automatic:choices?.recommended;
@@ -52,10 +52,13 @@ export default function NumberOrigamiDialog(props:NumberToolProps&{onClose:()=>v
         {numberDivisionFactors.map(n=><option key={n} value={n}>{n}</option>)}
       </select></label>
       <label>等分<select aria-label="等分" disabled={busy||!choices} aria-invalid={!!gridError} aria-describedby="no-hint"
-        value={selected??''} onChange={event=>{setSelected(Number(event.target.value)||undefined);clearResult();}}>
+        value={selection} onChange={event=>chooseDivision(event.target.value)}>
         <option value="">{automatic?'自动 · '+optionLabel(automatic):'自动'}</option>
         {selected!==undefined&&(!choices||invalidSelection)&&<option value={selected} disabled>{selected} · 不可用</option>}
         {options.map(n=><option key={n} value={n}>{optionLabel(n)}</option>)}
+        {angleOptions.length>0&&<optgroup label="角平分线折法">
+          {angleOptions.map(({side,peak})=><option key={side} value={'angle-'+side}>{side} · 角平分线 · {peak} 层</option>)}
+        </optgroup>}
       </select></label>
       {choices&&options.length>0&&<span>范围 {options[0]}–{options[options.length-1]} 等分
         {suggested&&choices.depths[suggested]?'　推荐 '+suggested+' 等分':''}</span>}
