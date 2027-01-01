@@ -1,12 +1,12 @@
 {
   "edition": "browser",
   "version": "0.13.53",
-  "candidate": "tauri.136",
-  "releaseId": "0.13.53-tauri.136",
+  "candidate": "tauri.137",
+  "releaseId": "0.13.53-tauri.137",
   "source": {
     "file": "origami-web-source.zip",
-    "bytes": 20553451,
-    "sha256": "feb6cb2e07d1e5720320551848de600b84ab0c6f72e9f64844cc25942b4ded4d"
+    "bytes": 42767828,
+    "sha256": "3128a951267ff3610a953b854e2a5fd674be03f6f94e79ab8ee2ecddcc634d9e"
   },
   "repository": "https://github.com/kk-aau/origami-workbench",
   "npmPackages": [
