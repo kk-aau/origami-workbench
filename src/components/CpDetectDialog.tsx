@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import AppDialog from './AppDialog';
 import {LOUPE_SIZE_PX,loupeWindow,loupeImageRect,loupeOffset,projectToLoupe,quadEdges} from './cpDetectCropLoupe';
 import {appAsset} from '../app/webRuntime';
+import {importDocument} from '../core/formats';
 import initCpDetect,{cp_detect_auto_rectify_rgba,cp_detect_manual_rectify_rgba} from '../wasm/cpdetect/oristudio_cp_detect_wasm.js';
 
 const MODEL_URL=appAsset('models/cp-detector/pixel-vertex-synthetic-20260916/model.onnx');
@@ -31,7 +32,7 @@ function rectifyFromWasm(out:{width:number;height:number;rgba():Uint8Array;repor
 }
 
 /** 主页「我的折痕」→ 从图像检测 CP：ori-studio cp-detect 的像素模型管线。 */
-export default function CpDetectDialog({onClose,onImport}:{onClose:()=>void;onImport:(foldJson:string,name:string)=>void}){
+export default function CpDetectDialog({onClose,onImport,onReview}:{onClose:()=>void;onImport:(foldJson:string,name:string)=>void;onReview?:(projectJson:string,name:string)=>void}){
   const [stage,setStage]=useState<'pick'|'busy'|'ready'|'detected'>('pick');
   const [busyText,setBusyText]=useState('');
   const [error,setError]=useState('');
@@ -172,6 +173,22 @@ export default function CpDetectDialog({onClose,onImport}:{onClose:()=>void;onIm
     setSolveOutcome({ok:false,text:'已停止精确求解。可导入原始识别结果，或再试一次。'});
   }
 
+  async function reviewAndFix(){
+    if(!foldJson||!onReview)return;
+    try{
+      const projectName=name.trim()||sourceName||'图像检测 CP';
+      const {doc}=importDocument(foldJson,'fold',projectName);
+      if(rectified){
+        const canvas=document.createElement('canvas');canvas.width=rectified.width;canvas.height=rectified.height;
+        const context=canvas.getContext('2d');if(!context)throw Error('无法创建底图画布。');
+        context.putImageData(new ImageData(new Uint8ClampedArray(rectified.data),rectified.width,rectified.height),0,0);
+        const dataUrl=canvas.toDataURL('image/png');
+        (doc as any).background={name:'检测底图',dataUrl,width:rectified.width,height:rectified.height,opacity:0.5,visible:true,placement:{origin:[0,0],axis:[1/rectified.width,0]}};
+      }
+      onReview(JSON.stringify(doc),projectName);
+    }catch(cause){setError('检查并修复无法启动：'+(cause instanceof Error?cause.message:String(cause)));}
+  }
+
   function moveDrag(event:React.PointerEvent<SVGSVGElement>){
     if(dragging===null||!quad||!source)return;
     const rect=event.currentTarget.getBoundingClientRect();
@@ -192,6 +209,7 @@ export default function CpDetectDialog({onClose,onImport}:{onClose:()=>void;onIm
         :solveOutcome?.partialFoldJson
           ?<><button type="button" onClick={()=>onImport(foldJson??'',name.trim()||sourceName||'图像检测 CP')} disabled={busy}>导入原始识别</button><button type="button" className="diagram-library-primary" onClick={()=>onImport(solveOutcome.partialFoldJson??'',name.trim()||sourceName||'图像检测 CP')} disabled={busy}>导入部分求解结果</button></>
           :<button type="button" className="diagram-library-primary" onClick={()=>onImport(foldJson??'',name.trim()||sourceName||'图像检测 CP')} disabled={busy}>导入为折痕工程</button>}
+      {onReview&&<button type="button" onClick={()=>void reviewAndFix()} disabled={busy} title="在折痕编辑器中打开候选 CP，并附带 50% 不透明度的矫正图作为底图">检查并修复</button>}
     </>
     :stage==='ready'&&cropping
       ?<><button type="button" onClick={()=>setCropping(false)} disabled={busy}>取消裁剪</button><button type="button" className="diagram-library-primary" onClick={applyCrop} disabled={busy}>应用裁剪</button></>
