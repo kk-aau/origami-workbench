@@ -142,7 +142,6 @@ export default function CpDetectDialog({onClose,onImport,onReview}:{onClose:()=>
           setHasSolveInput(!!data.hasSolveInput);
           const topo=candidateTopology(data.report);
           setTopology(topo);
-          (window as any).__lastCpDetectReport = data.report;
           setStage('detected');
           if(data.hasSolveInput&&!topo.blocked&&topo.repairSites===0){
             setSolving(true);setSolveOutcome(null);
