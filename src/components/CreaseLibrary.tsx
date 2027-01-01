@@ -34,6 +34,7 @@ export interface CreaseLibraryProps {
   onOpen:(id:string)=>void;
   onNew:()=>void;
   onNumberOrigami?:()=>void;
+  onDetectCpImage?:()=>void;
   onNewExample?:(kind:'accordion'|'waterbomb')=>void;
   onImport:()=>void;
   onSaveCurrent:()=>void;
@@ -119,7 +120,7 @@ function Preview({entry,large=false}:{entry:CreaseLibraryDocument;large?:boolean
   </div>;
 }
 
-export default function CreaseLibrary({workspaceName,documents:allDocuments,folders:allFolders,lastOpenId,currentId,currentName,onOpen,onNew,onNumberOrigami,onNewExample,onImport,onSaveCurrent,onContinueCurrent,canSaveCurrent=true,onCreateFolder,onRename,onMove,onDelete,busy=false,error='',loading=false,onRefresh}:CreaseLibraryProps) {
+export default function CreaseLibrary({workspaceName,documents:allDocuments,folders:allFolders,lastOpenId,currentId,currentName,onOpen,onNew,onNumberOrigami,onNewExample,onImport,onSaveCurrent,onDetectCpImage,onContinueCurrent,canSaveCurrent=true,onCreateFolder,onRename,onMove,onDelete,busy=false,error='',loading=false,onRefresh}:CreaseLibraryProps) {
   const [location,changeLocation]=useState<Location>({kind:'all'});
   const [search,setSearch]=useState('');
   const [sort,setSort]=useState<'time'|'segments'>('time');
@@ -220,6 +221,7 @@ export default function CreaseLibrary({workspaceName,documents:allDocuments,fold
           <button onClick={onImport} disabled={locked}><Icon name="folder"/>导入工程</button>
           {onNumberOrigami&&<button type="button" onClick={onNumberOrigami} disabled={locked}>横向四字生成</button>}
           {onNewExample&&<details className="crease-library-examples" onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.open=false;event.currentTarget.querySelector<HTMLElement>('summary')?.focus();}}}><summary aria-label="新建示例工程">示例工程</summary><div><button onClick={event=>{onNewExample('accordion');event.currentTarget.closest('details')?.removeAttribute('open');}} disabled={locked}>手风琴折</button><button onClick={event=>{onNewExample('waterbomb');event.currentTarget.closest('details')?.removeAttribute('open');}} disabled={locked}>水雷基础形</button></div></details>}
+          {onDetectCpImage&&<button type="button" onClick={onDetectCpImage} disabled={locked} title="从折痕线稿图像检测 CP，生成可编辑的折痕工程">从图像检测 CP</button>}
           <button className="diagram-library-primary" onClick={onNew} disabled={locked}>＋ 新建空白</button>
         </div>
       </header>
