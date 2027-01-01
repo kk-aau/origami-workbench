@@ -3,22 +3,25 @@
 //   onnxruntime-web (1.26, wasm EP) 跑 cp-detector 像素模型 → runPixelInference 得到证据 →
 //   oristudio-cp-detect-wasm 的 cp_detect_decode_pixel_evidence 解码成 FOLD 折痕图。
 import * as ort from 'onnxruntime-web/webgpu';
-import init, {cp_detect_decode_pixel_evidence} from '../wasm/cpdetect/oristudio_cp_detect_wasm.js';
+import init, {cp_detect_decode_pixel_evidence, cp_detect_solve_exact_to_fold} from '../wasm/cpdetect/oristudio_cp_detect_wasm.js';
 import {runPixelInference, type PixelSession, type PixelTensor} from '../app/cpDetectPixelInference';
 import ortMjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
 import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 
 type DetectRequest = {
-  type: 'detect';
+  type: 'detect' | 'solve';
   modelUrl: string;
   width: number;
   height: number;
   rgba: ArrayBuffer;
   threshold?: number;
+  inputJson?: string;
+  timeoutSeconds?: number;
 };
 
 let cachedModelUrl = '';
 let session: ort.InferenceSession | null = null;
+let lastSolveInput: string | null = null;
 
 async function ensureSession(modelUrl: string): Promise<ort.InferenceSession> {
   if (session && cachedModelUrl === modelUrl) return session;
@@ -39,7 +42,27 @@ async function ensureSession(modelUrl: string): Promise<ort.InferenceSession> {
 
 self.onmessage = async (event: MessageEvent<DetectRequest>) => {
   const req = event.data;
-  if (!req || req.type !== 'detect') return;
+  if (!req || (req.type !== 'detect' && req.type !== 'solve')) return;
+  if (req.type === 'solve') {
+    try {
+      await init();
+      const options = JSON.stringify({
+        polish: true,
+        recognition_fallback: true,
+        construction_recovery: 'constructions',
+        timeout_seconds: req.timeoutSeconds ?? 25,
+      });
+      const result = cp_detect_solve_exact_to_fold(req.inputJson ?? lastSolveInput ?? '', options) as {
+        solved?: {status?: string; movement_report?: {accepted?: boolean; timed_out?: boolean; rejection_reasons?: string[]; elapsed_seconds?: number}};
+        fold?: unknown;
+        partial_fold?: unknown;
+      };
+      self.postMessage({type: 'solved', result});
+    } catch (e) {
+      self.postMessage({type: 'solve-error', message: e instanceof Error ? e.message : String(e)});
+    }
+    return;
+  }
   try {
     await init();
     const s = await ensureSession(req.modelUrl);
@@ -61,7 +84,10 @@ self.onmessage = async (event: MessageEvent<DetectRequest>) => {
       true,
       null,
     ) as {fold_json: string; report: unknown};
-    self.postMessage({type: 'result', foldJson: decoded.fold_json, report: decoded.report});
+    const anyReport = decoded.report as any;
+    const solveInput = anyReport?.quality_report?.compiler_report?.exact_solve_input ?? null;
+    lastSolveInput = typeof solveInput === 'string' ? solveInput : solveInput ? JSON.stringify(solveInput) : null;
+    self.postMessage({type: 'result', foldJson: decoded.fold_json, report: decoded.report, hasSolveInput: !!lastSolveInput});
   } catch (e) {
     self.postMessage({type: 'error', message: e instanceof Error ? e.message : String(e)});
   }

@@ -1,13 +1,16 @@
 import {useEffect,useRef,useState} from 'react';
 import AppDialog from './AppDialog';
 import {appAsset} from '../app/webRuntime';
-import initCpDetect,{cp_detect_auto_rectify_rgba} from '../wasm/cpdetect/oristudio_cp_detect_wasm.js';
+import initCpDetect,{cp_detect_auto_rectify_rgba,cp_detect_manual_rectify_rgba} from '../wasm/cpdetect/oristudio_cp_detect_wasm.js';
 
 const MODEL_URL=appAsset('models/cp-detector/pixel-vertex-synthetic-20260916/model.onnx');
 let initPromise:Promise<unknown>|null=null;
 const ensureWasm=()=>initPromise??=initCpDetect();
 
 type Rectified={width:number;height:number;data:Uint8ClampedArray};
+type Point={x:number;y:number};
+type Quad={top_left:Point;top_right:Point;bottom_right:Point;bottom_left:Point};
+const QUAD_KEYS=['top_left','top_right','bottom_right','bottom_left'] as const;
 
 async function fileToImageData(file:File):Promise<ImageData>{
   const bitmap=await createImageBitmap(file);
@@ -21,17 +24,29 @@ async function fileToImageData(file:File):Promise<ImageData>{
     return context.getImageData(0,0,width,height);
   }finally{bitmap.close();}
 }
+function rectifyFromWasm(out:{width:number;height:number;rgba():Uint8Array;reportJson():string;free():void}){
+  try{return{width:out.width,height:out.height,data:new Uint8ClampedArray(out.rgba())};}
+  finally{out.free();}
+}
 
 /** 主页「我的折痕」→ 从图像检测 CP：ori-studio cp-detect 的像素模型管线。 */
 export default function CpDetectDialog({onClose,onImport}:{onClose:()=>void;onImport:(foldJson:string,name:string)=>void}){
   const [stage,setStage]=useState<'pick'|'busy'|'ready'|'detected'>('pick');
   const [busyText,setBusyText]=useState('');
   const [error,setError]=useState('');
+  const [source,setSource]=useState<{width:number;height:number;data:Uint8ClampedArray}|null>(null);
+  const [sourceUrl,setSourceUrl]=useState('');
   const [rectified,setRectified]=useState<Rectified|null>(null);
+  const [quad,setQuad]=useState<Quad|null>(null);
+  const [cropping,setCropping]=useState(false);
+  const [dragging,setDragging]=useState<number|null>(null);
   const [foldJson,setFoldJson]=useState<string|null>(null);
   const [edges,setEdges]=useState(0);
   const [name,setName]=useState('图像检测 CP');
   const [sourceName,setSourceName]=useState('');
+  const [hasSolveInput,setHasSolveInput]=useState(false);
+  const [solving,setSolving]=useState(false);
+  const [solveOutcome,setSolveOutcome]=useState<{ok:boolean;text:string;foldJson?:string}|null>(null);
   const worker=useRef<Worker|null>(null);
   const preview=useRef<HTMLCanvasElement|null>(null);
   const input=useRef<HTMLInputElement|null>(null);
@@ -41,31 +56,54 @@ export default function CpDetectDialog({onClose,onImport}:{onClose:()=>void;onIm
     const canvas=preview.current;if(!canvas||!rectified)return;
     canvas.width=rectified.width;canvas.height=rectified.height;
     canvas.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(rectified.data),rectified.width,rectified.height),0,0);
-  },[rectified]);
+  },[rectified,stage,cropping]);
+
+  function reset(){setStage('pick');setSource(null);setSourceUrl('');setRectified(null);setQuad(null);setCropping(false);setFoldJson(null);setError('');setBusyText('');setEdges(0);setHasSolveInput(false);setSolving(false);setSolveOutcome(null);if(input.current)input.current.value='';}
 
   async function pick(file:File|undefined){
     if(!file)return;
     if(!file.type.startsWith('image/')){setError('请选择 PNG、JPG、WebP 等图像文件。');return;}
-    setError('');setFoldJson(null);setStage('busy');setBusyText('正在定位纸张轮廓并矫正图像…');
+    setError('');setFoldJson(null);setSolveOutcome(null);setHasSolveInput(false);setStage('busy');setBusyText('正在定位纸张轮廓并矫正图像…');
+    let image:ImageData|undefined;
     try{
-      const image=await fileToImageData(file);
+      image=await fileToImageData(file);
+      setSource({width:image.width,height:image.height,data:image.data});
+      setSourceUrl(URL.createObjectURL(file));
+      setSourceName(file.name.replace(/\.[^.]+$/,''));
       await ensureWasm();
       const out=cp_detect_auto_rectify_rgba(new Uint8Array(image.data.buffer,image.data.byteOffset,image.data.byteLength),image.width,image.height,1024);
-      let data:Uint8ClampedArray;
-      let width:number,height:number;
-      try{data=new Uint8ClampedArray(out.rgba());width=out.width;height=out.height;}finally{out.free();}
-      setRectified({width,height,data});
-      setSourceName(file.name.replace(/\.[^.]+$/,''));
+      let report:any={};
+      try{report=JSON.parse(out.reportJson());}catch{}
+      setQuad(report?.source_quad??null);
+      setRectified(rectifyFromWasm(out));
       setStage('ready');
     }catch(cause){
-      setError('无法从这张图像定位纸张边界。请换一张折痕线稿清晰、纸张四边完整的图像。（'+(cause instanceof Error?cause.message:String(cause))+'）');
-      setStage('pick');
+      setError('无法自动定位纸张边界，请手动拖动四个角裁剪。（'+(cause instanceof Error?cause.message:String(cause))+'）');
+      if(image){
+        setQuad({top_left:{x:0,y:0},top_right:{x:image.width,y:0},bottom_right:{x:image.width,y:image.height},bottom_left:{x:0,y:image.height}});
+        setCropping(true);setStage('ready');
+      }else setStage('pick');
     }
+  }
+
+  function startCrop(){
+    if(!source)return;
+    setQuad(q=>q??{top_left:{x:0,y:0},top_right:{x:source.width,y:0},bottom_right:{x:source.width,y:source.height},bottom_left:{x:0,y:source.height}});
+    setCropping(true);setError('');
+  }
+  function applyCrop(){
+    if(!source||!quad)return;
+    setStage('busy');setBusyText('正在按手动裁剪矫正图像…');setError('');
+    try{
+      const out=cp_detect_manual_rectify_rgba(new Uint8Array(source.data.buffer,source.data.byteOffset,source.data.byteLength),source.width,source.height,1024,JSON.stringify(quad));
+      setRectified(rectifyFromWasm(out));setCropping(false);setFoldJson(null);setSolveOutcome(null);setHasSolveInput(false);
+      setStage('ready');
+    }catch(cause){setError('手动裁剪矫正失败：'+(cause instanceof Error?cause.message:String(cause)));setStage('ready');}
   }
 
   function detect(){
     if(!rectified)return;
-    setError('');setStage('busy');setBusyText('正在检测折痕…（首次会加载约 1.5 MB 的检测模型）');
+    setError('');setSolveOutcome(null);setStage('busy');setBusyText('正在检测折痕…（首次会加载约 1.5 MB 的检测模型）');
     try{
       if(!worker.current){
         worker.current=new Worker(new URL('../workers/cpDetectWeb.worker.ts',import.meta.url),{type:'module'});
@@ -75,27 +113,61 @@ export default function CpDetectDialog({onClose,onImport}:{onClose:()=>void;onIm
         if(data?.type==='result'&&typeof data.foldJson==='string'){
           setFoldJson(data.foldJson);
           try{setEdges(JSON.parse(data.foldJson).edges_vertices?.length??0);}catch{setEdges(0);}
+          setHasSolveInput(!!data.hasSolveInput);
           setStage('detected');
         }else if(data?.type==='error'){
           setError('图像检测失败：'+String(data.message??'未知错误'));setStage('ready');
+        }else if(data?.type==='solved'){
+          setSolving(false);
+          const result=data.result??{};
+          const report=result.solved?.movement_report??{};
+          const status=result.solved?.status;
+          if(report.accepted&&result.fold){
+            setSolveOutcome({ok:true,text:status==='solved'?'精确求解成功：已找到精确解。':'求解已接受（近似），已返回改进后的坐标。',foldJson:JSON.stringify(result.fold)});
+          }else if(report.timed_out){
+            setSolveOutcome({ok:false,text:'精确求解超时，没有得到可接受的结果。仍可导入原始识别结果。'});
+          }else{
+            const reasons=(report.rejection_reasons??[]).join(', ');
+            setSolveOutcome({ok:false,text:'精确求解未接受'+(reasons?'：'+reasons:'')+'。仍可导入原始识别结果。'});
+          }
+        }else if(data?.type==='solve-error'){
+          setSolving(false);setSolveOutcome({ok:false,text:'精确求解出错：'+String(data.message??'未知错误')});
         }
       };
-      worker.current.onerror=(event)=>{setError('图像检测 worker 出错：'+(event.message||'未知错误'));setStage('ready');};
+      worker.current.onerror=(event)=>{setError('图像检测 worker 出错：'+(event.message||'未知错误'));setStage('ready');setSolving(false);};
       worker.current.postMessage({type:'detect',modelUrl:MODEL_URL,width:rectified.width,height:rectified.height,rgba:rectified.data.buffer,threshold:0.35});
     }catch(cause){setError('图像检测无法启动：'+(cause instanceof Error?cause.message:String(cause)));setStage('ready');}
   }
 
-  function reset(){
-    setStage('pick');setRectified(null);setFoldJson(null);setError('');setBusyText('');setEdges(0);
-    if(input.current)input.current.value='';
+  function solveExact(){
+    if(!worker.current||!hasSolveInput)return;
+    setSolving(true);setSolveOutcome(null);
+    worker.current.postMessage({type:'solve',timeoutSeconds:25});
   }
 
-  const busy=stage==='busy';
+  function moveDrag(event:React.PointerEvent<SVGSVGElement>){
+    if(dragging===null||!quad||!source)return;
+    const rect=event.currentTarget.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const x=Math.max(0,Math.min(source.width,(event.clientX-rect.left)/rect.width*source.width));
+    const y=Math.max(0,Math.min(source.height,(event.clientY-rect.top)/rect.height*source.height));
+    setQuad({...quad,[QUAD_KEYS[dragging]]:{x,y}});
+  }
+
+  const busy=stage==='busy'||solving;
   const footer=stage==='detected'
-    ?<><button type="button" onClick={reset} disabled={busy}>重新选择</button><button type="button" className="diagram-library-primary" onClick={()=>onImport(foldJson??'',name.trim()||sourceName||'图像检测 CP')}>导入为折痕工程</button></>
-    :stage==='ready'
-      ?<><button type="button" onClick={reset} disabled={busy}>重新选择</button><button type="button" className="diagram-library-primary" onClick={detect} disabled={busy}>开始检测</button></>
-      :<><button type="button" onClick={onClose} disabled={busy}>取消</button></>;
+    ?<>
+      {hasSolveInput&&!solveOutcome&&<button type="button" onClick={solveExact} disabled={busy}>{solving?'精确求解中…':'精确求解'}</button>}
+      <button type="button" onClick={reset} disabled={busy}>重新选择</button>
+      {solveOutcome?.foldJson
+        ?<><button type="button" onClick={()=>onImport(foldJson??'',name.trim()||sourceName||'图像检测 CP')} disabled={busy}>导入原始识别</button><button type="button" className="diagram-library-primary" onClick={()=>onImport(solveOutcome.foldJson??'',name.trim()||sourceName||'图像检测 CP')} disabled={busy}>导入精确求解结果</button></>
+        :<button type="button" className="diagram-library-primary" onClick={()=>onImport(foldJson??'',name.trim()||sourceName||'图像检测 CP')} disabled={busy}>导入为折痕工程</button>}
+    </>
+    :stage==='ready'&&cropping
+      ?<><button type="button" onClick={()=>setCropping(false)} disabled={busy}>取消裁剪</button><button type="button" className="diagram-library-primary" onClick={applyCrop} disabled={busy}>应用裁剪</button></>
+      :stage==='ready'
+        ?<><button type="button" onClick={reset} disabled={busy}>重新选择</button><button type="button" onClick={startCrop} disabled={busy}>调整裁剪</button><button type="button" className="diagram-library-primary" onClick={detect} disabled={busy}>开始检测</button></>
+        :<><button type="button" onClick={onClose} disabled={busy}>取消</button></>;
 
   return <AppDialog title="从图像检测 CP" onClose={onClose} size="medium" className="modal" busy={busy} closeDisabled={busy} footer={footer}>
     {error&&<div className="callout warning" role="alert">{error}</div>}
@@ -107,13 +179,26 @@ export default function CpDetectDialog({onClose,onImport}:{onClose:()=>void;onIm
         <button type="button" className="diagram-library-primary" onClick={()=>input.current?.click()}>选择图像…</button>
       </div>
     </>}
-    {busy&&<p role="status">{busyText}</p>}
-    {rectified&&stage!=='pick'&&<>
+    {busy&&<p role="status">{busyText||(solving?'正在精确求解（最长约 25 秒）…':'')}</p>}
+    {stage==='ready'&&cropping&&source&&quad&&<>
+      <p className="note">拖动四个角，把纸张四边对齐折痕图案的边缘，然后「应用裁剪」。</p>
+      <div style={{position:'relative',display:'inline-block',maxWidth:'100%',lineHeight:0}}>
+        <img src={sourceUrl} alt="原图" style={{display:'block',maxWidth:'100%',maxHeight:420}}/>
+        <svg viewBox={`0 0 ${source.width} ${source.height}`} style={{position:'absolute',left:0,top:0,width:'100%',height:'100%',touchAction:'none'}}
+          onPointerMove={moveDrag} onPointerUp={()=>setDragging(null)} onPointerCancel={()=>setDragging(null)}>
+          <polygon points={QUAD_KEYS.map(k=>`${quad[k].x},${quad[k].y}`).join(' ')} fill="rgba(245,158,11,0.15)" stroke="#f59e0b" strokeWidth={Math.max(1,source.width/400)}/>
+          {QUAD_KEYS.map((key,index)=><circle key={key} cx={quad[key].x} cy={quad[key].y} r={Math.max(8,source.width/90)} fill="#fff" stroke="#f59e0b" strokeWidth={Math.max(1,source.width/400)} style={{cursor:'grab'}}
+            onPointerDown={event=>{event.preventDefault();(event.currentTarget as Element).setPointerCapture?.(event.pointerId);setDragging(index);}}/>)}
+        </svg>
+      </div>
+    </>}
+    {stage!=='pick'&&!cropping&&rectified&&<>
       <p className="note">已矫正的图像（{rectified.width} × {rectified.height}）：</p>
       <canvas ref={preview} style={{width:'min(100%, 360px)',height:'auto',display:'block',border:'1px solid var(--line, #aaa)',borderRadius:6}} aria-label="矫正后的折痕图像预览"/>
     </>}
     {stage==='detected'&&foldJson&&<>
       <p className="note" role="status">检测完成：识别到 <strong>{edges}</strong> 条棱边。</p>
+      {solveOutcome&&<p className="note" role="status">{solveOutcome.text}</p>}
       <label className="select-field">工程名称<input type="text" value={name} onChange={event=>setName(event.target.value)}/></label>
       <p className="note">导入后会在折痕文档库中新建一个折痕工程，可继续编辑、平折或导出。</p>
     </>}
