@@ -33,7 +33,7 @@ function rectifyFromWasm(out:{width:number;height:number;rgba():Uint8Array;repor
 
 /** 主页「我的折痕」→ 从图像检测 CP：ori-studio cp-detect 的像素模型管线。 */
 export default function CpDetectDialog({onClose,onImport,onReview}:{onClose:()=>void;onImport:(foldJson:string,name:string)=>void;onReview?:(projectJson:string,name:string)=>void}){
-  const [stage,setStage]=useState<'pick'|'busy'|'ready'|'detected'>('pick');
+  const [stage,setStage]=useState<'pick'|'rights'|'busy'|'ready'|'detected'>('pick');
   const [busyText,setBusyText]=useState('');
   const [error,setError]=useState('');
   const [source,setSource]=useState<{width:number;height:number;data:Uint8ClampedArray}|null>(null);
@@ -51,6 +51,7 @@ export default function CpDetectDialog({onClose,onImport,onReview}:{onClose:()=>
   const [solveOutcome,setSolveOutcome]=useState<{ok:boolean;text:string;foldJson?:string;partialFoldJson?:string}|null>(null);
   const [topology,setTopology]=useState<{blocked:boolean;repairSites:number}|null>(null);
   const [modelProgress,setModelProgress]=useState<{loaded:number;total:number}|null>(null);
+  const [rightsChecked,setRightsChecked]=useState(false);
   const worker=useRef<Worker|null>(null);
   const preview=useRef<HTMLCanvasElement|null>(null);
   const sourceImg=useRef<HTMLImageElement|null>(null);
@@ -71,18 +72,29 @@ export default function CpDetectDialog({onClose,onImport,onReview}:{onClose:()=>
     drawLoupe(canvas,img,quad,quad[QUAD_KEYS[dragging]],source);
   },[dragging,quad,source]);
 
-  function reset(){setStage('pick');setSource(null);setSourceUrl('');setRectified(null);setQuad(null);setCropping(false);setFoldJson(null);setError('');setBusyText('');setEdges(0);setHasSolveInput(false);setSolving(false);setSolveOutcome(null);if(input.current)input.current.value='';}
+  function reset(){setStage('pick');setSource(null);setSourceUrl('');setRectified(null);setQuad(null);setCropping(false);setFoldJson(null);setError('');setBusyText('');setEdges(0);setHasSolveInput(false);setSolving(false);setSolveOutcome(null);setRightsChecked(false);if(input.current)input.current.value='';}
 
   async function pick(file:File|undefined){
     if(!file)return;
     if(!file.type.startsWith('image/')){setError('请选择 PNG、JPG、WebP 等图像文件。');return;}
-    setError('');setFoldJson(null);setSolveOutcome(null);setHasSolveInput(false);setStage('busy');setBusyText('正在定位纸张轮廓并矫正图像…');
-    let image:ImageData|undefined;
+    setError('');setFoldJson(null);setSolveOutcome(null);setHasSolveInput(false);setStage('busy');setBusyText('正在读取图像…');
     try{
-      image=await fileToImageData(file);
+      const image=await fileToImageData(file);
       setSource({width:image.width,height:image.height,data:image.data});
       setSourceUrl(URL.createObjectURL(file));
       setSourceName(file.name.replace(/\.[^.]+$/,''));
+      setRightsChecked(false);
+      setStage('rights');
+    }catch(cause){
+      setError('无法读取这张图像：'+(cause instanceof Error?cause.message:String(cause)));setStage('pick');
+    }
+  }
+
+  async function confirmRights(){
+    if(!source||!rightsChecked)return;
+    setError('');setStage('busy');setBusyText('正在定位纸张轮廓并矫正图像…');
+    const image=source;
+    try{
       await ensureWasm();
       const out=cp_detect_auto_rectify_rgba(new Uint8Array(image.data.buffer,image.data.byteOffset,image.data.byteLength),image.width,image.height,1024);
       let report:any={};
@@ -92,10 +104,8 @@ export default function CpDetectDialog({onClose,onImport,onReview}:{onClose:()=>
       setStage('ready');
     }catch(cause){
       setError('无法自动定位纸张边界，请手动拖动四个角裁剪。（'+(cause instanceof Error?cause.message:String(cause))+'）');
-      if(image){
-        setQuad({top_left:{x:0,y:0},top_right:{x:image.width,y:0},bottom_right:{x:image.width,y:image.height},bottom_left:{x:0,y:image.height}});
-        setCropping(true);setStage('ready');
-      }else setStage('pick');
+      setQuad({top_left:{x:0,y:0},top_right:{x:image.width,y:0},bottom_right:{x:image.width,y:image.height},bottom_left:{x:0,y:image.height}});
+      setCropping(true);setStage('ready');
     }
   }
 
@@ -215,7 +225,9 @@ export default function CpDetectDialog({onClose,onImport,onReview}:{onClose:()=>
       ?<><button type="button" onClick={()=>setCropping(false)} disabled={busy}>取消裁剪</button><button type="button" className="diagram-library-primary" onClick={applyCrop} disabled={busy}>应用裁剪</button></>
       :stage==='ready'
         ?<><button type="button" onClick={reset} disabled={busy}>重新选择</button><button type="button" onClick={startCrop} disabled={busy}>调整裁剪</button><button type="button" className="diagram-library-primary" onClick={detect} disabled={busy}>开始检测</button></>
-        :<><button type="button" onClick={onClose} disabled={busy}>取消</button></>;
+        :stage==='rights'
+          ?<><button type="button" onClick={reset} disabled={busy}>返回</button><button type="button" className="diagram-library-primary" onClick={()=>void confirmRights()} disabled={!rightsChecked||busy}>继续</button></>
+          :<><button type="button" onClick={onClose} disabled={busy}>取消</button></>;
 
   return <AppDialog title="从图像检测 CP" onClose={onClose} size="medium" className="modal" busy={busy} closeDisabled={busy} footer={footer}>
     {error&&<div className="callout warning" role="alert">{error}</div>}
@@ -225,7 +237,16 @@ export default function CpDetectDialog({onClose,onImport,onReview}:{onClose:()=>
         <p>选择或拖入一张折痕图案图像（PNG / JPG / WebP）。纸张四边清晰、线条干净的图像效果最好。</p>
         <input ref={input} type="file" accept="image/*" style={{display:'none'}} onChange={event=>void pick(event.target.files?.[0])}/>
         <button type="button" className="diagram-library-primary" onClick={()=>input.current?.click()}>选择图像…</button>
+        <p className="note" style={{marginTop:8}}>检测器：ori-studio cp-detector <code>pixel-vertex-synthetic-20260916</code>（1.5 MB，首次使用时下载，仅在本设备上推理）。</p>
       </div>
+    </>}
+    {stage==='rights'&&source&&<>
+      <p className="note">折痕图是设计者的作品。请只检测你有权使用的折痕图：你自己设计的、已公开供他人折叠的，或设计者已授权你使用的。图像仅在本设备上处理，不会被上传。</p>
+      <img src={sourceUrl} alt="待检测的图像" draggable={false} style={{display:'block',maxWidth:'100%',maxHeight:300,border:'1px solid var(--line,#aaa)',borderRadius:6}}/>
+      <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:8}}>
+        <input type="checkbox" checked={rightsChecked} onChange={event=>setRightsChecked(event.target.checked)}/>
+        <span>我确认此折痕图是通过合法途径获得的，并且我有权使用它。</span>
+      </label>
     </>}
     {busy&&<p role="status">{busyText||(solving?'正在精确求解（最长约 25 秒）…':'')}{modelProgress&&modelProgress.total>0&&stage==='busy'&&` 模型 ${(modelProgress.loaded/1048576).toFixed(1)} / ${(modelProgress.total/1048576).toFixed(1)} MB`}</p>}
     {stage==='ready'&&cropping&&source&&quad&&<>
