@@ -332,13 +332,13 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
       <span><strong>立体骨架 · COrigami</strong><small>绘制骨架，生成折痕并整形</small></span>
       <span aria-hidden="true">→</span>
     </button>
-    {!WEB_APP&&<>
+    <>
    <button onClick={()=>create('tree')}><svg viewBox="0 0 120 80" aria-hidden="true"><path d="M60 40 20 15M60 40 100 15M60 40 100 65M60 40 20 65"/>{[[20,15],[100,15],[100,65],[20,65]].map(([x,y])=><circle key={`${x}-${y}`} cx={x} cy={y} r="12"/>)}<circle cx="60" cy="40" r="4"/></svg><span><strong>树形基础形</strong><small>TreeMaker · 圆打包、路径约束与比例优化</small></span><span aria-hidden="true">→</span></button>
    <button onClick={()=>create('box')}><svg viewBox="0 0 120 80" aria-hidden="true"><path d="M25 5H95V75H25ZM25 25H95M25 45H95M25 65H95M45 5V75M65 5V75M85 5V75"/><path d="m25 25 20 20 20-20 30 30M45 45l-20 20M65 25 85 5"/></svg><span><strong>方格 / Box Pleating</strong><small>方格打包、矩形纸瓣与河道构造</small></span><span aria-hidden="true">→</span></button>
-    </>}
+    </>
    </div>
    <StartingPoints onIdeas={()=>setIdeas(true)} onUse={(tree,name)=>void newStudio(toDesign({...blankCoDocument(),tree},name))}
-    onLegacy={WEB_APP?undefined:kind=>void create(kind,true)}/>
+    onLegacy={kind=>void create(kind,true)}/>
    <div className="design-library-heading"><h2>设计文档</h2><button onClick={()=>void readyWorkspace(true).catch(()=>{})}>刷新</button></div>{libraryLoading?null:entries.length?<table><thead><tr><th>工程</th><th>方法</th><th>最近暂存</th><th>操作</th></tr></thead><tbody>{entries.map(item=><tr key={item.id}><th><button onClick={()=>openEntry(item)}>{item.name}</button><small>{item.saved?'已保存':'含未保存草稿'}</small></th><td>{item.studio?'立体骨架 · COrigami':names[item.kind]}</td><td>{new Date(item.updated).toLocaleString('zh-CN')}</td><td><button onClick={()=>setDeleteTarget(item)}>删除</button></td></tr>)}</tbody></table>:<p className="design-empty">还没有设计文档。新建的设计会自动暂存在这里。</p>}</div>:studio?
     <Studio key={entry.current?.id} ref={studioRef} value={studio} name={project.name} active={active}
       onChange={commitStudio} onBusy={studioBusy} onMessage={onMessage}
@@ -348,9 +348,7 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
       onAttach={()=>void loadStudioAsset(undefined,true)}
       onFork={()=>void newStudio(toDesign({...blankCoDocument(),tree:studio.tree,paperWidth:studio.paperWidth},project.name+' · 重新设计'))}
       onAdopt={doc=>{if(!busyRef.current&&checkpoint())void onAdopt(doc).catch(e=>setFailure(message(e)));}}/>
-    :WEB_APP?<div className="design-library"><h2>{project.name}</h2>
-      <p>传统设计请在桌面版继续编辑。你也可以提取骨架，另建可编辑的三维设计。原来的布局、约束和纸张尺寸保留在原工程中。</p>
-      <button className="primary" onClick={convertStudio}>转为立体骨架副本</button></div>:<>
+    :<>
   <div className="design-actions"><button disabled={!!busy||gestureActive||!past.length} onClick={()=>history('undo')}><Icon name="undo"/>撤销</button><button disabled={!!busy||gestureActive||!future.length} onClick={()=>history('redo')}><Icon name="redo"/>重做</button><span className="design-separator"/><button disabled={!!busy||gestureActive} onClick={()=>void compute('optimize')}>优化布局</button>{tree&&<><button disabled={!!busy||gestureActive} onClick={()=>void compute('optimizeEdges')}>优化长度</button><button disabled={!!busy||gestureActive} onClick={()=>void compute('optimizeStrain')}>优化应变</button></>}<button className="primary" disabled={!!busy||gestureActive} onClick={()=>void compute('build')}>生成折痕图</button><button disabled={!!busy||gestureActive} onClick={convertStudio} title="提取骨架，保留原工程与布局">转为立体骨架副本</button><span className="spacer"/><button disabled={!sourceReady} onClick={()=>void exportCp()}>导出 CP</button><button className="outline" disabled={!sourceReady} onClick={()=>{if(cp&&checkpoint())void onAdopt(cp);}}>送到折痕编辑 →</button></div>
   <div className="design-body wb-fields wb-switches">
    <aside className="design-structure" aria-label="设计骨架"><div className="design-section-heading"><h2><CanvasGlyph name="options"/>骨架节点</h2><span>{nodes.length}</span></div><p className="small muted">选择节点添加分支；拖动节点调整位置。</p><DesignObjectList className="design-node-list" label="骨架节点列表" items={nodes} selected={selectedNodes} onSelect={(id,event)=>select(id,'node',event.shiftKey||event.ctrlKey||event.metaKey)} describe={n=>`选择节点 N${n.id} ${n.name}`} render={n=><><span>{n.name||`节点 ${n.id}`}</span><small>N{n.id}</small></>}/><div className="button-pair"><button disabled={!!busy||gestureActive||!node} onClick={()=>{setCanvasTool('branch');if(view==='cp'||view==='packing')setView('tree');}}>延伸分支</button><button disabled={!!busy||gestureActive||!canRemove} onClick={deleteSelected}>删除叶节点</button></div>
