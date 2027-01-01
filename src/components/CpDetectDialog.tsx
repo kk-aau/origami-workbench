@@ -231,7 +231,7 @@ export default function CpDetectDialog({onClose,onImport,onReview}:{onClose:()=>
           ?<><button type="button" onClick={reset} disabled={busy}>返回</button><button type="button" className="diagram-library-primary" onClick={()=>void confirmRights()} disabled={!rightsChecked||busy}>继续</button></>
           :<><button type="button" onClick={onClose} disabled={busy}>取消</button></>;
 
-  return <AppDialog title="从图像检测 CP" onClose={onClose} size="medium" className="modal" busy={busy} closeDisabled={busy} footer={footer}>
+  return <AppDialog title="从图像检测 CP · 测试版" onClose={onClose} size="medium" className="modal" busy={busy} closeDisabled={busy} footer={footer}>
     {error&&<div className="callout warning" role="alert">{error}</div>}
     {stage==='pick'&&<>
       <p className="note">把折痕线稿图像交给 ori-studio 的 cp-detector 模型，自动找出棱边与顶点，生成可编辑的折痕图（CP）。</p>
