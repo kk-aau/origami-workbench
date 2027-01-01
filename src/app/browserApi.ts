@@ -84,6 +84,10 @@ export async function browserRequest(route:string,method:'GET'|'POST'|'DELETE',i
   }
   if(name==='activity'&&method==='POST')return browserMutate<any[],unknown>('activity',entries=>({value:[...(entries??[]).slice(-499),{...input,id:crypto.randomUUID(),timestamp:new Date().toISOString(),appVersion:VERSION}],result:{ok:true}}));
   if(name==='activity'||name==='activity/export'){const entries=await browserRead<any[]>('activity')??[];return {format:'zhezhi-activity-log',version:1,appVersion:VERSION,generatedAt:new Date().toISOString(),entries:name.endsWith('/export')?entries:entries.slice(-100).reverse(),warnings:[]};}
+  if(name==='precrease/compute'&&method==='POST'){
+    const {computePrecreaseWasm}=await import('./precreaseWasm');
+    return computePrecreaseWasm(input);
+  }
   if(name==='design/compute'&&method==='POST'){
     const {computeDesignWasm}=await import('./designWasm');
     return computeDesignWasm(input);

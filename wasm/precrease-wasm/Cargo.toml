@@ -1,0 +1,18 @@
+[package]
+name = "zhezhi-precrease-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "=0.2.121"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+oristudio-precrease = { path = "../../vendor/precrease/ori-studio/crates/oristudio-precrease" }
+
+[profile.release]
+opt-level = 3
+lto = true

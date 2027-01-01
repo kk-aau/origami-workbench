@@ -16,5 +16,5 @@ __pycache__/
 /docs/skills/flat-origami-design
 /docs/skills/origami-design
 
-# wasm design kernel build artifacts (the generated glue lives in src/wasm/design)
-wasm/design-wasm/target/
+# wasm kernel build artifacts (generated glue lives in src/wasm/*)
+wasm/*/target/
