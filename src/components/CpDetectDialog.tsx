@@ -54,6 +54,7 @@ export default function CpDetectDialog({onClose,onImport,onReview}:{onClose:()=>
   const [rightsChecked,setRightsChecked]=useState(false);
   const worker=useRef<Worker|null>(null);
   const preview=useRef<HTMLCanvasElement|null>(null);
+  const detectedPreview=useRef<HTMLCanvasElement|null>(null);
   const sourceImg=useRef<HTMLImageElement|null>(null);
   const loupeRef=useRef<HTMLCanvasElement|null>(null);
   const [pane,setPane]=useState<{width:number;height:number}|null>(null);
@@ -65,6 +66,8 @@ export default function CpDetectDialog({onClose,onImport,onReview}:{onClose:()=>
     canvas.width=rectified.width;canvas.height=rectified.height;
     canvas.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(rectified.data),rectified.width,rectified.height),0,0);
   },[rectified,stage,cropping]);
+
+  useEffect(()=>{if(detectedPreview.current&&foldJson)drawFoldPreview(detectedPreview.current,foldJson);},[foldJson,stage]);
 
   useEffect(()=>{
     const canvas=loupeRef.current, img=sourceImg.current;
@@ -273,6 +276,8 @@ export default function CpDetectDialog({onClose,onImport,onReview}:{onClose:()=>
     </>}
     {stage==='detected'&&foldJson&&<>
       <p className="note" role="status">检测完成：识别到 <strong>{edges}</strong> 条棱边。</p>
+      <canvas ref={detectedPreview} style={{width:'min(100%, 420px)',height:'auto',display:'block',border:'1px solid var(--line, #aaa)',borderRadius:6,background:'#fff'}} aria-label="检测到的折痕图预览"/>
+      <p className="note">红 = 山折，蓝 = 谷折，深灰 = 边界，浅灰 = 其他。</p>
       {solveOutcome&&<p className="note" role="status">{solveOutcome.text}</p>}
       {topology&&(topology.blocked||topology.repairSites>0)&&<p className="note" role="status">{topology.blocked?'识别出的折痕拓扑存在阻断性问题，无法自动精确求解；可直接导入后在折痕编辑器中修复。':`识别到 ${topology.repairSites} 处拓扑修复点（奇度顶点 / Maekawa / 边界 / 退化边等）。可导入后在折痕编辑器中修复，或按「精确求解」尝试。`}</p>}
       <label className="select-field">工程名称<input type="text" value={name} onChange={event=>setName(event.target.value)}/></label>
@@ -315,4 +320,24 @@ function candidateTopology(report:any):{blocked:boolean;repairSites:number}{
   const c=d.combinatorial??{};
   const flagged=new Set<number>([...(c.odd_degree_vertices??[]),...(c.maekawa_failures??[]),...(c.boundary_failures??[])]);
   return {blocked:false,repairSites:flagged.size+(c.degenerate_edges?.length??0)+(c.unmodeled_crossings?.length??0)};
+}
+
+function drawFoldPreview(canvas:HTMLCanvasElement,foldJson:string){
+  let fold:any;try{fold=JSON.parse(foldJson);}catch{return;}
+  const coords:number[][]=fold.vertices_coords??[];const edges:number[][]=fold.edges_vertices??[];const assignments:string[]=fold.edges_assignment??[];
+  if(!coords.length||!edges.length)return;
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const p of coords){if(!p)continue;minX=Math.min(minX,p[0]);minY=Math.min(minY,p[1]);maxX=Math.max(maxX,p[0]);maxY=Math.max(maxY,p[1]);}
+  const span=Math.max(maxX-minX,maxY-minY)||1;
+  const size=520,pad=12,scale=(size-2*pad)/span;
+  canvas.width=size;canvas.height=size;
+  const ctx=canvas.getContext('2d');if(!ctx)return;
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size);ctx.lineCap='round';
+  for(let i=0;i<edges.length;i++){
+    const [a,b]=edges[i];const pa=coords[a],pb=coords[b];if(!pa||!pb)continue;
+    const t=assignments[i];
+    ctx.strokeStyle=t==='M'?'#c0392b':t==='V'?'#2d6cdf':t==='B'?'#444':'#9aa0a6';
+    ctx.lineWidth=t==='B'?2:1.4;
+    ctx.beginPath();ctx.moveTo(pad+(pa[0]-minX)*scale,pad+(pa[1]-minY)*scale);ctx.lineTo(pad+(pb[0]-minX)*scale,pad+(pb[1]-minY)*scale);ctx.stroke();
+  }
 }
