@@ -1867,7 +1867,7 @@ export default function App(){
       setTabletPanel('');
       return true;
     }
-    if(WEB_APP&&(next==='design'||next==='tess'||next==='precrease')||toolLayout.editing||!!docRef.current.metadata?.curveDesign&&next!=='tess')return;
+    if(WEB_APP&&(next==='tess'||next==='precrease')||toolLayout.editing||!!docRef.current.metadata?.curveDesign&&next!=='tess')return;
     setTabletPanel('');const request=++workspaceNavigation.current;
     if(workspaceMode.current==='design'&&next!=='design'&&designRef.current&&!designRef.current.checkpoint())return;
     if(workspaceMode.current==='diagram'&&next!=='diagram'&&diagramRef.current&&!await diagramRef.current.checkpoint())return;
@@ -2411,7 +2411,7 @@ export default function App(){
     </header>}
     <div className="app-shell">
     <nav className="workspaces" aria-label="工作区">
-      {(['edit','design','generate','precrease','tess','sim','diagram'] as Mode[]).map(m=><button className="workspace-tab" key={m} aria-pressed={(browserMode??mode)===m} title={WEB_APP&&(m==='design'||m==='tess'||m==='precrease')?'此工作区需要桌面版':undefined} disabled={WEB_APP&&(m==='design'||m==='tess'||m==='precrease')||toolLayout.editing||!windowMode&&!!doc.metadata?.curveDesign&&m!=='tess'} onClick={()=>void selectWorkspace(m)}><ChromeIcon name={m}/><span>{MODE_NAMES[m]}</span></button>)}
+      {(['edit','design','generate','precrease','tess','sim','diagram'] as Mode[]).map(m=><button className="workspace-tab" key={m} aria-pressed={(browserMode??mode)===m} title={WEB_APP&&(m==='tess'||m==='precrease')?'此工作区需要桌面版':undefined} disabled={WEB_APP&&(m==='tess'||m==='precrease')||toolLayout.editing||!windowMode&&!!doc.metadata?.curveDesign&&m!=='tess'} onClick={()=>void selectWorkspace(m)}><ChromeIcon name={m}/><span>{MODE_NAMES[m]}</span></button>)}
       <span className="nav-spacer"/><AuthorEditor onOpenDiagramGuide={openDiagramGuide} captureCP={phase=>(browserMode==='diagram'?browserDiagram.current:diagramRef.current)?.tutorialCP(phase)??null} workspace={browserMode??mode} captureDiagram={()=>(browserMode==='diagram'?browserDiagram.current:diagramRef.current)?.capture({flush:false})??null} captureEdit={()=>docRef.current}/>
       
       <CanvasFocusControl visible={mode==='edit'&&!creaseLibraryOpen} active={mode==='edit'&&!creaseLibraryOpen&&hasCreaseDocument} documentRef={projectId??documentId??tutorialWindowSession+'-'+scope.current} windowId={documentId?'document-'+documentId:'main'} revision={String(projectRevisionRef.current??scope.current)} focused={canvasFocused} disabled={toolLayout.editing} toggle={()=>setCanvasFocused(value=>!value)}/>
