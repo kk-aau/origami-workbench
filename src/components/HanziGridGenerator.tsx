@@ -8,8 +8,8 @@ import {readNativeLibrary,writeNativeLibrary,useNativeGlyphStorage} from '../app
 
 const nativeLibrary={read:readNativeLibrary,write:writeNativeLibrary};
 
-const HanziGridGenerator=forwardRef<GenerationHandle,GenerationProps>(function HanziGridGenerator({active,onStatus,onSaveGridFile},ref){
-  return <HanziGridEditor ref={ref} active={active} onStatus={onStatus}
+const HanziGridGenerator=forwardRef<GenerationHandle,GenerationProps>(function HanziGridGenerator({active,onStatus,onSaveGridFile,glyphTransfer},ref){
+  return <HanziGridEditor ref={ref} active={active} onStatus={onStatus} glyphTransfer={glyphTransfer}
     storage={useNativeGlyphStorage()?nativeLibrary:undefined}
     pick={input=>selectProjectFile(input,'project')}
     saveFile={async(file,owner,design)=>{

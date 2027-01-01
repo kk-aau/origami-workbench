@@ -3,12 +3,13 @@ import type { ReliefView } from '../app/reliefProjection'
 import { paperMesh, paperSize, renderPaper, type ReliefPaperGeometry } from '../app/reliefPaper'
 
 interface Props {
+  showEdges?: boolean
   result: ReliefPaperGeometry
   view: ReliefView
   onView: (view: ReliefView) => void
 }
 
-export default function ReliefPaper({ result, view, onView }: Props) {
+export default function ReliefPaper({ result, view, onView, showEdges }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ id: number; x: number; y: number; view: ReliefView } | null>(null)
   const [error, setError] = useState('')
@@ -32,7 +33,7 @@ export default function ReliefPaper({ result, view, onView }: Props) {
           const ctx = el.getContext('2d')
           if (!ctx) throw new Error()
           const image = ctx.createImageData(w,h)
-          renderPaper(mesh,view,image)
+          renderPaper(mesh,view,image,showEdges===undefined?undefined:{showEdges})
           ctx.putImageData(image,0,0)
           setError('')
         } catch {
@@ -47,7 +48,7 @@ export default function ReliefPaper({ result, view, onView }: Props) {
       observer.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [mesh,view.yaw,view.pitch])
+  }, [mesh,view.yaw,view.pitch,showEdges])
   return <div style={{ width:'100%', height:'100%', position:'relative' }}>
     <canvas data-relief-paper="" aria-label="实际折后纸面，左键拖动旋转查看正反面" ref={canvas}
       style={{ display:'block', width:'100%', height:'100%', cursor:'grab', touchAction:'none',

@@ -4,8 +4,8 @@ import {validateBaseDesign,serializeBaseDesign,type BaseDesignProject} from './b
 const KEY='zhezhi.base-design-library.v1';
 export interface BaseDesignEntry {id:string;revision:string;updated:string;project:BaseDesignProject;saved:string|null}
 export type BaseDesignBank={version:1;entries:BaseDesignEntry[]};
-export interface BaseDesignSummary {readonly id:string;readonly revision:string;readonly updated:string;readonly name:string;readonly kind:BaseDesignProject['kind'];readonly saved:boolean}
-function summary(entry:BaseDesignEntry,content?:string):BaseDesignSummary{return {id:entry.id,revision:entry.revision,updated:entry.updated,name:entry.project.name,kind:entry.project.kind,saved:entry.saved!==null&&entry.saved===(content??JSON.stringify(entry.project))};}
+export interface BaseDesignSummary {readonly id:string;readonly revision:string;readonly updated:string;readonly name:string;readonly kind:BaseDesignProject['kind'];readonly saved:boolean;readonly studio?:boolean}
+function summary(entry:BaseDesignEntry,content?:string):BaseDesignSummary{return {id:entry.id,revision:entry.revision,updated:entry.updated,name:entry.project.name,kind:entry.project.kind,...(entry.project.kind==='box'&&entry.project.corigami&&{studio:true}),saved:entry.saved!==null&&entry.saved===(content??JSON.stringify(entry.project))};}
 export function summarizeBaseDesignBank(bank:BaseDesignBank):BaseDesignSummary[]{return bank.entries.map(entry=>summary(entry)).sort((a,b)=>b.updated.localeCompare(a.updated));}
 const immutableSummaries=(items:readonly BaseDesignSummary[]):readonly BaseDesignSummary[]=>Object.freeze(items.map(item=>Object.freeze(item)));
 export function readBaseDesignBank(text:string|null):BaseDesignBank {

@@ -1,5 +1,17 @@
 # Third-party notices / 第三方软件声明
 
+## ExplOri 22.5° 树形图（2027-01-01）
+
+网格构造与树形检索参照 Brandon Wong（The Plant Psychologist）及贡献者的 [SEARCH-22.5](https://github.com/theplantpsychologist/SEARCH-22.5/tree/973360013b949d43438fea848bce9a04d52b67e6)，许可见 [GNU General Public License 第 3 版](vendor/explori/LICENSE)。[来源与锁定记录](vendor/explori/UPSTREAM.md)列出建库用的原始文件、编译环境、依赖及重建步骤。
+
+工坊使用原始几何内核自行构造本地样本。在 TypeScript 中实现特征计算和检索，加入拓扑筛查、几何去重、按需加载、工坊原生平折核验、独立交互与文件格式。数据来自本地构造，不包含线上站点数据库、服务代码凭据和训练权重。上游项目未对工坊的候选或静态验证结果作保证。
+
+## COrigami 立体骨架（2027-01-01）
+
+使用 [Google DeepMind 的 origami-design](https://github.com/google-deepmind/origami-design/tree/6d59e2a1bed6c292202bfd3e5a32b404f6d77d9d) 提交 `6d59e2a1bed6c292202bfd3e5a32b404f6d77d9d` 的 bp_pipeline 和浏览器初始化适配。Copyright 2026 Google LLC，软件按 Apache License 2.0 使用。其中的 Flat-Folder 移植部分为 MIT，Copyright (c) 2022 Jason S. Ku。上游非软件材料按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用，包含按示例换算的骨架、译名和可调尺寸。修改与重建见 [来源记录](vendor/corigami/UPSTREAM.md) 与 [许可](vendor/corigami/LICENSE)。本适配由折纸工坊完成，未获得上游背书。
+
+Python 在同源的 Pyodide 0.28.0 Worker 中运行。WebAssembly、标准库、七个依赖包及其修改、源码出处、独立授权条款与锁文件见 [离线运行时说明](vendor/corigami/runtime-licenses/README.md)。仅在用户主动请求时检查已安装的本地模型，几何计算不需要外部服务或模型权重。
+
 ## 自动预折工作区（2026-12-10）
 
 引入 Ori Studio 提交 `00b0028dd800deac6e9d142984cab81ce94bfb87` 的 `oristudio-precrease` 和 `oristudio-geometry`（MIT OR Apache-2.0），完整许可、源码和来源见 `vendor/precrease/ori-studio/`。规划器以 Rust 原生运行，未升级原基础形设计引擎。

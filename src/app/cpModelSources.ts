@@ -1,9 +1,12 @@
 import type {CPModelItem,CPModelSource,CPModelVariant} from './cpModelCatalog';
 import type {DiagramProject} from './diagramProject';
-import type {BaseDesignProject,DesignResult} from './baseDesign';
+import {parseBaseDesign,validateBaseDesign,designBuildFeedback,type BaseDesignProject,type DesignResult} from './baseDesign';
 import type {ProjectImportResult} from './projectImportTask';
 import {diagramBranchNumbering,diagramBranchTree} from './diagramBranchTree';
 import {api,apiText} from './api';
+import {fromDesign} from './corigami/document';
+import {meshDoc} from './corigami/mesh';
+import {currentShape,currentSolution,stageLabel,type CoMesh,type CoStage} from './corigami/protocol';
 
 // Each list is an independent read. Older preference stores cannot abort a
 // read, so discard its result before returning it or launching another job.
@@ -32,9 +35,10 @@ export async function runImport<T>(signal:AbortSignal,start:()=>{promise:Promise
 export function projectVariants(result:ProjectImportResult):CPModelVariant[]{
   if(result.kind==='crease')return [{id:'editor',name:result.doc.name,doc:result.doc,note:result.warnings.join(' ')}];
   if(result.kind!=='artwork')throw Error('工程没有可读取的折痕图。');
-  const {editor,models,diagram}=result.project;
+  const {editor,models,diagram,design}=result.project;
   return [{id:'editor',name:'工程折痕图',doc:editor},
     ...models.entries.map(model=>({id:'model-'+model.id,name:'折叠模型 · '+model.name,doc:model.source.doc})),
+    ...(design&&'corigami' in design?corigamiVariants(design):[]),
     ...(diagram?stepVariants(diagram):[])];
 }
 
@@ -42,7 +46,7 @@ interface Summary {id:string;name:string;workspaceMode?:'sim'|'tess';segments:nu
 const projects=source('projects','折痕工程',async signal=>{
   // The library=1 view overlays newer drafts, including private workspace drafts.
   const {projects}=await api<{projects:Summary[]}>('projects',undefined,signal);
-  return {notice:'读取已保存的折痕图。综合作品还可选择折叠模型的源折痕。',items:projects.map(({id,name,workspaceMode,segments}):CPModelItem=>({
+  return {notice:'读取已保存的折痕图。完整作品还可选择折叠模型、立体骨架与折序步骤的折痕图。',items:projects.map(({id,name,workspaceMode,segments}):CPModelItem=>({
     id,name,detail:(workspaceMode==='sim'?'模拟作品':workspaceMode==='tess'?'镶嵌工程':'折痕文档')+' · '+segments+' 条线',
     async load(signal){
       const {startSavedProjectImport}=await import('./projectImportTask');
@@ -88,9 +92,36 @@ const solutions=source('solutions','镶嵌方案',async signal=>{
     }))};
 });
 
+// A complete artwork can still supply its editor CP when the embedded design
+// is a draft. Never ask the legacy Box Pleating engine to rebuild this tree.
+function corigamiVariants(project:BaseDesignProject):CPModelVariant[]{
+  const doc=fromDesign(validateBaseDesign(project));
+  if(!doc)throw Error('无法读取 COrigami 设计。');
+  const solution=currentSolution(doc);
+  if(!solution)return [];
+  const {paperWidth,manual}=doc;
+  const imported=solution.strategy==='import';
+  const variants:CPModelVariant[]=[];
+  function add(stage:CoStage,mesh:CoMesh){
+    const name=project.name+' · '+stageLabel(stage,imported);
+    variants.push({id:'corigami-'+stage,name,doc:meshDoc(mesh,paperWidth,name)});
+  }
+  add('base',solution.base);
+  const shaped=currentShape(doc);
+  if(shaped)add('shaped',shaped);
+  if(manual?.mesh&&!manual.issue&&(manual.source==='base'||manual.source==='shaped'&&shaped)){
+    add('manual',manual.mesh);
+  }
+  return variants;
+}
+
 export async function designVariants(project:BaseDesignProject,signal:AbortSignal):Promise<CPModelVariant[]>{
-  const {validateBaseDesign,designBuildFeedback}=await import('./baseDesign');
   signal.throwIfAborted();
+  if('corigami' in project){
+    const variants=corigamiVariants(project);
+    if(!variants.length)throw Error('当前骨架没有可用的基形，请在基础形设计中重新生成并保存。');
+    return variants;
+  }
   const result=await api<DesignResult>('design/compute',{kind:project.kind,action:'build',project:project.model},signal);
   signal.throwIfAborted();
   if(result.kind!==project.kind)throw Error('基础形计算返回的设计类型不一致。');
@@ -101,18 +132,27 @@ export async function designVariants(project:BaseDesignProject,signal:AbortSigna
 }
 
 const design=source('design','基础形设计',async signal=>{
-  const [{BaseDesignLibrary},{parseBaseDesign}]=await Promise.all([import('./baseDesignLibrary'),import('./baseDesign')]);
+  const {BaseDesignLibrary}=await import('./baseDesignLibrary');
   const library=new BaseDesignLibrary();
   signal.throwIfAborted();
   await library.ready();
+  signal.throwIfAborted();
   let invalid=0;
   const items=library.list().flatMap(({id,saved}):CPModelItem[]=>{
     if(!saved)return [];
     let project:BaseDesignProject;
     try{project=parseBaseDesign(saved);}catch{invalid++;return [];}
-    return [{id,name:project.name,detail:project.kind==='tree'?'树形基础形':'方格 / Box Pleating',load:signal=>designVariants(project,signal)}];
+    const detail='corigami' in project?'立体骨架 · COrigami':project.kind==='tree'?'树形基础形':'方格 / Box Pleating';
+    return [{id,name:project.name,detail,async load(signal){
+      // A newer draft can coexist with the selected saved version. A different
+      // saved version (or deletion) invalidates the original selection.
+      await library.ready(true);
+      signal.throwIfAborted();
+      if(library.get(id)?.saved!==saved)throw Error('设计保存稿已更新或删除，请刷新后重选。');
+      return designVariants(project,signal);
+    }}];
   });
-  return {items,notice:'选中设计后，按上次保存的参数生成折痕图。未完成的布局可能无法生成。'+(invalid?'有 '+invalid+' 条保存记录无法读取。':'')};
+  return {items,notice:'立体骨架仅提供与保存稿匹配的折痕图。树形和方格设计按保存的参数生成。'+(invalid?'有 '+invalid+' 条保存记录无法读取。':'')};
 });
 
 const precrease=source('precrease','自动预折',async signal=>{

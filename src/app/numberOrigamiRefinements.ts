@@ -7,7 +7,8 @@ import {generateObliqueNumber} from './numberOblique';
 import {type NumberJunction,unfoldNumberBand} from './numberObliqueBand';
 import {checkNet,type NumberNet} from './numberObliqueNet';
 import {radicalValue} from './numberObliqueRadical';
-import {applyNumberFan,type NumberFan} from './numberOrigamiFan';
+import {applyFanToNet,fanBase,type NumberFan} from './numberOrigamiFan';
+import {reflowNet,remapNumberFan} from './numberReflow';
 import data from './numberOrigamiRefinements.json';
 
 // The book stores material geometry only. A uniform grid may be refined
@@ -47,13 +48,17 @@ function unpackNet(side:number,points:string,edges:string,turns?:NumberNet['turn
   return net;
 }
 
-export function solveNumberRefinement(text:string,rows:string[],side:number,peak:number,ordinary?:()=>NumberOrigamiModel):NumberOrigamiModel{
+export function solveNumberRefinement(text:string,rows:string[],side:number,peak:number,ordinary?:()=>NumberOrigamiModel,reflow?:string):NumberOrigamiModel{
   const record=book.layouts[text+'-'+side+(ordinary?'-angle':'')];
   let model:NumberOrigamiModel|undefined;
   checkNet(record);
   if(record[0]==='fan'){
     checkNet(ordinary);
-    model=generateObliqueNumber(text,applyNumberFan(ordinary(),record[1]));
+    // A changed junction can renumber the entire mesh. Resolve all old
+    // material and image coordinates before using the fan edge indices.
+    const old=fanBase(ordinary()),net=reflow?reflowNet(old,reflow):old;
+    const fan=reflow?remapNumberFan(old,net,record[1]):record[1];
+    model=generateObliqueNumber(text,applyFanToNet(net,fan));
   }else if(record[0]==='band'){
     const junction=book.junctions[record[2]];
     checkNet(junction);

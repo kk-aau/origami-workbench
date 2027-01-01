@@ -14,7 +14,7 @@ import {flatExactProof} from '../../src/core/flatExactProof';
 import {walkExactCoverage} from '../../src/core/modelExactTopology';
 import type {NumberNet} from '../../src/app/numberObliqueNet';
 
-test('2027 保留整格定位的七段转向，20、21、22 等分均不超过 12 层',()=>{
+test('原七段转向仍可复算，2027 的 20、21、22 等分均不超过 12 层',()=>{
   const {recommended,verified,depths}=numberDivisionChoices('２０２７');
   assert.equal(recommended,20);
   for(const side of [20,21,22]){
@@ -23,7 +23,7 @@ test('2027 保留整格定位的七段转向，20、21、22 等分均不超过 1
     assert.equal(m.divisions,side);
     assert.equal(m.maxDepth,depths[side]);
     assert.ok(m.maxDepth<=12);
-    const {lines}=numberFoldPositions(m);
+    const {lines}=numberFoldPositions(generateNumberBase('2027',side));
     assert.equal(lines.length,7);
     const slopes=lines.map(({a,b})=>{
       assert.ok([...a,...b].every(v=>Number.isInteger(v/10)));

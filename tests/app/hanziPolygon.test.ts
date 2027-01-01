@@ -8,10 +8,28 @@ import {mapGridGlyph,mapGridText} from '../../src/app/hanziGridRaster';
 
 const empty={rows:blankRows(24)},tri:GridVertex[]=[[1,1],[8,4],[1,6]];
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-8,a+' ≠ '+b);
-test('取整数交点，支持外框四边，合法首尾与连续斜边，拒绝回折、自交和零面积',()=>{
+test('12 格细分只取半格角和小格斜交点，边缘保持在网格内',()=>{
+  const nodes:GridVertex[]=[];
+  for(let i=0;i<=48;i++)for(let j=i%2;j<=48;j+=2)nodes.push([i/4,j/4]);
+  assert.equal(nodes.length,1201);
+  for(const [x,y] of nodes)assert.deepEqual(snapVertex(x,y,12),[x,y]);
+  assert.deepEqual(snapVertex(3.24,4.78,12),[3.25,4.75]);
+  assert.deepEqual(snapVertex(2.25,0,12),[2.5,0]);
+  assert.deepEqual(snapVertex(12.1,11.49,12),[12,11.5]);
+  assert.deepEqual(snapVertex(.125,.125,12),[0,0]);
+  assert.deepEqual(snapVertex(.3,.3,12,'half'),[.5,.5]);
+  assert.deepEqual(snapVertex(.3,.3,12,'grid'),[0,0]);
+  for(const n of hanziGridSizes.slice(1))assert.deepEqual(snapVertex(.3,.3,n),[0,0]);
+  for(const [x,y] of [[.03,.26],[7.31,3.17],[5.64,11.84],[11.79,11.64],[.75,.5]]){
+    const p=snapVertex(x,y,12);
+    assert.ok(nodes.some(([a,b])=>p[0]===a&&p[1]===b));
+    assert.equal(Math.hypot(x-p[0],y-p[1]),Math.min(...nodes.map(([a,b])=>Math.hypot(x-a,y-b))));
+  }
+});
+test('原格吸附包含四边，合法首尾与连续斜边，拒绝回折、自交和零面积',()=>{
   for(const n of hanziGridSizes){
     assert.deepEqual(snapVertex(-1,n+.3,n),[0,n]);
-    assert.deepEqual(snapVertex(n-.13,.49,n),[n,0]);
+    assert.deepEqual(snapVertex(n-.13,.49,n,'grid'),[n,0]);
     assert.deepEqual(snapVertex(3.1,2.86,n),[3,3]);
   }
   assert.ok(segmentError([[0,0],[2,2]],[0,0]));
@@ -22,6 +40,16 @@ test('取整数交点，支持外框四边，合法首尾与连续斜边，拒�
   assert.equal(segmentError(tri,tri[0]),'');
   assert.equal(segmentError([[0,0],[1,1]],[2,2]),'');
   assert.ok(segmentError([[0,0],[4,0],[4,4],[2,4],[2,2],[6,5]],[0,0]));
+});
+test('从半格、斜交点和边界连线后，文稿重开、镜像及 SVG 保留所选顶点',()=>{
+  const points:GridVertex[]=[[0,.5],[2.25,.75],[2,3.5],[.75,2.25]];
+  const shape=addPolygon(empty,points.map(([x,y])=>snapVertex(x,y,12)),'x');
+  const doc=gridDocument(12,[{char:'入',source:'manual',...shape}]);
+  const saved=readHanziGrid(JSON.stringify(doc));
+  assert.deepEqual(saved.glyphs[0].regions?.[0][0],points);
+  assert.ok(saved.glyphs[0].regions?.[1][0].some(([x,y])=>x===9.75&&y===.75));
+  assert.match(gridSheet(saved,false),/4\.5 1\.5/);
+  assert.equal(shapeArea(saved.glyphs[0]),shapeArea(shape));
 });
 test('保留跨 7 列 3 行的真实斜线，包含外框、凹多边形、不同绕向、重叠不重复计数',()=>{
   const a=addPolygon(empty,tri,'none');

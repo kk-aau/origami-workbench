@@ -99,10 +99,11 @@ export function orderDigitMesh(m:DigitMesh,rows:readonly string[],conflicts=Infi
 
 // Both grid triangles and a general planar overlay reduce to stacks of
 // material faces, plus the folds and unbent sheets along each contact.
+export type NumberLayerStrategy=(count:number,clauses:number[][],above:(a:number,b:number)=>number)=>ReturnType<typeof solveNumberLayerSat>;
 export function orderNumberFaces(face:Int32Array,faces:number,front:Uint8Array,
   regions:readonly Pick<DigitRegion,'x'|'y'|'stack'>[],rows:readonly string[],
   visitContacts:(visit:(flaps:number[],through:number[])=>boolean)=>boolean,
-  conflicts=Infinity):number[][]|'unsat'|'unknown'{
+  conflicts=Infinity,strategy?:NumberLayerStrategy):number[][]|'unsat'|'unknown'{
   const lookup=new Int32Array(faces*faces);
   const parents=[0];
   const pair=(a:number,b:number)=>{
@@ -181,7 +182,7 @@ export function orderNumberFaces(face:Int32Array,faces:number,front:Uint8Array,
       }
     }
   }
-  const solution=solveNumberLayerSat(count,clauses,conflicts);
+  const solution=strategy?strategy(count,clauses,above):solveNumberLayerSat(count,clauses,conflicts);
   if(typeof solution==='string')return solution;
   const higher=(a:number,b:number)=>{
     const k=above(face[a],face[b]);

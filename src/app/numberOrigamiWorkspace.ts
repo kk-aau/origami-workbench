@@ -2,6 +2,7 @@ import type {Doc,Point} from '../core/types';
 import {hasMaterialTopology} from '../core/materialTopology';
 import {readNumberDesign,type NumberOrigamiModel} from './numberOrigamiPaper';
 import {numberDivisionChoices} from './numberOrigamiDivisions';
+import {allNumberPointsIntegral} from './numberOrigamiMarking';
 
 function sameContour(expected:Point[],actual:Point[]){
   if(!expected.length||expected.length!==actual.length)return false;
@@ -16,11 +17,19 @@ function sameContour(expected:Point[],actual:Point[]){
  * the latter, even if its exact crease pattern matches a generated layout. */
 export function openNumberDesign(doc:Doc):NumberOrigamiModel{
   const expected=!hasMaterialTopology(doc)&&readNumberDesign(doc)?.model;
-  if(!expected||!numberDivisionChoices(expected.text).options.includes(expected.divisions))
+  const marking=doc.metadata?.numberMarking as {version?:number;precision?:number}|undefined;
+  if(!expected||!marking&&!numberDivisionChoices(expected.text).options.includes(expected.divisions))
     throw Error('未找到能恢复的四位数字设计，请在折痕编辑中检查折线和纸层记录。');
   if(!doc.flatFold?.startingFace||doc.flatFold.materialFace!==undefined||
     !sameContour(expected.doc.flatFold!.startingFace,doc.flatFold.startingFace))
     throw Error('起始面已改变或缺失，请在折痕编辑中检查这份设计。');
+  if(marking!==undefined){
+    const n=expected.divisions,d=marking?.precision;
+    if(marking?.version!==1||n<16||n>32||(d!==n&&d!==2*n))throw Error('原纸等分和定位精度不符。');
+    const restored={...expected,doc,markingDivisions:d};
+    if(!allNumberPointsIntegral(restored))throw Error('工程标记的网格无法准确定位所有折点。');
+    return restored;
+  }
   return {...expected,doc};
 }
 

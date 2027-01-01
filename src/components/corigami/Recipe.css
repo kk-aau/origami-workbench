@@ -1,0 +1,44 @@
+.design-workspace fieldset.co-recipe,.co-recipe {
+  min-inline-size:0;
+  width:100%;
+  margin:0;
+  padding:10px;
+  border:0;
+  color:var(--ink);
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+}
+.co-recipe button {min-width:0;min-height:27px;padding:3px 5px;font-size:12px}
+.co-recipe .co-recipe-head {display:flex;justify-content:space-between;align-items:center;gap:4px;min-height:27px}
+.co-recipe-head h2 {margin:0;font-size:13px}
+.co-recipe-head strong {color:var(--accent);font-weight:600}
+.co-recipe[data-external=true] :is(.co-recipe-param input,.co-recipe-target select,button[aria-pressed=true]) {opacity:1;cursor:default}
+.co-recipe-head small {font-weight:400;color:var(--muted)}
+.co-recipe-head button {color:var(--accent)}
+.co-recipe-target,.co-recipe-param {display:grid;align-items:center;grid-template-columns:2em minmax(0,1fr);gap:8px;margin-top:6px}
+.co-recipe-target select {width:100%;min-width:0;height:28px;text-overflow:ellipsis}
+.co-recipe-tools {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:9px 0}
+.co-recipe-tools button:not([aria-pressed=true]) {border-color:var(--line);background:var(--paper)}
+.co-recipe-tools button:not(:disabled):hover {background:var(--tint)}
+.co-recipe-param {grid-template-columns:2em minmax(0,1fr) 74px}
+.co-recipe-param input {min-width:0;width:100%;margin:0}
+.co-recipe-param input[type=range] {touch-action:none;min-height:26px}
+.co-recipe p.co-recipe-help {font-size:11px;line-height:1.5;color:var(--muted);margin:6px 0 0}
+.co-recipe-param label {display:flex;gap:3px;align-items:center}
+.co-recipe-param label span {width:1em;flex-shrink:0;color:var(--muted)}
+.co-recipe-param input[type=number] {text-align:right;padding:3px 4px;height:27px;appearance:textfield}
+.co-recipe-param input::-webkit-inner-spin-button {appearance:none}
+.co-recipe p.co-recipe-tip {margin:7px 0;color:var(--muted);font-size:11px;line-height:1.5}
+.co-recipe button.co-recipe-apply {width:100%;min-height:30px}
+.co-recipe .co-recipe-history {margin-top:13px;padding-top:9px;border-top:1px solid var(--line)}
+.co-recipe ol {list-style:none;padding:0;margin:3px 0 0}
+.co-recipe li {display:grid;grid-template-columns:18px minmax(0,1fr) repeat(3,25px);align-items:center;padding:2px 3px;border-radius:var(--radius)}
+.co-recipe li[data-editing=true] {background:var(--tint)}
+.co-recipe li input[type=checkbox] {margin:0;justify-self:center}
+.co-recipe li button:not(.co-recipe-step) {font-size:15px;line-height:1;padding:0;color:var(--muted)}
+.co-recipe li .icon {width:15px;height:15px}
+.co-recipe li .co-recipe-step {display:block;min-width:0;padding:3px 5px;border:1px solid transparent;text-align:left}
+.co-recipe-step>* {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.co-recipe-step small,.co-recipe li[data-enabled=false] .co-recipe-step {color:var(--muted);font-size:11px}
+.co-recipe [data-error=true],.co-recipe p[data-error=true],.co-recipe li button.co-recipe-delete:hover {color:var(--danger)}
+.co-recipe li button:focus-visible {outline-offset:0}

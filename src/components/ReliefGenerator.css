@@ -2,6 +2,34 @@
 .relief-content .maze-row {gap:5px}
 .generation .relief-content .maze-row button {padding-inline:4px;white-space:nowrap;font-size:12px}
 .relief-content .maze-lock {flex:1}
+.relief-height {display:grid;gap:2px;font-size:12px}
+.relief-height label,.relief-height>div {display:flex;align-items:center;justify-content:space-between;gap:2px;flex-wrap:wrap}
+.relief-height input[type=number] {
+  width:104px;height:27px;box-sizing:border-box;text-align:center;background:var(--paper);appearance:textfield;
+  color:var(--ink);font:inherit;border:1px solid var(--line);border-radius:5px;padding:2px;
+}
+.relief-height input::-webkit-inner-spin-button,.relief-height input::-webkit-outer-spin-button {appearance:none}
+.relief-height input[type=range] {width:100%;min-width:0;height:18px;margin:0;accent-color:var(--accent);cursor:pointer}
+.relief-height input[type=range]:disabled {cursor:default}
+.relief-height>div {color:var(--muted);font-size:11px}
+.relief-height output {color:var(--accent);font-weight:600}
+.relief-height small {color:var(--danger);font:inherit}
+.generation .relief-content .relief-draw-trigger {border:1px solid var(--line);color:var(--accent);font-weight:600;background:var(--tint)}
+.relief-letter-examples {color:var(--muted);font-size:12px}
+.generation .relief-letter-examples button {min-height:27px;font-weight:600}
+.generation .relief-letter-examples button[aria-pressed=true] {background:var(--tint);border-color:var(--accent);color:var(--accent)}
+.relief-text-heading,.relief-content .relief-efficiency {overflow-wrap:anywhere}
+.relief-content .maze-status>span:last-child {max-width:48%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.relief-text-dialog .maze-link-actions {gap:6px;flex-wrap:wrap}
+.relief-text-style {display:flex;gap:6px}
+.relief-text-dialog :is(.relief-text-style,.maze-link-actions) button {
+  flex:1;white-space:nowrap;min-height:32px;padding:4px 8px;cursor:pointer;
+  border:1px solid var(--ui-dialog-line);background:var(--ui-dialog-surface);
+}
+.relief-text-dialog .relief-text-style button[aria-pressed=true] {
+  background:var(--ui-dialog-tint);color:var(--ui-dialog-primary);border-color:var(--ui-dialog-primary);font-weight:600;
+}
+.maze-dialog .maze-formats [data-relief-export=fold] {border-color:var(--ui-dialog-primary);background:var(--ui-dialog-tint)}
 .relief-color {height:25px;width:37px;cursor:pointer;border-radius:5px;padding:1px 2px;border:1px solid var(--line);background:var(--paper)}
 .relief-verified {font-weight:600;color:var(--accent);font-size:13px}
 .generation .relief-comparison {padding:1px 4px;font-size:12px;min-height:22px;color:var(--accent);text-align:left}
@@ -44,6 +72,15 @@
   .relief-views .maze-pane-tools {gap:2px}
   .relief-views [data-maze-pane=model] strong {display:none}
   .relief-views [data-maze-pane=model] .maze-pane-tools {margin-left:0;margin-right:auto}
+  .relief-letter [data-maze-pane=model] strong {display:inline}
+  .relief-letter [data-maze-pane=model] .maze-pane-tools {margin-left:auto;margin-right:0}
+}
+@container generation (min-width:841px) and (min-height:546px) {
+  .relief-letter:not([data-expanded=true]) {
+    grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);
+    grid-template-rows:minmax(0,.85fr) minmax(0,1.15fr);
+  }
+  .relief-letter:not([data-expanded=true]) [data-maze-pane=cp] {grid-column:2;grid-row:1/-1}
 }
 @container generation (max-width:1100px) {
   .relief-content .maze-controls>section {padding:10px 12px}
@@ -51,3 +88,20 @@
 @container generation (max-width:840px) or (max-height:545px) {
   .relief-views:not([data-expanded=true]) {grid-template-rows:repeat(3,minmax(300px,1fr))}
 }
+.relief-letter [data-maze-pane=model] .maze-viewport{background:color-mix(in srgb,var(--accent) 6%,var(--paper))}
+.relief-letter .relief-key {gap:8px}
+.relief-letter .relief-key span {white-space:nowrap;font-size:11px;padding-left:4px}
+.letter-strip-nav {display:flex;align-items:center;min-width:0;gap:4px;white-space:nowrap;font-size:12px}
+.letter-strip-nav select {border:1px solid var(--line);min-height:24px;width:55px;background:var(--paper);color:var(--ink)}
+.letter-whole {color:var(--muted);margin-left:8px}
+.letter-strip-nav button {flex-shrink:0}
+@container maze-pane (max-width:490px) {
+  .letter-strip-nav .relief-key {display:none}
+}
+@container maze-pane (max-width:330px) {
+  .letter-strip-nav {gap:2px;font-size:11px;flex-wrap:wrap;justify-content:end}
+  .letter-strip-nav select {width:44px}
+  .generation .letter-strip-nav button {padding-inline:2px}
+}
+.relief-letter .maze-stats dd {overflow-wrap:anywhere;max-width:100%}
+

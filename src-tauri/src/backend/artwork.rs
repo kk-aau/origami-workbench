@@ -170,6 +170,7 @@ fn validate_diagram_insertion(draft:&Value,session:&Value)->Result<(),ApiError>{
     }
     Ok(())
 }
+mod corigami;
 mod pattern;
 
 /// Validate v1 drafts before replacing disk records. Formula evaluation and
@@ -287,12 +288,15 @@ pub(super) fn validate_artwork_value(value:&Value)->Result<(),ApiError>{
     if !exact(value,fields)||value["format"]!="zhezhi-artwork"||(!v2&&value["version"]!=1){return Err(invalid("完整作品恢复副本的格式或版本不支持。"))}
     let design=&value["design"];
     if v2&&!design.is_null(){
-        if !exact(design,&["format","version","name","kind","model"])||design["format"]!="zhezhi-base-design"||design["version"]!=1||!design["name"].as_str().is_some_and(|s|!s.trim().is_empty()){return Err(invalid("完整作品基础形设计格式无效。"))}
+        let extension=design.get("corigami");
+        let keys=if extension.is_some(){&["format","version","name","kind","model","corigami"][..]}else{&["format","version","name","kind","model"][..]};
+        if !exact(design,keys)||design["format"]!="zhezhi-base-design"||design["version"]!=1||!design["name"].as_str().is_some_and(|s|!s.trim().is_empty()){return Err(invalid("完整作品基础形设计格式无效。"))}
         // Envelope/type validation only; restoring the renderer performs the
         // full editable-source checks. Autosave must not run an optimizer.
         let valid=match design["kind"].as_str(){
-            Some("tree")=>serde_json::from_value::<treemaker_core::TreeDesign>(design["model"].clone()).is_ok(),
-            Some("box")=>serde_json::from_value::<oristudio_bp::Project>(design["model"].clone()).is_ok(),
+            Some("tree") if extension.is_none()=>serde_json::from_value::<treemaker_core::TreeDesign>(design["model"].clone()).is_ok(),
+            Some("box")=>oristudio_bp::Project::deserialize(&design["model"])
+                .is_ok_and(|model|extension.is_none_or(|ext|corigami::valid(ext,&model))),
             _=>false,
         };
         if !valid{return Err(invalid("完整作品基础形模型不完整。"))}
@@ -495,6 +499,248 @@ impl ArtworkRecovery {
 mod tests{
     use super::*;
     fn artwork()->Value{json!({"format":"zhezhi-artwork","version":1,"editor":{"name":"恢复作品","paper":{"width":200,"height":200},"segments":[]},"models":null,"diagram":null,"simulation":null,"construction":{"tessellation":{},"curve":null}})}
+    fn corigami_artwork()->Value{
+        let mut value=artwork();
+        value["version"]=json!(2);
+        value["design"]=json!({"format":"zhezhi-base-design","version":1,"name":"立体骨架","kind":"box","model":oristudio_bp::Project::sample()});
+        assert!(validate_artwork_value(&value).is_ok());
+        value["design"]["corigami"]=json!({"version":1,"root":null,"nextId":0,"z":{},"width":{},"paperWidth":210,"strategy":"auto","operations":[]});
+        assert!(validate_artwork_value(&value).is_ok());
+        let tree=&mut value["design"]["model"]["design"]["tree"];
+        tree["nodes"]=json!([{"id":0,"name":"根","x":0,"y":0},{"id":3,"name":"枝","x":1.25,"y":2}]);
+        tree["edges"]=json!([{"n1":3,"n2":0,"length":4}]);
+        let mesh=json!({"grid":4,"xy":[[0,0],[1,0],[1,1],[0,1]],"xyz":[[0,1,0],[1,1,0],[1,0,0],[0,0,0]],
+            "edges":[[0,1],[1,2],[2,3],[3,0]],"assignments":["B","B","B","B"],"angles":[0,0,0,0],
+            "faces":[[0,1,2,3]],"faceRegions":[0],"regions":[{"kind":"flap","sticks":["s0_3"],"rects":[[0,0,4,4]]}]});
+        value["design"]["corigami"]=json!({"version":1,"root":0,"nextId":4,"z":{"0":0,"3":-0.5},"width":{"s0_3":1},
+            "paperWidth":210,"strategy":"auto","operations":[{"kind":"bend","target":"s0_3","at":0.5,"angle":60,"enabled":true,"id":"op1"}],
+            "solution":{"sourceKey":"[1,\"auto\",0,[[0,0,0,0],[3,1.25,2,-0.5]],[[3,0,4,1]]]","operationKey":"[[\"bend\",\"s0_3\",0.5,60]]",
+                "strategy":"pack","global":null,"warnings":[],"base":mesh,"shaped":mesh},
+            "manual":{"source":"shaped","lines":[{"a":[0,0],"b":[1,1],"angle":-180,"border":false}],"issue":"未闭合"}});
+        value
+    }
+    #[test]fn corigami_tuning_restores_snapshots_and_preserves_previous_data_on_invalid_overwrite(){
+        let mut value=corigami_artwork();
+        let ext=&mut value["design"]["corigami"];
+        ext["options"]=json!({"solver.num_workers":1,"task.grid_mode":"v2","packing.use_level_shifter":true,
+            "shaping.fold_strategy_3d":"ROTATE_BEND","shaping.cp_tolerance":0.002});
+        ext["operations"][0]=json!({"kind":"pose","target":"","at":0,"angle":0,"enabled":true,"id":"op1"});
+        let mut source:Value=serde_json::from_str(ext["solution"]["sourceKey"].as_str().unwrap()).unwrap();
+        source.as_array_mut().unwrap().push(json!([["packing.use_level_shifter",true],["solver.num_workers",1],["task.grid_mode","v2"]]));
+        let operation=json!({"actions":[["pose","",0,0]],"shaping":[["shaping.cp_tolerance",0.002],["shaping.fold_strategy_3d","ROTATE_BEND"]]});
+        ext["solution"]["sourceKey"]=json!(source.to_string());
+        ext["solution"]["operationKey"]=json!(operation.to_string());
+        let dir=tempfile::tempdir().unwrap();
+        let store=ArtworkRecovery::new(Storage::new(dir.path().join("data"),false).unwrap());
+        let id="44444444-4444-4444-8444-444444444444";
+        let saved=store.put(&json!({"id":id,"expectedRevision":null,"text":value.to_string()})).unwrap();
+        for (key,bad) in [
+            ("task.grid_mode",json!("v3")),("task.extra_grid_size",json!(-1)),("packing.max_delta_combinations",json!(1_000_001)),
+            ("packing.local_tiling_config.use_river_tiling",json!(true)),("packing.easy_mode",json!(true)),
+            ("solver.num_workers",json!(2)),("solver.use_python_flat_folder",json!(false)),("solver.max_steps",json!(1.5)),
+            ("shaping.cp_tolerance",json!(0)),("shaping.fold_strategy_3d",json!("FOLD")),("other",json!(0)),
+            ("__proto__",json!({})),("task.grid_mode",json!("v4")),("shaping.cp_tolerance",json!(0.003)),
+        ]{
+            let mut invalid=value.clone();
+            invalid["design"]["corigami"]["options"][key]=bad;
+            assert_eq!(store.put(&json!({"id":id,"expectedRevision":saved["revision"],"text":invalid.to_string()})).unwrap_err().status,400,"{key}");
+        }
+        let mut stale=value.clone();
+        stale["design"]["corigami"].as_object_mut().unwrap().remove("manual");
+        stale["design"]["corigami"]["options"]=json!({});
+        assert!(validate_artwork_value(&stale).is_ok());
+        for bad in [json!([]),json!([["task.unknown",true]]),json!([["shaping.cp_tolerance",1]]),
+            json!([["packing.start_stick_name","s0_1"]]),json!([["packing.easy_mode",true]]),
+            json!([["task.grid_mode","v2"],["solver.num_workers",1]]),json!([["solver.num_workers",1],["solver.num_workers",1]])]{
+            let mut invalid=stale.clone();
+            source[5]=bad;
+            invalid["design"]["corigami"]["solution"]["sourceKey"]=json!(source.to_string());
+            assert!(validate_artwork_value(&invalid).is_err());
+        }
+        for (key,bad) in [
+            ("actions",json!([["bend","s0_3",0.5,30]])),("shaping",json!([])),("unknown",json!(true)),
+            ("actions",json!([["bend","s0_3",0.5,30],["pose","",0,0]])),
+            ("shaping",json!([["solver.num_workers",1]])),("shaping",json!([["shaping.cp_tolerance",0]])),
+            ("shaping",json!([["shaping.fold_strategy_3d","DEFAULT"],["shaping.cp_tolerance",0.1]])),
+            ("shaping",json!([["shaping.cp_tolerance",0.1],["shaping.cp_tolerance",0.1]])),
+        ]{
+            let mut invalid=stale.clone();
+            let mut op=operation.clone();
+            op[key]=bad;
+            invalid["design"]["corigami"]["solution"]["operationKey"]=json!(op.to_string());
+            assert!(validate_artwork_value(&invalid).is_err());
+        }
+        let loaded=store.get(id).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(loaded["text"].as_str().unwrap()).unwrap(),value);
+    }
+    #[test]fn corigami_tuning_manual_actions_depend_on_tolerance_and_timeout_only(){
+        let mut value=corigami_artwork();
+        let ext=&mut value["design"]["corigami"];
+        ext["options"]=json!({"shaping.cp_tolerance":0.003,"shaping.timeout_seconds":10,"shaping.max_number_of_cps":2});
+        let mut key=json!({"actions":[["bend","s0_3",0.5,60]],"shaping":[["shaping.cp_tolerance",0.003],["shaping.timeout_seconds",10]]});
+        ext["solution"]["operationKey"]=json!(key.to_string());
+        assert!(validate_artwork_value(&value).is_ok());
+        for (field,next) in [("shaping.cp_tolerance",json!(0.004)),("shaping.timeout_seconds",json!(20))]{
+            let mut edited=value.clone();
+            edited["design"]["corigami"]["options"][field]=next;
+            assert!(validate_artwork_value(&edited).is_err());
+        }
+        value["design"]["corigami"]["options"]["shaping.max_number_of_cps"]=json!(3);
+        assert!(validate_artwork_value(&value).is_ok());
+        value["design"]["corigami"].as_object_mut().unwrap().remove("manual");
+        key["actions"]=json!([]);
+        value["design"]["corigami"]["solution"]["operationKey"]=json!(key.to_string());
+        assert!(validate_artwork_value(&value).is_err());
+    }
+    #[test]fn corigami_tuning_uses_only_enabled_pose_and_keeps_valid_drafts(){
+        let mut value=corigami_artwork();
+        let ext=&mut value["design"]["corigami"];
+        ext["options"]=json!({"shaping.max_number_of_cps":2});
+        ext["operations"].as_array_mut().unwrap().insert(0,json!({
+            "kind":"pose","target":"","at":0,"angle":0,"enabled":false,"id":"op0"
+        }));
+        // The legacy operation key remains current until pose is enabled.
+        assert!(validate_artwork_value(&value).is_ok());
+        value["design"]["corigami"]["operations"][0]["enabled"]=json!(true);
+        assert!(validate_artwork_value(&value).is_err());
+        value["design"]["corigami"]["manual"]["source"]=json!("base");
+        assert!(validate_artwork_value(&value).is_ok());
+        let ext=&mut value["design"]["corigami"];
+        ext.as_object_mut().unwrap().remove("manual");
+        ext["options"]=json!({"packing.start_stick_name":"s0_1","packing.easy_mode":true,
+            "packing.start_with_hugging_river":true,"packing.traversal_mode":"proximity"});
+        assert!(validate_artwork_value(&value).is_ok());
+        let mut stacked=value.clone();
+        let s=&mut stacked["design"]["corigami"]["solution"];
+        let mut source:Value=serde_json::from_str(s["sourceKey"].as_str().unwrap()).unwrap();
+        source[1]=json!("stack");
+        source.as_array_mut().unwrap().push(json!([["packing.start_stick_name","s0_1"]]));
+        s["sourceKey"]=json!(source.to_string());
+        s["strategy"]=json!("stack");
+        assert!(validate_artwork_value(&stacked).is_ok());
+        source[1]=json!("auto");
+        stacked["design"]["corigami"]["solution"]["sourceKey"]=json!(source.to_string());
+        assert!(validate_artwork_value(&stacked).is_err());
+        for bad in [json!(null),json!([]),json!({"packing.start_stick_name":"s01_3"}),
+            json!({"packing.start_stick_name":"s3_0"}),json!({"packing.start_stick_name":"s0_9007199254740992"}),
+            json!({"packing.include_straight_rivers":false,"packing.include_lshape_rivers":false}),
+            json!({"task.extra_grid_size":9007199254740992_u64}),json!({"solver.log_progress":1}),
+            json!({"task.timeout_seconds":false}),json!({"task.packer":"plugin"})]{
+            let mut invalid=value.clone();
+            invalid["design"]["corigami"]["options"]=bad;
+            assert!(validate_artwork_value(&invalid).is_err());
+        }
+        let s=&mut value["design"]["corigami"]["solution"];
+        s["strategy"]=json!("import");
+        s["operationKey"]=json!("[]");
+        assert!(validate_artwork_value(&value).is_err());
+        let s=&mut value["design"]["corigami"]["solution"];
+        s.as_object_mut().unwrap().remove("shaped");
+        assert!(validate_artwork_value(&value).is_ok());
+        let s=&mut value["design"]["corigami"]["solution"];
+        let mut source:Value=serde_json::from_str(s["sourceKey"].as_str().unwrap()).unwrap();
+        source.as_array_mut().unwrap().push(json!([["task.grid_mode","v1"]]));
+        s["sourceKey"]=json!(source.to_string());
+        assert!(validate_artwork_value(&value).is_err());
+    }
+    #[test]fn corigami_recovery_accepts_legacy_and_asymmetric_pack_states_only(){
+        let mut value=corigami_artwork();
+        value["design"]["corigami"]["paperWidth"]=json!(1_000_000);
+        let dir=tempfile::tempdir().unwrap();
+        let store=ArtworkRecovery::new(Storage::new(dir.path().join("data"),false).unwrap());
+        let id="22222222-2222-4222-8222-222222222222";
+        let mut revision=Value::Null;
+        let mut state=json!({"version":1,"strategy":"pack","request":"auto","guided":false});
+        for guided in [None,Some(false),Some(true)]{
+            if let Some(flag)=guided{
+                state["asymmetric"]=json!(true);
+                state["guided"]=json!(flag);
+            }
+            value["design"]["corigami"]["solution"]["state"]=json!(state.to_string());
+            let saved=store.put(&json!({"id":id,"expectedRevision":revision,"text":value.to_string()})).unwrap();
+            revision=saved["revision"].clone();
+            let loaded=store.get(id).unwrap();
+            assert_eq!(serde_json::from_str::<Value>(loaded["text"].as_str().unwrap()).unwrap(),value);
+        }
+        for (field,bad) in [("asymmetric",json!(false)),("asymmetric",json!(null)),("asymmetric",json!(1)),
+            ("asymmetric",json!("true")),("unknown",json!(true)),("strategy",json!("stack"))]{
+            let mut invalid=value.clone();
+            let mut other=state.clone();
+            other[field]=bad;
+            let solution=&mut invalid["design"]["corigami"]["solution"];
+            solution["strategy"]=other["strategy"].clone();
+            solution["state"]=json!(other.to_string());
+            assert_eq!(store.put(&json!({"id":id,"expectedRevision":revision,"text":invalid.to_string()})).unwrap_err().status,400);
+        }
+        let loaded=store.get(id).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(loaded["text"].as_str().unwrap()).unwrap(),value);
+    }
+    #[test]fn corigami_recovery_keeps_legacy_boxes_and_rejects_corrupt_replacements(){
+        let value=corigami_artwork();
+        let dir=tempfile::tempdir().unwrap();
+        let store=ArtworkRecovery::new(Storage::new(dir.path().join("data"),false).unwrap());
+        let id="11111111-1111-4111-8111-111111111111";
+        let saved=store.put(&json!({"id":id,"expectedRevision":null,"text":value.to_string()})).unwrap();
+        for (field,replacement) in [("",json!(null)),("/version",json!(2)),("/root",json!(2)),("/nextId",json!(3)),
+            ("/paperWidth",json!(0)),("/paperWidth",json!(1_000_000.01)),
+            ("/z/0",json!("0")),("/width/s0_3",json!(0)),("/operations/0/target",json!("s0_4")),
+            ("/solution/sourceKey",json!("[]")),("/solution/base/edges/0/1",json!(99)),
+            ("/solution/shaped/faceRegions/0",json!(4)),("/manual/source",json!("unknown"))]{
+            let mut bad=value.clone();
+            *bad["design"]["corigami"].pointer_mut(field).unwrap()=replacement;
+            assert_eq!(store.put(&json!({"id":id,"expectedRevision":saved["revision"],"text":bad.to_string()})).unwrap_err().status,400);
+        }
+        let loaded=store.get(id).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(loaded["text"].as_str().unwrap()).unwrap(),value);
+    }
+    #[test]fn corigami_layout_history_roundtrips_and_rejects_invalid_overwrites(){
+        let mut value=corigami_artwork();
+        // The current tree has since lost s0_1. Saved layout and movement
+        // records reference their own solved tree, never the replacement tree.
+        let ext=&mut value["design"]["corigami"];
+        ext.as_object_mut().unwrap().remove("manual");
+        let s=&mut ext["solution"];
+        s["sourceKey"]=json!("[1,\"auto\",0,[[0,0,0,0],[3,1.25,2,-0.5],[1,-1,1,0]],[[3,0,4,1],[0,1,2,1]]]");
+        s["state"]=json!(r#"{"version":1,"strategy":"pack","request":"auto","guided":true}"#);
+        s["seams"]=json!([{"first":"s0_3","second":"s0_1","axis":"x","position":2,"start":0,"end":4,"min":1,"max":2}]);
+        s["moves"]=json!([
+            {"first":"s0_3","second":"s0_1","axis":"x","position":1,"delta":2},
+            {"first":"s0_3","second":"s0_1","axis":"x","position":3,"delta":-1}
+        ]);
+        let dir=tempfile::tempdir().unwrap();
+        let store=ArtworkRecovery::new(Storage::new(dir.path().join("data"),false).unwrap());
+        let id="33333333-3333-4333-8333-333333333333";
+        let saved=store.put(&json!({"id":id,"expectedRevision":null,"text":value.to_string()})).unwrap();
+        for (field,bad) in [
+            ("/seams",json!(null)),("/seams/0/axis",json!("z")),("/seams/0/first",json!("s0_1")),
+            ("/seams/0/second",json!("s0_2")),("/seams/0/position",json!(0)),("/seams/0/start",json!(-1)),
+            ("/seams/0/end",json!(0)),("/seams/0/end",json!(5)),("/seams/0/end",json!(3.5)),
+            ("/seams/0/min",json!(2)),("/seams/0/min",json!(3)),("/seams/0/max",json!(5)),
+            ("/moves",json!({})),("/moves/0/first",json!("s0_2")),("/moves/0/second",json!("s0_3")),
+            ("/moves/0/position",json!(4)),("/moves/0/delta",json!(3)),("/moves/1/delta",json!(-3)),
+            ("/moves/1/delta",json!(0)),("/moves/0/delta",json!(0.5)),("/moves/0/delta",json!(i64::MAX)),
+        ]{
+            let mut invalid=value.clone();
+            *invalid["design"]["corigami"]["solution"].pointer_mut(field).unwrap()=bad;
+            assert_eq!(store.put(&json!({"id":id,"expectedRevision":saved["revision"],"text":invalid.to_string()})).unwrap_err().status,400,"{field}");
+        }
+        let mut changed=value.clone();
+        changed["design"]["corigami"]["solution"]["moves"][0]["unexpected"]=json!(true);
+        assert!(validate_artwork_value(&changed).is_err());
+        let mut partial=value.clone();
+        partial["design"]["corigami"]["solution"].as_object_mut().unwrap().remove("state");
+        assert!(validate_artwork_value(&partial).is_err());
+        partial["design"]["corigami"]["solution"]["moves"]=json!([]);
+        assert!(validate_artwork_value(&partial).is_ok());
+        let s=&mut partial["design"]["corigami"]["solution"];
+        s["strategy"]=json!("import");
+        s["operationKey"]=json!("[]");
+        s.as_object_mut().unwrap().remove("shaped");
+        s["seams"]=json!([]);
+        assert!(validate_artwork_value(&partial).is_err());
+        let loaded=store.get(id).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(loaded["text"].as_str().unwrap()).unwrap(),value);
+    }
     #[test]fn pattern_source_reopens_and_invalid_replacements_keep_previous_recovery(){
         let mut value=artwork();
         assert!(validate_artwork_value(&value).is_ok());

@@ -23,3 +23,12 @@ export function prepareDiagramEditorCP(source:Doc):Doc {
   const doc=splitEditableSegments(upgradeProject(structuredClone(source)));
   validateDoc(doc);return doc;
 }
+
+/** A COrigami frame has already been indexed and topology checked. Re-running
+ * an interactive snap pass may move nearby border points onto a crease. Only a
+ * workspace handoff explicitly marked by the sending editor uses this path. */
+export function prepareDesignTransfer(source:Doc,indexed=false):Doc {
+  if(!indexed||source.metadata?.sourceFormat!=='corigami')return prepareDiagramEditorCP(source);
+  const doc=upgradeProject(structuredClone(source));
+  validateDoc(doc);return doc;
+}

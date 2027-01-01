@@ -32,9 +32,10 @@ export function paperSize(w: number, h: number, ratio: number) {
   return [Math.max(1,Math.floor(w*k)),Math.max(1,Math.floor(h*k))] as const
 }
 
-export function renderPaper(mesh: ReturnType<typeof paperMesh>, view: ReliefView, image: ImageData) {
+export function renderPaper(mesh: ReturnType<typeof paperMesh>, view: ReliefView, image: ImageData, options?: {showEdges:boolean}) {
   const { width: w, height: h, data } = image
   const { vertices, triangles, edges, unit } = mesh
+  const letter = options !== undefined
   const yaw = view.yaw*Math.PI/180, pitch = view.pitch*Math.PI/180
   const c = Math.cos(yaw), s = Math.sin(yaw), p = Math.sin(pitch), q = Math.cos(pitch)
   let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
@@ -68,10 +69,11 @@ export function renderPaper(mesh: ReturnType<typeof paperMesh>, view: ReliefView
     const light = Math.max(0, (.65*nz-.4*nx-.6*ny)/normal)
     const horizontal = (ny*(-q)+nz*p)/normal
     const level = vertices[triangles[i]][2]/unit
-    const color = horizontal > .999 && Math.abs(level)<1e-6 ? [246,241,223]
+    const color = horizontal > .999 && Math.abs(level)<1e-6 ? (letter ? [243,238,218] : [246,241,223])
       : horizontal < -.999 ? [213,201,173]
-      : horizontal > .999 ? [148,215,197] : [49,130,120]
-    const shade = (light-.5)*85 + (horizontal > .999 ? Math.min(15,level*2) : 0)
+      : horizontal > .999 ? (letter ? [96,192,163] : [148,215,197]) : [49,130,120]
+    const shade = letter && Math.abs(horizontal)>.999 ? (light-.65)*14
+      : (light-.5)*85 + (horizontal > .999 ? Math.min(15,level*2) : 0)
     const x0 = Math.max(0,Math.ceil(Math.min(ax,b[0],d[0])))
     const x1 = Math.min(w-1,Math.floor(Math.max(ax,b[0],d[0])))
     const y0 = Math.max(0,Math.ceil(Math.min(ay,b[1],d[1])))
@@ -88,6 +90,15 @@ export function renderPaper(mesh: ReturnType<typeof paperMesh>, view: ReliefView
       data[4*k+2] = color[2]+shade
       data[4*k+3] = 255
     }
+  }
+  if (options?.showEdges === false) {
+    // Outline the silhouette even when the folds on the skirt are hidden.
+    for(let k=w+1;k<w*h-w-1;k++){
+      if(data[4*k+3]&&(!data[4*(k-1)+3]||!data[4*(k+1)+3]||!data[4*(k-w)+3]||!data[4*(k+w)+3])){
+        data.set([119,148,135,255],4*k)
+      }
+    }
+    return
   }
   // Stroke only real paper boundaries and folds, never triangulation diagonals.
   for (let i=0; i<edges.length; i+=2) {

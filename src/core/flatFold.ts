@@ -390,7 +390,7 @@ export function solveIndependentFlatGroup(result:FlatFoldResult,eps:number):Flat
 type DeferFlatGroups=(result:FlatFoldResult,eps:number)=>boolean;
 
 /** Synchronous engine. Call in a Worker in the app; worker termination enforces cancellation/timeouts. */
-function computeFlatFoldInternal(doc: Doc, onGeometry?: (result: FlatFoldResult) => void, options: FlatFoldOptions = {}, onSource?: (graph: FoldGraph) => void,defer?:DeferFlatGroups): FlatFoldResult {
+function computeFlatFoldInternal(doc: Doc, onGeometry?: (result: FlatFoldResult) => void, options: FlatFoldOptions = {}, onSource?: (graph: FoldGraph) => void,defer?:DeferFlatGroups,firstOnly=false): FlatFoldResult {
   let result = emptyFoldResult('invalid', '尚未生成平折几何。');
   try {
     if(hasMaterialTopology(doc)){
@@ -419,8 +419,8 @@ function computeFlatFoldInternal(doc: Doc, onGeometry?: (result: FlatFoldResult)
     const finiteRegions=flatCreaseLayerRegions(result.geometry.graph!,eps);
     if(finiteRegions)return solveFiniteFlatCreaseLayers(result,finiteRegions,eps,options.solutionIndex,options.constraints??[],options.layerAdjustment,options.layerPreferences,undefined,options.relativeConstraints);
     if(defer?.(result,eps))return result;
-    if (hasWeakMaterialRings(graph)||graph.faces_holes?.some(rs=>rs.length)||faces.some(face => !isConvex(face.map(v => graph.vertices_coords[v]), eps))) return solveConcaveLayerGeometry(result,eps,options.solutionIndex,options.constraints??[],options.layerAdjustment,options.layerPreferences,options.relativeConstraints);
-    return solveLayerGeometry(result, eps, options.solutionIndex, options.constraints ?? [],options.layerAdjustment,options.layerPreferences,undefined,undefined,options.relativeConstraints);
+    if (hasWeakMaterialRings(graph)||graph.faces_holes?.some(rs=>rs.length)||faces.some(face => !isConvex(face.map(v => graph.vertices_coords[v]), eps))) return solveConcaveLayerGeometry(result,eps,options.solutionIndex,options.constraints??[],options.layerAdjustment,options.layerPreferences,options.relativeConstraints,undefined,firstOnly);
+    return solveLayerGeometry(result, eps, options.solutionIndex, options.constraints ?? [],options.layerAdjustment,options.layerPreferences,undefined,undefined,options.relativeConstraints,firstOnly);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     if (result.geometry.status !== 'ready') return emptyFoldResult('error', `平折引擎错误：${message}`);
@@ -494,6 +494,15 @@ export function computeFlatFold(doc:Doc,onGeometry?: (result:FlatFoldResult)=>vo
   const result=computeFlatFoldInternal(doc,onGeometry?g=>onGeometry(certifyRelativeLayerConstraints(g,required)):undefined,options,onSource);
   return finishFlatLayers(result,required,epsilonFor(doc),options,doc,'fresh');
 }
+
+/** Existence check for an unindexed, unconstrained base. Request one complete
+ * certificate without enumerating the editor's solution tree. Keep ordinary
+ * CP diagnostics, material routing, conflict explanations and coverage checks. */
+export function computeVerifiedFirst(doc:Doc,onSource?:(graph:FoldGraph)=>void):FlatFoldResult {
+  const result=computeFlatFoldInternal(doc,undefined,{},onSource,undefined,true);
+  return finishFlatLayers(result,[],epsilonFor(doc),{},doc,'fresh');
+}
+
 export function recomputeFlatLayers(input:FlatFoldResult,options:Pick<FlatFoldOptions,'solutionIndex'|'constraints'|'layerAdjustment'|'layerPreferences'|'relativeConstraints'>={},sourceDoc?:Doc):FlatFoldResult {
   const required=options.relativeConstraints??input.layers.relativeConstraints??[];
   options={...options,constraints:options.constraints??input.layers.constraints};

@@ -1,6 +1,8 @@
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {NumberOrigamiModel} from '../app/numberOrigamiPaper';
 import type {NumberShortcutEdge} from '../app/numberOrigamiShortcutGuide';
+import {numberSubdivisionGuides,type NumberMark} from '../app/numberOrigamiMarking';
+import type {useNumberMarking} from './NumberMarkingGuide';
 import {nearestNumberSlant,numberFoldPositions} from '../app/numberOrigamiDisplay';
 import {numberPaperGuide as paper} from '../app/numberOrigamiPaperGuide';
 import type {View} from './useNumberOrigamiTool';
@@ -85,12 +87,48 @@ export function FoldedSurface({model,view,shortcut,cells}:{
   </svg>;
 }
 
-export function Creases({model,workspace=false,shortcut}:{model:NumberOrigamiModel;workspace?:boolean;shortcut?:NumberShortcutEdge}){
+// Draw in CSS pixels after translating to the paper origin. The construction
+// is a view overlay only, beneath the actual M/V paths and independent of DPR.
+function drawMark(ctx:CanvasRenderingContext2D,mark:NumberMark,spacing:number,side:number){
+  const color='#7544b7';
+  const x=mark.point[0]*spacing,y=mark.point[1]*spacing;
+  const radius=Math.min(9,Math.max(5,spacing*.24));
+  ctx.save();
+  ctx.lineCap='round';
+  ctx.beginPath();
+  for(const [x1,y1,x2,y2] of mark.guides){
+    ctx.moveTo(x1*spacing,y1*spacing);
+    ctx.lineTo(x2*spacing,y2*spacing);
+  }
+  ctx.strokeStyle='white';ctx.lineWidth=4;ctx.stroke();
+  ctx.setLineDash([4,3]);
+  ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();ctx.arc(x,y,radius,0,2*Math.PI);
+  ctx.fillStyle='#7544b729';ctx.fill();
+  ctx.strokeStyle='white';ctx.lineWidth=5;ctx.stroke();
+  ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.stroke();
+  ctx.font='bold 13px Consolas, monospace';
+  ctx.textAlign=x<side/2?'left':'right';
+  ctx.textBaseline='middle';
+  const tx=x+(x<side/2?1:-1)*(radius+3),ty=y+(y<side/2?1:-1)*(radius+4);
+  ctx.strokeStyle='white';ctx.lineWidth=4;ctx.strokeText(mark.id,tx,ty);
+  ctx.fillStyle=color;ctx.fillText(mark.id,tx,ty);
+  ctx.restore();
+}
+
+export function Creases({model,workspace=false,shortcut,marking}:{
+  model:NumberOrigamiModel;workspace?:boolean;shortcut?:NumberShortcutEdge;
+  marking?:Pick<ReturnType<typeof useNumberMarking>,'active'|'focus'>;
+}){
   const canvas=useRef<HTMLCanvasElement>(null);
   const [grid,setGrid]=useState(true);
+  const local=model.markingDivisions!==undefined&&model.markingDivisions>model.divisions;
   const [hint,setHint]=useState('');
   const gridOn=useRef(grid);
   const tracked=useRef(shortcut);
+  const mark=useRef(marking?.active);
+  const follow=useRef<'focus'|'reveal'|undefined>(undefined);
   const controls=useRef<{zoom:(factor:number)=>void;reset:()=>void;redraw:()=>void} | null>(null);
   const [percent,setPercent]=useState(100);
   useLayoutEffect(()=>{
@@ -99,8 +137,18 @@ export function Creases({model,workspace=false,shortcut}:{model:NumberOrigamiMod
     controls.current?.redraw();
   },[grid,shortcut]);
   useLayoutEffect(()=>{
+    mark.current=marking?.active;
+    follow.current=marking?.focus?'focus':'reveal';
+    controls.current?.redraw();
+  },[marking?.active,marking?.focus]);
+  useLayoutEffect(()=>{
     const el=canvas.current!,ctx=el.getContext('2d')!;
     const positions=model.oblique?numberFoldPositions(model):undefined;
+    // Keep the original scale. Only subdivide the cells used by the CP.
+    const halves=new Path2D();
+    if(local)for(const [x1,y1,x2,y2] of numberSubdivisionGuides(model)){
+      halves.moveTo(x1,y1);halves.lineTo(x2,y2);
+    }
     const paths={B:new Path2D(),M:new Path2D(),V:new Path2D()};
     for(const {assignment,a,b} of model.doc.segments){
       if(assignment!=='B'&&assignment!=='M'&&assignment!=='V')continue;
@@ -121,7 +169,20 @@ export function Creases({model,workspace=false,shortcut}:{model:NumberOrigamiMod
       if(!w||!h)return;
       const width=Math.round(w*dpr),height=Math.round(h*dpr);
       if(el.width!==width||el.height!==height){el.width=width;el.height=height;}
-      const fit=Math.max(1,Math.min(w,h)-(workspace?Math.min(86,Math.max(46,Math.min(w,h)*.105)):34)),side=fit*zoom,scale=side/model.doc.paper.width;
+      const fit=Math.max(1,Math.min(w,h)-(workspace?Math.min(86,Math.max(46,Math.min(w,h)*.105)):34));
+      const selected=mark.current;
+      if(selected&&follow.current){
+        // Stepping through the list keeps the user's magnification. Only an
+        // explicit location request zooms in, to roughly five visible cells.
+        if(follow.current==='focus')zoom=Math.max(zoom,model.divisions/5);
+        const dx=(selected.point[0]/model.divisions-.5)*fit*zoom;
+        const dy=(selected.point[1]/model.divisions-.5)*fit*zoom;
+        if(follow.current==='focus'||Math.abs(dx+x)>w/2-30||Math.abs(dy+y)>h/2-30){
+          x=-dx;y=-dy;
+        }
+      }
+      follow.current=undefined;
+      const side=fit*zoom,scale=side/model.doc.paper.width;
       const limit=(side-fit)/2;
       x=Math.min(limit,Math.max(-limit,x));y=Math.min(limit,Math.max(-limit,y));
       ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -150,6 +211,16 @@ export function Creases({model,workspace=false,shortcut}:{model:NumberOrigamiMod
             ctx.textAlign='right';ctx.fillText(String(i),workspace?-8:-3,at+3);
           }
         }
+      }
+      if(selected){
+        const spacing=side/model.divisions;
+        if(local){
+          ctx.save();ctx.scale(spacing,spacing);
+          ctx.strokeStyle='#9160be';ctx.lineWidth=1.2/spacing;
+          ctx.setLineDash([3/spacing,2/spacing]);ctx.stroke(halves);
+          ctx.restore();
+        }
+        drawMark(ctx,selected,spacing,side);
       }
       ctx.scale(scale,scale);
       // Draw the hollow location marks under the CP so every crease stays
@@ -238,12 +309,12 @@ export function Creases({model,workspace=false,shortcut}:{model:NumberOrigamiMod
       el.removeEventListener('pointermove',move);el.removeEventListener('pointerleave',leave);
       el.removeEventListener('lostpointercapture',release);
     };
-  },[model,workspace]);
+  },[model,workspace,local]);
   const locating=!!(model.oblique&&grid&&hint);
   return <div className="no-creases">
     <div className="no-toolbar">
       <strong>折痕图</strong>
-      {workspace&&<span className="no-size">{model.divisions} × {model.divisions}</span>}
+      {workspace&&<span className="no-size">{model.divisions} × {model.divisions}{local?' · 局部对半':''}</span>}
       <button className="ui-button" aria-pressed={grid} onClick={()=>setGrid(v=>!v)}
         title={model.oblique?'显示定位网格和非 45° 斜线端点，不会写入 CP':'定位参考线，不会写入 CP'}>网格</button>
       {!workspace&&<><span className="no-mountain">山折</span><span className="no-valley">谷折</span></>}
@@ -251,7 +322,7 @@ export function Creases({model,workspace=false,shortcut}:{model:NumberOrigamiMod
       <button className="ui-button" aria-label="还原折痕图" title="还原视图" onClick={()=>controls.current?.reset()}>{percent}%</button>
       <button className="ui-button" aria-label="放大折痕图" onClick={()=>controls.current?.zoom(1.25)}>＋</button>
     </div>
-    <canvas ref={canvas} aria-label="折痕图，滚轮缩放，拖动平移"
+    <canvas ref={canvas} aria-label="折痕图，滚轮缩放，拖动平移" data-mark={marking?.active?.id}
       title={locating?undefined:'滚轮缩放，拖动平移，点击百分比还原'}/>
     <div className="no-legend" style={{position:'relative',visibility:locating?'hidden':undefined}}>
       {locating&&<output style={{position:'absolute',inset:0,visibility:'visible',display:'grid',placeItems:'center',

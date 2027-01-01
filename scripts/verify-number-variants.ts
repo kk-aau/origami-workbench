@@ -38,6 +38,19 @@ for(const text of include){
     if(old)assert.ok(next&&next<=old&&depths[next]<=previous.depths[old],text+' 倍数 '+f);
   }
   const alternatives=numberAngleOptions(text);
+  // A preferred division can have two materials, with the automatic
+  // request selecting the bisector one. Identify it by the actual CP and
+  // order, not simply by matching the two side lengths.
+  let automatic:string|undefined,matches=0;
+  function recommendedDesign(m:NumberOrigamiModel){
+    if(m.divisions!==recommended)return false;
+    if(alternatives.some(a=>a.side===recommended)){
+      automatic??=exportDocument(generateNumberOrigami(text).doc,'json').text;
+      if(automatic!==exportDocument(m.doc,'json').text)return false;
+    }
+    matches++;
+    return true;
+  }
   assert.ok(depths[24]<=14,text+' 24 等分峰值');
   assert.ok(alternatives.some(a=>a.side===24)||usesNumberBisector(text,24),text+' 24 等分缺角平分线');
   for(const n of verified){
@@ -46,18 +59,19 @@ for(const text of include){
     assert.equal(m.maxDepth,depths[n],text+'-'+n);
     const {evidence}=verify(m);
     assert.equal(evidence.bisectors>0,usesNumberBisector(text,n),text+'-'+n);
-    console.log(JSON.stringify({kind:'main',recommended:n===recommended,...evidence,shortcut:numberShortcutGuide(m)}));
+    console.log(JSON.stringify({kind:'main',recommended:recommendedDesign(m),...evidence,shortcut:numberShortcutGuide(m)}));
     main++;
   }
   for(const {side,peak} of alternatives){
     assert.ok(!usesNumberBisector(text,side));
-    assert.ok(verified.includes(side)&&peak===depths[side]&&peak<=20);
+    assert.ok(verified.includes(side)&&peak<=depths[side]&&peak<=20);
     const m=generateAngleNumber(text,side);
     assert.equal(m.maxDepth,peak);
     const {evidence}=verify(m,true);
-    console.log(JSON.stringify({kind:'angle',...evidence,shortcut:numberShortcutGuide(m)}));
+    console.log(JSON.stringify({kind:'angle',recommended:recommendedDesign(m),...evidence,shortcut:numberShortcutGuide(m)}));
     angles++;
   }
+  if(all)assert.equal(matches,1,text+' 默认生成与目录不一致');
 }
 // A group may have several targets in the supplied list. Visit it only once.
 // The first state defines the references for the CP, orientation and material.

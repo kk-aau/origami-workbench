@@ -1,0 +1,121 @@
+.co-skeleton {
+  display:flex;
+  flex:1;
+  flex-direction:column;
+  min-width:0;
+  min-height:0;
+  height:100%;
+  background:var(--paper);
+  color:var(--ink);
+  font-size:12px;
+}
+.co-sk-tools,.co-sk-hint,.co-sk-row {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  min-width:0;
+}
+.co-sk-tools,.co-sk-hint {
+  flex-wrap:wrap;
+  padding:4px 8px;
+  line-height:1.5;
+  font-size:11px;
+  color:var(--muted);
+}
+.co-sk-tools {border-bottom:1px solid var(--line)}
+.co-sk-tools span {margin-right:auto;font-variant-numeric:tabular-nums}
+.co-sk-hint {justify-content:space-between;border-top:1px solid var(--line)}
+.co-sk-hint span:last-child {white-space:nowrap}
+.co-sk-rotation {display:flex;align-items:center;gap:5px;white-space:nowrap}
+.co-sk-rotation input {width:88px;margin:0;accent-color:var(--accent);cursor:pointer}
+.co-sk-rotation output {width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.co-sk-tools button,.co-sk-fields button,.co-sk-tools select,.co-sk-fields select,.co-sk-fields input:is([type=number],[type=text]) {
+  min-width:0;
+  min-height:var(--cs-control,26px);
+  padding:2px 6px;
+  gap:4px;
+  border:1px solid var(--line);
+  border-radius:var(--radius,4px);
+  color:var(--ink);
+  font-size:12px;
+  background:var(--cs-field,var(--paper));
+}
+.co-sk-tools button:hover,.co-sk-fields button:hover,.co-sk-tools button[aria-pressed=true] {
+  background:var(--tint);
+  color:var(--accent);
+}
+.co-sk-tools button,.co-sk-fields button {transition:none}
+.co-sk-tools .icon {width:14px;height:14px}
+.co-sk-surface {
+  position:relative;
+  flex:1;
+  min-height:0;
+  overflow:hidden;
+  background:radial-gradient(var(--line) .85px,transparent 1px) center center / 18px 18px;
+}
+.co-sk-surface>svg {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  touch-action:none;
+  user-select:none;
+  cursor:var(--wb-precise,crosshair);
+}
+.co-sk-surface>svg:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+.co-sk-surface [data-node] {cursor:grab;fill:var(--paper);stroke:var(--accent);stroke-width:2}
+.co-sk-surface [data-node]:active {cursor:grabbing}
+.co-sk-surface [data-node][data-selected=true] {fill:var(--accent);stroke-width:3}
+.co-sk-surface .co-sk-root {fill:var(--tint);stroke-width:1.5}
+.co-sk-surface [data-stick] {cursor:pointer;stroke:var(--muted);stroke-linecap:round}
+.co-sk-surface [data-stick]:hover,.co-sk-surface [data-stick][data-selected=true] {stroke:var(--accent)}
+.co-sk-surface .co-sk-hit {fill:transparent;stroke:transparent}
+.co-sk-surface line.co-sk-hit {stroke-width:14}
+.co-sk-surface .co-sk-ghost {pointer-events:none}
+.co-sk-surface .co-sk-ghost line {stroke:var(--accent);stroke-dasharray:5 4;stroke-width:1.25}
+.co-sk-surface .co-sk-ghost text {fill:var(--accent);font-weight:650}
+.co-sk-surface text {
+  pointer-events:none;
+  fill:var(--ink);
+  stroke:var(--paper);
+  stroke-linejoin:round;
+  stroke-width:3.5px;
+  font-size:11px;
+  font-variant-numeric:tabular-nums;
+  paint-order:stroke;
+}
+.co-sk-surface [data-selected=true] text,.co-sk-surface text[data-selected=true] {fill:var(--accent);font-weight:650}
+.co-sk-empty {
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  pointer-events:none;
+  font-size:13px;
+  color:var(--muted);
+}
+.co-sk-fields,.co-sk-property {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;font-size:12px}
+.co-sk-property+.co-sk-property {padding-top:7px;border-top:1px solid var(--line)}
+.co-sk-fields label {display:grid;gap:3px;min-width:0;color:var(--muted);font-size:11px}
+.co-sk-fields input:not([type=checkbox]),.co-sk-fields select {width:100%;box-sizing:border-box;font-variant-numeric:tabular-nums}
+.co-sk-number {min-width:0;align-self:flex-start}
+.co-sk-slider {display:block;min-width:0;height:16px;margin:4px 0 0;cursor:ew-resize;touch-action:none;accent-color:var(--accent)}
+.co-sk-fields input[type=number] {padding-inline:4px}
+.co-sk-fields input[type=number]::-webkit-inner-spin-button {appearance:none}
+.co-sk-fields small {color:var(--muted);font-size:11px;line-height:1.5}
+.co-sk-mode {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:4px 9px;
+  align-items:center;
+  border-bottom:1px solid var(--line);
+  padding-bottom:6px;
+}
+.co-sk-mode label {display:flex;align-items:center;gap:5px;white-space:nowrap;color:var(--ink)}
+.co-sk-mode label:last-of-type {cursor:pointer}
+.co-sk-mode label input[type=number] {min-width:38px;flex:1}
+.co-sk-mode label input[type=number]:disabled {opacity:.5}
+.co-sk-mode small {grid-column:1/-1}
+.co-sk-row>* {flex:1 1 0}
+.co-sk-row button {overflow:hidden;overflow-wrap:anywhere}
+.co-sk-fields [role=alert],.co-sk-hint [role=alert] {color:var(--danger);overflow-wrap:anywhere}

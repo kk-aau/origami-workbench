@@ -1,0 +1,84 @@
+.ex22-preview,.ex22-thumb {
+  --ex22-m:#c44542;
+  --ex22-v:#2664bb;
+  --ex22-u:#8b4db6;
+  --ex22-f:#85908c;
+  --ex22-hit:#f4bb4a;
+  min-width:0;min-height:0;width:100%;height:100%;
+}
+:root[data-theme=dark] :is(.ex22-preview,.ex22-thumb) {
+  --ex22-m:#ff8986;
+  --ex22-v:#75baff;
+  --ex22-u:#d5a2ff;
+  --ex22-f:#a1b2af;
+  --ex22-hit:#cc8914;
+}
+.ex22-preview {
+  container:ex22preview / inline-size;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;flex:1;
+  color:var(--ink);background:var(--paper);font-size:12px;
+  font-variant-numeric:tabular-nums;
+}
+.ex22-toolbar,.ex22-modes,.ex22-zoom,.ex22-key,.ex22-key span {
+  display:flex;align-items:center;gap:3px;
+}
+.ex22-toolbar,.ex22-key {flex-wrap:wrap;gap:4px 9px;padding:6px 9px}
+.ex22-toolbar {border-bottom:1px solid var(--gen-hair,var(--line))}
+.ex22-preview button {min-width:27px;min-height:28px;font-size:12px;border-radius:5px;padding:3px 8px}
+.ex22-preview .ex22-modes button[aria-pressed=true] {color:var(--accent);background:var(--tint);border-color:var(--accent)}
+.ex22-zoom {gap:1px;margin-left:auto}
+.ex22-preview .ex22-zoom button {font-size:16px;padding:1px 4px;line-height:1}
+.ex22-preview .ex22-zoom button:nth-child(2) {font-size:12px;color:var(--muted);min-width:48px}
+.ex22-board {
+  position:relative;overflow:hidden;
+  background:var(--gen-desk,var(--surface)) radial-gradient(circle,var(--gen-dot,var(--line)) .8px,transparent 1px) center / 16px 16px;
+}
+.ex22-board>svg {
+  position:absolute;inset:0;width:100%;height:100%;
+  user-select:none;touch-action:none;cursor:grab;
+}
+.ex22-board>svg:focus-visible {outline-offset:-2px}
+.ex22-board>svg:active {cursor:grabbing}
+.ex22-board g,.ex22-thumb {pointer-events:none}
+.ex22-sheet {fill:var(--paper)}
+:is(.ex22-preview,.ex22-thumb) :is(circle,path) {vector-effect:non-scaling-stroke}
+:is(.ex22-preview,.ex22-thumb) [data-stroke] {
+  stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;fill:none;
+}
+:is(.ex22-preview,.ex22-thumb) [data-stroke=M] {stroke:var(--ex22-m)}
+:is(.ex22-preview,.ex22-thumb) [data-stroke=V] {stroke:var(--ex22-v);stroke-dasharray:5 3}
+:is(.ex22-preview,.ex22-thumb) [data-stroke=U] {stroke:var(--ex22-u);stroke-dasharray:.65 3.6;stroke-width:1.95}
+:is(.ex22-preview,.ex22-thumb) [data-stroke=F] {stroke:var(--ex22-f);stroke-width:1.1}
+:is(.ex22-preview,.ex22-thumb) [data-stroke=B] {stroke-width:1.9}
+:is(.ex22-preview,.ex22-thumb) [data-stroke=tile] {stroke:var(--accent)}
+:is(.ex22-preview,.ex22-thumb) [data-stroke=branch] {stroke-width:2.3}
+:is(.ex22-preview,.ex22-thumb) [data-leaf] {fill:var(--accent);stroke:var(--accent);stroke-width:2}
+:is(.ex22-preview,.ex22-thumb) [data-leaf=true] {fill:var(--paper)}
+.ex22-faces {fill:var(--accent);fill-opacity:.095;stroke-linejoin:round}
+.ex22-hit {fill:var(--paper);stroke:var(--ex22-hit);stroke-width:2;stroke-linecap:round}
+.ex22-thumb [data-stroke] {stroke-width:1}
+.ex22-thumb [data-stroke=B],.ex22-thumb [data-stroke=branch] {stroke-width:1.35}
+.ex22-thumb [data-stroke=U] {stroke-width:1.3;stroke-dasharray:.5 2.5}
+.ex22-thumb [data-stroke=V] {stroke-dasharray:3 1.8}
+.ex22-thumb [data-leaf] {stroke-width:1.1}
+.ex22-wait {height:100%;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;text-align:center;padding:10px}
+.ex22-preview .ex22-wait button,.ex22-preview .ex22-key button {border-color:var(--line);color:var(--accent);background:var(--paper)}
+.ex22-key {min-height:36px;padding-block:4px;font-size:11px;color:var(--muted);border-top:1px solid var(--gen-hair,var(--line))}
+.ex22-key span {white-space:nowrap}
+.ex22-key .ex22-readout {color:var(--ink);white-space:normal}
+.ex22-key [data-warning=true] {color:var(--warn)}
+.ex22-key button,.ex22-side {margin-left:auto}
+@container ex22preview (max-width:365px) {
+  .ex22-toolbar,.ex22-key {padding-inline:5px;column-gap:6px}
+  .ex22-preview .ex22-modes button {padding-inline:5px}
+  .ex22-modes {gap:1px}
+}
+@container ex22preview (max-width:288px) {
+  .ex22-key[data-view=cp] {min-height:47px}
+  .ex22-key span {white-space:normal}
+}
+@media (any-pointer:coarse) {
+  .ex22-preview button {min-width:32px;min-height:32px}
+}
+.ex22-visible path{vector-effect:non-scaling-stroke;stroke:#395648;stroke-width:1;stroke-linejoin:round;fill:#f2e7d0}
+.ex22-visible path[data-front=true]{fill:#bfd8c5}

@@ -49,13 +49,26 @@ export function segmentError(points:GridVertex[],point:GridVertex){
   return '';
 }
 
-export function snapVertex(x:number,y:number,size:number):GridVertex{
-  const snap=(v:number)=>Math.max(0,Math.min(size,Math.round(v)));
-  return [snap(x),snap(y)];
+export type VertexSnap='grid'|'half'|'diagonal';
+
+export function diagonalCenter(x:number,y:number,size:number):GridVertex{
+  const center=(p:number)=>Math.max(.25,Math.min(size-.25,Math.floor(p*2)/2+.25));
+  return [center(x),center(y)];
 }
 
-/** Brush vertices are integers. Intersections created by erasing and
- * half-cell translations need fractional coordinates when restored. */
+// The intersections of the subdivided grid form two offset lattices.
+// Rounding x and y independently to quarters would also admit points on
+// the sides of a half-cell where its diagonals never meet.
+export function snapVertex(x:number,y:number,size:number,mode:VertexSnap=size===12?'diagonal':'grid'):GridVertex{
+  const clamp=(v:number)=>Math.max(0,Math.min(size,v));
+  if(mode==='grid')return [clamp(Math.round(x)),clamp(Math.round(y))];
+  const u=clamp(Math.round(x*2)/2),v=clamp(Math.round(y*2)/2);
+  if(mode==='half')return [u,v];
+  const [a,b]=diagonalCenter(x,y,size);
+  return (x-a)**2+(y-b)**2<(x-u)**2+(y-v)**2?[a,b]:[u,v];
+}
+
+/** Boolean edits may create other fractional vertices. Preserve those on load. */
 export function readRegions(raw:unknown,size:number):GridRegions{
   const invalid=()=>{throw Error('字形的多边形轮廓无效或超出网格。');};
   if(!Array.isArray(raw)||!raw.length)return invalid();

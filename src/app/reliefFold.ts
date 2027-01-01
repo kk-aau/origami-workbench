@@ -1,3 +1,4 @@
+import type {Doc} from '../core/types';
 import {cubeExtrusion,cubeTopFaces} from './cubeExtrusion';
 import {orthogonalTerrain,terrainSize,terrainTopFaces} from './orthogonalTerrain';
 import {reliefTitle,type ReliefDesign} from './reliefDesign';
@@ -73,17 +74,7 @@ export function generateRelief(input:ReliefInput){
       angle:edges_foldAngle[i],assignment:edges_assignment[i],
     }));
   }
-  // Group collinear style runs into a few SVG paths so the preview has
-  // a bounded DOM even when the CP contains many thousands of hinges.
-  const groups=new Map<number,string[]>();
-  for(const {a,b,angle} of doc.segments){
-    const value=angle??0;
-    if(!groups.has(value))groups.set(value,[]);
-    groups.get(value)!.push('M'+a+'L'+b);
-  }
-  const paths=[...groups].map(([angle,parts])=>({angle,d:parts.join('')})).sort((a,b)=>a.angle-b.angle);
-  const border=paths.findIndex(p=>!p.angle);
-  if(border>=0)paths.push(...paths.splice(border,1));
+  const paths=reliefPaths(doc);
   const creaseCount=verified.graph.edges_assignment.filter(a=>a!=='B').length;
   const material=doc.paper.width*doc.paper.height/(verified.unit*verified.unit);
   return {terrain,method,doc,tops,verified,paths,creaseCount,material,referenceArea,
@@ -95,3 +86,18 @@ export function generateRelief(input:ReliefInput){
 }
 export type ReliefFold=ReturnType<typeof generateRelief>;
 export type ReliefResponse={fold:ReliefFold}|{error:string};
+
+export function reliefPaths(doc:Doc){
+  // Group collinear style runs into a few SVG paths so the preview has
+  // a bounded DOM even when the CP contains many thousands of hinges.
+  const groups=new Map<number,string[]>();
+  for(const {a,b,angle} of doc.segments){
+    const value=angle??0;
+    if(!groups.has(value))groups.set(value,[]);
+    groups.get(value)!.push('M'+a+'L'+b);
+  }
+  const paths=[...groups].map(([angle,parts])=>({angle,d:parts.join('')})).sort((a,b)=>a.angle-b.angle);
+  const border=paths.findIndex(p=>!p.angle);
+  if(border>=0)paths.push(...paths.splice(border,1));
+  return paths;
+}

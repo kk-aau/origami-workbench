@@ -1,7 +1,9 @@
 import type {Doc,Segment,Point} from '../core/types';
 import {digitRandom,digitTarget,findNumberLayout,type NumberLayout} from './numberOrigamiSearch';
 import {solveNumberShortcut} from './numberOrigamiShortcuts';
-import {hasNumberLayout,inverseDigits,numberDivisionChoices,shortcutRecipe,refinedSide,numberAngleOptions} from './numberOrigamiDivisions';
+import {hasNumberLayout,inverseDigits,numberDivisionChoices,shortcutRecipe,refinedSide,reflowSide,numberAngleOptions} from './numberOrigamiDivisions';
+import {applyNumberReflow} from './numberReflow';
+import routeCodes from './numberReflowData.json';
 import {solveNumberRefinement} from './numberOrigamiRefinements';
 import {numberRoutes} from './numberOrigamiRoute';
 import {fillNumberLattice} from './numberOrigamiLattice';
@@ -11,12 +13,51 @@ import {reuseNumberLayout} from './numberOrigamiReuse';
 import {improveNumberLayout,thinNumberLayout} from './numberOrigamiImprove';
 import {growNumberLayout} from './numberOrigamiGrow';
 import {chooseObliqueNumber} from './numberObliqueChoice';
-import {generateObliqueNumber} from './numberOblique';
+import {generateObliqueNumber,generateObliqueNumberFromRanks} from './numberOblique';
+import type {NumberNet} from './numberObliqueNet';
+import {radicalValue} from './numberObliqueRadical';
+import revision2027 from './numberOrigami2027.json';
+import {improveNumberOrder} from './numberOrigamiPressure';
+import {numberVariant,numberVariantMaterial,numberVariantOf,type NumberVariantId} from './numberOrigamiVariants';
+import {numberMarkingGuide,withNumberMarking} from './numberOrigamiMarking';
 import {joinNumberNet} from './numberObliqueNet';
 import {obliqueParts} from './numberObliqueParts';
 
 export type {NumberOrigamiModel};
 export {digitTarget as parseNumberOrigami};
+
+function reflowCode(text:string,side:number){
+  const code=(routeCodes as Record<string,string|undefined>)[text+'-'+side];
+  if(!!code!==!!reflowSide(text,side))throw Error('转向记录与等分索引不一致。');
+  return code;
+}
+
+// Both designs are rebuilt and checked from the material coordinates and
+// the selected layer order. The latter controls folds enclosing other layers.
+function number2027(bisector:boolean){
+  const net=structuredClone(bisector?revision2027.bisector:revision2027.basic) as unknown as NumberNet & {ranks:string};
+  for(const [id,p]of net.turns??[])net.points[id]=p.map(radicalValue) as NumberNet['points'][number];
+  const model=generateObliqueNumberFromRanks('2027',net,net.ranks);
+  if(!model||model.divisions!==20||model.maxDepth!==11)throw Error('2027 转向与层序校验失败。');
+  return model;
+}
+
+/** Rebuild the saved material and order. Re-optimising the mountain and
+ * valley assignments here would change the particular CP the user picked. */
+export function generateNumberVariant(raw:string,id:NumberVariantId,key:number|undefined,integerOnly=false):NumberOrigamiModel{
+  const {text}=digitTarget(raw);
+  const v=numberVariant(id);
+  if(!v||v.text!==text||key!==(integerOnly?v.side*2:v.side))
+    throw Error('这份折法与当前数字、等分或定位方式不符。');
+  const {net,ranks}=numberVariantMaterial(id);
+  const material=generateObliqueNumberFromRanks(text,net,ranks);
+  if(!material||numberVariantOf(material)?.id!==id)throw Error('所选折法的原纸、山谷或层序未通过复核。');
+  const model=integerOnly?withNumberMarking(material,key):material;
+  const guide=numberMarkingGuide(model);
+  if(guide.points.length!==v.centers||guide.points.some(p=>p.kind!=='center'||p.straight)||
+    integerOnly&&guide.subdividedCells!==v.centers)throw Error('本次生成的取点与所选折法不符。');
+  return model;
+}
 
 // The original catalogue remains available for rechecking earlier
 // geometries and rebuilding its own index independently of refinements.
@@ -36,10 +77,16 @@ export function generateNumberBase(raw:string,side:number):NumberOrigamiModel{
 /** Explicit alternate on one verified side. Never substitute it for a
  * regular solve or silently change the requested paper division. */
 export function generateAngleNumber(raw:string,side:number):NumberOrigamiModel{
+  const model=numberAngleMaterial(raw,side);
+  return model.text==='2027'&&side===20?model:improveNumberOrder(model);
+}
+
+export function numberAngleMaterial(raw:string,side:number):NumberOrigamiModel{
   const {text,rows}=digitTarget(raw);
   const variant=numberAngleOptions(text).find(a=>a.side===side);
   if(!variant)throw Error('当前数字在该等分下没有额外的角平分线方案。');
-  const model=solveNumberRefinement(text,rows,side,variant.peak,()=>generateNumberOrigami(text,undefined,undefined,side));
+  const model=text==='2027'&&side===20?number2027(true):
+    solveNumberRefinement(text,rows,side,variant.peak,()=>priorNumberMaterial(text,side),reflowCode(text,side));
   if(!model.doc.segments.some(({a,b,assignment})=>{
     const x=Math.abs(a[0]-b[0]),y=Math.abs(a[1]-b[1]);
     return assignment!=='B'&&Math.abs(Math.atan2(Math.min(x,y),Math.max(x,y))-Math.PI/8)<1e-9;
@@ -118,14 +165,36 @@ export function generateNumberOrigami(raw:string,progress?:(s:string)=>void,prev
   }
   progress?.('正在选择斜折结构，核对纸层与各区域的可见颜色…');
   const side=divisions??choices.recommended;
-  const refined=refinedSide(text,side);
-  if(refined)return solveNumberRefinement(text,rows,side,refined[1]);
-  if(choices.previous.depths[side])return generateNumberBase(text,side);
+  if(text==='2027'&&side===20)return number2027(divisions===undefined);
+  if(choices.verified.includes(side)){
+    const material=numberStandardMaterial(text,side);
+    progress?.('正在检查连续折口、夹层与纸面显色…');
+    return improveNumberOrder(material);
+  }
   const solution=searchFixed(text,rows,side,random,progress);
   if(!acceptable(solution))throw Error('本次未找到 '+side+' 等分下完整显色且不超过 20 层的方案。已验证的等分有 '+choices.verified.join('、')+'。');
   progress?.('正在分散厚区，复核折后显色和纸层嵌套…');
   const thin=thinNumberLayout(text,rows,solution);
-  return chooseObliqueNumber(text,side,thin)??assembleNumberOrigami(text,thin);
+  return improveNumberOrder(chooseObliqueNumber(text,side,thin)??assembleNumberOrigami(text,thin));
+}
+
+/** Rebuild just the chosen material before changing its layer order.
+ * A fan references this geometry and does not need a second optimisation. */
+export function numberStandardMaterial(raw:string,side:number):NumberOrigamiModel{
+  const prior=priorNumberMaterial(raw,side);
+  const text=prior.text,code=reflowCode(text,side);
+  if(!code)return prior;
+  const next=generateObliqueNumber(text,applyNumberReflow(prior,code));
+  if(!next||next.divisions!==side||next.maxDepth!==reflowSide(text,side)?.[1]||next.maxDepth>prior.maxDepth)
+    throw Error('改折后的纸层、等分或显色与核验记录不符。');
+  return next;
+}
+
+export function priorNumberMaterial(raw:string,side:number):NumberOrigamiModel{
+  const {text,rows}=digitTarget(raw);
+  if(text==='2027'&&side===20)return number2027(false);
+  const refined=refinedSide(text,side);
+  return refined?solveNumberRefinement(text,rows,side,refined[1]):generateNumberBase(text,side);
 }
 
 // Trace either the strokes or the background. Mirroring the material grid

@@ -1,0 +1,40 @@
+.relief-drawing-size,.relief-drawing-size label,.relief-brushes button {
+  display:flex;align-items:center;gap:5px;
+}
+.relief-drawing-size {justify-content:space-between;font-size:12px}
+.relief-drawing-size select,.generation :is(.relief-drawing-size,.relief-brushes) button {
+  color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:5px;
+  padding:3px 5px;min-height:28px;font-size:12px;white-space:nowrap;
+}
+.relief-brushes {display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.relief-brushes button {justify-content:center}
+.relief-brushes button:last-child {grid-column:1/-1}
+.generation .relief-brushes button[aria-pressed=true] {
+  background:var(--tint);color:var(--accent);border-color:var(--accent);font-weight:600;
+}
+.generation .relief-mirror button {padding-inline:3px}
+.relief-drawing-board .hg-work {flex:1;min-height:0;height:auto;background:var(--gen-desk)}
+.relief-drawing-board .hg-sheet {width:min(100cqw - 60px,100cqh - 52px)}
+.relief-drawing-board .hg-caption {flex-wrap:wrap;gap:4px 8px;padding:6px 10px}
+.relief-drawing-board .hg-poly-controls {order:1;width:100%;justify-content:center}
+.relief-drawing-board .hg-caption label {display:flex;align-items:center;gap:4px;cursor:pointer}
+.relief-drawing-board .hg-caption input {accent-color:var(--accent)}
+.relief-drawing-board .hg-warn:not(:empty) {padding-bottom:0}
+.relief-drawing .relief-process {box-sizing:border-box;overflow-wrap:anywhere;text-align:center}
+@container generation (min-width:841px) and (min-height:546px) {
+  .relief-views.relief-drawing:not([data-expanded=true]) {
+    grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);
+    grid-template-rows:repeat(2,minmax(0,1fr));
+  }
+  .relief-views.relief-drawing:not([data-expanded=true]) [data-maze-pane=board] {grid-row:1/-1}
+  .relief-views.relief-drawing:not([data-expanded=true]) [data-maze-pane=cp] {grid-column:2;grid-row:2}
+  .relief-views.relief-drawing:not([data-expanded=true])>.relief-process {grid-row:1/-1;grid-column:2}
+}
+@container generation (max-width:840px) or (max-height:545px) {
+  .relief-views.relief-drawing:not([data-expanded=true]) {
+    grid-template-rows:max(435px,min(75cqw,620px)) repeat(2,minmax(300px,1fr));
+  }
+  .relief-views.relief-drawing[data-waiting=true]:not([data-expanded=true]) {
+    grid-template-rows:max(435px,min(75cqw,620px)) auto;
+  }
+}

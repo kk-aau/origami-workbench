@@ -2,6 +2,8 @@ import {readFile,writeFile,readdir,mkdir,stat,copyFile} from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {zipSync} from 'fflate';
+import {corigamiNotices} from './corigami-archive.mjs';
+import {exploriNotices} from './explori-archive.mjs';
 
 // This is a web-only source delivery. No desktop engine, private project,
 // recovery database, cache or executable is copied into the public website.
@@ -14,6 +16,33 @@ const excluded=new Set(['.git','node_modules','__pycache__','target','.toolchain
 async function files(dir){const result=[];for(const entry of await readdir(dir,{withFileTypes:true})){if(excluded.has(entry.name)||entry.name.endsWith('.pyc'))continue;const file=path.join(dir,entry.name);if(entry.isSymbolicLink())throw Error('Unexpected source symlink: '+file);if(entry.isDirectory())result.push(...await files(file));else if(entry.isFile())result.push(file);}return result.sort();}
 async function include(relative){const file=path.join(root,relative),list=(await stat(file)).isDirectory()?await files(file):[file];for(const name of list){const key=posix(path.relative(root,name)),bytes=await readFile(name);source[key]=bytes;manifest.push({path:key,bytes:bytes.length,sha256:sha(bytes)});}}
 for(const name of ['src','simulator','public','vendor/simulator','vendor/cp-path-optimizer','tests/browser','scripts/prepare-web-release.mjs','scripts/diagram-open-version.mjs','scripts/diagram-open-version.d.mts','vite.config.ts','tsconfig.json','package.json','package-lock.json','desktop-tauri/release.json','index.html','README.md','README.en.md','LICENSE','THIRD_PARTY_NOTICES.md','docs/网页版部署与使用.md','docs/四位数字折纸.md','docs/汉字网格.md','docs/向心翻色板.md','docs/创作工具-立方体凸出与折纸迷宫.md'])await include(name);
+await include('.gitattributes');
+await include('vendor/corigami');
+for(const name of ['licenses','vendor/explori','scripts/explori','scripts/explori-archive.mjs','scripts/explori-archive.test.mjs','scripts/toolchain-env.ps1',
+  'requirements-lock.txt','tests/explori','docs/创作工具-22.5度树形图.md','docs/创作工具-22.5度树形图设计规范.md',
+  'docs/创作工具-22.5度树形图验收.md','docs/COrigami高级选项.md'])await include(name);
+for(const name of await readdir(path.join(root,'tests/app'))){
+ if(/^(?:corigami|explori).*\.test\.ts$/.test(name))await include('tests/app/'+name);
+}
+await include('docs/COrigami基础形工作区开发规范.md');
+await include('docs/COrigami基础形设计使用指南.md');
+await include('tests/corigami');
+for(const item of await readdir(path.join(root,'scripts'),{withFileTypes:true})){
+ if(item.isFile()&&item.name.startsWith('corigami-'))await include('scripts/'+item.name);
+}
+const notices=await corigamiNotices(manifest,name=>source[name]);
+notices.push(...await exploriNotices(manifest,name=>source[name]));
+for(const file of manifest){
+ if(!/^public\/(?:corigami|explori|pixel-board)\//.test(file.path))continue;
+ if(sha(await readFile(path.join(out,file.path.slice('public/'.length))))!==file.sha256)
+   throw Error('Web build differs from current asset: '+file.path);
+}
+for(const name of Object.keys(source))if(name.startsWith('licenses/'))notices.push(name);
+for(const name of notices){
+ const target=path.join(legal,name);
+ await mkdir(path.dirname(target),{recursive:true});
+ await writeFile(target,source[name]);
+}
 const packages=[],seen=new Set(),queue=[...Object.keys(pkg.dependencies??{}),'react','react-dom','earcut','fast-xml-parser','rabbit-ear','fflate','polyclip-ts'].map(name=>({name,from:root}));
 await mkdir(legal,{recursive:true});
 while(queue.length){

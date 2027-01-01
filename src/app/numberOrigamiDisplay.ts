@@ -3,7 +3,7 @@ import type {Point} from '../core/types';
 import type {NumberNet} from './numberObliqueNet';
 import type {TurnCoord} from './numberObliqueRadical';
 
-function markedCoordinate([c,d]:TurnCoord){
+export function markedCoordinate([c,d]:TurnCoord){
   if(!d)return String(c/2);
   const magnitude=Math.abs(d);
   const term=magnitude===1?'√2/2':magnitude===2?'√2':magnitude%2?magnitude+'√2/2':(magnitude/2)+'√2';
@@ -66,7 +66,7 @@ export function nearestNumberSlant(lines:Slant[],x:number,y:number,scale:number)
 /** Locate endpoints on the unfolded sheet. Never round the CP itself. */
 export function numberFoldPositions({doc,divisions}:NumberOrigamiModel){
   const unit=doc.paper.width/divisions;
-  const coordinate=(p:Point)=>'('+p.map(v=>gridValue(v/unit)).join(',')+')';
+  const coordinate=([x,y]:Point)=>'('+gridValue(x/unit)+','+gridValue(y/unit)+')';
   const seen=new Set<string>();
   const pins=new Map<string,Point>();
   const lines:Slant[]=[];
@@ -86,7 +86,7 @@ export function numberFoldPositions({doc,divisions}:NumberOrigamiModel){
       const x=p[0]/unit,y=p[1]/unit;
       const kind=Number.isInteger(x)&&Number.isInteger(y)?0:
         Number.isInteger(2*x)&&Number.isInteger(2*y)?1:2;
-      const key=p.join();
+      const key=p[0]+','+p[1];
       if(oblique){
         slant=Math.max(slant,kind+1);
         pins.set(key,p);

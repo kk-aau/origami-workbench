@@ -12,6 +12,7 @@ export default function NumberPaperHint({doc,divisions,onGrid}:{doc:Doc;division
   if(!model)return null;
   return <div className="number-paper-hint" role="note" aria-label="数字折纸打线面">
     <strong>{model.text} · {model.divisions} 等分</strong>
+    {model.markingDivisions!==undefined&&<span>{model.markingDivisions===model.divisions?'整格点':'标记格局部对半'}</span>}
     <span>{paper.instruction}</span>
     <span>{paper.opposite}朝下</span>
     {divisions!==model.divisions&&<button onClick={()=>onGrid(model.divisions)}>应用 {model.divisions} 等分网格</button>}

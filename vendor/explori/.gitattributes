@@ -1,0 +1,5 @@
+# Preserve the upstream bytes, including mixed source line endings.
+LICENSE -text
+src/** -text
+database/** -text
+build-licenses/** -text

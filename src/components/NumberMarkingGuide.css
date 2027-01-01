@@ -1,0 +1,71 @@
+.no-integral {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:26px;
+  font-size:12px;
+  cursor:pointer;
+}
+.no-integral input[type=checkbox] {accent-color:var(--accent);width:14px;height:14px;margin:0}
+.no-integral:has(:checked) {font-weight:600;color:var(--accent)}
+.no-integral-result {color:var(--accent);font-size:12px}
+.no-marking {
+  --mark-purple:#6839ab;
+  display:grid;
+  gap:5px;
+  min-width:0;
+  font-size:12px;
+  line-height:1.55;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+:root[data-theme=dark] .no-marking {--mark-purple:#cea5ff}
+.no-cell-guide {min-width:0;color:var(--mark-purple)}
+.no-cell-guide summary {cursor:pointer;padding:3px 0}
+.no-cell-list {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(74px,1fr));
+  gap:4px;
+  max-height:176px;
+  overflow:auto;
+  padding:3px 1px;
+}
+.no-marking .no-cell-list button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  min-height:28px;
+  padding:2px 3px;
+  font-size:12px;
+  white-space:nowrap;
+}
+.no-cell-list svg {width:14px;height:14px;flex-shrink:0;color:var(--mark-purple)}
+.no-mark-head,.no-mark-coords {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.no-mark-head strong {font-size:14px;font-weight:650;margin-right:auto}
+.no-mark-summary,.no-mark-note,.no-mark-coords span {color:var(--muted)}
+.no-mark-note {font-size:11px}
+.no-mark-coords {margin-bottom:3px}
+.no-mark-coords span {white-space:nowrap}
+.no-mark-coords b {font-weight:600;color:var(--mark-purple)}
+.no-mark-step {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px;margin-block:2px}
+:is(.generation,.number-origami) .no-marking :is(button,select) {
+  min-height:27px;
+  min-width:0;
+  padding:2px 6px;
+  font:inherit;
+  color:var(--ink);
+  border:1px solid var(--line);
+  border-radius:5px;
+  background:var(--paper);
+}
+:is(.generation,.number-origami) .no-marking select {width:100%;padding-inline:3px}
+:is(.generation,.number-origami) .no-mark-step button[aria-label] {min-width:26px;font:20px/1 Arial,sans-serif}
+:is(.generation,.number-origami) .no-mark-head button {display:flex;align-items:center;gap:6px}
+.no-mark-head button[aria-pressed]::before {content:"";width:14px;border-top:2px dashed var(--mark-purple)}
+:is(.generation,.number-origami) .no-marking button[aria-pressed=true] {
+  color:var(--mark-purple);
+  border-color:color-mix(in srgb,var(--mark-purple) 60%,var(--paper));
+  background:color-mix(in srgb,var(--mark-purple) 8%,var(--paper));
+}
+.no-marking button:hover:enabled {border-color:var(--accent)}

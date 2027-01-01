@@ -9,12 +9,12 @@ import {usePolygonDraft} from './HanziPolygon';
 import {TraceOptions,useTrace} from './HanziTraceOptions';
 import {mapGridGlyph,mapGridText} from '../app/hanziGridRaster';
 import {measuredBox,structuralGrid} from '../app/hanziGridCenter';
-import type {GenerationHandle} from './GenerationWorkspace';
+import type {GenerationHandle,GlyphTransfer} from './GenerationWorkspace';
 import HanziGridGallery,{type GalleryPosition} from './HanziGridGallery';
 import {brushes,Ink,Mark,Paper} from './HanziGridCanvas';
 import {HanziLibrarySession,type LibraryStorage} from '../app/hanziLibrarySession';
 import {glyphKey,serializeLibrary,type GlyphLibrary} from '../app/hanziGlyphLibrary';
-import HanziGridStudio,{type CorrectionQueue,type GlyphHistories} from './HanziGridStudio';
+import HanziGridStudio,{SendGlyph,type CorrectionQueue,type GlyphHistories} from './HanziGridStudio';
 import {LibraryWarning} from './HanziLibraryActions';
 import './HanziGridEditor.css';
 import './HanziGridStudio.css';
@@ -24,6 +24,7 @@ export interface HanziGridEditorProps {
   active:boolean;
   startGallery?:boolean;
   storage?:LibraryStorage;
+  glyphTransfer?:GlyphTransfer;
   onStatus:()=>void;
   pick:(input:HTMLInputElement|null)=>Promise<File|null>;
   saveFile:(file:{name:string;text:string;mime:string},owner:string,design:boolean)=>Promise<'saved'|'cancelled'|'browser'>;
@@ -37,7 +38,7 @@ const sources={pattern:'一格字形',bitmap:'本机点阵',outline:'轮廓取�
 const problem=(e:unknown)=>e instanceof Error?e.message:String(e);
 
 const HanziGridEditor=forwardRef<HanziGridEditorHandle,HanziGridEditorProps>(function HanziGridEditor(
-  {active,pick,saveFile,confirmReplace,onStatus,startGallery=false,storage},ref,
+  {active,pick,saveFile,confirmReplace,onStatus,startGallery=false,storage,glyphTransfer},ref,
 ){
   const [session]=useState(()=>new HanziLibrarySession(storage));
   const snapshot=useSyncExternalStore(session.subscribe,session.get);
@@ -62,6 +63,8 @@ const HanziGridEditor=forwardRef<HanziGridEditorHandle,HanziGridEditorProps>(fun
   const documentDirty=saved!==JSON.stringify(doc);
   const dirty=documentDirty||snapshot.pending>0;
   const saving=busy||snapshot.pending>0&&!snapshot.error;
+  const transfer=glyphTransfer&&(saving||snapshot.loading||!active?
+    {...glyphTransfer,blocked:'汉字网格正在处理，请稍后再送入。'}:glyphTransfer);
   const custom=snapshot.entries.get(glyphKey(glyph.char,size));
   const matchesCustom=sameShape(custom,glyph);
   const trace=useTrace();
@@ -207,7 +210,7 @@ const HanziGridEditor=forwardRef<HanziGridEditorHandle,HanziGridEditorProps>(fun
   const mark=brushes.find(([b])=>brush===b)!;
   const fileInput=<input ref={picker} hidden type="file" aria-label="打开汉字网格文件" accept=".json,.hanzi-grid.json"
     onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void open(file);}}/>;
-  if(gallery&&queue)return <>{fileInput}<HanziGridStudio active={active} queue={queue} session={session}
+  if(gallery&&queue)return <>{fileInput}<HanziGridStudio active={active} queue={queue} session={session} glyphTransfer={transfer}
     snapshot={snapshot} histories={histories} locked={busy} feedback={notice} backup={backup}
     onClose={(n,char)=>{
       const position=galleryPosition.current;
@@ -308,6 +311,7 @@ const HanziGridEditor=forwardRef<HanziGridEditorHandle,HanziGridEditorProps>(fun
           <div className="hg-reference">
             <h3>网格效果</h3>
             <svg viewBox={'0 0 '+size+' '+size} aria-label={glyph.char+' 的网格效果'} role="img"><Ink shape={glyph}/></svg>
+            <SendGlyph transfer={transfer} glyph={glyph} size={size} ink={ink} pending={draft.pending}/>
           </div>
           <div className="hg-facts">
             <div><span>当前字形</span><b>{sources[glyph.source]}</b></div>

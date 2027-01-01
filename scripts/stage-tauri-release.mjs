@@ -22,6 +22,13 @@ await mkdir(payload);
 async function copy(source,destination,skip=()=>false){const info=await stat(source);if(info.isDirectory()){await mkdir(destination,{recursive:true});for(const e of await readdir(source,{withFileTypes:true})){if(e.isSymbolicLink())throw Error('Runtime symlink is not permitted');if(!skip(e.name))await copy(path.join(source,e.name),path.join(destination,e.name),skip);}}else{await mkdir(path.dirname(destination),{recursive:true});await copyFile(source,destination);}}
 await copy(path.resolve(root,process.env.CARGO_TARGET_DIR || 'src-tauri/target','release/zhezhi-workbench-tauri.exe'),path.join(payload,'zhezhi-workbench-tauri.exe'));
 const frontend=process.argv.includes('--isolated-frontend')?path.join(output,'dist'):path.join(root,'dist');
+// The compiler copies these binary and Python assets verbatim. Refuse to
+// combine a stale frontend and a newer frozen catalogue or numerical engine.
+for(const row of sourceVerification.sourceInputs){
+ if(!/^public\/(?:corigami|explori|pixel-board)\//.test(row.path))continue;
+ const asset=path.join(frontend,row.path.slice('public/'.length));
+ if(await sha(asset)!==row.sha256)throw Error('Frontend differs from frozen asset: '+row.path);
+}
 await copy(frontend,path.join(payload,'resources/dist'),name=>name.endsWith('.map'));
 await copy(engine,path.join(payload,'resources/engine'));
 await copy(legal,path.join(payload,'resources/legal'));

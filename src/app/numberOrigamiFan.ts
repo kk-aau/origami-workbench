@@ -35,7 +35,11 @@ export function fanBase(model:NumberOrigamiModel):NumberNet{
 }
 
 export function applyNumberFan(model:NumberOrigamiModel,[cut,pins,add]:NumberFan){
-  const base=fanBase(model),skip=new Set(cut);
+  return applyFanToNet(fanBase(model),[cut,pins,add]);
+}
+
+export function applyFanToNet(base:NumberNet,[cut,pins,add]:NumberFan){
+  const skip=new Set(cut);
   checkNet(skip.size===cut.length&&cut.every(i=>Number.isInteger(i)&&base.edges[i]));
   const points=base.points.map(p=>p.map(v=>[2*v,0]) as TurnPoint);
   // turnNumberNet retains the exact coefficient tuples in the returned

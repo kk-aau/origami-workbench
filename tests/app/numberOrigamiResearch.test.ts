@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generateAngleNumber,generateNumberBase,generateNumberOrigami} from '../../src/app/numberOrigami';
+import {generateAngleNumber,generateNumberBase,generateNumberOrigami,priorNumberMaterial} from '../../src/app/numberOrigami';
+import {solveNumberRefinement} from '../../src/app/numberOrigamiRefinements';
+import {prepareNumberLoad,measureNumberLoad} from '../../src/app/numberOrigamiLoad';
 import {numberAngleOptions,numberDivisionChoices,usesNumberBisector} from '../../src/app/numberOrigamiDivisions';
 import {numberFoldPositions,numberLayerDistribution,numberTurnPins} from '../../src/app/numberOrigamiDisplay';
 import {numberShortcutGuide} from '../../src/app/numberOrigamiShortcutGuide';
@@ -25,20 +27,30 @@ test('4881 的末笔改由整段折棱显色，24 等分首次形成完整覆盖
   assert.equal(proof.non45,9);
 });
 
-test('2027 的最厚区按真实分区计面积，同峰的角平分线保持同一厚区面积',()=>{
+test('2027 依实际分区统计，旧 12 层方案与新 11 层的厚区按相同阈值复核',()=>{
   const m=generateNumberOrigami('２０２７'),old=generateNumberBase('2027',20),alt=generateAngleNumber('2027',20);
   assert.equal(m.divisions,20);
   const area=(model:typeof m)=>75*numberLayerDistribution(model).shares[model.maxDepth-1];
   assert.ok(Math.abs(area(old)-25/42)<1e-8);
-  assert.ok(Math.abs(area(m)-269/840)<1e-8);
+  const previous=solveNumberRefinement('2027',m.rows,20,12);
+  assert.ok(Math.abs(area(previous)-269/840)<1e-8);
+  const standard=generateNumberOrigami('2027',undefined,undefined,20);
+  assert.ok(Math.abs(area(standard)-5/12)<1e-8);
+  assert.equal(numberFoldPositions(standard).half,7);
+  assert.ok(Math.abs(area(m)-(423-290*Math.SQRT2)/24)<1e-8);
   assert.ok(Math.abs(area(alt)-area(m))<1e-8);
-  assert.deepEqual([m.maxDepth,alt.maxDepth],[12,12]);
-  assert.deepEqual(numberFoldPositions(alt).lines.filter(l=>l.bisector).map(l=>l.bisector),[22.5,22.5]);
-  assert.deepEqual(numberTurnPins(alt).map(({x,y})=>[x,y]),[['20','10−√2'],['20','8+√2']]);
-  assert.deepEqual(numberTurnPins(m),[]);
-  assert.notDeepEqual(m.doc.segments,alt.doc.segments);
+  assert.deepEqual([m.maxDepth,standard.maxDepth,alt.maxDepth],[11,11,11]);
+  assert.deepEqual(numberFoldPositions(alt).lines.filter(l=>l.bisector).map(l=>l.bisector).sort(),[22.5,67.5]);
+  assert.deepEqual(numberTurnPins(alt).map(({x,y})=>[x,y]),[['5−√2/2','1−√2/2'],['4','1+√2']]);
+  assert.deepEqual(numberTurnPins(standard),[]);
+  assert.notDeepEqual(standard.doc.segments,alt.doc.segments);
+  assert.deepEqual(m.doc,alt.doc);
+  const load=measureNumberLoad(prepareNumberLoad(m));
+  const prior=measureNumberLoad(prepareNumberLoad(previous));
+  assert.deepEqual([load.maxInside,load.nest,load.near,load.closePairs],[2,2,1,0]);
+  assert.ok(load.over11<prior.over11&&load.over10<prior.over10&&load.wrapLength<prior.wrapLength);
   const {exactPeakArea}=replayNumberDesign(Buffer.from(exportDocument(alt.doc,'json').text),true);
-  assert.deepEqual(exactPeakArea,['269','0','840']);
+  assert.deepEqual(exactPeakArea,['423','-290','24']);
   assert.throws(()=>generateAngleNumber('2027',18),/角平分/);
   assert.throws(()=>generateAngleNumber('277',20),/4 位/);
 });
@@ -59,7 +71,7 @@ test('同一网格的扇形生成从几何增删边重算，不修改原母本',
   }
 });
 
-test('全部四位数字的默认值与 24 等分均在 14 层以内，角平分线备选保持同峰',()=>{
+test('全部四位数字的默认值与 24 等分均在 14 层以内，角平分线备选不增加峰值',()=>{
   let primary=0,extra=0;
   for(let id=0;id<10000;id++){
     const text=String(id).padStart(4,'0'),{depths,verified,recommended}=numberDivisionChoices(text);
@@ -69,7 +81,7 @@ test('全部四位数字的默认值与 24 等分均在 14 层以内，角平分
     assert.equal(new Set(items.map(a=>a.side)).size,items.length);
     for(const {side,peak} of items){
       assert.ok(verified.includes(side)&&!native.includes(side),text);
-      assert.equal(peak,depths[side],text+' / '+side);
+      assert.ok(peak<=depths[side],text+' / '+side);
     }
     primary+=native.length;extra+=items.length;
   }
@@ -81,7 +93,8 @@ test('6032 保留原先的 22 等分，重接纸边后降低峰值且有角平�
   assert.deepEqual([m.divisions,m.maxDepth],[22,14]);
   assert.equal(generateNumberBase('6032',22).maxDepth,15);
   assert.equal(generateAngleNumber('6032',22).maxDepth,14);
-  assert.ok(Math.abs(numberLayerDistribution(m).shares[13]*75-1.25)<1e-8);
+  assert.ok(Math.abs(numberLayerDistribution(priorNumberMaterial('6032',22)).shares[13]*75-1.25)<1e-8);
+  assert.ok(numberLayerDistribution(m).shares[13]*75<=1.25+1e-8);
 });
 
 test('旧设计、指定等分与自动布局隔离，改动任何一份都不影响另一份',()=>{

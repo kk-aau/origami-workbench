@@ -1,10 +1,11 @@
 import type {NumberOrigamiModel} from './numberOrigamiPaper';
 import type {Doc} from '../core/types';
+import type {NumberVariantId} from './numberOrigamiVariants';
 
-export type NumberRequest={text:string;divisions?:number;familyId?:string;angle?:boolean}|{identify:Doc};
+export type NumberRequest={text:string;divisions?:number;familyId?:string;angle?:boolean;integerOnly?:boolean;variant?:NumberVariantId}|{identify:Doc};
 export type NumberOrigamiReply<T=NumberOrigamiModel>={model:T}|{error:string}|{message:string};
-export function startNumberOrigami(text:string,progress?:(message:string)=>void,divisions?:number,familyId?:string,angle=false){
-  return runTask<NumberOrigamiModel>({text,divisions,familyId,angle},progress);
+export function startNumberOrigami(text:string,progress?:(message:string)=>void,divisions?:number,familyId?:string,angle=false,integerOnly=false,variant?:NumberVariantId){
+  return runTask<NumberOrigamiModel>({text,divisions,familyId,angle,integerOnly,variant},progress);
 }
 export async function identifySavedFamily(identify:Doc){
   return runTask<string|undefined>({identify}).promise;

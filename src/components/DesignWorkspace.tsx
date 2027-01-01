@@ -15,6 +15,14 @@ import DesignObjectList from './DesignObjectList';
 import AppDialog from './AppDialog';
 import {indexDesignGraph} from '../app/designCanvasRendering';
 import {blankBaseDesign,addDesignNode,moveTreeNodes,splitTreeEdge,deleteTreeSelection,designNodes,designEdges,toggleDesignSelection,emptyDesignSelection,defaultDesignCamera,createDesignGestureQueue,type DesignCamera,type DesignEditCommand,type DesignSelection,type DesignView} from '../app/baseDesignInteraction';
+import {WEB_APP} from '../app/webRuntime';
+import {blankCoDocument,convertDesign,fromDesign,toDesign,preserveNextId} from '../app/corigami/document';
+import {readStudioAsset} from '../app/corigami/transfer';
+import {attachSkeleton} from '../app/corigami/attach';
+import type {CoDocument} from '../app/corigami/protocol';
+import Studio,{type StudioHandle} from './corigami/Studio';
+import Inspiration from './corigami/Inspiration';
+import {StartingPoints} from './corigami/StartingPoints';
 import './design-workspace.css';
 
 export interface DesignWorkspaceHandle {
@@ -24,7 +32,7 @@ export interface DesignWorkspaceHandle {
  startFile:(file:WorkspaceFile)=>Promise<void>;
  open:()=>void;save:(asCopy?:boolean)=>Promise<void>;export:()=>void;capture:()=>BaseDesignProject|null;
  checkpoint:()=>boolean;settle:()=>Promise<boolean>;ready:()=>Promise<void>;prepareRestore:(project:BaseDesignProject|null)=>(()=>void)|null;storageChanged:()=>void;
- undo:()=>void;redo:()=>void;library:()=>void;status:()=>{name:string|null;dirty:boolean;busy:boolean;present:boolean};
+ undo:()=>void;redo:()=>void;library:()=>void;status:()=>{name:string|null;dirty:boolean;busy:boolean;present:boolean;studio?:boolean};
 }
 type Selection={node:number}|{edge:number};
 type Props={onOpenFile?:()=>void;launchFile?:LaunchWorkspaceFile;active:boolean;onAdopt:(doc:Doc)=>Promise<boolean>;onMessage:(message:string)=>void;onArtworkChange:()=>void};
@@ -34,6 +42,12 @@ const names={tree:'树形基础形',box:'方格 / Box Pleating'};
 export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace({onOpenFile,launchFile,active,onAdopt,onMessage,onArtworkChange},ref){
  const library=useMemo(()=>new BaseDesignLibrary(),[]),entry=useRef<BaseDesignEntry|null>(null);
  const [entries,setEntries]=useState<readonly BaseDesignSummary[]>([]),[project,setProject]=useState<BaseDesignProject|null>(null),current=useRef(project);current.current=project;
+ const studioRef=useRef<StudioHandle>(null),asset=useRef<HTMLInputElement>(null);
+ const pairedInput=useRef<HTMLInputElement>(null),pairing=useRef<BaseDesignProject|null>(null);
+ const studio=useMemo(()=>project?fromDesign(project):null,[project]);
+ const [ideas,setIdeas]=useState(false),activeRef=useRef(active);
+ activeRef.current=active;
+ useEffect(()=>{if(!active){setIdeas(false);fileRead.current?.abort();}},[active]);
  useLibraryFileIdentity(launchFile?'design':null,entry.current?.id??null);
  const [failure,setFailure]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(''),busyRef=useRef('');
  const [deleteTarget,setDeleteTarget]=useState<BaseDesignSummary|null>(null);
@@ -48,7 +62,7 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
  const [gestureActive,setGestureActive]=useState(false),[gesturePreview,setGesturePreview]=useState<DesignResult|null>(null);
  const gestureSource=useRef<BaseDesignProject|null>(null),gestureQueue=useRef<ReturnType<typeof createDesignGestureQueue<DesignResult>>|null>(null);
  type TabState={entry:BaseDesignEntry;project:BaseDesignProject;savedText:string|null;dirty:boolean;past:BaseDesignProject[];future:BaseDesignProject[];result:typeof result;selected:DesignSelection;view:DesignView|'split';cameras:typeof cameras;tool:typeof canvasTool;branchLength:number;outputWidth:number};
- const tabCache=useRef(new Map<string,TabState>()),[tabs,setTabs]=useState<{id:string;name:string;kind:DesignKind}[]>([]);
+ const tabCache=useRef(new Map<string,TabState>()),[tabs,setTabs]=useState<{id:string;name:string;kind:DesignKind;studio?:boolean}[]>([]);
  function rememberTab(){const record=entry.current,p=current.current;if(!record||!p)return;tabCache.current.set(record.id,{entry:record,project:p,savedText,dirty,past,future,result,selected,view,cameras,tool:canvasTool,branchLength,outputWidth});setTabs(items=>items.map(t=>t.id===record.id?{...t,name:p.name}:t));}
  function activateTab(id:string){if(busyRef.current||!checkpoint())return;try{const cached=tabCache.current.get(id),record=cached?.entry??library.get(id);if(record)activate(record.project,record);}catch(e){setFailure(message(e));}}
  function openEntry(item:BaseDesignSummary,local=false){try{if(launchFile&&!local){void launchFile({kind:'design-stored',item}).catch(e=>setFailure(message(e)));return;}const record=library.get(item.id);if(!record||record.revision!==item.revision)throw Error('此设计已变化，请刷新文档库后重试。');activate(record.project,record);}catch(e){setFailure(message(e));}}
@@ -86,7 +100,7 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
   const p=current.current;if(!p)return true;
   try{const text=serializeBaseDesign(p);if(!saved&&entry.current&&text===serializeBaseDesign(entry.current.project))return true;entry.current=library.write(p,entry.current,saved);setEntries(library.listSummaries());return true;}catch(e){setFailure(message(e));return false;}
  }
- function stop(){if(gestureSource.current){cancelGesture();setNotice('已取消拖动，原设计保留。');return;}const running=job.current;if(!running||running.stopping)return;running.cancelled=true;running.stopping=api('design/cancel',{}).then(()=>{},e=>{if(alive.current)setFailure('停止请求未确认：'+message(e));});running.controller.abort();}
+ function stop(){if(busyRef.current==='studio'){studioRef.current?.stop();return;}if(gestureSource.current){cancelGesture();setNotice('已取消拖动，原设计保留。');return;}const running=job.current;if(!running||running.stopping)return;running.cancelled=true;running.stopping=api('design/cancel',{}).then(()=>{},e=>{if(alive.current)setFailure('停止请求未确认：'+message(e));});running.controller.abort();}
  useEffect(()=>{alive.current=true;void readyWorkspace().catch(()=>{});return()=>{alive.current=false;fileRead.current?.abort();void gestureQueue.current?.cancel();const running=job.current;if(running){running.cancelled=true;running.controller.abort();void api('design/cancel',{}).catch(()=>{});}};},[]);
  useEffect(()=>{if(!project)return;const timer=setTimeout(()=>checkpoint(),600);return()=>clearTimeout(timer);},[project]);
  useEffect(()=>{if(!active)cancelGesture();else{const force=hasActivated.current&&!libraryTask.current;hasActivated.current=true;void readyWorkspace(force).catch(()=>{});}},[active]);
@@ -94,13 +108,69 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
  function publish(next:BaseDesignProject,history=true){validateBaseDesign(next);if(entry.current)tabCache.current.delete(entry.current.id);const old=current.current;if(history&&old){setPast(items=>[...items,old]);setFuture([]);}current.current=next;setProject(next);setFailure('');setNotice('');onArtworkChange();}
  function activate(next:BaseDesignProject|null,record:BaseDesignEntry|null=null){rememberTab();const cached=record?tabCache.current.get(record.id):null;
   if(cached){current.current=cached.project;entry.current=cached.entry;setProject(cached.project);setSavedText(cached.savedText);setPast(cached.past);setFuture(cached.future);setResult(cached.result);setSelected(cached.selected);setSelection(cached.selected.nodes.length===1?{node:cached.selected.nodes[0]}:cached.selected.edges.length===1?{edge:cached.selected.edges[0]}:null);setView(cached.view);setCameras(cached.cameras);setCanvasTool(cached.tool);setBranchLength(cached.branchLength);setOutputWidth(cached.outputWidth);setFailure(record?.revision!==cached.entry.revision?'此设计已在另一窗口更新。本窗口内容已保留，可先另存设计副本。':'');setNotice('');onArtworkChange();return;}
-  if(next&&record)setTabs(items=>[...items.filter(t=>t.id!==record.id),{id:record.id,name:next.name,kind:next.kind}]);
+  if(next&&record)setTabs(items=>[...items.filter(t=>t.id!==record.id),{id:record.id,name:next.name,kind:next.kind,studio:next.kind==='box'&&!!next.corigami}]);
   current.current=next;entry.current=record;setProject(next);setSavedText(record?.saved??null);setPast([]);setFuture([]);setResult(null);clearSelected();setCameras({tree:defaultDesignCamera(),packing:defaultDesignCamera(),cp:defaultDesignCamera()});setView(next&&designNodes(next).length?'split':'tree');setCanvasTool(next&&designNodes(next).length?'select':'branch');setBranchLength(next?.kind==='tree'?1:3);setFailure('');setNotice('');onArtworkChange();}
  async function create(kind:DesignKind,example=false,local=false){if(busyRef.current)return;try{if(launchFile&&!local){await launchFile({kind:'design-new',design:kind,example});return;}await readyWorkspace();if(!checkpoint())return;const next=example?newBaseDesign(kind):blankBaseDesign(kind),record=library.write(next,null,true);activate(next,record);refresh();}catch(e){setFailure(message(e));}}
+ async function newStudio(next:BaseDesignProject,local=false,signal?:AbortSignal){
+  if(busyRef.current||signal?.aborted)return;
+  const origin=current.current;
+  try{
+   validateBaseDesign(next);
+   if(next.kind!=='box'||!next.corigami)throw Error('请选择立体骨架工程。');
+   if(launchFile&&!local){
+    await launchFile({kind:'design-new',design:'box',example:false,studio:next});
+    return;
+   }
+   await readyWorkspace();
+   if(signal?.aborted||!alive.current||!local&&!activeRef.current||origin!==current.current||busyRef.current||!checkpoint())return;
+   const record=library.write(next,null,!next.model.design.tree.nodes.length&&!next.corigami.solution);
+   activate(next,record);refresh();
+  }catch(error){setFailure(message(error));}
+ }
+ async function loadStudioAsset(offered?:File,link=false){
+  if(busyRef.current)return;
+  const source=current.current;
+  fileRead.current?.abort();
+  const read=new AbortController();fileRead.current=read;
+  const valid=()=>!read.signal.aborted&&alive.current&&activeRef.current&&source===current.current&&!busyRef.current;
+  try{
+   if(link){
+    if(!studio||!source||offered&&source!==pairing.current)return;
+    pairing.current=source;
+   }
+   const file=offered??await selectProjectFile(link?pairedInput.current:asset.current,link?'design':'project');
+   if(!file||!valid())return;
+   const text=await file.text();
+   if(!valid())return;
+   const input=JSON.parse(text.replace(/^\uFEFF/,''));
+   const {doc,name}=link&&source&&studio
+     ?{doc:attachSkeleton(studio,input),name:source.name+' · 已关联骨架'}
+     :readStudioAsset(input,file.name);
+   await newStudio(toDesign(doc,name),false,read.signal);
+  }catch(error){if(valid())setFailure(error instanceof SyntaxError?'请选择有效的骨架 JSON 或 COrigami 双帧 FOLD。':message(error));}
+  finally{if(fileRead.current===read)fileRead.current=null;}
+ }
+ function commitStudio(value:CoDocument,joinEdit=false){
+  if(!project||current.current!==project||busyRef.current)throw Error('设计已经变化，未提交旧结果。');
+  const next=toDesign(value,project.name);
+  publish(next,!joinEdit);
+  return fromDesign(next)!;
+ }
+ function studioBusy(working:boolean){
+  if(!working&&busyRef.current!=='studio')return;
+  busyRef.current=working?'studio':'';
+  if(alive.current)setBusy(busyRef.current);
+ }
+ function convertStudio(){
+  if(!project||busyRef.current)return;
+  try{void newStudio(toDesign(convertDesign(project),project.name+' · 立体骨架副本'));}
+  catch(error){setFailure(message(error));}
+ }
  function prepareRestore(next:BaseDesignProject|null){if(!library.isReady()){setFailure('设计文档库尚未读取完成，请稍后重试。');return null;}if(busyRef.current){setFailure('设计计算进行中，请先停止再打开完整作品。');return null;}fileRead.current?.abort();if(!checkpoint())return null;try{if(next)validateBaseDesign(next);const record=next?library.write(next,null):null;return ()=>{activate(next,record);refresh();};}catch(e){setFailure(message(e));return null;}}
- function history(direction:'undo'|'redo'){if(busyRef.current)return;const source=direction==='undo'?past:future,next=source.at(-1),old=current.current;if(!next||!old)return;if(direction==='undo'){setPast(source.slice(0,-1));setFuture(items=>[...items,old]);}else{setFuture(source.slice(0,-1));setPast(items=>[...items,old]);}publish(next,false);clearSelected();}
+ function history(direction:'undo'|'redo'){if(busyRef.current)return;const source=direction==='undo'?past:future,next=source.at(-1),old=current.current;if(!next||!old)return;if(direction==='undo'){setPast(source.slice(0,-1));setFuture(items=>[...items,old]);}else{setFuture(source.slice(0,-1));setPast(items=>[...items,old]);}publish(preserveNextId(next,old),false);clearSelected();}
  async function compute(action:string,extra:Record<string,unknown>={},source=current.current):Promise<DesignResult|null>{
   if(busyRef.current)return null;
+  if(source?.kind==='box'&&source.corigami)return null;
   const running:{controller:AbortController;cancelled:boolean;stopping?:Promise<void>}={controller:new AbortController(),cancelled:false};job.current=running;
   busyRef.current=action;setBusy(action);setFailure('');setNotice('');
   try{
@@ -160,7 +230,12 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
    if(!p)return;
    const id=entry.current?.id,text=serializeBaseDesign(p),binding=id?fileBindings.current.get(id):undefined;
    if(!asCopy&&!binding){
-    if(checkpoint(true)){rememberLibrarySave('design-library',entry.current?.id);setSavedText(text);setFailure('');onMessage('基础形设计工程已保存到设计文档库。');}
+    if(checkpoint(true)){
+      if(WEB_APP)await import('../app/browserStorage').then(m=>m.flushBrowserPreferences());
+      if(current.current===p&&entry.current?.id===id){
+       rememberLibrarySave('design-library',entry.current?.id);setSavedText(text);setFailure('');onMessage('基础形设计工程已保存到设计文档库。');
+      }
+    }
     return;
    }
    const response=await saveProjectFile(text,safeName(p.name)+'.design.json',asCopy?undefined:binding);
@@ -172,17 +247,18 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
    }else onMessage('已发起设计工程下载；请确认浏览器下载结果。');
   }catch(e){setFailure(message(e));}finally{savingFile.current=false;}
  }
- async function exportNative(){const p=current.current;if(!p||busyRef.current)return;try{let text:string,extension:string;if(p.kind==='tree'){const answer=await compute('export');if(!answer||answer.kind!=='tree'||!answer.nativeFile)return;text=answer.nativeFile;extension='.tmd5';}else{text=JSON.stringify(p.model);extension='.bps';}const response=await saveDownload(new Blob([text],{type:'text/plain'}),safeName(p.name)+extension);if(response.status!=='cancelled')onMessage(response.status==='saved'?'设计源文件已保存。':'已发起源文件下载，请确认下载结果。');}catch(e){setFailure(message(e));}}
+ async function exportNative(){const p=current.current;if(!p||busyRef.current)return;if(p.kind==='box'&&p.corigami){studioRef.current?.showExport();return;}try{let text:string,extension:string;if(p.kind==='tree'){const answer=await compute('export');if(!answer||answer.kind!=='tree'||!answer.nativeFile)return;text=answer.nativeFile;extension='.tmd5';}else{text=JSON.stringify(p.model);extension='.bps';}const response=await saveDownload(new Blob([text],{type:'text/plain'}),safeName(p.name)+extension);if(response.status!=='cancelled')onMessage(response.status==='saved'?'设计源文件已保存。':'已发起源文件下载，请确认下载结果。');}catch(e){setFailure(message(e));}}
  async function exportCp(){if(!cp)return;try{const response=await saveDownload(new Blob([JSON.stringify(cp)],{type:'application/json'}),safeName(cp.name)+'.zhezhi.json');if(response.status!=='cancelled')onMessage(response.status==='saved'?'折痕工程副本已保存。':'已发起折痕工程下载，请确认下载结果。');}catch(e){setFailure(message(e));}}
  useImperativeHandle(ref,()=>({
   saveOwner:()=>{const id=entry.current?.id;return id?fileBindings.current.get(id)??id:undefined;},
   saveTarget:()=>!current.current?undefined:entry.current?.id&&fileBindings.current.has(entry.current.id)?'file':'library',
-  currentCP:()=>cp,startFile:async(file)=>{
+  currentCP:()=>studio?studioRef.current?.currentCP()??null:cp,startFile:async(file)=>{
   await readyWorkspace();
-  if(file.kind==='design-new')await create(file.design,file.example,true);
+  if(file.kind==='design-new'&&file.studio)await newStudio(file.studio,true);
+  else if(file.kind==='design-new')await create(file.design,file.example,true);
   else if(file.kind==='design-stored'){openEntry(file.item,true);if(entry.current?.id!==file.item.id)await window.desktop?.documents?.setLibraryIdentity(null);}
   else if(file.kind==='file')await readFile(file.file,true);
- },open:()=>void open(),save,export:()=>void exportNative(),capture:()=>current.current,checkpoint:()=>checkpoint(),settle:settleFields,ready:()=>readyWorkspace(),prepareRestore,storageChanged:()=>{void readyWorkspace(true).catch(()=>{});},undo:()=>history('undo'),redo:()=>history('redo'),library:()=>{if(!busyRef.current&&checkpoint())activate(null);},status:()=>({name:current.current?.name??null,present:!!current.current,dirty:dirty||[...tabCache.current.values()].some(item=>item.entry.id!==entry.current?.id&&item.dirty),busy:!!busyRef.current||savingFile.current||gestureActive})}));
+ },open:()=>void open(),save,export:()=>void exportNative(),capture:()=>current.current,checkpoint:()=>checkpoint(),settle:settleFields,ready:()=>readyWorkspace(),prepareRestore,storageChanged:()=>{void readyWorkspace(true).catch(()=>{});},undo:()=>history('undo'),redo:()=>history('redo'),library:()=>{if(!busyRef.current&&checkpoint())activate(null);},status:()=>({studio:!!studio,name:current.current?.name??null,present:!!current.current,dirty:dirty||[...tabCache.current.values()].some(item=>item.entry.id!==entry.current?.id&&item.dirty),busy:!!busyRef.current||savingFile.current||gestureActive})}));
  useEffect(()=>{if(!active)return;const key=(e:KeyboardEvent)=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=e.key.toLowerCase();if(!['s','o','z','y'].includes(k))return;if(['z','y'].includes(k)&&(e.target instanceof HTMLElement&&e.target.closest('input,textarea')))return;e.preventDefault();e.stopPropagation();if(k==='o')void open();else if(k==='s')void save(e.shiftKey);else history(k==='y'||e.shiftKey?'redo':'undo');};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[active,project,past,future,busy]);
  function treeEdit(update:(m:TreeDesign)=>TreeDesign){const p=current.current;if(!p||p.kind!=='tree'||busyRef.current)return;try{publish({...p,model:update(p.model)});}catch(e){setFailure(message(e));}}
  function boxEdit(command:Record<string,unknown>){const task=compute('edit',{command});pendingEdit.current=task;void task.finally(()=>{if(pendingEdit.current===task)pendingEdit.current=null;});}
@@ -228,17 +304,54 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
     <p>从基础形文档库删除「<strong>{deleteTarget.name}</strong>」？已导出的文件仍可使用。</p>
   </AppDialog>}
   <input hidden ref={input} type="file" accept=".json,.tmd,.tmd4,.tmd5,.bps" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void readFile(file);}}/>
-  {tabs.length>0&&<div className="design-tabs" role="tablist" aria-label="打开的基础形设计">{tabs.map(t=><div key={t.id} className="design-tab"><button role="tab" aria-selected={entry.current?.id===t.id&&!!project} disabled={!!busy||gestureActive} onClick={()=>activateTab(t.id)}><span>{entry.current?.id===t.id&&project?project.name:t.name}</span><small>{t.kind==='tree'?'树形':'方格'}</small></button><button aria-label={`关闭设计 ${t.name}`} disabled={!!busy||gestureActive} title="关闭标签，设计保留在文档库" onClick={()=>closeTab(t.id)}>×</button></div>)}<button disabled={!!busy||gestureActive} onClick={()=>{if(checkpoint()){activate(null);refresh();}}}>＋ 新建设计</button></div>}
-  <header className="design-toolbar wb-fields"><h1>基础形设计</h1>{project&&<><span className="design-kind">{names[project.kind]}</span><input aria-label="设计工程名称" disabled={!!busy||gestureActive} value={project.name} onChange={e=>{const name=e.target.value;if(name.trim())publish({...project,name,...(project.kind==='box'?{model:{...project.model,design:{...project.model.design,title:name}}}:{})} as BaseDesignProject);}}/><span className="muted small">{dirty?'未保存':'已保存'}</span></>}<span className="spacer"/>{project&&<button disabled={!!busy||gestureActive} onClick={()=>{if(checkpoint()){activate(null);refresh();}}}>设计文档</button>}<button disabled={!!busy||gestureActive} onClick={()=>void open()}><Icon name="folder"/>打开设计</button>{project&&<button className="primary" disabled={!!busy||gestureActive} onClick={()=>void save()}><Icon name="save"/>保存设计</button>}</header>
+  <input hidden ref={asset} type="file" accept=".json,.fold" aria-label="导入立体骨架或三维姿态" onChange={e=>{
+    const file=e.target.files?.[0];e.target.value='';if(file)void loadStudioAsset(file);
+  }}/>
+  <input hidden ref={pairedInput} type="file" accept=".json" aria-label="关联配套的骨架 JSON" onChange={e=>{
+    const file=e.target.files?.[0];e.target.value='';if(file)void loadStudioAsset(file,true);
+  }}/>
+  {active&&ideas&&<Inspiration onClose={()=>setIdeas(false)} onUse={(tree,name)=>{
+    setIdeas(false);void newStudio(toDesign({...blankCoDocument(),tree},name));
+  }}/>}
+  {tabs.length>0&&<div className="design-tabs" role="tablist" aria-label="打开的基础形设计">{tabs.map(t=><div key={t.id} className="design-tab"><button role="tab" aria-selected={entry.current?.id===t.id&&!!project} disabled={!!busy||gestureActive} onClick={()=>activateTab(t.id)}><span>{entry.current?.id===t.id&&project?project.name:t.name}</span><small>{t.studio?'COrigami':t.kind==='tree'?'树形':'方格'}</small></button><button aria-label={`关闭设计 ${entry.current?.id===t.id&&project?project.name:t.name}`} disabled={!!busy||gestureActive} title="关闭标签，设计保留在文档库" onClick={()=>closeTab(t.id)}>×</button></div>)}<button disabled={!!busy||gestureActive} onClick={()=>{if(checkpoint()){activate(null);refresh();}}}>＋ 新建设计</button></div>}
+  <header className="design-toolbar wb-fields"><h1>基础形设计</h1>{project&&<><span className="design-kind">{studio?'COrigami':names[project.kind]}</span><input aria-label="设计工程名称" disabled={!!busy||gestureActive} value={project.name} onChange={e=>{const name=e.target.value;if(name.trim())publish({...project,name,...(project.kind==='box'?{model:{...project.model,design:{...project.model.design,title:name}}}:{})} as BaseDesignProject);}}/><span className="muted small">{dirty?'未保存':'已保存'}</span></>}<span className="spacer"/>
+  {(!project||studio)&&<button disabled={!!busy||gestureActive} onClick={()=>void loadStudioAsset()} title="导入 stick_figure.json 或带展开帧的三维 FOLD">导入骨架 / 姿态</button>}{project&&<button disabled={!!busy||gestureActive} onClick={()=>{if(checkpoint()){activate(null);refresh();}}}>设计文档</button>}<button disabled={!!busy||gestureActive} onClick={()=>void open()}><Icon name="folder"/>打开设计</button>{project&&<button className="primary" disabled={!!busy||gestureActive} onClick={()=>void save()}><Icon name="save"/>保存设计</button>}</header>
   {failure&&<div className="design-message error" role="alert"><span>{failure}</span>{project&&<button disabled={!!busy||gestureActive} onClick={copyDesign}>另存设计副本</button>}<button onClick={()=>setFailure('')} aria-label="关闭设计错误">×</button></div>}
   {!busy&&!failure&&notice&&<div className="design-message" role="status"><span>{notice}</span><button onClick={()=>setNotice('')} aria-label="关闭设计提示">×</button></div>}
   {libraryLoading&&<div className="design-message" role="status">正在读取设计文档…</div>}
-  {busy&&<div className="design-message" role="status"><span>{busy==='import'?'正在导入设计…':busy==='build'?'正在生成折痕图…':busy.startsWith('optimize')?'正在优化基础形布局…':'正在计算设计…'}计算在本机完成。</span><button className="outline" onClick={stop}>停止计算</button></div>}
-  {!project?<div className="design-library" inert={libraryLoading}><h2>从骨架设计基础形</h2><p>先确定纸瓣与分支长度，再安排纸张上的布局，生成折痕图。</p><div className="design-methods">
+  {busy&&busy!=='studio'&&<div className="design-message" role="status"><span>{busy==='import'?'正在导入设计…':busy==='build'?'正在生成折痕图…':busy.startsWith('optimize')?'正在优化基础形布局…':'正在计算设计…'}计算在本机完成。</span><button className="outline" onClick={stop}>停止计算</button></div>}
+  {!project?<div className="design-library co-library" inert={libraryLoading}>
+   <h2>从骨架设计基础形</h2>
+   <p>选择设计方法，或从下方示例开始调整。</p>
+   <div className="design-methods" data-web={WEB_APP}>
+    <button className="co-library-start" onClick={()=>void newStudio(toDesign(blankCoDocument(),'立体骨架'))}>
+      <svg viewBox="0 0 120 80" aria-hidden="true">
+        <path d="M13 53 40 24 67 41 91 14M40 24 15 10M67 41 87 67M67 41 107 35M40 24 37 67"/>
+        {[[13,53],[40,24],[67,41],[91,14],[15,10],[87,67],[107,35],[37,67]].map(([x,y])=><circle key={x} cx={x} cy={y} r="3.8"/>)}
+      </svg>
+      <span><strong>立体骨架 · COrigami</strong><small>绘制骨架，生成折痕并整形</small></span>
+      <span aria-hidden="true">→</span>
+    </button>
+    {!WEB_APP&&<>
    <button onClick={()=>create('tree')}><svg viewBox="0 0 120 80" aria-hidden="true"><path d="M60 40 20 15M60 40 100 15M60 40 100 65M60 40 20 65"/>{[[20,15],[100,15],[100,65],[20,65]].map(([x,y])=><circle key={`${x}-${y}`} cx={x} cy={y} r="12"/>)}<circle cx="60" cy="40" r="4"/></svg><span><strong>树形基础形</strong><small>TreeMaker · 圆打包、路径约束与比例优化</small></span><span aria-hidden="true">→</span></button>
    <button onClick={()=>create('box')}><svg viewBox="0 0 120 80" aria-hidden="true"><path d="M25 5H95V75H25ZM25 25H95M25 45H95M25 65H95M45 5V75M65 5V75M85 5V75"/><path d="m25 25 20 20 20-20 30 30M45 45l-20 20M65 25 85 5"/></svg><span><strong>方格 / Box Pleating</strong><small>方格打包、矩形纸瓣与河道构造</small></span><span aria-hidden="true">→</span></button>
-  </div><div className="design-samples"><span>从示例开始</span><button onClick={()=>create('tree',true)}>树形示例</button><button onClick={()=>create('box',true)}>方格示例</button></div><div className="design-library-heading"><h2>设计文档</h2><button onClick={()=>void readyWorkspace(true).catch(()=>{})}>刷新</button></div>{libraryLoading?null:entries.length?<table><thead><tr><th>工程</th><th>方法</th><th>最近暂存</th><th>操作</th></tr></thead><tbody>{entries.map(item=><tr key={item.id}><th><button onClick={()=>openEntry(item)}>{item.name}</button><small>{item.saved?'已保存':'含未保存草稿'}</small></th><td>{names[item.kind]}</td><td>{new Date(item.updated).toLocaleString('zh-CN')}</td><td><button onClick={()=>setDeleteTarget(item)}>删除</button></td></tr>)}</tbody></table>:<p className="design-empty">还没有设计文档。选择上方方法新建，或打开 .design.json、TreeMaker、BPS 工程。</p>}</div>:<>
-  <div className="design-actions"><button disabled={!!busy||gestureActive||!past.length} onClick={()=>history('undo')}><Icon name="undo"/>撤销</button><button disabled={!!busy||gestureActive||!future.length} onClick={()=>history('redo')}><Icon name="redo"/>重做</button><span className="design-separator"/><button disabled={!!busy||gestureActive} onClick={()=>void compute('optimize')}>优化布局</button>{tree&&<><button disabled={!!busy||gestureActive} onClick={()=>void compute('optimizeEdges')}>优化长度</button><button disabled={!!busy||gestureActive} onClick={()=>void compute('optimizeStrain')}>优化应变</button></>}<button className="primary" disabled={!!busy||gestureActive} onClick={()=>void compute('build')}>生成折痕图</button><span className="spacer"/><button disabled={!sourceReady} onClick={()=>void exportCp()}>导出 CP</button><button className="outline" disabled={!sourceReady} onClick={()=>{if(cp&&checkpoint())void onAdopt(cp);}}>送到折痕编辑 →</button></div>
+    </>}
+   </div>
+   <StartingPoints onIdeas={()=>setIdeas(true)} onUse={(tree,name)=>void newStudio(toDesign({...blankCoDocument(),tree},name))}
+    onLegacy={WEB_APP?undefined:kind=>void create(kind,true)}/>
+   <div className="design-library-heading"><h2>设计文档</h2><button onClick={()=>void readyWorkspace(true).catch(()=>{})}>刷新</button></div>{libraryLoading?null:entries.length?<table><thead><tr><th>工程</th><th>方法</th><th>最近暂存</th><th>操作</th></tr></thead><tbody>{entries.map(item=><tr key={item.id}><th><button onClick={()=>openEntry(item)}>{item.name}</button><small>{item.saved?'已保存':'含未保存草稿'}</small></th><td>{item.studio?'立体骨架 · COrigami':names[item.kind]}</td><td>{new Date(item.updated).toLocaleString('zh-CN')}</td><td><button onClick={()=>setDeleteTarget(item)}>删除</button></td></tr>)}</tbody></table>:<p className="design-empty">还没有设计文档。新建的设计会自动暂存在这里。</p>}</div>:studio?
+    <Studio key={entry.current?.id} ref={studioRef} value={studio} name={project.name} active={active}
+      onChange={commitStudio} onBusy={studioBusy} onMessage={onMessage}
+      canUndo={!!past.length} canRedo={!!future.length}
+      onUndo={()=>history('undo')} onRedo={()=>history('redo')}
+      onSaveCopy={()=>void save(true)} onExample={()=>setIdeas(true)}
+      onAttach={()=>void loadStudioAsset(undefined,true)}
+      onFork={()=>void newStudio(toDesign({...blankCoDocument(),tree:studio.tree,paperWidth:studio.paperWidth},project.name+' · 重新设计'))}
+      onAdopt={doc=>{if(!busyRef.current&&checkpoint())void onAdopt(doc).catch(e=>setFailure(message(e)));}}/>
+    :WEB_APP?<div className="design-library"><h2>{project.name}</h2>
+      <p>传统设计请在桌面版继续编辑。你也可以提取骨架，另建可编辑的三维设计。原来的布局、约束和纸张尺寸保留在原工程中。</p>
+      <button className="primary" onClick={convertStudio}>转为立体骨架副本</button></div>:<>
+  <div className="design-actions"><button disabled={!!busy||gestureActive||!past.length} onClick={()=>history('undo')}><Icon name="undo"/>撤销</button><button disabled={!!busy||gestureActive||!future.length} onClick={()=>history('redo')}><Icon name="redo"/>重做</button><span className="design-separator"/><button disabled={!!busy||gestureActive} onClick={()=>void compute('optimize')}>优化布局</button>{tree&&<><button disabled={!!busy||gestureActive} onClick={()=>void compute('optimizeEdges')}>优化长度</button><button disabled={!!busy||gestureActive} onClick={()=>void compute('optimizeStrain')}>优化应变</button></>}<button className="primary" disabled={!!busy||gestureActive} onClick={()=>void compute('build')}>生成折痕图</button><button disabled={!!busy||gestureActive} onClick={convertStudio} title="提取骨架，保留原工程与布局">转为立体骨架副本</button><span className="spacer"/><button disabled={!sourceReady} onClick={()=>void exportCp()}>导出 CP</button><button className="outline" disabled={!sourceReady} onClick={()=>{if(cp&&checkpoint())void onAdopt(cp);}}>送到折痕编辑 →</button></div>
   <div className="design-body wb-fields wb-switches">
    <aside className="design-structure" aria-label="设计骨架"><div className="design-section-heading"><h2><CanvasGlyph name="options"/>骨架节点</h2><span>{nodes.length}</span></div><p className="small muted">选择节点添加分支；拖动节点调整位置。</p><DesignObjectList className="design-node-list" label="骨架节点列表" items={nodes} selected={selectedNodes} onSelect={(id,event)=>select(id,'node',event.shiftKey||event.ctrlKey||event.metaKey)} describe={n=>`选择节点 N${n.id} ${n.name}`} render={n=><><span>{n.name||`节点 ${n.id}`}</span><small>N{n.id}</small></>}/><div className="button-pair"><button disabled={!!busy||gestureActive||!node} onClick={()=>{setCanvasTool('branch');if(view==='cp'||view==='packing')setView('tree');}}>延伸分支</button><button disabled={!!busy||gestureActive||!canRemove} onClick={deleteSelected}>删除叶节点</button></div>
     {node&&<fieldset disabled={!!busy||gestureActive}><legend>节点 N{node.id}</legend><DesignNameField key={node.id} value={tree?tree.nodes.find(n=>n.id===node.id)!.label:node.name} onCommit={name=>tree?treeEdit(m=>({...m,nodes:m.nodes.map(n=>n.id===node.id?{...n,label:name}:n)})):boxEdit({type:'renameNode',id:node.id,name})}/><NumberField label="节点 X" value={node.x} min={0} max={tree?tree.paper.width:null} step={tree ? .01 : 1} onChange={x=>tree?treeEdit(m=>({...m,nodes:m.nodes.map(n=>n.id===node.id?{...n,loc:{...n.loc,x}}:n)})):boxEdit({type:'moveNode',id:node.id,x,y:node.y})}/><NumberField label="节点 Y" value={node.y} min={0} max={tree?tree.paper.height:null} step={tree ? .01 : 1} onChange={y=>tree?treeEdit(m=>({...m,nodes:m.nodes.map(n=>n.id===node.id?{...n,loc:{...n.loc,y}}:n)})):boxEdit({type:'moveNode',id:node.id,x:node.x,y})}/>{tree&&<><label className="checkbox"><input type="checkbox" checked={tree.conditions.some(c=>c.type==='node_fixed'&&c.node===node.id)} onChange={e=>treeEdit(m=>({...m,conditions:[...m.conditions.filter(c=>!(c.type==='node_fixed'&&c.node===node.id)),...(e.target.checked?[{type:'node_fixed',node:node.id,x_fixed:true,y_fixed:true,x_fix_value:node.x,y_fix_value:node.y}]:[])]}))}/>固定此节点位置</label><button onClick={()=>treeEdit(m=>({...m,conditions:[...m.conditions.filter(c=>!(c.type==='node_on_edge'&&c.node===node.id)),{type:'node_on_edge',node:node.id}]}))}>约束到纸边</button><button onClick={()=>treeEdit(m=>({...m,conditions:m.conditions.filter(c=>!Object.entries(c).some(([key,value])=>/^node[123]?$/.test(key)&&value===node.id))}))}>清除此节点约束</button></>}</fieldset>}

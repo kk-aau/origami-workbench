@@ -33,6 +33,7 @@ dialog.hg-import {border:1px solid var(--line);border-radius:10px;max-width:min(
 .hg-import>div {display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:16px}
 .hg-doc-library {display:flex;flex-wrap:wrap;gap:6px;padding-block-end:10px}
 .hg-doc-library button {flex:1;white-space:nowrap}
+.hg-transfer {display:grid;gap:4px;margin-top:10px}
 .hg-fix .hg-stage,.hg-stage.hg-edit-grid {grid-template-rows:auto auto minmax(0,1fr) auto}
 .hg-fix-status,.hg-split,.hg-jump {display:flex;align-items:center;gap:8px}
 .hg-fix-status {background:var(--gen-desk);padding:9px 16px 2px;color:var(--accent);font-size:13px;flex-wrap:wrap}
@@ -43,6 +44,7 @@ dialog.hg-import {border:1px solid var(--line);border-radius:10px;max-width:min(
 .hg-traces input[type=range] {width:74px;margin:0;accent-color:var(--accent);cursor:pointer}
 .hg-traces input[type=range]:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
 .hg-caption:has(.hg-poly-controls) {flex-wrap:wrap;row-gap:5px}
+.hg-caption select {font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:4px;cursor:pointer}
 .hg-poly-controls {gap:4px 6px}
 .hg-poly-controls>span {margin-right:3px;color:var(--accent)}
 .hg-poly-controls>span.hg-warn {color:var(--warn,#8e490f)}
@@ -86,6 +88,7 @@ dialog.hg-import {border:1px solid var(--line);border-radius:10px;max-width:min(
  .hg-compare {gap:8px}
 }
 @container generation (max-width:940px) {
+ .hg-transfer {max-width:140px}
  .hg-body:has(>.hg-library-warning) {grid-template-rows:minmax(400px,1fr) auto auto}
  .hg-body>.hg-library-warning {grid-row:3}
  .hg-fix .hg-review {padding-block:8px;gap:14px}

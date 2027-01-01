@@ -1,4 +1,5 @@
 import {validateDoc,type Assignment,type Doc} from '../core/types';
+import {validateCoExtension,type CoExtension} from './corigami/document';
 
 export type DesignKind='tree'|'box';
 export type XY={x:number;y:number};
@@ -15,13 +16,16 @@ export interface BoxDesign {
   layout:{sheet:{type:'rect'|'diag';width:number;height:number};flaps:{id:number;x:number;y:number;width:number;height:number}[];stretches:unknown[]}};
  [key:string]:unknown;
 }
-export type BaseDesignProject={format:'zhezhi-base-design';version:1;name:string}&({kind:'tree';model:TreeDesign}|{kind:'box';model:BoxDesign});
+export type BaseDesignProject={format:'zhezhi-base-design';version:1;name:string}&(
+ {kind:'tree';model:TreeDesign;corigami?:never}|
+ {kind:'box';model:BoxDesign;corigami?:CoExtension}
+);
 export interface CpLine {id:string;assignment:string;p1:XY;p2:XY}
 export type DesignResult={kind:'tree';project:TreeDesign;snapshot:{summary:{is_feasible:boolean;scale:number;leaf_nodes:number;active_paths:number;leaf_paths:number};cp_status_report:{status:string};nodes:({id:number;is_leaf:boolean;loc:XY})[];paths:{nodes:[number,number];is_active:boolean;is_leaf:boolean}[]};report:null|{converged:boolean;is_feasible:boolean;message:string};fold:Record<string,unknown>|null;nativeFile:string|null}
  |{kind:'box';project:BoxDesign;ready:boolean;packingError:string|null;pattern:{sheet:{width:number;height:number};lines:CpLine[]}|null;graphics:{patternNotFound:boolean;invalidJunctions:{id:string;flapIds:[number,number]}[];stretches:{id:string;flapIds:number[];configurationIndex:number;configurationCount:number;patternIndex:number;patternCount:number;patternFound:boolean}[];nodeGraphics:Graphics[];deviceGraphics:Graphics[]}};
 export interface Graphics {id:string;data:{contours:{outer:XY[];inner?:XY[][]}[];ridges:[XY,XY][]}}
 
-const obj=(v:unknown):v is Record<string,any>=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
 const positive=(v:unknown):v is number=>finite(v)&&v>0;
 const ident=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0&&v<=0xffffffff;
@@ -43,7 +47,7 @@ function treeTopology(nodes:number[],edges:[number,number][]) {
  const neighbors=new Map(nodes.map(id=>[id,[] as number[]]));
  for(const [a,b] of edges){require(a!==b&&neighbors.has(a)&&neighbors.has(b),'分支引用的节点不存在。');neighbors.get(a)!.push(b);neighbors.get(b)!.push(a);}
  const seen=new Set<number>(),pending=nodes.length?[nodes[0]]:[];
- while(pending.length){const id=pending.pop()!;if(seen.has(id))continue;seen.add(id);pending.push(...neighbors.get(id)!);}
+ while(pending.length){const id=pending.pop()!;if(seen.has(id))continue;seen.add(id);for(const other of neighbors.get(id)!)pending.push(other);}
  require(seen.size===nodes.length,'骨架中存在未连接的节点。');
 }
 /** Validate the complete editable source before replacing any current project. */
@@ -52,22 +56,25 @@ export function validateBaseDesign(value:unknown):BaseDesignProject {
  require(typeof value.name==='string'&&value.name.trim(),'设计工程名称不能为空。');
  const m=value.model;require(obj(m),'设计工程缺少模型。');
  if(value.kind==='tree'){
+  require(!Object.hasOwn(value,'corigami'),'立体骨架扩展只适用于方格设计。');
   const p=m.paper;require(obj(p)&&positive(p.width)&&positive(p.height)&&positive(p.scale)&&typeof p.has_symmetry==='boolean'&&point(p.sym_loc)&&finite(p.sym_angle),'树形纸张参数无效。');
-  require(Array.isArray(m.nodes)&&Array.isArray(m.edges)&&Array.isArray(m.conditions),'树形模型不完整。');
-  require(m.nodes.every((n:unknown,i:number)=>obj(n)&&n.id===i+1&&typeof n.label==='string'&&point(n.loc)),'树形节点参数无效，编号须连续。');
-  require(m.edges.every((e:unknown,i:number)=>obj(e)&&e.id===i+1&&typeof e.label==='string'&&Array.isArray(e.nodes)&&e.nodes.length===2&&e.nodes.every(ident)&&positive(e.length)&&finite(e.strain)&&e.strain> -1&&positive(e.stiffness)),'树形分支参数无效。');
-  require(m.conditions.every((c:unknown)=>validCondition(c,m.nodes.length,m.edges.length)),'树形约束字段无效或引用的节点、分支不存在。');
-  treeTopology(m.nodes.map((n:any)=>n.id),m.edges.map((e:any)=>e.nodes));
+  const {nodes,edges,conditions}=m;
+  require(Array.isArray(nodes)&&Array.isArray(edges)&&Array.isArray(conditions),'树形模型不完整。');
+  require(nodes.every((n:unknown,i:number):n is TreeDesign['nodes'][number]=>obj(n)&&n.id===i+1&&typeof n.label==='string'&&point(n.loc)),'树形节点参数无效，编号须连续。');
+  require(edges.every((e:unknown,i:number):e is TreeDesign['edges'][number]=>obj(e)&&e.id===i+1&&typeof e.label==='string'&&Array.isArray(e.nodes)&&e.nodes.length===2&&e.nodes.every(ident)&&positive(e.length)&&finite(e.strain)&&e.strain> -1&&positive(e.stiffness)),'树形分支参数无效。');
+  require(conditions.every((c:unknown)=>validCondition(c,nodes.length,edges.length)),'树形约束字段无效或引用的节点、分支不存在。');
+  treeTopology(nodes.map(n=>n.id),edges.map(e=>e.nodes));
  }else if(value.kind==='box'){
-  const d=m.design;require(typeof m.version==='string'&&obj(d)&&typeof d.title==='string'&&['tree','layout'].includes(d.mode),'方格设计信息不完整。');
+  const d=m.design;require(typeof m.version==='string'&&obj(d)&&typeof d.title==='string'&&(d.mode==='tree'||d.mode==='layout'),'方格设计信息不完整。');
   require(obj(d.tree)&&obj(d.layout),'方格设计缺少骨架或布局。');
-  for(const p of [d.tree.sheet,d.layout.sheet])require(obj(p)&&['rect','diag'].includes(p.type)&&positive(p.width)&&positive(p.height),'方格纸张参数无效。');
+  for(const p of [d.tree.sheet,d.layout.sheet])require(obj(p)&&(p.type==='rect'||p.type==='diag')&&positive(p.width)&&positive(p.height),'方格纸张参数无效。');
   const {nodes,edges}=d.tree;require(Array.isArray(nodes)&&Array.isArray(edges)&&Array.isArray(d.layout.flaps)&&Array.isArray(d.layout.stretches),'方格设计模型不完整。');
-  require(nodes.every((n:unknown)=>obj(n)&&ident(n.id)&&finite(n.x)&&finite(n.y)&&typeof n.name==='string'),'方格节点参数无效。');
-  require(edges.every((e:unknown)=>obj(e)&&ident(e.n1)&&ident(e.n2)&&positive(e.length)),'方格分支长度必须大于零。');
-  treeTopology(nodes.map((n:any)=>n.id),edges.map((e:any)=>[e.n1,e.n2]));
+  require(nodes.every((n:unknown):n is BoxDesign['design']['tree']['nodes'][number]=>obj(n)&&ident(n.id)&&finite(n.x)&&finite(n.y)&&typeof n.name==='string'),'方格节点参数无效。');
+  require(edges.every((e:unknown):e is BoxDesign['design']['tree']['edges'][number]=>obj(e)&&ident(e.n1)&&ident(e.n2)&&positive(e.length)),'方格分支长度必须大于零。');
+  treeTopology(nodes.map(n=>n.id),edges.map(e=>[e.n1,e.n2]));
   const ids=new Set<number>();
-  require(d.layout.flaps.every((f:unknown)=>{if(!obj(f)||!ident(f.id)||ids.has(f.id)||!finite(f.x)||!finite(f.y)||!finite(f.width)||!finite(f.height)||f.width<0||f.height<0)return false;ids.add(f.id);return nodes.some((n:any)=>n.id===f.id)&&edges.filter((e:any)=>e.n1===f.id||e.n2===f.id).length===1;}),'纸瓣参数无效或不对应叶节点。');
+  require(d.layout.flaps.every((f:unknown)=>{if(!obj(f)||!ident(f.id)||ids.has(f.id)||!finite(f.x)||!finite(f.y)||!finite(f.width)||!finite(f.height)||f.width<0||f.height<0)return false;ids.add(f.id);return nodes.some(n=>n.id===f.id)&&edges.filter(e=>e.n1===f.id||e.n2===f.id).length===1;}),'纸瓣参数无效或不对应叶节点。');
+  if(Object.hasOwn(value,'corigami'))validateCoExtension(value.corigami,{nodes,edges},treeTopology);
  }else throw new Error('未知的基础形设计类型。');
  return value as BaseDesignProject;
 }
@@ -92,6 +99,7 @@ export function treeRemoveLeaf(model:TreeDesign,id:number):TreeDesign {
 }
 
 export function designResultDocument(project:BaseDesignProject,result:DesignResult,width=400):Doc {
+ require(!project.corigami,'立体骨架须使用与当前骨架对应的求解图面。');
  require(positive(width),'输出纸张宽度必须大于零。');
  let paper:Doc['paper'],segments:Doc['segments'];
  const assignment=(s:string):Assignment=>({mountain:'M',valley:'V',border:'B',auxiliary:'A',flat:'F',unassigned:'U'} as Record<string,Assignment>)[s]??(['M','V','B','F','A','U'].includes(s)?s as Assignment:'U');

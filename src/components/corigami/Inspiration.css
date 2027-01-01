@@ -1,0 +1,27 @@
+.co-inspiration-form{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.co-inspiration-form label{display:grid;gap:5px;min-width:0;flex:1 1 320px;font-weight:600}
+.co-inspiration .co-inspiration-form input[type=text]{width:100%;min-width:0;box-sizing:border-box;height:38px;padding:6px 10px;font:400 13px/1.5 var(--ui-dialog-font)}
+.co-inspiration .co-inspiration-form .ui-button{min-height:38px}
+.co-inspiration-note{font-size:12px;margin:8px 0 18px;color:var(--ui-dialog-muted)}
+.co-inspiration-layout{display:grid;grid-template-columns:1.9fr 1fr;gap:18px}
+.co-inspiration-examples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.co-inspiration-examples button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;min-height:94px;background:var(--ui-dialog-surface);border:1px solid var(--ui-dialog-line);font-size:13px;cursor:pointer}
+.co-inspiration-examples button[aria-pressed=true]{background:var(--ui-dialog-tint);border-color:var(--ui-dialog-primary);box-shadow:inset 0 0 0 1px var(--ui-dialog-primary)}
+.co-inspiration-examples svg{height:52px;max-width:100%;color:var(--ui-dialog-primary)}
+.co-inspiration-preview{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;padding:12px;text-align:center;background:var(--ui-dialog-header);border-radius:6px;color:var(--ui-dialog-muted);min-width:0}
+.co-inspiration-preview svg{width:100%;height:148px;color:var(--ui-dialog-primary)}
+.co-inspiration-preview strong{font-size:16px;color:var(--ui-dialog-ink)}
+.co-inspiration-preview small{font-size:11px}
+.co-inspiration-preview [role=alert]{color:var(--ui-dialog-danger)}
+@media(max-width:720px){
+  .co-inspiration-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+  .co-inspiration-preview{grid-row:1}
+  .co-inspiration-preview svg{height:100px}
+  .co-inspiration-examples button{min-height:75px}
+  .co-inspiration-examples svg{height:36px}
+  .co-inspiration-form label{flex-basis:100%}
+  .co-inspiration .co-inspiration-form .ui-button{padding-inline:9px}
+  .co-inspiration .ui-dialog-body{padding:14px}
+  .co-inspiration .ui-dialog-footer>span{flex-basis:100%}
+}
+@media(max-width:420px){.co-inspiration-examples{grid-template-columns:repeat(3,minmax(0,1fr))}}

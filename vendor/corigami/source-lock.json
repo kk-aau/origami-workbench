@@ -1,0 +1,554 @@
+{
+  "repository": "https://github.com/google-deepmind/origami-design",
+  "commit": "6d59e2a1bed6c292202bfd3e5a32b404f6d77d9d",
+  "files": {
+    "LICENSE": {
+      "orig": "1a1b89819f3ebcf2eec1e8ea3e8207da23b6b6b454c6bd9462c17856605f25ad",
+      "sha256": "1a1b89819f3ebcf2eec1e8ea3e8207da23b6b6b454c6bd9462c17856605f25ad"
+    },
+    "README.md": {
+      "orig": "18edb503f629b38d288d19934ccfe2ecbdcf7b075583409aad54902b2851e91e",
+      "sha256": "18edb503f629b38d288d19934ccfe2ecbdcf7b075583409aad54902b2851e91e"
+    },
+    "pyproject.toml": {
+      "orig": "4c65ab58ea5a6db573737397394353ea2aee0f3c4f3feae11e557afcd7914c3b",
+      "sha256": "4c65ab58ea5a6db573737397394353ea2aee0f3c4f3feae11e557afcd7914c3b"
+    },
+    "src/bp_pipeline/__init__.py": {
+      "orig": "d1b1dc241f630f82c6e5906b51de57257df4ce581fbe9783c49f667746566f20",
+      "sha256": "d1b1dc241f630f82c6e5906b51de57257df4ce581fbe9783c49f667746566f20"
+    },
+    "src/bp_pipeline/__main__.py": {
+      "orig": "4c980c35f12582500f78d0a6e63893e7ea6ad409dc6f49d1b71cd571f3218b41",
+      "sha256": "4c980c35f12582500f78d0a6e63893e7ea6ad409dc6f49d1b71cd571f3218b41"
+    },
+    "src/bp_pipeline/api.py": {
+      "orig": "05d7013c5f0015e39fd13abdb39b502f419fa42b78f0546b529b719e5b8f21e6",
+      "sha256": "05d7013c5f0015e39fd13abdb39b502f419fa42b78f0546b529b719e5b8f21e6"
+    },
+    "src/bp_pipeline/bps_types.py": {
+      "orig": "9931c155c72679718c91da37ffc33bd3f62d43b7809078a67afd41df2c2a3ef5",
+      "sha256": "9931c155c72679718c91da37ffc33bd3f62d43b7809078a67afd41df2c2a3ef5"
+    },
+    "src/bp_pipeline/bus.py": {
+      "orig": "8f03a91c097ab27b3cd81726fe9a09f2e2980eeebe1ba3a3525881093fc6e300",
+      "sha256": "8f03a91c097ab27b3cd81726fe9a09f2e2980eeebe1ba3a3525881093fc6e300"
+    },
+    "src/bp_pipeline/cli.py": {
+      "orig": "3e542218f3847afb6bad3358e23f1bf6d5648242614cec5762bbf4a97fd088d0",
+      "sha256": "3e542218f3847afb6bad3358e23f1bf6d5648242614cec5762bbf4a97fd088d0"
+    },
+    "src/bp_pipeline/codec.py": {
+      "orig": "3ab0749ecd137d9aa92937fa7c89071ce2d775cc7be617819427536607689942",
+      "sha256": "3ab0749ecd137d9aa92937fa7c89071ce2d775cc7be617819427536607689942"
+    },
+    "src/bp_pipeline/crease_pattern/__init__.py": {
+      "orig": "24e133d5e5edfb10ec9acbd7a757a68989c0c778050f6f220ca716c70241dc9b",
+      "sha256": "24e133d5e5edfb10ec9acbd7a757a68989c0c778050f6f220ca716c70241dc9b"
+    },
+    "src/bp_pipeline/crease_pattern/angle_utils.py": {
+      "orig": "115bdffbb11f27b6a11c5d936bca3c641691b2ccf68b7b84159fe827c726ef4c",
+      "sha256": "115bdffbb11f27b6a11c5d936bca3c641691b2ccf68b7b84159fe827c726ef4c"
+    },
+    "src/bp_pipeline/crease_pattern/crease.py": {
+      "orig": "ac8bc0fa3aad0a6ed0a929ddb3b66829f58430ec66dd2bdd02adc2f545b05014",
+      "sha256": "ac8bc0fa3aad0a6ed0a929ddb3b66829f58430ec66dd2bdd02adc2f545b05014"
+    },
+    "src/bp_pipeline/crease_pattern/crease_pattern.py": {
+      "orig": "31da6d96e1dd306d1ad839a5a0b848f0e848ff4f9b93a7c795ed4f72ea06dd04",
+      "sha256": "31da6d96e1dd306d1ad839a5a0b848f0e848ff4f9b93a7c795ed4f72ea06dd04"
+    },
+    "src/bp_pipeline/crease_pattern/flat_foldable.py": {
+      "orig": "bb0d28ac265793284961ee15c356a58fd4b99a8d1ad6def1a6497de9ecc163c9",
+      "sha256": "bb0d28ac265793284961ee15c356a58fd4b99a8d1ad6def1a6497de9ecc163c9"
+    },
+    "src/bp_pipeline/crease_pattern/global_foldability.py": {
+      "orig": "e0ae1090f5aaffb58425fb6905c539b78a096a1d0bd19b41a2338820d57c4fc6",
+      "sha256": "e0ae1090f5aaffb58425fb6905c539b78a096a1d0bd19b41a2338820d57c4fc6"
+    },
+    "src/bp_pipeline/crease_pattern/parser/__init__.py": {
+      "orig": "f9c655ac213e81b2bb1e4f07aecd4e4a5753751a233f5e6356c7c80502fb94e7",
+      "sha256": "f9c655ac213e81b2bb1e4f07aecd4e4a5753751a233f5e6356c7c80502fb94e7"
+    },
+    "src/bp_pipeline/crease_pattern/parser/cp_format.py": {
+      "orig": "272ab3b96fbf1179ec828c33df039822fd610617b3b09861edad274c84207e16",
+      "sha256": "272ab3b96fbf1179ec828c33df039822fd610617b3b09861edad274c84207e16"
+    },
+    "src/bp_pipeline/crease_pattern/parser/parser_utils.py": {
+      "orig": "a9853d7d905beff25db83d7f9356c74a01e6aa68944ef0cd4f3ae226e8059b22",
+      "sha256": "a9853d7d905beff25db83d7f9356c74a01e6aa68944ef0cd4f3ae226e8059b22"
+    },
+    "src/bp_pipeline/crease_pattern/parser/svg.py": {
+      "orig": "0b8bbbb0605906e063929df77007073aab53104abedd85ed9697af65ed73f1e8",
+      "sha256": "0b8bbbb0605906e063929df77007073aab53104abedd85ed9697af65ed73f1e8"
+    },
+    "src/bp_pipeline/crease_pattern/point.py": {
+      "orig": "3dad4fdf1307c7db0576181343b27bff089760c78435b9a0ce23a9bd085c9213",
+      "sha256": "3dad4fdf1307c7db0576181343b27bff089760c78435b9a0ce23a9bd085c9213"
+    },
+    "src/bp_pipeline/crease_pattern/rotation.py": {
+      "orig": "ac8ce8c03e7ae783b306c3fbb79c7624fd728bc889a18f5ee76cb83b7c89d9eb",
+      "sha256": "ac8ce8c03e7ae783b306c3fbb79c7624fd728bc889a18f5ee76cb83b7c89d9eb"
+    },
+    "src/bp_pipeline/crease_pattern/symmetry.py": {
+      "orig": "199380fc09e55ca8091c608504b59f7de457844a6e2b053b7efb981d72c16445",
+      "sha256": "199380fc09e55ca8091c608504b59f7de457844a6e2b053b7efb981d72c16445"
+    },
+    "src/bp_pipeline/crease_pattern/types.py": {
+      "orig": "7230e05bd21f144ac0ad28693ea57909c625131e062891015a67369de5dca45f",
+      "sha256": "7230e05bd21f144ac0ad28693ea57909c625131e062891015a67369de5dca45f"
+    },
+    "src/bp_pipeline/crease_pattern/validate.py": {
+      "orig": "71018d9cd2944b6cd74a4e31d6ee71d739f8a2969e14a7d6fea995c4f07a08cf",
+      "sha256": "71018d9cd2944b6cd74a4e31d6ee71d739f8a2969e14a7d6fea995c4f07a08cf"
+    },
+    "src/bp_pipeline/crease_pattern/vertex.py": {
+      "orig": "22891eea296757f5c37f4201d450da773829958418d602eb99df709d32680028",
+      "sha256": "22891eea296757f5c37f4201d450da773829958418d602eb99df709d32680028"
+    },
+    "src/bp_pipeline/crease_pattern/visualize.py": {
+      "orig": "94e131c46bb3e1f9f665fd510b508f9f9fb37aeb334f761a4bf11f43f41efe66",
+      "sha256": "94e131c46bb3e1f9f665fd510b508f9f9fb37aeb334f761a4bf11f43f41efe66"
+    },
+    "src/bp_pipeline/export.py": {
+      "orig": "f58fc4139a1f092bffcf5894108b553d10315bfc7aaebf95ee05f2504af7a93c",
+      "sha256": "f58fc4139a1f092bffcf5894108b553d10315bfc7aaebf95ee05f2504af7a93c"
+    },
+    "src/bp_pipeline/folder_3d.py": {
+      "orig": "1fb4c73aa76b89ad6dd98adaf67aeb156300be23bbc3ba44411cadfacafb9f66",
+      "sha256": "1fb4c73aa76b89ad6dd98adaf67aeb156300be23bbc3ba44411cadfacafb9f66"
+    },
+    "src/bp_pipeline/packing/__init__.py": {
+      "orig": "48479a5876efeac06b5f95bd130418f0508b0dc16d96c8d259ab666e7090b66e",
+      "sha256": "48479a5876efeac06b5f95bd130418f0508b0dc16d96c8d259ab666e7090b66e"
+    },
+    "src/bp_pipeline/packing/benchmark.py": {
+      "orig": "03adbbf1c03b709b4b4b30845e970eecb502be1ab7bc370d993bc328f5136258",
+      "sha256": "03adbbf1c03b709b4b4b30845e970eecb502be1ab7bc370d993bc328f5136258"
+    },
+    "src/bp_pipeline/packing/compute_hinges.py": {
+      "orig": "149a2ea1f6d6fdbd05b0c71960947f4d6624c272309457d1883d718b3b8bed48",
+      "sha256": "149a2ea1f6d6fdbd05b0c71960947f4d6624c272309457d1883d718b3b8bed48"
+    },
+    "src/bp_pipeline/packing/compute_ridges.py": {
+      "orig": "7e7e1717bb3c83bcc2f72e7bba94754414b3d6ae27fc6a2df1ff90144b8b7c70",
+      "sha256": "7e7e1717bb3c83bcc2f72e7bba94754414b3d6ae27fc6a2df1ff90144b8b7c70"
+    },
+    "src/bp_pipeline/packing/config.py": {
+      "orig": "98de55cf55c7d179cdad510c05d46f45cc5c2dfebbe2a5e26d4ff97b5ef0451e",
+      "sha256": "98de55cf55c7d179cdad510c05d46f45cc5c2dfebbe2a5e26d4ff97b5ef0451e"
+    },
+    "src/bp_pipeline/packing/debug/__init__.py": {
+      "orig": "2f6d7e5d3eb7162fbfd78358488a0c8fa35533b81222492ad7d7eff368b6d761",
+      "sha256": "2f6d7e5d3eb7162fbfd78358488a0c8fa35533b81222492ad7d7eff368b6d761"
+    },
+    "src/bp_pipeline/packing/debug/debug_types.py": {
+      "orig": "d1f6a18d78c3c1ebda4625f623a632bb7dbf4e9385b9e4a81a3d91b6df2d53ed",
+      "sha256": "d1f6a18d78c3c1ebda4625f623a632bb7dbf4e9385b9e4a81a3d91b6df2d53ed"
+    },
+    "src/bp_pipeline/packing/flap_placement.py": {
+      "orig": "5cc10a77362e1a1f11818c161c743e179510df6cf67938326cfc7bc0a13e6216",
+      "sha256": "5cc10a77362e1a1f11818c161c743e179510df6cf67938326cfc7bc0a13e6216"
+    },
+    "src/bp_pipeline/packing/grid.py": {
+      "orig": "5924312c90ae0e82dba5433a6fbf3a4cf6aa3d3286877c8d1a8d72e18a1b0ffd",
+      "sha256": "5924312c90ae0e82dba5433a6fbf3a4cf6aa3d3286877c8d1a8d72e18a1b0ffd"
+    },
+    "src/bp_pipeline/packing/grid_size.py": {
+      "orig": "3b97cbf38fe1e273b0f7dd313aa3b2420ee1e41eda94dc4905f184d4952db5ad",
+      "sha256": "3b97cbf38fe1e273b0f7dd313aa3b2420ee1e41eda94dc4905f184d4952db5ad"
+    },
+    "src/bp_pipeline/packing/hugging_river_generator.py": {
+      "orig": "eb70ad964a2fdf5568233aae8bae36ab73e9c11edc108d9ecc726f2ed6c63887",
+      "sha256": "eb70ad964a2fdf5568233aae8bae36ab73e9c11edc108d9ecc726f2ed6c63887"
+    },
+    "src/bp_pipeline/packing/level_shifter.py": {
+      "orig": "5477e4627013940e8e0f49af09dff159f473bbfcacfd8622b465fe473c5ec623",
+      "sha256": "5477e4627013940e8e0f49af09dff159f473bbfcacfd8622b465fe473c5ec623"
+    },
+    "src/bp_pipeline/packing/packing_output.py": {
+      "orig": "32d9da7b14cdcd7570d7e751c46fd55f3a0c64222c418b8e989e6bb2c97dd3a6",
+      "sha256": "32d9da7b14cdcd7570d7e751c46fd55f3a0c64222c418b8e989e6bb2c97dd3a6"
+    },
+    "src/bp_pipeline/packing/river.py": {
+      "orig": "9826dc6038a7363ae47d6fe3833e1966b608fd0f743d564c71e7e3e349a7f302",
+      "sha256": "9826dc6038a7363ae47d6fe3833e1966b608fd0f743d564c71e7e3e349a7f302"
+    },
+    "src/bp_pipeline/packing/river_adjacency.py": {
+      "orig": "cad36723aed1c7eda7ef30133753ada8e073ad52f1b3e837028d6ce8c9bc550a",
+      "sha256": "cad36723aed1c7eda7ef30133753ada8e073ad52f1b3e837028d6ce8c9bc550a"
+    },
+    "src/bp_pipeline/packing/scoring.py": {
+      "orig": "c41ad092b5ef05e11ad6f81afa12161e6384bde45a7ee9935262e932e760a610",
+      "sha256": "c41ad092b5ef05e11ad6f81afa12161e6384bde45a7ee9935262e932e760a610"
+    },
+    "src/bp_pipeline/packing/shaping_flap_templates.py": {
+      "orig": "2c9992baf8adb3aab8a23a2c757450847bbe32e0cc0b3bdefa93d2c4c9d9ed68",
+      "sha256": "2c9992baf8adb3aab8a23a2c757450847bbe32e0cc0b3bdefa93d2c4c9d9ed68"
+    },
+    "src/bp_pipeline/packing/stacking.py": {
+      "orig": "f97a250124b9def71e6284b3168e69663052c23b7c252d32437555c975c387a7",
+      "sha256": "f97a250124b9def71e6284b3168e69663052c23b7c252d32437555c975c387a7"
+    },
+    "src/bp_pipeline/packing/tiling_solver.py": {
+      "orig": "08efb3d47cadd69fc8b79f90f378b8e34632eba601f32f21cad867362feff6e1",
+      "sha256": "08efb3d47cadd69fc8b79f90f378b8e34632eba601f32f21cad867362feff6e1"
+    },
+    "src/bp_pipeline/packing/tiling_solver_local.py": {
+      "orig": "504bb63b20f36f054262f12064b7da741fc742c885eeb139f0b8b764cf0c03e8",
+      "sha256": "504bb63b20f36f054262f12064b7da741fc742c885eeb139f0b8b764cf0c03e8"
+    },
+    "src/bp_pipeline/packing/types.py": {
+      "orig": "4f624b8c0dd9168cb694e7b194b6c0d8010f205893bb83a7241cdc692964057a",
+      "sha256": "4f624b8c0dd9168cb694e7b194b6c0d8010f205893bb83a7241cdc692964057a"
+    },
+    "src/bp_pipeline/packing/utils_backtracking.py": {
+      "orig": "3f1cdc3619f3485057a4bb45115db3be51802919794a93966f4c22f083a630b7",
+      "sha256": "3f1cdc3619f3485057a4bb45115db3be51802919794a93966f4c22f083a630b7"
+    },
+    "src/bp_pipeline/packing/utils_pack_river_flaps.py": {
+      "orig": "69682d1c104118c58af2c4af2ff4e4cb2b1b687550dec6579cd35904eb9dfe3b",
+      "sha256": "69682d1c104118c58af2c4af2ff4e4cb2b1b687550dec6579cd35904eb9dfe3b"
+    },
+    "src/bp_pipeline/packing/utils_packing_flaps.py": {
+      "orig": "eeb5533d39e62910b63afd19a25088d412efadceda933485509e8ce7b5069b7b",
+      "sha256": "eeb5533d39e62910b63afd19a25088d412efadceda933485509e8ce7b5069b7b"
+    },
+    "src/bp_pipeline/packing/utils_packing_svg.py": {
+      "orig": "806bdc088dc0165047050eb89d5372588ff88eab371f044513ee2556614cfb72",
+      "sha256": "806bdc088dc0165047050eb89d5372588ff88eab371f044513ee2556614cfb72"
+    },
+    "src/bp_pipeline/packing/utils_river_solver.py": {
+      "orig": "ccaba5c70ffcd5c7bad8407f008d90e9cea3c8a90502dc094f83b3f7e4d079fa",
+      "sha256": "ccaba5c70ffcd5c7bad8407f008d90e9cea3c8a90502dc094f83b3f7e4d079fa"
+    },
+    "src/bp_pipeline/packing/utils_solver.py": {
+      "orig": "53f28457dee50358decda91998c5ad414b849d7633c37842b5d46b44000f1c5d",
+      "sha256": "53f28457dee50358decda91998c5ad414b849d7633c37842b5d46b44000f1c5d"
+    },
+    "src/bp_pipeline/packing/utils_tracker.py": {
+      "orig": "e77fe324f3fdf07fa0f1624a0ffa12cac9b096dd146b7ec9db45f0c61b926f77",
+      "sha256": "e77fe324f3fdf07fa0f1624a0ffa12cac9b096dd146b7ec9db45f0c61b926f77"
+    },
+    "src/bp_pipeline/pipeline.py": {
+      "orig": "a9904cdd4aa6267670ce26c2adb38a0b8f7e3af82d98dbb9fa65cdb62bd4a3eb",
+      "sha256": "8f3cb29c476183741f2e3cbfb5d167d032dfb3fedc7cb98727ab33d6e07179c6"
+    },
+    "src/bp_pipeline/plugins.py": {
+      "orig": "d224730b9966c64ebc001d708e6c26d153d370ffa61643e5d5976fda6b44366c",
+      "sha256": "d224730b9966c64ebc001d708e6c26d153d370ffa61643e5d5976fda6b44366c"
+    },
+    "src/bp_pipeline/rectangle.py": {
+      "orig": "d8136a3f7fc369f1398e18724a0c2a0b7c2218c0b39ff47d82011023a4e62903",
+      "sha256": "d8136a3f7fc369f1398e18724a0c2a0b7c2218c0b39ff47d82011023a4e62903"
+    },
+    "src/bp_pipeline/render_3d.py": {
+      "orig": "18bd744c6475908a10a455f9907b65dde51d4b5c5079d4f30432cc90d1ba78ed",
+      "sha256": "18bd744c6475908a10a455f9907b65dde51d4b5c5079d4f30432cc90d1ba78ed"
+    },
+    "src/bp_pipeline/render_summary.py": {
+      "orig": "f7aecbdf75014dfc51200fc74b2fa57ad139639ce409966939b5284517244c21",
+      "sha256": "f7aecbdf75014dfc51200fc74b2fa57ad139639ce409966939b5284517244c21"
+    },
+    "src/bp_pipeline/shaping/__init__.py": {
+      "orig": "5492d6c7b698c724fb509c0950c01432edcb00fe0eb70f715e30465b2ad78cd3",
+      "sha256": "5492d6c7b698c724fb509c0950c01432edcb00fe0eb70f715e30465b2ad78cd3"
+    },
+    "src/bp_pipeline/shaping/base_rectangle.py": {
+      "orig": "44dda10d86be5ca304bac8dcc3bc2be86bc82c72d67f7c485af97192f5485e1d",
+      "sha256": "44dda10d86be5ca304bac8dcc3bc2be86bc82c72d67f7c485af97192f5485e1d"
+    },
+    "src/bp_pipeline/shaping/bus_adapter.py": {
+      "orig": "f908d0f7f717d6b77935bc939b0c90511348b9abadeafb8e519172e061844630",
+      "sha256": "f908d0f7f717d6b77935bc939b0c90511348b9abadeafb8e519172e061844630"
+    },
+    "src/bp_pipeline/shaping/clip_pattern/__init__.py": {
+      "orig": "8177ef7a7238078a85756c3f30057de6aae03fba799205d5a67f73a4e43ea5fc",
+      "sha256": "8177ef7a7238078a85756c3f30057de6aae03fba799205d5a67f73a4e43ea5fc"
+    },
+    "src/bp_pipeline/shaping/clip_pattern/grid_shaper.py": {
+      "orig": "7be0e8e0af1af3431db07a8a186fe43f28f171fd43db9da51117574691cac441",
+      "sha256": "7be0e8e0af1af3431db07a8a186fe43f28f171fd43db9da51117574691cac441"
+    },
+    "src/bp_pipeline/shaping/clip_pattern/templates.py": {
+      "orig": "d4d2d6f320e640c45229203fa248e6ddd929f6ee06badfe8854823271f26d65c",
+      "sha256": "d4d2d6f320e640c45229203fa248e6ddd929f6ee06badfe8854823271f26d65c"
+    },
+    "src/bp_pipeline/shaping/combined_heuristics.py": {
+      "orig": "d3b4d6470cfb0820b1b2e338871fd68b3153d43c4e28f8396347394b1c4f9454",
+      "sha256": "d3b4d6470cfb0820b1b2e338871fd68b3153d43c4e28f8396347394b1c4f9454"
+    },
+    "src/bp_pipeline/shaping/fan_out_shaping.py": {
+      "orig": "52a654ecfca94a53e12322e51f3f0fc0b78149c3b7b0b948de34807c5ea0bb0e",
+      "sha256": "52a654ecfca94a53e12322e51f3f0fc0b78149c3b7b0b948de34807c5ea0bb0e"
+    },
+    "src/bp_pipeline/shaping/fan_squash.py": {
+      "orig": "e35e8983a3589b33259e1a3b1604338883d9435fdc7188989c0ab5c28d31ee12",
+      "sha256": "e35e8983a3589b33259e1a3b1604338883d9435fdc7188989c0ab5c28d31ee12"
+    },
+    "src/bp_pipeline/shaping/fidelity.py": {
+      "orig": "bb13877fa7738801adc8e015899d6316331e213ff3b9395c939c321d14e90d75",
+      "sha256": "bb13877fa7738801adc8e015899d6316331e213ff3b9395c939c321d14e90d75"
+    },
+    "src/bp_pipeline/shaping/fold_shaping.py": {
+      "orig": "d069d41a383eb03cc1f8ccaf27e9f52b0edd706f1156171d1d7dcb55cd0deb91",
+      "sha256": "d069d41a383eb03cc1f8ccaf27e9f52b0edd706f1156171d1d7dcb55cd0deb91"
+    },
+    "src/bp_pipeline/shaping/folded_region_fold.py": {
+      "orig": "0b3dfee0b12d2d46d0e542636c48ef03ba1fce3dcbc37af53c86964c7dd035b0",
+      "sha256": "0b3dfee0b12d2d46d0e542636c48ef03ba1fce3dcbc37af53c86964c7dd035b0"
+    },
+    "src/bp_pipeline/shaping/geometric_fold_3d_heuristics.py": {
+      "orig": "edd8d64d2fcc8a3a769359f544c6ff95c927c34f9abf4e1b9d1a947542bd8522",
+      "sha256": "edd8d64d2fcc8a3a769359f544c6ff95c927c34f9abf4e1b9d1a947542bd8522"
+    },
+    "src/bp_pipeline/shaping/geometric_fold_3d_heuristics_utils.py": {
+      "orig": "cb081dc0f1cee4b85768335ee1ed3aae479c68060197b15a4437feb8b222ae69",
+      "sha256": "cb081dc0f1cee4b85768335ee1ed3aae479c68060197b15a4437feb8b222ae69"
+    },
+    "src/bp_pipeline/shaping/geometric_simple_fold.py": {
+      "orig": "f1439614ff4a18c2206514062eb261e0a21947aecdd5fec68f83d0355a218f08",
+      "sha256": "f1439614ff4a18c2206514062eb261e0a21947aecdd5fec68f83d0355a218f08"
+    },
+    "src/bp_pipeline/shaping/geometric_utils.py": {
+      "orig": "39bc12b7fa18b621ab1252999d35278136740c2969f1bfaf9bddcfdd768d3bdf",
+      "sha256": "39bc12b7fa18b621ab1252999d35278136740c2969f1bfaf9bddcfdd768d3bdf"
+    },
+    "src/bp_pipeline/shaping/heuristics.py": {
+      "orig": "e367d7f8abcb276882b5833d982c50ad9f42e0d00b488b83dfb0e40d107cf7a9",
+      "sha256": "e367d7f8abcb276882b5833d982c50ad9f42e0d00b488b83dfb0e40d107cf7a9"
+    },
+    "src/bp_pipeline/shaping/heuristics_3d.py": {
+      "orig": "ee44749ac0ca0510eb370eb56442873bb8654befaf816dd53e2b5c76b8b55150",
+      "sha256": "ee44749ac0ca0510eb370eb56442873bb8654befaf816dd53e2b5c76b8b55150"
+    },
+    "src/bp_pipeline/shaping/heuristics_utils.py": {
+      "orig": "1652001b51fa6f6cf91bfa069e26a58deab7a54de64566713f1a60ba924e5053",
+      "sha256": "1652001b51fa6f6cf91bfa069e26a58deab7a54de64566713f1a60ba924e5053"
+    },
+    "src/bp_pipeline/shaping/inflate_river.py": {
+      "orig": "a86a06d74a529bbdd7dfed047757aa0956f245fe839590a21ff03ad6e1a9a929",
+      "sha256": "a86a06d74a529bbdd7dfed047757aa0956f245fe839590a21ff03ad6e1a9a929"
+    },
+    "src/bp_pipeline/shaping/narrow_flap_shaping.py": {
+      "orig": "fcae347de44b607c1644e853c858dced9003753b5c1cc46a21c044947786d799",
+      "sha256": "fcae347de44b607c1644e853c858dced9003753b5c1cc46a21c044947786d799"
+    },
+    "src/bp_pipeline/shaping/overlay_3d.py": {
+      "orig": "993761659e7d4a3fe6bc78b9c54587d2206f2379caf7fb7bc6af412e94761420",
+      "sha256": "993761659e7d4a3fe6bc78b9c54587d2206f2379caf7fb7bc6af412e94761420"
+    },
+    "src/bp_pipeline/shaping/paper_layout.py": {
+      "orig": "d88cce64c8836a4ad4fd849f6ae491dca86c8bba43abf13b0e82c6bc109ecff9",
+      "sha256": "d88cce64c8836a4ad4fd849f6ae491dca86c8bba43abf13b0e82c6bc109ecff9"
+    },
+    "src/bp_pipeline/shaping/pose_alignment.py": {
+      "orig": "393ad854d73ba26c56a6fb5ccbfeb145a361125755be84c7ae0a6ff7d249ac77",
+      "sha256": "393ad854d73ba26c56a6fb5ccbfeb145a361125755be84c7ae0a6ff7d249ac77"
+    },
+    "src/bp_pipeline/shaping/recipes.py": {
+      "orig": "10b9a69fa87d3d9ad1ad1874bd563c3414a4baf71cbb645d3af63aaa1f683271",
+      "sha256": "10b9a69fa87d3d9ad1ad1874bd563c3414a4baf71cbb645d3af63aaa1f683271"
+    },
+    "src/bp_pipeline/shaping/relief.py": {
+      "orig": "5973b4cfbcb8c28afa965ec6deb3f02b88685ab8523696067baa814e13145e56",
+      "sha256": "5973b4cfbcb8c28afa965ec6deb3f02b88685ab8523696067baa814e13145e56"
+    },
+    "src/bp_pipeline/shaping/shaping_elements.py": {
+      "orig": "8db4781d47fe17841cf2440a8c6addae0201fc127645ba22e79b3a7d9791dc6f",
+      "sha256": "8db4781d47fe17841cf2440a8c6addae0201fc127645ba22e79b3a7d9791dc6f"
+    },
+    "src/bp_pipeline/shaping/shaping_utils.py": {
+      "orig": "a37dbd5988d06dbb629a65a005644d854ff8adb8da1ef128bf3442f2cb0fb9bd",
+      "sha256": "a37dbd5988d06dbb629a65a005644d854ff8adb8da1ef128bf3442f2cb0fb9bd"
+    },
+    "src/bp_pipeline/shaping/squash_sink_shaping.py": {
+      "orig": "6ac0080e12cf4bb127999e67f6fd933bbf2480d887bc17c8e2dca80082da0e23",
+      "sha256": "6ac0080e12cf4bb127999e67f6fd933bbf2480d887bc17c8e2dca80082da0e23"
+    },
+    "src/bp_pipeline/shaping/state.py": {
+      "orig": "f2fe6bb31850eebbd4d369ea40e74d78d669fc866d3a2d8a4e469ac2cafcacc8",
+      "sha256": "f2fe6bb31850eebbd4d369ea40e74d78d669fc866d3a2d8a4e469ac2cafcacc8"
+    },
+    "src/bp_pipeline/shaping/toolbox.py": {
+      "orig": "ab40d043a882d4170bac3cbcfeec60134cf57f55edf82358fdb977e99d15c645",
+      "sha256": "ab40d043a882d4170bac3cbcfeec60134cf57f55edf82358fdb977e99d15c645"
+    },
+    "src/bp_pipeline/shaping/types.py": {
+      "orig": "882eb8864f13573f079d3ee94f9e83961342788824cc5d9f3fe6438dce3e3c48",
+      "sha256": "882eb8864f13573f079d3ee94f9e83961342788824cc5d9f3fe6438dce3e3c48"
+    },
+    "src/bp_pipeline/shaping/vector.py": {
+      "orig": "c1929b163b38159bb172e60f68f9b39d429f685cbd8e61deba709709a4e9b557",
+      "sha256": "c1929b163b38159bb172e60f68f9b39d429f685cbd8e61deba709709a4e9b557"
+    },
+    "src/bp_pipeline/shaping/zigzag_shaping.py": {
+      "orig": "f771e1ac99063d9b74d87cecf088cacb85ed408f101f9afb48efc66e278c5d14",
+      "sha256": "f771e1ac99063d9b74d87cecf088cacb85ed408f101f9afb48efc66e278c5d14"
+    },
+    "src/bp_pipeline/solving/__init__.py": {
+      "orig": "fe7fc60fa4af057cfab612e3eaed7a6e012878bd2e640de7ebd02335f6d26a76",
+      "sha256": "fe7fc60fa4af057cfab612e3eaed7a6e012878bd2e640de7ebd02335f6d26a76"
+    },
+    "src/bp_pipeline/solving/central_fold_utils.py": {
+      "orig": "ad97a77b7cb5863d04477daf42fd72d958542f306fc9a756574470edcb3ebae9",
+      "sha256": "ad97a77b7cb5863d04477daf42fd72d958542f306fc9a756574470edcb3ebae9"
+    },
+    "src/bp_pipeline/solving/hinges.py": {
+      "orig": "cf29bb6afce9f727c4f4343ca5c8d7b1be10e3de1be0fbb998e18cb28aa4ced3",
+      "sha256": "ebdf30fd2df1bd7637634bcd2633485cc39ee4a59407260ed8e42a0b29d06abb"
+    },
+    "src/bp_pipeline/solving/level_shifters.py": {
+      "orig": "0769724d31e1a2d709a1d6f89096917f5b89281d450c26fd4ac8c5a531bcf8fd",
+      "sha256": "785f0d6aeb4f43b30f782b8688f71a2ed81bce3572e2e351bc24dfbc3aaca621"
+    },
+    "src/bp_pipeline/solving/partition.py": {
+      "orig": "710a004c7bf9ce95b5d7cf594e7dd72b7139fa03775dc0973b770261b27dd083",
+      "sha256": "710a004c7bf9ce95b5d7cf594e7dd72b7139fa03775dc0973b770261b27dd083"
+    },
+    "src/bp_pipeline/solving/pleats.py": {
+      "orig": "19322ceba30349377674c29d5fd4fe505c9b910a3b10473c35e0fd54038cda6d",
+      "sha256": "19322ceba30349377674c29d5fd4fe505c9b910a3b10473c35e0fd54038cda6d"
+    },
+    "src/bp_pipeline/solving/ridges.py": {
+      "orig": "d2a5e978fc88bb1c6a5591162257b1b26344f312705f539e4b00e51ee15ed06b",
+      "sha256": "d2a5e978fc88bb1c6a5591162257b1b26344f312705f539e4b00e51ee15ed06b"
+    },
+    "src/bp_pipeline/solving/solvability.py": {
+      "orig": "ca24633431fe507b4e3f91baf9dd42424f3ff6cdc72529690b8b2dac14a05873",
+      "sha256": "ca24633431fe507b4e3f91baf9dd42424f3ff6cdc72529690b8b2dac14a05873"
+    },
+    "src/bp_pipeline/solving/utils.py": {
+      "orig": "e18246286ee4ac6759e27345d2d08a0af8018c7d3cf16f69f851a5d92c6a3a1e",
+      "sha256": "e18246286ee4ac6759e27345d2d08a0af8018c7d3cf16f69f851a5d92c6a3a1e"
+    },
+    "src/bp_pipeline/solving/utils_ls.py": {
+      "orig": "6a86637f83f1632142a88a6a0be180ee83c32299f2a31cf9508c0a8d6626de39",
+      "sha256": "6a86637f83f1632142a88a6a0be180ee83c32299f2a31cf9508c0a8d6626de39"
+    },
+    "src/bp_pipeline/stick_figures/__init__.py": {
+      "orig": "9d2767190fb6702cbbef37c43a95d5c346fd913ea2e1c09e4a6bb54f7770f338",
+      "sha256": "9d2767190fb6702cbbef37c43a95d5c346fd913ea2e1c09e4a6bb54f7770f338"
+    },
+    "src/bp_pipeline/stick_figures/angle_utils.py": {
+      "orig": "d14acf4d907ba28e973a135c5de296188517deb3092cb9f527ed05032024dea3",
+      "sha256": "d14acf4d907ba28e973a135c5de296188517deb3092cb9f527ed05032024dea3"
+    },
+    "src/bp_pipeline/stick_figures/converters.py": {
+      "orig": "9fce464f53211681b7e6ad6a42accc95337e60cdd9a58d13dac79d29ad102f8e",
+      "sha256": "9fce464f53211681b7e6ad6a42accc95337e60cdd9a58d13dac79d29ad102f8e"
+    },
+    "src/bp_pipeline/stick_figures/examples/__init__.py": {
+      "orig": "9df666c4bd7aab3ca799ba8bb79b7e8c57e547ee7b5f30e925efad1d66e37e16",
+      "sha256": "9df666c4bd7aab3ca799ba8bb79b7e8c57e547ee7b5f30e925efad1d66e37e16"
+    },
+    "src/bp_pipeline/stick_figures/examples/example_trees.py": {
+      "orig": "518c07da47ccee077a6a40fa468b9fa5f08151d44d5482ece63d76c8e653dc3c",
+      "sha256": "518c07da47ccee077a6a40fa468b9fa5f08151d44d5482ece63d76c8e653dc3c"
+    },
+    "src/bp_pipeline/stick_figures/graph_checks.py": {
+      "orig": "da6d4982db95e9ac977865ac1993045c9f5e8d58cb91169fa8c84de2e2a5341c",
+      "sha256": "da6d4982db95e9ac977865ac1993045c9f5e8d58cb91169fa8c84de2e2a5341c"
+    },
+    "src/bp_pipeline/stick_figures/packing_utils.py": {
+      "orig": "7b529e1a3c8fd2d9e30e1c8d830c0072ec1217733424b598951f3263d2eed020",
+      "sha256": "7b529e1a3c8fd2d9e30e1c8d830c0072ec1217733424b598951f3263d2eed020"
+    },
+    "src/bp_pipeline/stick_figures/shaping_templates.py": {
+      "orig": "e5bce42c964efc5670d45fd72d67c4ba4a6e868ecab1b281a0faa0e6a39fe083",
+      "sha256": "e5bce42c964efc5670d45fd72d67c4ba4a6e868ecab1b281a0faa0e6a39fe083"
+    },
+    "src/bp_pipeline/stick_figures/stick.py": {
+      "orig": "f8a0a59bb18f4d897c27c3d6285004863e6eab0d24126c1a81de4c1c02fdd109",
+      "sha256": "f8a0a59bb18f4d897c27c3d6285004863e6eab0d24126c1a81de4c1c02fdd109"
+    },
+    "src/bp_pipeline/stick_figures/stick_figure.py": {
+      "orig": "3b40bc2307455ed3b9dfe0d7655d832c7d74dc91ea0868fae8bfa4302e89c80f",
+      "sha256": "3b40bc2307455ed3b9dfe0d7655d832c7d74dc91ea0868fae8bfa4302e89c80f"
+    },
+    "src/bp_pipeline/stick_figures/traversal.py": {
+      "orig": "2f119a797fde435be7ea052b14f5995a130c5ccae124c47ee65afdaea3e5e335",
+      "sha256": "2f119a797fde435be7ea052b14f5995a130c5ccae124c47ee65afdaea3e5e335"
+    },
+    "src/bp_pipeline/stick_figures/visualize.py": {
+      "orig": "d2aeec855ce6673ac55875a34ad415c2a826c32a58f8ae7766a10879f4ee8019",
+      "sha256": "d2aeec855ce6673ac55875a34ad415c2a826c32a58f8ae7766a10879f4ee8019"
+    },
+    "src/bp_pipeline/third_party/__init__.py": {
+      "orig": "1d284d2e54143d67231bd9e41fc5c76d7bd71a023ae5497c6001fe24c499c146",
+      "sha256": "1d284d2e54143d67231bd9e41fc5c76d7bd71a023ae5497c6001fe24c499c146"
+    },
+    "src/bp_pipeline/third_party/flat_folder/LICENSE": {
+      "orig": "1ff29c9d6128f9034be64e9a650d3fea6e76d5af82b2b9aa8bb7db9ac0ec5c55",
+      "sha256": "1ff29c9d6128f9034be64e9a650d3fea6e76d5af82b2b9aa8bb7db9ac0ec5c55"
+    },
+    "src/bp_pipeline/third_party/flat_folder/README.md": {
+      "orig": "17ccebb343d4adf23a7babd88b5578c8b2662fac4a31e1d10fd8bc26de81bf78",
+      "sha256": "17ccebb343d4adf23a7babd88b5578c8b2662fac4a31e1d10fd8bc26de81bf78"
+    },
+    "src/bp_pipeline/third_party/flat_folder/__init__.py": {
+      "orig": "bbe3f5730bd5fc69a419893daa0cd1f73f330cd31a8b70a2081941c82f7e5244",
+      "sha256": "bbe3f5730bd5fc69a419893daa0cd1f73f330cd31a8b70a2081941c82f7e5244"
+    },
+    "src/bp_pipeline/third_party/flat_folder/constraints.py": {
+      "orig": "316720a44da37f356bc03beeda64bd00d187e8468871ad19ca9cef558b795157",
+      "sha256": "316720a44da37f356bc03beeda64bd00d187e8468871ad19ca9cef558b795157"
+    },
+    "src/bp_pipeline/third_party/flat_folder/face_constraints.py": {
+      "orig": "17b381c77449edc108ac9d49c42c56a5493cb8236b9d710d5563fb8c154b2c90",
+      "sha256": "17b381c77449edc108ac9d49c42c56a5493cb8236b9d710d5563fb8c154b2c90"
+    },
+    "src/bp_pipeline/third_party/flat_folder/fold_cp.py": {
+      "orig": "bb30a04fd11b0ce52f9c392b5916e1199686e668efcd94bffcd5c6a955dc9417",
+      "sha256": "bb30a04fd11b0ce52f9c392b5916e1199686e668efcd94bffcd5c6a955dc9417"
+    },
+    "src/bp_pipeline/third_party/flat_folder/folded_state.py": {
+      "orig": "14563d25d7733440f6241505ad9b21deb803064f1b4152a568d2c2b5436d72a8",
+      "sha256": "14563d25d7733440f6241505ad9b21deb803064f1b4152a568d2c2b5436d72a8"
+    },
+    "src/bp_pipeline/third_party/flat_folder/graph_creation.py": {
+      "orig": "34cb69513674a547b8d1e1347fed77ca7d871569b91ded1244c6f83fc69e3c45",
+      "sha256": "34cb69513674a547b8d1e1347fed77ca7d871569b91ded1244c6f83fc69e3c45"
+    },
+    "src/bp_pipeline/third_party/flat_folder/graph_topology.py": {
+      "orig": "04c232ff651e530f6333185be0c3168138c9d597ae1cc3e5ea78e84b0310d4d0",
+      "sha256": "04c232ff651e530f6333185be0c3168138c9d597ae1cc3e5ea78e84b0310d4d0"
+    },
+    "src/bp_pipeline/third_party/flat_folder/io_utils.py": {
+      "orig": "5bc7c0d0530ce349d8de7a3bc0b579ad41439b984ea3ce81ef4e5a060ea851b7",
+      "sha256": "5bc7c0d0530ce349d8de7a3bc0b579ad41439b984ea3ce81ef4e5a060ea851b7"
+    },
+    "src/bp_pipeline/third_party/flat_folder/logging.py": {
+      "orig": "32f17a4f3c6ff778e120a59154b64020d028ed79889060ce126505aad5808cf9",
+      "sha256": "32f17a4f3c6ff778e120a59154b64020d028ed79889060ce126505aad5808cf9"
+    },
+    "src/bp_pipeline/third_party/flat_folder/math_utils.py": {
+      "orig": "4e0f088e55494e7b8350df64399dcda8453819b1569d65c4adb788a0109e4f92",
+      "sha256": "4e0f088e55494e7b8350df64399dcda8453819b1569d65c4adb788a0109e4f92"
+    },
+    "src/bp_pipeline/third_party/flat_folder/solver.py": {
+      "orig": "0a5db05a8f71417efdccab243268022cf00f25d59d803569baeda42f3f1197e3",
+      "sha256": "0a5db05a8f71417efdccab243268022cf00f25d59d803569baeda42f3f1197e3"
+    },
+    "src/bp_pipeline/third_party/flat_folder/sorted_list.py": {
+      "orig": "1a3e51bbb679217a178a37fee506a50a02ee203c6cac76db0445c70c71687dae",
+      "sha256": "1a3e51bbb679217a178a37fee506a50a02ee203c6cac76db0445c70c71687dae"
+    },
+    "src/bp_pipeline/third_party/flat_folder/svg.py": {
+      "orig": "0e80bd44587fa17aa6542fbad6ca00f513f2bd9642a203131e74ec8f97b22633",
+      "sha256": "0e80bd44587fa17aa6542fbad6ca00f513f2bd9642a203131e74ec8f97b22633"
+    },
+    "src/bp_pipeline/timeout.py": {
+      "orig": "c82bcfbd4b317da34fecaff1ebbb7abfea1f0c131f7763f4cd2ee23cffc9ac86",
+      "sha256": "c82bcfbd4b317da34fecaff1ebbb7abfea1f0c131f7763f4cd2ee23cffc9ac86"
+    },
+    "src/bp_pipeline/utils_tree.py": {
+      "orig": "d92a51cfd3074c3ddc20dba64d39a268f982e935f6ec84eeaed4574fe6740b69",
+      "sha256": "d92a51cfd3074c3ddc20dba64d39a268f982e935f6ec84eeaed4574fe6740b69"
+    },
+    "src/bp_pipeline/viz.py": {
+      "orig": "79a1af67170f196cd655681a3b30392db379ff35bf580534625291fbca5e9ad0",
+      "sha256": "79a1af67170f196cd655681a3b30392db379ff35bf580534625291fbca5e9ad0"
+    }
+  }
+}

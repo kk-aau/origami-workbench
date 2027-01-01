@@ -6,7 +6,7 @@ import {openNumberDesign} from '../../src/app/numberOrigamiWorkspace';
 import {exportDocument,importDocument} from '../../src/core/formats';
 
 const cases = [
-  ['9053',22,12], ['8008',21,13], ['2027',20,12], ['2028',22,13],
+  ['9053',22,12], ['8008',21,13], ['2027',20,11], ['2028',22,13],
   ['6053',21,14], ['6053',22,13], ['1779',22,14], ['4881',25,15],
   ['0881',23,14], ['8888',23,14], ['0007',22,14], ['0295',24,13],
 ] as const;

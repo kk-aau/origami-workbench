@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {hasNumberLayout,hasObliqueParts,numberDivisionChoices,numberDivisionFactors,numberGridGuide,shortcutRecipe,recommendNumberSide,refinedSide} from '../../src/app/numberOrigamiDivisions';
+import {hasNumberLayout,hasObliqueParts,numberDivisionChoices,numberDivisionFactors,numberGridGuide,shortcutRecipe,recommendNumberSide,refinedSide,reflowSide} from '../../src/app/numberOrigamiDivisions';
 import {obliqueParts} from '../../src/app/numberObliqueParts';
 import {unpackNumberLayout} from '../../src/app/numberOrigamiLayout';
 import {generateNumberOrigami} from '../../src/app/numberOrigami';
@@ -15,7 +15,7 @@ test('全部四位数字都有推荐网格，常规倍数之外仅开放两份�
     total+=verified.length;layouts+=previous.optimized.length;
     originalTotal+=Object.keys(previous.depths).length;
     if(previous.optimized.length)optimizedTargets++;
-    assert.ok(optimized.every(n=>verified.includes(n)&&(shortcutRecipe(text,n)||refinedSide(text,n))),text);
+    assert.ok(optimized.every(n=>verified.includes(n)&&(shortcutRecipe(text,n)||refinedSide(text,n)||reflowSide(text,n))),text);
     assert.ok(verified.includes(24),text);
     for(const n of verified){
       if(previous.depths[n]===undefined)newPairs++;
@@ -47,7 +47,7 @@ test('全部四位数字都有推荐网格，常规倍数之外仅开放两份�
     assert.ok(verified.every(n=>options.includes(n)),text);
     assert.ok(options.every(n=>Number.isInteger(n)&&n>=min&&n<=max&&
       (numberDivisionFactors.some(d=>n%d===0)||(n===23&&optimized.includes(n)))),text);
-    if(optimized.includes(recommended))assert.ok(shortcutRecipe(text,recommended)||refinedSide(text,recommended));
+    if(optimized.includes(recommended))assert.ok(shortcutRecipe(text,recommended)||refinedSide(text,recommended)||reflowSide(text,recommended));
     else if(hasNumberLayout(text,recommended))assert.equal(unpackNumberLayout(text,recommended).side,recommended);
     else{
       assert.ok(hasObliqueParts(text,recommended));

@@ -94,6 +94,11 @@
 .generation .gen-factors button:first-child {font-family:inherit;font-size:12px}
 .generation :is(.gen-examples,.gen-factors,.gen-family-states) button[aria-pressed=true],.generation .gen-recent button[aria-pressed=true] {color:var(--accent);background:var(--tint);border-color:color-mix(in srgb,var(--accent) 56%,var(--tint));font-weight:600}
 .gen-caption {display:block;margin:14px 0 6px}
+.gen-division-caption {display:flex;align-items:center;justify-content:space-between;gap:4px}
+.generation .gen-row .no-integral {font-size:12px}
+.generation .gen-use-auto {margin-top:5px;color:var(--accent);font-size:12px;background:var(--tint)}
+.generation .no-grid-note {display:block;margin-top:7px;color:var(--accent);font-size:12px}
+.gen-marking {min-width:0}
 .generation :is(#gen-divisions,#gen-family) {
   width:100%;
   min-height:36px;
@@ -111,23 +116,29 @@
 .gen-turn-pins ol {margin:4px 0 0;padding-left:20px;font-variant-numeric:tabular-nums}
 .gen-locate button[aria-pressed]::before {border:2px solid #ed8018;width:9px;height:9px}
 .gen-locate p {margin-top:6px}
-.generation .gen-settings>section.gen-solve {padding-top:0;border-top:0}
-.generation .gen-cta {
-  width:100%;
-  margin-top:0;
-  min-height:42px;
-  font-weight:600;
-  font-size:14px;
-  background:var(--gen-solid);
-  color:#fff;
-  border:1px solid #17523f;
-  border-radius:7px;
-  gap:9px;
+.generation .gen-settings>section.gen-solve {
+  display:flex;
+  gap:8px;
+  align-items:center;
+  justify-content:space-between;
+  padding-top:0;
+  border-top:0;
 }
-.generation .gen-cta:hover:enabled {background:#174f40;color:#fff}
-.generation .gen-cta .gen-icon {width:19px;height:19px}
+.generation .gen-cta {
+  flex-shrink:0;
+  min-height:28px;
+  padding:3px 8px;
+  font-weight:600;
+  font-size:12px;
+  background:var(--paper);
+  color:var(--accent);
+  border:1px solid var(--line);
+  border-radius:5px;
+  gap:5px;
+}
+.generation .gen-cta:hover:enabled {background:var(--tint);color:var(--accent)}
+.generation .gen-cta .gen-icon {width:14px;height:14px}
 #gen-feedback {font-size:12px;color:var(--muted);line-height:1.7;overflow-wrap:anywhere}
-#gen-feedback:not(:empty) {margin-top:10px}
 #gen-feedback[role=alert] {color:var(--danger)}
 .gen-recent>div:last-child {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .generation .gen-recent button {flex-direction:column;gap:4px;border-color:var(--line);padding:10px 6px 6px}
@@ -241,7 +252,6 @@
   .gen-actions {padding-block:6px}
   .generation #gen-digits {padding-block:6px;margin:7px 0;font-size:30px}
   .gen-caption {margin:8px 0 5px}
-  .generation .gen-cta {min-height:38px}
   .gen-preview-paper {margin:8px 0;padding-block:14px;min-height:84px}
   .gen-stock {margin-top:7px}
   .gen-data dl {row-gap:5px;margin:8px 0 12px}
@@ -313,7 +323,13 @@
   .generation .gen-settings>section.gen-grid {border:0}
   .generation .gen-settings>section {padding-block:12px}
   .generation .gen-settings>section.gen-solve {padding-block:5px 12px}
-  .gen-recent>div:last-child {grid-template-columns:repeat(3,1fr)}
+  .gen-recent>div:last-child {
+    grid-template-columns:none;
+    grid-auto-flow:column;
+    grid-auto-columns:122px;
+    overflow-x:auto;
+    scrollbar-width:thin;
+  }
 }
 @container generation (max-width:430px) {
   .gen-settings,.gen-inspector,.gen-inspector .gen-data {display:block}

@@ -44,9 +44,12 @@ export interface NumberContact {
   cell:number;
   flaps:number[];
   through:number[];
+  /** One net.folds index per flap pair, on this atomic projected edge. */
+  indices?:number[];
+  vertices?:[number,number];
 }
 
-export function numberOverlay(net:PreparedNumberNet){
+export function numberOverlay(net:PreparedNumberNet,traceFolds=false){
   const map=overlay(net),count=net.faces.length;
   const regions=map.cells.map(({faces})=>{
     const target=faces[faces.length-1]-count,stack=faces.slice(0,-1);
@@ -60,6 +63,7 @@ export function numberOverlay(net:PreparedNumberNet){
   for(const {a,b,leftCell,rightCell,ringOwners} of map.edges){
     const sides=[leftCell,rightCell];
     const ending:number[][]=[[],[]];
+    const indices:number[][]|undefined=traceFolds?[[],[]]:undefined;
     for(const ring of ringOwners){
       const face=map.rings[ring].face;
       if(face>=count)continue;
@@ -70,12 +74,17 @@ export function numberOverlay(net:PreparedNumberNet){
         const pile=regions[sides[side]]?.stack;
         checkNet(pile?.includes(left)&&pile.includes(right));
         ending[side].push(left,right);
+        indices?.[side].push(i);
         covered[i]=1;
       }
     }
     if(!ending[0].length&&!ending[1].length)continue;
     const through=leftCell<0||rightCell<0?[]:regions[leftCell].stack.filter(f=>regions[rightCell].stack.includes(f));
-    for(const side of [0,1])if(ending[side].length)contacts.push({cell:sides[side],flaps:ending[side],through});
+    for(const side of [0,1])if(ending[side].length){
+      const contact:NumberContact={cell:sides[side],flaps:ending[side],through};
+      if(indices){contact.indices=indices[side];contact.vertices=[a,b];}
+      contacts.push(contact);
+    }
   }
   checkNet(!covered.includes(0));
   return {map,regions,contacts};

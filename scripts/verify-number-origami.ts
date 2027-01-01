@@ -18,7 +18,9 @@ const rebuild=args.length===1&&args[0]==='--depth-index';
 if(rebuild)args.pop();
 const index:number[][]=[];
 const targets=args.length?args:Array.from({length:10000},(_,i)=>String(i).padStart(4,'0'));
-if(!rebuild)console.log('数字,方纸等分,最厚层数,线段数含边界,正面可见面,实际纸面,重叠纸面对,认证区域,非45度斜折段,最厚区格数,折痕总长格数,22.5度与67.5度段,默认推荐');
+// This table covers explicit ordinary divisions. An automatic request may
+// prefer a different material at the same division (see verify-number-variants).
+if(!rebuild)console.log('数字,方纸等分,最厚层数,线段数含边界,正面可见面,实际纸面,重叠纸面对,认证区域,非45度斜折段,最厚区格数,折痕总长格数,22.5度与67.5度段,推荐等分');
 for(const text of targets){
   const {verified,recommended,depths,previous}=numberDivisionChoices(text);
   const measured:number[]=[];

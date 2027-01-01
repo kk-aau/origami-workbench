@@ -46,6 +46,10 @@ export function formatArea(value:number){
   return Math.abs(exact-value)<1e-10?exact+' 格':'约 '+Number(value.toFixed(2))+' 格';
 }
 
+/** The same exact ink boundary used for erasure and area measurements.
+ * Return open rings, including holes, without resampling oblique edges. */
+export const gridShapeRegions=(shape:GridShape):GridRegions=>unclose(union(shape));
+
 /** A full 2×2 warning is warranted only if the *whole* box is filled.
  * Reject squares crossed by the boundary, then test one interior point. */
 function fullSquare(polygon:GridVertex[][],x:number,y:number){

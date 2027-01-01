@@ -5,6 +5,8 @@ import obliqueIndex from './numberObliqueIndex.json';
 import peaks from './numberOrigamiDepths.json';
 import shortcutIndex from './numberOrigamiShortcuts.json';
 import refinements from './numberOrigamiRefinementIndex.json';
+import integralIndex from './numberOrigamiIntegralIndex.json';
+import reflowIndex from './numberReflowIndex.json';
 
 // A second generation of verified candidates may reduce the thickness
 // of a known side or make a previously unavailable side possible. The
@@ -14,12 +16,23 @@ type RefinementTable=Record<string,readonly RefinedSide[]|undefined>;
 const updates=refinements.choices as unknown as RefinementTable;
 const angleChoices=refinements.angles as unknown as RefinementTable;
 const primaryAngles=refinements.primary as Record<string,readonly number[]|undefined>;
-interface PreviousChoices {depths:Record<number,number>;optimized:number[]}
+// The optional flag means the ordinary CP already uses whole grid points.
+// Do not suggest bisecting that same sheet again.
+type MarkedSide=readonly [key:number,peak:number,alreadyIntegral?:boolean];
+const extraIntegral=integralIndex as unknown as Record<string,readonly MarkedSide[]|undefined>;
+const routes=reflowIndex as unknown as Record<string,[number,number,number|null][]|undefined>;
+export function reflowSide(text:string,n:number){
+  return routes[text]?.find(item=>item[0]===n);
+}
+interface Ranking {depths:Record<number,number>;optimized:number[]}
+interface PreviousChoices extends Ranking {beforeReflow?:Ranking}
 export function refinedSide(text:string,side:number){
   return updates[text]?.find(row=>row[0]===side);
 }
 export function numberAngleOptions(text:string){
-  return (angleChoices[text]??[]).map(([side,peak])=>({side,peak}));
+  return (angleChoices[text]??[]).map(([side,peak])=>({
+    side,peak:text==='2027'&&side===20?11:reflowSide(text,side)?.[2]??peak
+  }));
 }
 
 // Some ordinary entries already contain an exact angle bisector. Do not
@@ -59,7 +72,22 @@ export function hasNumberLayout(text:string,side:number){
   return side>=16&&side<=maxNumberDivisions&&!!(index[Number(text)]&(1<<(side-16)));
 }
 
-export function numberDivisionChoices(raw:string){
+/** A number above 32 is a precision key for local half-grid marks.
+ * Filter factors by the real sheet division count, never by this key. */
+export function numberSheetSide(key:number){
+  return key>maxNumberDivisions?key/2:key;
+}
+
+export function recommendIntegralSide(available:readonly number[],depths:Record<number,number>):number|undefined{
+  const sides=available.filter(k=>depths[k]!==undefined);
+  // A real all-integer layout is preferable to a drawing aid. Inside
+  // either class first reduce thickness and then prefer an easy grid.
+  const cost=(k:number)=>Number(k>maxNumberDivisions);
+  const rank=(k:number)=>[16,20,24,28,32,30,26,22,18,25,21,27,23].indexOf(numberSheetSide(k));
+  return sides.sort((a,b)=>cost(a)-cost(b)||depths[a]-depths[b]||rank(a)-rank(b)||a-b)[0];
+}
+
+export function numberDivisionChoices(raw:string,integerOnly=false){
   const {text,rows}=digitTarget(raw);
   // Perimeter for tracing either ink or the light background, including
   // return bridges. This is a search bound for these two constructions.
@@ -91,9 +119,48 @@ export function numberDivisionChoices(raw:string){
     if(!optimized.includes(n))optimized.push(n);
     depths[n]=peak;
   }
+  if(routes[text])previous.beforeReflow={depths:{...depths},optimized:optimized.slice()};
+  for(const [n,peak]of routes[text]??[]){
+    if(!optimized.includes(n))optimized.push(n);
+    depths[n]=peak;
+  }
+  if(text==='2027')depths[20]=11;
   for(const list of [options,verified,optimized])list.sort((a,b)=>a-b);
+  if(integerOnly){
+    const points:Record<number,number>={};
+    // Only known integer/half-grid materials can be marked locally this
+    // way. The generator checks the actual reconstructed sheet as well.
+    for(const n of verified){
+      if(2*n>maxNumberDivisions&&!usesNumberBisector(text,n))
+        points[n*2]=depths[n];
+    }
+    for(const [key,p,alreadyIntegral] of extraIntegral[text]??[]){
+      points[key]=p;
+      if(alreadyIntegral)delete points[2*key];
+    }
+    const keys=Object.keys(points).map(Number).sort((a,b)=>a-b);
+    return {min:keys[0]??0,max:keys.at(-1)??0,recommended:recommendIntegralSide(keys,points)??0,
+      options:keys,verified:keys.slice(),depths:points,optimized:[] as number[],originalDepths,previous};
+  }
   const recommended=recommendNumberSide(verified,depths,optimized,originalDepths,previous)!;
   return {min:options[0],max:maxNumberDivisions,recommended,options,verified,depths,optimized,originalDepths,previous};
+}
+
+/** The search API also accepts unexplored paper sizes. An interactive
+ * menu triggers a real solve on selection, so only show proven layouts.
+ * Compute factors before filtering, in units of the physical sheet. */
+export function numberDivisionMenu(text:string,integerOnly=false,requestedFactor=0){
+  const choices=numberDivisionChoices(text,integerOnly);
+  const {verified,depths,optimized,originalDepths,previous}=choices;
+  const factors=numberDivisionFactors.filter(f=>verified.some(k=>numberSheetSide(k)%f===0));
+  const factor=factors.find(f=>f===requestedFactor)??0;
+  const options=verified.filter(k=>!factor||numberSheetSide(k)%factor===0);
+  // With no explicit filter the ordinary solver chooses its own material.
+  // In particular, automatic 2027 and manual 20 are different designs.
+  const suggested=integerOnly?recommendIntegralSide(options,depths):
+    factor?recommendNumberSide(options,depths,optimized,originalDepths,previous):undefined;
+  const localSuggestion=suggested!==undefined&&suggested!==numberSheetSide(suggested)?suggested:undefined;
+  return {choices,factor,factors,options,localSuggestion,automatic:localSuggestion?undefined:suggested};
 }
 
 function simpleGrid(order:readonly number[],depths:Record<number,number>){
@@ -109,7 +176,11 @@ export function recommendNumberSide(available:readonly number[],depths:Record<nu
   // Keep the previous recommendation as a bound, including when filtered.
   // Reapplying the easy-grid tie break to improved depths could switch a
   // 25/14 to a 24/15 even though the first design is still available.
-  const prior=previous&&recommendNumberSide(available,previous.depths,previous.optimized,originalDepths);
+  const last=previous?.beforeReflow;
+  const prior=last&&previous
+    ?recommendNumberSide(available,last.depths,last.optimized,originalDepths,
+      {depths:previous.depths,optimized:previous.optimized})
+    :previous&&recommendNumberSide(available,previous.depths,previous.optimized,originalDepths);
   const usual=prior??simpleGrid(order,originalDepths)??simpleGrid(order,depths);
   if(usual===undefined)return;
   return order.filter(n=>(optimized.includes(n)||n===usual)&&n<=usual&&depths[n]<=depths[usual]&&

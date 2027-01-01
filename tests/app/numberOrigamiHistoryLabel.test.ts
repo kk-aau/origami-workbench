@@ -28,12 +28,12 @@ test('打开与恢复历史用设计本身的层厚，同字同格甚至同峰�
       else tool.clearResult();
       setStep(step+1);
     }else{
-      assert.equal(tool.optionLabel(20),'20 · 已优化 · 12 层');
-      assert.equal(tool.optionLabel(26),'26 · 已验证 · 16 层');
+      assert.equal(tool.optionLabel(20),'20 等分 · 11 层');
+      assert.equal(tool.optionLabel(26),'26 等分 · 16 层');
     }
     return null;
   }
   renderToStaticMarkup(createElement(Probe));
-  assert.deepEqual(labels,['20 · 当前设计 · 14 层','20 · 当前设计 · 12 层','20 · 当前设计 · 14 层',
+  assert.deepEqual(labels,['20 · 当前设计 · 14 层','20 · 当前设计 · 11 层','20 · 当前设计 · 14 层',
     '26 · 当前设计 · 16 层','26 · 当前设计 · 16 层']);
 });

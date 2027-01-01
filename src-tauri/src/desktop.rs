@@ -219,7 +219,8 @@ fn writable_project(kind:&str,path:&Path) -> bool {
 
 fn generator_close_design(name:&str) -> bool {
     name.ends_with(".zhezhi.json") || name.ends_with(".hanzi-grid.json") ||
-        name.ends_with(".oripixel.json") || name.ends_with(".maze.json") || name.ends_with(".relief.json")
+        name.ends_with(".oripixel.json") || name.ends_with(".maze.json") || name.ends_with(".relief.json") ||
+        name.ends_with(".explori.json")
 }
 
 fn svg_target(path:&Path) -> bool {
@@ -554,6 +555,12 @@ mod tests {
     use super::*;
     #[test]
     fn generator_close_accepts_only_editable_design_suffixes() {
+        let tree="22.5° 树形图.explori.json";
+        assert!(validate_name(tree).is_ok());
+        assert!(generator_close_design(tree));
+        for name in ["explori_tree.json","树形图.explori.json.fold","树形图.explori.json ","树形图explori.json","树形图.explori.JSON"] {
+            assert!(!generator_close_design(name),"{name}");
+        }
         assert!(generator_close_design("立方体凸出-阶梯.relief.json"));
         for name in ["阶梯.relief.json.svg","阶梯.relief.json ","阶梯.obj","阶梯relief.json"] {
             assert!(!generator_close_design(name),"{name}");

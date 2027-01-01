@@ -1,0 +1,70 @@
+.design-workspace .co-library{
+  container:co-home/inline-size;
+  padding:clamp(18px,3.2vw,52px) clamp(16px,3.5vw,56px);
+  max-width:1320px;scrollbar-width:thin;color:var(--ink)
+}
+.design-workspace .co-library>h2{margin:0 0 6px;font-size:23px;font-weight:650;letter-spacing:-.5px}
+.co-library>p{margin:0;color:var(--muted);font-size:13px}
+.design-workspace .co-library .design-methods{
+  display:grid;grid-template-columns:1.12fr 1fr 1fr;gap:12px;
+  border:0;margin:23px 0 28px
+}
+.design-workspace .co-library .design-methods[data-web=true]{grid-template-columns:1fr}
+.design-workspace .co-library .design-methods button{
+  position:relative;min-width:0;border:1px solid var(--line);border-radius:10px;
+  display:flex;gap:13px;align-items:center;justify-content:flex-start;
+  padding:20px 17px;text-align:left;background:var(--paper);
+  color:var(--ink);white-space:normal;min-height:118px
+}
+.design-workspace .co-library .design-methods button.co-library-start{
+  color:var(--accent);background:linear-gradient(104deg,var(--tint),color-mix(in srgb,var(--paper) 72%,var(--tint)));
+  border-color:color-mix(in srgb,var(--accent) 36%,var(--line))
+}
+.design-workspace .co-library .design-methods button:hover,.design-workspace .co-starters button:hover{
+  border-color:var(--accent);background:var(--tint)
+}
+.co-library .design-methods button>svg{width:clamp(58px,7cqw,92px);height:69px;stroke-width:1.9}
+.co-library .design-methods button>svg circle{fill:var(--paper)}
+.co-library .design-methods button>span:first-of-type{flex:1;min-width:0}
+.co-library .design-methods button>span:last-child{color:var(--accent);font-size:16px}
+.co-library .design-methods strong{font-size:15px;font-weight:650;line-height:1.35}
+.co-library .design-methods small{line-height:1.6;font-size:12px;margin-top:4px}
+.co-starts header,.co-library .design-library-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.co-starts header{margin:0 0 10px}
+.co-starts header h2,.co-library .design-library-heading h2{font-size:16px;font-weight:650;margin:0}
+.co-library .co-starts header button,.co-library .design-library-heading button,.co-library .co-other-starts button{font-size:12px;padding:4px 8px;min-height:27px;color:var(--accent)}
+.co-starts .co-starters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.co-starts .co-starters>button{
+  display:flex;flex-direction:column;justify-content:center;align-items:stretch;
+  border:1px solid var(--line);color:var(--ink);background:var(--paper);
+  padding:12px;border-radius:8px;gap:9px;
+}
+.co-starters>button svg{height:68px;width:100%;color:var(--accent);stroke-width:3px;stroke-linecap:round}
+.co-starters>button circle{stroke-width:2.6}
+.co-starters>button>span{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:13px;font-weight:600}
+.co-starters>button small{font-size:11px;font-weight:400;color:var(--muted)}
+.co-other-starts{display:flex;align-items:center;gap:6px;margin:6px 0 22px}
+.co-other-starts small{color:var(--muted);font-size:12px}
+.co-other-starts button:last-child{margin-left:auto}
+.co-library .design-library-heading{margin:0 0 10px;padding-top:20px;border-top:1px solid var(--line)}
+.co-library>table{background:var(--paper)}
+.co-library .design-empty{padding:17px;background:var(--paper);border-radius:7px;border:1px dashed var(--line);font-size:13px}
+@container co-home (max-width:930px){
+ .design-workspace .co-library .design-methods button{padding:12px;gap:10px;min-height:98px}
+ .co-library .design-methods button>span:last-child{display:none}
+ .co-library .design-methods small{font-size:11px}
+ .co-library .design-methods strong{font-size:14px}
+}
+@container co-home (max-width:770px){
+ .design-workspace .co-library .design-methods{grid-template-columns:1fr;gap:8px}
+ .design-workspace .co-library .design-methods button{min-height:66px;padding:10px 14px}
+ .co-library .design-methods button>svg{height:46px}
+ .co-starts .co-starters{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .co-library td:nth-child(2),.co-library thead th:nth-child(2){display:none}
+}
+@container co-home (max-width:436px){
+ .co-starts .co-starters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .co-other-starts{flex-wrap:wrap}
+ .co-library td:nth-child(3),.co-library thead th:nth-child(3){display:none}
+}
+

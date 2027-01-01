@@ -1,0 +1,171 @@
+{
+  "version": "0.28.0",
+  "packages": [
+    "annotated-types",
+    "lxml",
+    "networkx",
+    "numpy",
+    "pydantic",
+    "pydantic-core",
+    "typing-extensions"
+  ],
+  "sources": {
+    "CPython-LICENSE.txt": {
+      "url": "https://raw.githubusercontent.com/python/cpython/v3.13.2/LICENSE",
+      "sha256": "78b12c3a81360b357002334f0e70ea0e92eebf7a9b358805c03c48484945f3bb"
+    },
+    "Emscripten-LICENSE.txt": {
+      "url": "https://raw.githubusercontent.com/emscripten-core/emscripten/4.0.9/LICENSE",
+      "sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86"
+    },
+    "NumPy-LICENSES_bundled.txt": {
+      "url": "https://raw.githubusercontent.com/numpy/numpy/v2.2.5/LICENSES_bundled.txt",
+      "sha256": "7fe52683ce840a3103e9cc82fe92252b2c533061ca4f9b8d6f3d4d835f7c32f9"
+    },
+    "NumPy-dragon4.c": {
+      "url": "https://raw.githubusercontent.com/numpy/numpy/v2.2.5/numpy/_core/src/multiarray/dragon4.c",
+      "sha256": "e7715d267ccc42622272f371991747664a229eda24eecf42f86894df6a593c67"
+    },
+    "NumPy-lapack-lite.txt": {
+      "url": "https://raw.githubusercontent.com/numpy/numpy/v2.2.5/numpy/linalg/lapack_lite/LICENSE.txt",
+      "sha256": "a14cc25e10d40a3aa705b7de2fb764a6535d8ee9b2db4e1724900585457dfd55"
+    },
+    "NumPy-libdivide.txt": {
+      "url": "https://raw.githubusercontent.com/numpy/numpy/v2.2.5/numpy/_core/include/numpy/libdivide/LICENSE.txt",
+      "sha256": "fbc539f47d0cf83bc61378080fb873d5c14630126cacbfe754035c3926daa5ec"
+    },
+    "Pyodide-LICENSE.txt": {
+      "url": "https://raw.githubusercontent.com/pyodide/pyodide/0.28.0/LICENSE",
+      "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"
+    },
+    "annotated_types-0.7.0-py3-none-any.whl": {
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/annotated_types-0.7.0-py3-none-any.whl",
+      "sha256": "76075ce81f2f3ab010f54a17674c44e9606f1b1aaf014bbbd948d15379afdc05"
+    },
+    "hacl.c": {
+      "url": "https://raw.githubusercontent.com/python/cpython/v3.13.2/Modules/_hacl/Hacl_Hash_SHA2.c",
+      "sha256": "30638efb75c8b185bb09c3df6977e3f3c5d21a1e696218cf7ade6bc4d5201b31"
+    },
+    "libexpat-COPYING.txt": {
+      "url": "https://raw.githubusercontent.com/python/cpython/v3.13.2/Modules/expat/COPYING",
+      "sha256": "122f2c27000472a201d337b9b31f7eb2b52d091b02857061a8880371612d9534"
+    },
+    "libffi-LICENSE.txt": {
+      "url": "https://raw.githubusercontent.com/libffi/libffi/f08493d249d2067c8b3207ba46693dd858f95db3/LICENSE",
+      "sha256": "2c9c2acb9743e6b007b91350475308aee44691d96aa20eacef8e199988c8c388"
+    },
+    "libmpdec.c": {
+      "url": "https://raw.githubusercontent.com/python/cpython/v3.13.2/Modules/_decimal/libmpdec/mpdecimal.c",
+      "sha256": "4f89b8095e408a18deff79cfb605299e615bae747898eb105d8936064f7fb626"
+    },
+    "libxml2-Copyright.txt": {
+      "url": "https://raw.githubusercontent.com/GNOME/libxml2/v2.9.10/Copyright",
+      "sha256": "c5c63674f8a83c4d2e385d96d1c670a03cb871ba2927755467017317878574bd"
+    },
+    "libxslt-Copyright.txt": {
+      "url": "https://raw.githubusercontent.com/GNOME/libxslt/v1.1.33/Copyright",
+      "sha256": "7e48e290b6bfccc2ec1b297023a1d77f2fd87417f71fbb9f50aabef40a851819"
+    },
+    "lxml-5.4.0-cp313-cp313-pyodide_2025_0_wasm32.whl": {
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/lxml-5.4.0-cp313-cp313-pyodide_2025_0_wasm32.whl",
+      "sha256": "9a1a420d50c623a1209e85cc8cb72080a3aca14871f05cca18ac5d7a85749c4a"
+    },
+    "lxml-elementtree.txt": {
+      "url": "https://raw.githubusercontent.com/lxml/lxml/lxml-5.4.0/doc/licenses/elementtree.txt",
+      "sha256": "0497ae8138811ef4466ede653bab7a59feb3d3c14f9ed50fc33a00aeb5bec32e"
+    },
+    "networkx-3.4.2-py3-none-any.whl": {
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/networkx-3.4.2-py3-none-any.whl",
+      "sha256": "0beec83cfe4bbb369f63439d30f70e2082e4f74e3b2e18c3d91478c42a2e5cf5"
+    },
+    "numpy-2.2.5-cp313-cp313-pyodide_2025_0_wasm32.whl": {
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/numpy-2.2.5-cp313-cp313-pyodide_2025_0_wasm32.whl",
+      "sha256": "467a88e8c79f9e10c8e7052bcc32dd12d44d51098beb3b8f970e1cfc965c6757"
+    },
+    "pydantic-2.10.6-py3-none-any.whl": {
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/pydantic-2.10.6-py3-none-any.whl",
+      "sha256": "2126acce10ac2eb9ccddd0fbc2755ef8d8eda610dd7705694e899ca31a84cb25"
+    },
+    "pydantic_core-2.27.2-cp313-cp313-pyodide_2025_0_wasm32.whl": {
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/pydantic_core-2.27.2-cp313-cp313-pyodide_2025_0_wasm32.whl",
+      "sha256": "bac5a11ac9b6c74e4674149ce247575057c857bd27ff7fc89df75b61c13e9a6e"
+    },
+    "pyodide-lock.json": {
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/pyodide-lock.json",
+      "sha256": "6c6ba6e257a75193fc935a456963b0bfd3f9f4e307c52378b030e25b0b968227"
+    },
+    "pyodide.asm.js": {
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/pyodide.asm.js",
+      "sha256": "da195d86c80caece821124dcd4f049e6465a7a73797f1b2b4147283e445d02a2"
+    },
+    "pyodide.asm.wasm": {
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/pyodide.asm.wasm",
+      "sha256": "4ee3dc1deab639b454fdc6683651b4cf6c86fc587072e4f7b6c8eaed777d9db6"
+    },
+    "pyodide.js": {
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/pyodide.js",
+      "sha256": "564b1acbfeb07eda9ba849ee0a0ed1eb8587aab62d9f18082ed905ed36432384"
+    },
+    "python_stdlib.zip": {
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/python_stdlib.zip",
+      "sha256": "1cc90fccf52e5145bd1bd3ef3540f5e1dd8bf17c5fc66c3e037802ef06ea62af"
+    },
+    "typing_extensions-4.14.0-py3-none-any.whl": {
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/typing_extensions-4.14.0-py3-none-any.whl",
+      "sha256": "ea55f317ad44571eea7bfaa916b81c857181f0a0971ab97b2fe251c01b510f90"
+    },
+    "zlib-LICENSE.txt": {
+      "url": "https://raw.githubusercontent.com/madler/zlib/v1.3.1/LICENSE",
+      "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+    }
+  },
+  "runtime": {
+    "annotated_types-0.7.0-py3-none-any.whl": "76075ce81f2f3ab010f54a17674c44e9606f1b1aaf014bbbd948d15379afdc05",
+    "lxml-5.4.0-cp313-cp313-pyodide_2025_0_wasm32.whl": "9a1a420d50c623a1209e85cc8cb72080a3aca14871f05cca18ac5d7a85749c4a",
+    "networkx-3.4.2-py3-none-any.whl": "0beec83cfe4bbb369f63439d30f70e2082e4f74e3b2e18c3d91478c42a2e5cf5",
+    "numpy-2.2.5-cp313-cp313-pyodide_2025_0_wasm32.whl": "467a88e8c79f9e10c8e7052bcc32dd12d44d51098beb3b8f970e1cfc965c6757",
+    "pydantic-2.10.6-py3-none-any.whl": "2126acce10ac2eb9ccddd0fbc2755ef8d8eda610dd7705694e899ca31a84cb25",
+    "pydantic_core-2.27.2-cp313-cp313-pyodide_2025_0_wasm32.whl": "bac5a11ac9b6c74e4674149ce247575057c857bd27ff7fc89df75b61c13e9a6e",
+    "pyodide-lock.json": "248b428f984ec7b9273d95ededce493f6aa2c1b16307a0606181225916023073",
+    "pyodide.asm.js": "da195d86c80caece821124dcd4f049e6465a7a73797f1b2b4147283e445d02a2",
+    "pyodide.asm.wasm": "4ee3dc1deab639b454fdc6683651b4cf6c86fc587072e4f7b6c8eaed777d9db6",
+    "pyodide.js": "6de57c37fc1dfaa4b9b4ec9bc3df99e96947e760c1c257c412368e3db1627c6f",
+    "python_stdlib.zip": "1cc90fccf52e5145bd1bd3ef3540f5e1dd8bf17c5fc66c3e037802ef06ea62af",
+    "typing_extensions-4.14.0-py3-none-any.whl": "ea55f317ad44571eea7bfaa916b81c857181f0a0971ab97b2fe251c01b510f90"
+  },
+  "licenses": {
+    "CPython-LICENSE.txt": "78b12c3a81360b357002334f0e70ea0e92eebf7a9b358805c03c48484945f3bb",
+    "Emscripten-LICENSE.txt": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86",
+    "NumPy-LICENSES_bundled.txt": "7fe52683ce840a3103e9cc82fe92252b2c533061ca4f9b8d6f3d4d835f7c32f9",
+    "NumPy-dragon4-LICENSE.txt": "92b12e5a8bdcd0bbf49cf7d7bb061ce3ea2d64902ea9f3c03395e5c063ed30bf",
+    "NumPy-lapack-lite.txt": "a14cc25e10d40a3aa705b7de2fb764a6535d8ee9b2db4e1724900585457dfd55",
+    "NumPy-libdivide.txt": "fbc539f47d0cf83bc61378080fb873d5c14630126cacbfe754035c3926daa5ec",
+    "Pyodide-LICENSE.txt": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+    "annotated_types-0.7.0.dist-info/METADATA": "ee5b6ac64b09274c026051813484025939564067801f485115d9cadc207cf791",
+    "annotated_types-0.7.0.dist-info/licenses/LICENSE": "fe1049884b1a0d9342901e88e07f32925d24b3121d9972b6a6805fb9824b095d",
+    "hacl-LICENSE.txt": "998ce04fb8ad9dedb0bc1b44938f8c3dcf1089780fa105ce1c8c30fb5554d78c",
+    "libexpat-COPYING.txt": "122f2c27000472a201d337b9b31f7eb2b52d091b02857061a8880371612d9534",
+    "libffi-LICENSE.txt": "2c9c2acb9743e6b007b91350475308aee44691d96aa20eacef8e199988c8c388",
+    "libmpdec-LICENSE.txt": "b07528d8b1dbf1e2d2741052996f0876e23342ce2d30d0effa39c5457716c25a",
+    "libxml2-Copyright.txt": "c5c63674f8a83c4d2e385d96d1c670a03cb871ba2927755467017317878574bd",
+    "libxslt-Copyright.txt": "7e48e290b6bfccc2ec1b297023a1d77f2fd87417f71fbb9f50aabef40a851819",
+    "lxml-5.4.0.dist-info/METADATA": "997488da71a99af7983682408ede4e00313912db9b58590ebf50ce9f8bd74799",
+    "lxml-5.4.0.dist-info/licenses/LICENSE.txt": "69edb445c1335a8312d4c09271847e9956d84f0d9f724d125340cc3fad767b2a",
+    "lxml-5.4.0.dist-info/licenses/LICENSES.txt": "41d49dd406aa0e1548a6d5f21a30d6bf638b3cd96eb7289dd348d83ed2e40392",
+    "lxml-elementtree.txt": "0497ae8138811ef4466ede653bab7a59feb3d3c14f9ed50fc33a00aeb5bec32e",
+    "networkx-3.4.2.dist-info/LICENSE.txt": "5b433b90f755eb9bbd06feff1d1a4f5f232c5208a185694199e45fa95d762792",
+    "networkx-3.4.2.dist-info/METADATA": "2e5265dda876ef3c44fefa9e9553499bc564c89a16c95e38bdaf9babc556d1d7",
+    "numpy-2.2.5.dist-info/LICENSE.txt": "01fb016849aa427edb1bbbbd55f91c26ca6cadb32a5b20e7f000655dd05b0760",
+    "numpy-2.2.5.dist-info/METADATA": "0b56c4dcc8c0e035d6e147d59c9133741c19cfab919376b65fdde5035837d46b",
+    "numpy/_core/include/numpy/random/LICENSE.txt": "fbc539f47d0cf83bc61378080fb873d5c14630126cacbfe754035c3926daa5ec",
+    "numpy/ma/LICENSE": "05f3b88351988ecfad10abe92c0c50e5875c6452d5009a0084cc291551ffcca6",
+    "numpy/random/LICENSE.md": "103166b62b80443afb9eb3488e052ea06be0cff566b908f199e561fde49af19f",
+    "pydantic-2.10.6.dist-info/METADATA": "7e8565173dfd4aae5be7b71ae4c06a91da249d05ee1b64a858bebadf46a80d97",
+    "pydantic-2.10.6.dist-info/licenses/LICENSE": "a9e186f3ca16b5eef84318e7a701721351a00cb7b8ae3a4394b67b49e3529ef3",
+    "pydantic_core-2.27.2.dist-info/METADATA": "78e8a3a97cc99da0b2b0e8024608ac8efffd28398e91ad8c915e28d0b66dffb1",
+    "pydantic_core-2.27.2.dist-info/licenses/LICENSE": "2afdd30d54b4d62b6f488a6bcc1546e84ec5061f13f4209c03d012348783795a",
+    "typing_extensions-4.14.0.dist-info/METADATA": "fb923eb3fdfe58b7d094ff36ca78fcaef73e3ca6ec35f60dc69079cb4808d81b",
+    "typing_extensions-4.14.0.dist-info/licenses/LICENSE": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
+    "zlib-LICENSE.txt": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+  }
+}

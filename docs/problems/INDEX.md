@@ -4,6 +4,41 @@
 
 ## 使用与维护
 
+- [20270101-16 22.5° 树形图的候选快照、跨文档草稿和检索中断](ISSUE-20270101-16-explori-state.md)
+- [20270101-15 22.5° 树形图的枝长精度与画布坐标边界](ISSUE-20270101-15-explori-weights.md)
+- [20270101-14 树形图窄屏选枝后拖点被取消](ISSUE-20270101-14-explori-gesture.md)
+- [20270101-13 树形检索的候选重复、铰线循环及山谷可信度](ISSUE-20270101-13-explori-catalog.md)
+- [20270101-12 COrigami 枝宽要求、基形横跨和等高线](ISSUE-20270101-12-corigami-measure.md)
+- [20270101-11 COrigami 高级参数、求解与恢复依据](ISSUE-20270101-11-corigami-options.md)
+- [20270101-10 COrigami 试算画面、选中骨枝和整形提交](ISSUE-20270101-10-corigami-preview.md)
+- [20270101-09 立体骨架的局部整形、提示与恢复边界](ISSUE-20270101-09-corigami-shaping.md)
+- [20270101-08 基形验证为寻找一个完整解而枚举所有候选](ISSUE-20270101-08-corigami-verification.md)
+- [20270101-07 骨架、布局和空间姿态之间的选取及工程交接](ISSUE-20270101-07-corigami-editor.md)
+- [20270101-06 上游无时限布局异常与搜索提前结束](ISSUE-20270101-06-corigami-budget.md)
+- [20270101-05 立体骨架空基形、纸边及面区校验](ISSUE-20270101-05-corigami-mesh.md)
+- [20270101-04 本地 WebAssembly 实例化失败后一直等待](ISSUE-20270101-04-corigami-runtime.md)
+
+- [20270101-03 COrigami 基形保留不规则共线分段时层序结论变化](ISSUE-20270101-03-corigami-layer-splits.md)
+
+- [20270101-02 汉字方正轮廓与「谈」的上下火](ISSUE-20270101-02-hanzi-square.md)
+
+- [20270101-01 横向四字输入和换等分后仍需手动生成，列表混入待搜索等分](ISSUE-20270101-01-number-auto.md)
+
+- [20261230-05 横向四字生成缺少 2027 的 6 格心原稿](ISSUE-20261230-05-number-2027-six-centres.md)
+
+- [20261230-04 立方体凸出中「爱」的连续斜笔与设计恢复，含 .137 的层序和字母轮廓复核](ISSUE-20261230-04-relief-letter.md)
+
+- [20261230-03 四位数字的整格方案、特殊取线与折口减负](ISSUE-20261230-03-number-grid-marking.md)
+
+- [20261230-02 紫阳花局部整形仍以整朵录入，无法单独复用](ISSUE-20261230-02-hydrangea-local-parts.md)
+
+- [20261230-01 汉字连点成面无法选中半格与斜分交点](ISSUE-20261230-01-hanzi-subdivision.md)
+
+- [20261229-12 紫阳花离线选集的近邻顶点被同时省略，显示白色缺口](ISSUE-20261229-12-hydrangea-preview-rings.md)
+- [20261229-11 紫阳花 22 格单远肩的首个层序候选与重开](ISSUE-20261229-11-hydrangea-half-shoulder.md)
+- [20261229-10 《回锦》两种背扣的单步恢复与两阶段复核](ISSUE-20261229-10-bloom-layer-replay.md)
+- [20261229-09 斜折使重合投影点分离，出现层厚异常](ISSUE-20261229-09-bloom-grid-projection.md)。2027-01-01 追加横排 2027 七份裸 CP 与指定模型的厚度对照。
+
 - [20261229-08 立体搭建的点面增删、悬空添加和纸墙支撑](ISSUE-20261229-08-voxel-input-and-support.md)
 
 - [20261229-07 立方体凸出的整块成形与纸层](ISSUE-20261229-07-relief-blocks.md)

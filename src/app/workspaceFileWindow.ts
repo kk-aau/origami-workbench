@@ -33,11 +33,11 @@ export type WorkspaceFile =
   | {kind:'blank';example?:string}
   | {kind:'stored';id:string}
   | {kind:'file';file:File;binding?:string;fileType?:ProjectFileKind}
-  | {kind:'cp';doc:Doc;returnTarget?:CPReturnTarget;adoptionNotice?:string}
+  | {kind:'cp';doc:Doc;returnTarget?:CPReturnTarget;adoptionNotice?:string;indexedDesign?:true}
   | {kind:'local-cp';doc:Doc;returnTarget:LocalCPReturnTarget}
   | {kind:'diagram-new';name:string;settings:DiagramBasicSettings;paper?:Doc}
   | {kind:'diagram-source';doc:Doc;name:string;settings:DiagramBasicSettings}
-  | {kind:'design-new';design:DesignKind;example:boolean}
+  | {kind:'design-new';design:DesignKind;example:boolean;studio?:import('./baseDesign').BaseDesignProject}
   | {kind:'design-stored';item:BaseDesignSummary}
   | {kind:'image';image:PreparedDiagramImage;asFigure?:boolean};
 export type LaunchWorkspaceFile=(file:WorkspaceFile)=>Promise<void>;

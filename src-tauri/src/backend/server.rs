@@ -7,6 +7,10 @@ use uuid::Uuid;
 use super::document_workers::DocumentWorkers;
 use super::diagram_open_cache;
 
+const CORIGAMI_WORKER: &str = "/corigami/worker.js";
+const CORIGAMI_CSP: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'none'";
+const APP_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'self'";
+
 #[derive(Clone,Debug)]
 pub struct ServerConfig{pub data_root:PathBuf,pub dist_dir:PathBuf,pub engine_executable:PathBuf,pub engine_args:Vec<String>,pub version:String,pub native_dialogs:bool,pub port:u16}
 pub struct AppState{
@@ -107,13 +111,21 @@ async fn handle(State(state):State<Arc<AppState>>,request:Request)->Response{
                 include_str!("../page-unavailable.html")).into_response()
         } else { error.into_response() }
     }};
+    // A dedicated worker inherits the policy on its own script response.
+    // Error pages and every other asset keep the original application policy.
+    let csp = if route == CORIGAMI_WORKER && response.status() == StatusCode::OK {
+        CORIGAMI_CSP
+    } else {
+        APP_CSP
+    };
     let headers=response.headers_mut();headers.insert("X-Content-Type-Options",HeaderValue::from_static("nosniff"));headers.insert("Referrer-Policy",HeaderValue::from_static("no-referrer"));headers.insert("Cross-Origin-Resource-Policy",HeaderValue::from_static("same-origin"));
     // The app, simulator iframe and computation workers all use this origin.
     // Isolation enables shared read-only calculation buffers without relaxing
     // the existing CSP, origin checks or native command permissions.
     headers.insert("Cross-Origin-Opener-Policy",HeaderValue::from_static("same-origin"));
     headers.insert("Cross-Origin-Embedder-Policy",HeaderValue::from_static("require-corp"));
-    headers.insert("Content-Security-Policy",HeaderValue::from_static("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'self'"));response
+    headers.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(csp));
+    response
 }
 
 async fn dispatch(state:Arc<AppState>,request:Request)->Result<Response,ApiError>{
@@ -289,8 +301,34 @@ async fn dispatch(state:Arc<AppState>,request:Request)->Result<Response,ApiError
     let relative=if decoded=="/"{"index.html"}else{decoded.trim_start_matches('/')};let path=std::path::Path::new(relative);
     if path.components().any(|c|!matches!(c,Component::Normal(_))){return Err(ApiError::new(403,"无效文件路径。"))}
     let root=std::fs::canonicalize(&state.dist_dir)?;let file=tokio::fs::canonicalize(root.join(path)).await?;if !file.starts_with(&root){return Err(ApiError::new(403,"无效文件路径。"))}
+    let corigami = root.join("corigami");
+    let worker = corigami.join("worker.js");
+    // Check the raw URL and the resolved file. Windows also accepts aliases
+    // via case folding, extra separators and short names.
+    if (route == CORIGAMI_WORKER || file == worker)
+        && (route != CORIGAMI_WORKER || file != worker || request.uri().query().is_some())
+    {
+        return Err(ApiError::new(403, "无效的基础形计算脚本路径。"));
+    }
+    let offline_asset = file.starts_with(corigami);
+    if offline_asset && request.headers().get(header::ORIGIN).is_some_and(|origin| origin != format!("http://{host}").as_str()) {
+        return Err(ApiError::new(403, "基础形计算资源仅允许同源访问。"));
+    }
     let info=tokio::fs::metadata(&file).await?;if !info.is_file(){return Err(ApiError::new(404,"页面不存在。"))}
-    let bytes=if method==Method::HEAD{Vec::new()}else{tokio::fs::read(&file).await?};let mime=match file.extension().and_then(|s|s.to_str()).unwrap_or(""){"html"=>"text/html; charset=utf-8","js"=>"text/javascript; charset=utf-8","css"=>"text/css; charset=utf-8","json"=>"application/json; charset=utf-8","svg"=>"image/svg+xml","png"=>"image/png","wasm"=>"application/wasm","md"=>"text/plain; charset=utf-8",_=>"application/octet-stream"};
+    let bytes=if method==Method::HEAD{Vec::new()}else{tokio::fs::read(&file).await?};
+    let mime = match file.extension().and_then(|s| s.to_str()).unwrap_or("") {
+        "html" => "text/html; charset=utf-8",
+        "js" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" => "application/json; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "wasm" => "application/wasm",
+        "md" => "text/plain; charset=utf-8",
+        "zip" if offline_asset => "application/zip",
+        "py" if offline_asset => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    };
     let mut response=Response::new(Body::from(bytes));*response.status_mut()=StatusCode::OK;response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_str(mime).unwrap());response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-cache"));response.headers_mut().insert(header::CONTENT_LENGTH,HeaderValue::from_str(&info.len().to_string()).unwrap());Ok(response)
 }
 
@@ -302,6 +340,78 @@ mod shutdown_tests{
 
     async fn service(root:&std::path::Path)->RunningServer{
         start(ServerConfig{data_root:root.join("data"),dist_dir:root.join("dist"),engine_executable:root.join("absent-engine.exe"),engine_args:vec![],version:"shutdown-tests".into(),native_dialogs:false,port:0}).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn corigami_wasm_is_limited_to_the_offline_worker() {
+        let dir = tempdir().unwrap();
+        let mut server = service(dir.path()).await;
+        let dist = &server.state.dist_dir;
+        fs::create_dir_all(dist.join("corigami/runtime")).unwrap();
+        let host = server.address.to_string();
+        let origin = format!("http://{host}");
+        let request = |method: Method, uri: &str, origin: &str| {
+            let req = Request::builder().method(method).uri(uri)
+                .header(header::HOST, &host).header(header::ORIGIN, origin)
+                .body(Body::empty()).unwrap();
+            handle(State(server.state.clone()), req)
+        };
+        let worker = "/corigami/worker.js";
+        for (uri, mime) in [
+            ("/index.html", "text/html; charset=utf-8"),
+            ("/worker.js", "text/javascript; charset=utf-8"),
+            (worker, "text/javascript; charset=utf-8"),
+            ("/corigami/runtime/pyodide.asm.js", "text/javascript; charset=utf-8"),
+            ("/corigami/runtime/pyodide.asm.wasm", "application/wasm"),
+            ("/corigami/runtime/pyodide-lock.json", "application/json; charset=utf-8"),
+            ("/corigami/runtime/numpy.whl", "application/octet-stream"),
+            ("/corigami/bp_pipeline.zip", "application/zip"),
+            ("/corigami/bootstrap.py", "text/plain; charset=utf-8"),
+        ] {
+            fs::write(dist.join(&uri[1..]), b"asset").unwrap();
+            for method in [Method::GET, Method::HEAD] {
+                let response = request(method.clone(), uri, &origin).await;
+                assert_eq!(response.status(), StatusCode::OK, "{uri}");
+                let headers = response.headers();
+                assert_eq!(headers[header::CONTENT_TYPE], mime, "{uri}");
+                assert_eq!(headers[header::CONTENT_LENGTH], "5");
+                assert_eq!(headers["cross-origin-resource-policy"], "same-origin");
+                assert_eq!(headers["x-content-type-options"], "nosniff");
+                let csp = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+                assert!(!csp.contains("'unsafe-eval'"));
+                assert_eq!(csp.contains("'wasm-unsafe-eval'"), uri == worker, "{uri}");
+                if uri == worker {
+                    assert!(csp.contains("script-src 'self' 'wasm-unsafe-eval';"));
+                    assert!(csp.contains("connect-src 'self';"));
+                } else {
+                    assert!(csp.contains("script-src 'self';"));
+                }
+                let body = to_bytes(response.into_body(), 5).await.unwrap();
+                assert_eq!(body.is_empty(), method == Method::HEAD);
+            }
+        }
+        for (method, uri, source) in [
+            (Method::GET, "/corigami/%77orker.js", origin.as_str()),
+            (Method::GET, "/corigami//worker.js", &origin),
+            (Method::GET, "/corigami/./worker.js", &origin),
+            (Method::GET, "/corigami/worker.js?other", &origin),
+            (Method::GET, "/corigami/worker.JS", &origin),
+            (Method::GET, "/corigami/../worker.js", &origin),
+            (Method::GET, worker, "https://example.invalid"),
+            (Method::GET, worker, "http://127.0.0.1:5173"),
+            (Method::POST, worker, &origin),
+        ] {
+            let response = request(method, uri, source).await;
+            assert!(response.status().is_client_error(), "{uri} {source}");
+            assert!(!response.headers()[header::CONTENT_SECURITY_POLICY]
+                .to_str().unwrap().contains("wasm-unsafe-eval"));
+        }
+        fs::remove_file(dist.join("corigami/worker.js")).unwrap();
+        let response = request(Method::GET, worker, &origin).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert!(!response.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str().unwrap().contains("wasm-unsafe-eval"));
+        server.shutdown().await;
     }
 
     #[tokio::test]

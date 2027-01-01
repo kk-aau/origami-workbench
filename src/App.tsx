@@ -19,6 +19,7 @@ import {launchWorkspaceFile,takeWorkspaceFile,useLibraryFileIdentity,type Worksp
 import {useWebTablet} from './app/useWebTablet';
 import TabletPanelBar,{TabletPanelHeading} from './components/TabletPanelBar';
 import {WEB_APP,appAsset} from './app/webRuntime';
+import {prepareDesignTransfer} from './app/diagramEditorCP';
 import WebEditionNotice from './components/WebEditionNotice';
 import {copyMaterialComponents} from './core/materialCopy';
 import {preferenceStorage} from './app/preferenceStorage';
@@ -191,6 +192,7 @@ import type {NumberOrigamiModel} from './app/numberOrigamiPaper';
 const NumberOrigamiDialog=lazy(()=>import('./components/NumberOrigamiDialog'));
 import type {GenerationHandle} from './components/GenerationWorkspace';
 import {numberPaperGuide} from './app/numberOrigamiPaperGuide';
+import {numberPositionSuffix} from './app/numberOrigamiVariants';
 const GenerationWorkspace=lazy(()=>import('./components/GenerationWorkspace'));
 const NumberPaperHint=lazy(()=>import('./components/NumberPaperHint'));
 import {diagramCPForTransfer,prepareDiagramEditorCP} from './app/diagramEditorCP';
@@ -637,7 +639,8 @@ export default function App(){
     exportLock.current=true;setExportBusy(true);
     try{
       const file=exportDocument(model.doc,design?'json':'cp',{cpCoordinates:'original'});
-      const name=safeName(model.doc.name)+'-'+model.divisions+'等分'+(design?'':'-'+numberPaperGuide.instruction);
+      const positioning=numberPositionSuffix(model);
+      const name=safeName(model.doc.name)+'-'+model.divisions+'等分'+positioning+(design?'':'-'+numberPaperGuide.instruction);
       const result=await download(file.text,name+(design?'.zhezhi.json':'.cp'),design?'application/json':'text/plain',
         design&&generationCloseSignal.current?{signal:generationCloseSignal.current}:undefined);
       if(result.status==='cancelled')return '已取消保存。';
@@ -945,14 +948,14 @@ export default function App(){
     const pending=artworkSaved.current.designDirty()||(complete?artworkSaved.current.dirty():
       hasCreaseDocumentRef.current&&documentText(docRef.current)!==savedSignatureRef.current);
     return !pending||confirmWorkspace('当前工程尚未手动保存，自动恢复仅保留最近的工作。需要保留修改时，请先取消并保存。',{title:'切换未保存的工程？',accept:'继续切换',danger:true});}
-  function revealDiagramCP(source:Doc,target?:CPReturnTarget,adoptionNotice?:string):boolean|Promise<boolean> {
+  function revealDiagramCP(source:Doc,target?:CPReturnTarget,adoptionNotice?:string,indexedDesign=false):boolean|Promise<boolean> {
     if(windowMode&&windowMode!=='edit'){
       if(target)cpSessions.current.set(target.session,{target});
       return launchWorkspaceFile('edit',{kind:'cp',doc:prepareDiagramEditorCP(source),returnTarget:target}).then(opened=>{linkedEditor.current=opened.id;return true;},error=>{if(target)cpSessions.current.delete(target.session);setError(errorText(error));return false;});
     }
     if(saveLock.current){setError('当前工程正在保存，请保存完成后再打开 CP。');return false;}
     try{
-      const prepared=prepareDiagramEditorCP(source);
+      const prepared=prepareDesignTransfer(source,indexedDesign&&!target);
       if(dispatch({type:'adopt',doc:prepared}).status==='error')return false;setProjectId(null);creaseIdRef.current=null;projectRevisionRef.current=null;creaseConflictRef.current=false;setCreaseConflict(false);lastCreaseDraft.current=null;setSavedSignature('');
       setCreaseLibraryOpen(false);setHasCreaseDocument(true);hasCreaseDocumentRef.current=true;
       clearDrawingSelection();setTool('select');setMode('edit');setFitToken(n=>n+1);
@@ -1254,9 +1257,15 @@ export default function App(){
     return designRef.current;
   }
   async function adoptBaseDesign(source:Doc):Promise<boolean>{
-    if(windowMode&&windowMode!=='edit')return openWork('edit',{kind:'cp',doc:source});
-    if(!await checkpointCreaseDraft())return false;
-    if(hasCreaseDocumentRef.current&&!await approveReplace()||!await approveModelDiscard())return false;
+    if(windowMode&&windowMode!=='edit')return openWork('edit',{kind:'cp',doc:source,
+      ...(source.metadata?.sourceFormat==='corigami'&&{indexedDesign:true as const})});
+    const design=designRef.current?.capture(),navigation=workspaceNavigation.current,request=openRequest.current;
+    const editor=docRef.current,scopeId=scope.current,modelsBefore=modelsRef.current;
+    const active=()=>workspaceNavigation.current===navigation&&designRef.current?.capture()===design&&
+      workspaceMode.current===mode&&openRequest.current===request&&scope.current===scopeId&&
+      docRef.current===editor&&modelsRef.current===modelsBefore&&!saveLock.current&&!artworkSaveLock.current&&!exportLock.current;
+    if(!active()||!await checkpointCreaseDraft()||!active())return false;
+    if(hasCreaseDocumentRef.current&&!await approveReplace()||!active()||!await approveModelDiscard()||!active())return false;
     if(!replaceApproved(source,null,false,false,true))return false;
     inform('已在折痕编辑中打开基础形 CP 副本。原设计保留，可返回继续调整。');return true;
   }
@@ -1853,7 +1862,7 @@ export default function App(){
         try{
           let source:Doc|null=hasCreaseDocumentRef.current?docRef.current:null;
           if(mode==='diagram')source=diagramRef.current?.currentCP()??source;
-          if(mode==='design')source=designRef.current?.currentCP()??source;
+          if(mode==='design')source=designRef.current?.currentCP()??null;
           if(mode==='precrease')source=precreaseRef.current?.currentCP()??source;
           if(legacyActive&&tessResult&&tessSignature===tessParamKey&&!curveDesign)source=tessPreview??tessResult.doc;
           const data=next==='tess'?pattern.source:undefined;
@@ -1867,7 +1876,7 @@ export default function App(){
       setTabletPanel('');
       return true;
     }
-    if(WEB_APP&&(next==='design'||next==='tess'||next==='precrease')||toolLayout.editing||!!docRef.current.metadata?.curveDesign&&next!=='tess')return;
+    if(WEB_APP&&(next==='tess'||next==='precrease')||toolLayout.editing||!!docRef.current.metadata?.curveDesign&&next!=='tess')return;
     setTabletPanel('');const request=++workspaceNavigation.current;
     if(workspaceMode.current==='design'&&next!=='design'&&designRef.current&&!designRef.current.checkpoint())return;
     if(workspaceMode.current==='diagram'&&next!=='diagram'&&diagramRef.current&&!await diagramRef.current.checkpoint())return;
@@ -2112,10 +2121,10 @@ export default function App(){
       }
       else if(file.kind==='cp'&&!file.returnTarget&&!hasCreaseDocumentRef.current&&windowMode==='edit'){
         // The internal starter example has never been a user operation in this new tab.
-        const prepared=prepareDiagramEditorCP(file.doc);
+        const prepared=prepareDesignTransfer(file.doc,file.indexedDesign);
         if(replaceApproved(prepared,null,false,false,true))inform(file.adoptionNotice??'已在独立标签中打开折痕副本，源设计保持不变。');
       }
-      else if(file.kind==='cp'){if(await revealDiagramCP(file.doc,file.returnTarget,file.returnTarget?undefined:file.adoptionNotice)){returnScope.current=scope.current;setReturnTarget(file.returnTarget??null);}}
+      else if(file.kind==='cp'){if(await revealDiagramCP(file.doc,file.returnTarget,file.returnTarget?undefined:file.adoptionNotice,file.indexedDesign)){returnScope.current=scope.current;setReturnTarget(file.returnTarget??null);}}
       else if(file.kind==='blank')await newCreaseDocument(file.example);
       if(windowMode==='sim'&&!(file.kind==='stored'&&savedArtworkMode.current))await loadSimulation();
     })().catch(error=>setError(errorText(error))).finally(()=>setLoadingPattern(false));
@@ -2411,7 +2420,7 @@ export default function App(){
     </header>}
     <div className="app-shell">
     <nav className="workspaces" aria-label="工作区">
-      {(['edit','design','generate','precrease','tess','sim','diagram'] as Mode[]).map(m=><button className="workspace-tab" key={m} aria-pressed={(browserMode??mode)===m} title={WEB_APP&&(m==='design'||m==='tess'||m==='precrease')?'此工作区需要桌面版':undefined} disabled={WEB_APP&&(m==='design'||m==='tess'||m==='precrease')||toolLayout.editing||!windowMode&&!!doc.metadata?.curveDesign&&m!=='tess'} onClick={()=>void selectWorkspace(m)}><ChromeIcon name={m}/><span>{MODE_NAMES[m]}</span></button>)}
+      {(['edit','design','generate','precrease','tess','sim','diagram'] as Mode[]).map(m=><button className="workspace-tab" key={m} aria-pressed={(browserMode??mode)===m} title={WEB_APP&&(m==='tess'||m==='precrease')?'此工作区需要桌面版':undefined} disabled={WEB_APP&&(m==='tess'||m==='precrease')||toolLayout.editing||!windowMode&&!!doc.metadata?.curveDesign&&m!=='tess'} onClick={()=>void selectWorkspace(m)}><ChromeIcon name={m}/><span>{MODE_NAMES[m]}</span></button>)}
       <span className="nav-spacer"/><AuthorEditor onOpenDiagramGuide={openDiagramGuide} captureCP={phase=>(browserMode==='diagram'?browserDiagram.current:diagramRef.current)?.tutorialCP(phase)??null} workspace={browserMode??mode} captureDiagram={()=>(browserMode==='diagram'?browserDiagram.current:diagramRef.current)?.capture({flush:false})??null} captureEdit={()=>docRef.current}/>
       
       <CanvasFocusControl visible={mode==='edit'&&!creaseLibraryOpen} active={mode==='edit'&&!creaseLibraryOpen&&hasCreaseDocument} documentRef={projectId??documentId??tutorialWindowSession+'-'+scope.current} windowId={documentId?'document-'+documentId:'main'} revision={String(projectRevisionRef.current??scope.current)} focused={canvasFocused} disabled={toolLayout.editing} toggle={()=>setCanvasFocused(value=>!value)}/>
@@ -2456,7 +2465,7 @@ export default function App(){
         }}/>
     </Suspense>}
     {(legacyActive||mode==='sim')&&<div className="context-toolbar">{legacyActive?<><button type="button" onClick={()=>setLegacyTess(false)}>返回参数化设计</button><span className="muted">构造模板</span><strong>{curveDesign?curveDesign.name:TESS_NAMES[tessParams.family]}</strong><span className="toolbar-note">{curveDesign?'实际尺寸 · 可保存曲面设计':'参数变化自动预览'}</span><span className="spacer"/><button className="outline" disabled={!curveDesign&&(tessBusy||!online)} onClick={()=>curveDesign?setCurveEditRequest(n=>n+1):void generateTess()}>{curveDesign?'修改构造':tessBusy?'更新中…':'重新计算'}</button>{!curveDesign&&(tessParams.family==='discrete-curve-cp'||tessParams.family==='woven-lines'&&tessParams.mode==='graph')&&<button className="outline" disabled={!tessCPAdoptable} title="仅采用经过验证的 CP，不带折后位置或层序证书，可继续编辑" onClick={adoptWovenCP}>仅采用 CP →</button>}{!curveDesign&&<button className="primary" disabled={!tessAdoptable} onClick={adoptTess}>{tessTilingOnly?'采用母结构副本 →':tessSpatialFamily?'采用展开图副本 →':'采用折痕副本 →'}</button>}</>:<><span className="muted">独立模拟视图 · 目标角驱动</span><span className="spacer"/><button className="outline" disabled={!simReady||simStale} onClick={()=>simControls.current?.reset()}>复位展开</button><button className="primary" disabled={simPreparing} onClick={()=>void loadSimulation()}>{simPreparing?'正在准备折痕…':'载入当前折痕'}</button>{simPreparing&&<button onClick={cancelSimulationPreparation}>取消载入</button>}</>}</div>}
-    {tablet&&(mode==='sim'||legacyActive||mode==='design'&&designRef.current?.status().present||mode==='edit'&&!creaseLibraryOpen)&&<TabletPanelBar label="工作面板" items={mode==='edit'?[['tools','绘图工具'],['inspector','画布与属性']]:mode==='design'?[['tools','骨架'],['inspector','参数']]:[['inspector',mode==='tess'?'构造参数':'模拟设置']]} value={tabletPanel} onChange={value=>{setTabletPanel(value);if(value)setCanvasFocused(false);}}/>}
+    {tablet&&(mode==='sim'||legacyActive||mode==='design'&&designRef.current?.status().present&&!designRef.current.status().studio||mode==='edit'&&!creaseLibraryOpen)&&<TabletPanelBar label="工作面板" items={mode==='edit'?[['tools','绘图工具'],['inspector','画布与属性']]:mode==='design'?[['tools','骨架'],['inspector','参数']]:[['inspector',mode==='tess'?'构造参数':'模拟设置']]} value={tabletPanel} onChange={value=>{setTabletPanel(value);if(value)setCanvasFocused(false);}}/>}
     {browserMode&&<section className="document-workspace-browser" aria-label={MODE_NAMES[browserMode]+'文档区'}>
       <header><strong>{MODE_NAMES[browserMode]} · 文档区</strong>{!documentHome&&<button onClick={()=>setBrowserMode(null)}>返回当前工作区</button>}</header>
       {browserMode==='diagram'?<Suspense fallback="正在打开文档区…"><DiagramWorkspace onOpenFile={()=>void chooseProjectFile()} ref={browserDiagram} browseOnly active={documentPresentation.visible} doc={doc} model={null} onMessage={inform} launchFile={async file=>{await launchWorkspaceFile('diagram',file);}}/></Suspense>:

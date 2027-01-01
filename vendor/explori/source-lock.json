@@ -1,0 +1,131 @@
+{
+  "repository": "https://github.com/theplantpsychologist/SEARCH-22.5",
+  "commit": "973360013b949d43438fea848bce9a04d52b67e6",
+  "upstreamLicense": "GNU General Public License, Version 3, 29 June 2007",
+  "files": {
+    "LICENSE": {
+      "gitBlob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    "src/core/math225_core.cpp": {
+      "gitBlob": "6d006f56d3813b661cb9c04e67e6da7fe93de0f7",
+      "sha256": "4e5590bce18b2f2a6fa788174303c8b6877ec8d0746485abd014c3c8356cdc3e"
+    },
+    "database/tilings/build_topologies.py": {
+      "gitBlob": "f6a06d97a95039af127478e0b53e87b405ba7a6b",
+      "sha256": "d86c8fed808c39835aeaaa092cd9f795499e3da20c293fa7362a14dd8c66614a"
+    },
+    "database/tilings/faiss_cache.py": {
+      "gitBlob": "f37ddaf8c955b364c0826a29da56e087aa1e7ab1",
+      "sha256": "2886d3d907488f8cd5fc92e6d0867279247323e544383afb8948d675ab4ebb9e"
+    },
+    "src/engine/cp225.py": {
+      "gitBlob": "5af326aa7a5207b7b7c699008cb2bcfe7a8b5952",
+      "sha256": "b6b4dee52b3e7b4eb2da49849527a6bdce8165c914dca782eb28aed253190576"
+    },
+    "src/engine/fold225.py": {
+      "gitBlob": "ea0d4458c01a7000320a6c79e74b73d2bda7142d",
+      "sha256": "9dcaa399c70daf7799ec151c1d6555e31b0047b60c0bf267f642b02bae5a82c0"
+    },
+    "src/engine/tiling2cp.py": {
+      "gitBlob": "1c36d6c818d38d1ea5e928c72905be68d470b6cf",
+      "sha256": "8374a49b162b1ca17b1db6b8736ca91af91acdc7f9355593c258727c6e4e54c6"
+    },
+    "src/engine/topology225.py": {
+      "gitBlob": "4a6bd31eff334123242fa420fd7170495faef20d",
+      "sha256": "06a0df1428351dccaee919a06a4734633263be9e005fdbdd505bacc031fb4755"
+    },
+    "src/engine/topology2tiling.py": {
+      "gitBlob": "aedc31afd1e3a6f91ae3fa3b8cf073d8283499f3",
+      "sha256": "2ccb0260aae8a619457aa9cfef7a28a18f1166e6aaa0aa1fb959be1e5bf3031e"
+    },
+    "src/engine/tree.py": {
+      "gitBlob": "46e1af75210eb0205ecc28884c1de9efaa4769a7",
+      "sha256": "3a4cc86a9f5ca50f62cf16ca851011185c0640a7cb06d00fe1726caa11ff49d8"
+    }
+  },
+  "projectPackages": {
+    "PuLP": "3.3.2",
+    "numpy": "2.3.5",
+    "scipy": "1.17.1",
+    "networkx": "3.5",
+    "matplotlib": "3.10.9",
+    "sympy": "1.14.0",
+    "mpmath": "1.3.0",
+    "packaging": "26.3",
+    "pillow": "12.3.0",
+    "pyparsing": "3.3.2",
+    "cycler": "0.12.1",
+    "kiwisolver": "1.5.1",
+    "python-dateutil": "2.9.0.post0",
+    "six": "1.17.0",
+    "contourpy": "1.3.3",
+    "fonttools": "4.65.0"
+  },
+  "cbc": {
+    "sha256": "fb4642eca630f6263c365975aca7e87917cbe82ed7e6ccb79804e2f1f812419c",
+    "license": "Eclipse Public License v1.0",
+    "licenseSha256": "b2cd389435fc11009fae20d53c4b1fdea53dab785b02aa4681d36af02b1a7ace"
+  },
+  "buildPackages": {
+    "greenlet": {
+      "version": "3.2.4",
+      "wheel": "greenlet-3.2.4-cp311-cp311-win_amd64.whl",
+      "sha256": "9c40adce87eaa9ddb593ccb0fa6a07caf34015a29bf8d344811665b573138db9",
+      "license": "MIT AND Python-2.0"
+    },
+    "mmh3": {
+      "version": "5.2.0",
+      "wheel": "mmh3-5.2.0-cp311-cp311-win_amd64.whl",
+      "sha256": "8ebf241072cf2777a492d0e09252f8cc2b3edd07dfdb9404b9757bffeb4f2cee",
+      "license": "MIT License"
+    },
+    "py-straight-skeleton": {
+      "version": "0.1.0",
+      "wheel": "py_straight_skeleton-0.1.0-py3-none-any.whl",
+      "sha256": "f9602b88d09147bf69551ec81e209281eca3e295a40b7d6e26ee0921b8c8d317",
+      "license": "3-Clause BSD"
+    },
+    "pybind11": {
+      "version": "3.0.1",
+      "wheel": "pybind11-3.0.1-py3-none-any.whl",
+      "sha256": "aa8f0aa6e0a94d3b64adfc38f560f33f15e589be2175e103c0a33c6bce55ee89",
+      "license": "BSD-3-Clause"
+    },
+    "sqlalchemy": {
+      "version": "2.0.49",
+      "wheel": "sqlalchemy-2.0.49-cp311-cp311-win_amd64.whl",
+      "sha256": "951d4a210744813be63019f3df343bf233b7432aadf0db54c75802247330d3af",
+      "license": "MIT"
+    },
+    "typing-extensions": {
+      "version": "4.15.0",
+      "wheel": "typing_extensions-4.15.0-py3-none-any.whl",
+      "sha256": "f0fa19c6845758ab08074a0cfa8b7aecb71c999ca73d62883bc25cc018c4e548",
+      "license": "PSF-2.0"
+    },
+    "wakepy": {
+      "version": "1.0.0",
+      "wheel": "wakepy-1.0.0-py3-none-any.whl",
+      "sha256": "d5497640791517982cf66d894c502e9fa5133dc75c4a45d3b18a3495d1cf8afb",
+      "license": "MIT License"
+    },
+    "z3-solver": {
+      "version": "4.16.0.0",
+      "wheel": "z3_solver-4.16.0.0-py3-none-win_amd64.whl",
+      "sha256": "eb5df383cb6a3d6b7767dbdca348ac71f6f41e82f76c9ac42002a1f55e35f462",
+      "license": "MIT License"
+    }
+  },
+  "buildLicenses": {
+    "build-licenses/greenlet/LICENSE": "769831d6e5dfaf2c20802faccff1fafb4c2025dd8f6253dfa47fcad59d4d0979",
+    "build-licenses/greenlet/LICENSE.PSF": "e5ff3c23c110e494cd7d736c10fd96d462457bafeca310840db6527298c7d46b",
+    "build-licenses/mmh3/LICENSE": "0cd0d9fec021f7cee7b74d89f71f7c1311d78b9dab9ff76d5d9d6c3b6f254736",
+    "build-licenses/py-straight-skeleton/LICENSE": "a4d70d824dfdf7b5a25c6b065be3548b9df14334cfbc1d43bb5d7eb60770ea85",
+    "build-licenses/pybind11/LICENSE": "83965b843b98f670d3a85bd041ed4b372c8ec50d7b4a5995a83ac697ba675dcb",
+    "build-licenses/sqlalchemy/LICENSE": "9bb754071e711cf75728b9051b170bfb8f9e3b879c08386c96a36989c42cd5f1",
+    "build-licenses/typing-extensions/LICENSE": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
+    "build-licenses/wakepy/LICENSE.txt": "78ce188cb3b9c96524b34db3be3c6bf1216e8469eaa715f2aa0331b415412268",
+    "build-licenses/z3-solver/LICENSE.txt": "e617cad2ab9347e3129c2b171e87909332174e17961c5c3412d0799469111337"
+  }
+}

@@ -1,6 +1,6 @@
 import {buildFold} from '../core/geometry';
 import {exportFoldInterchange} from '../core/foldInterchange';
-import {validateDoc,type Doc,type FoldGraph} from '../core/types';
+import {validateDoc,type Doc,type FoldGraph,type Point} from '../core/types';
 import type {ReliefGrid,ReliefTop} from './reliefGrid';
 
 export function reliefFoldFile(doc:Doc,graph:FoldGraph=buildFold(doc).graph):string {
@@ -46,13 +46,18 @@ export function reliefStroke(angle:number,extended:boolean):string {
 
 export function reliefCreaseSVG(doc:Doc,tops:ReliefTop[],grid:ReliefGrid,
   {extended,color,simulator=false}:{extended:boolean;color:string|null;simulator?:boolean}):string {
+  const polygons=!simulator&&color?tops.filter(t=>grid.cells[t.y]?.[t.x]).map(t=>t.points):[];
+  return reliefPaperSVG(doc,polygons,{extended,color,simulator});
+}
+
+export function reliefPaperSVG(doc:Doc,polygons:Point[][],
+  {extended,color,simulator=false}:{extended:boolean;color:string|null;simulator?:boolean}):string {
   validateDoc(doc);
   const {width,height}=doc.paper;
   const svg=[`<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}">`];
   if(!simulator&&color){
     if(!/^#[a-f0-9]{6}$/i.test(color))throw Error('顶面颜色须为六位十六进制色值。');
-    for(const {x,y,points} of tops){
-      if(!grid.cells[y]?.[x])continue;
+    for(const points of polygons){
       const coords=points.map(([u,v])=>{
         if(!Number.isFinite(u)||!Number.isFinite(v))throw Error('顶面坐标无效。');
         return `${u},${v}`;
@@ -70,4 +75,3 @@ export function reliefCreaseSVG(doc:Doc,tops:ReliefTop[],grid:ReliefGrid,
   svg.push('</svg>');
   return svg.join('\n');
 }
-

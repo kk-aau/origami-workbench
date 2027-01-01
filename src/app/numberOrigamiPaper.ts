@@ -11,6 +11,11 @@ export interface NumberOrigamiModel {
   text:string;
   rows:string[];
   divisions:number;
+  /** Positioning precision only. Double the material divisions indicates
+   * local bisections, never a larger sheet or a second global grid. */
+  markingDivisions?:number;
+  /** Computed for the current folded state, not serialized in the design. */
+  foldLoad?:{maxInside:number;nest:number;near:number;closePairs:number};
   maxDepth:number;
   over20:number;
   visibleFaces:number;
@@ -27,6 +32,7 @@ export interface NumberOrigamiModel {
 
 interface RecordData {
   version:2;
+  compact?:true;
   text:string;
   side:number;
   vertices:Point[];
@@ -106,8 +112,43 @@ function readGridDesign(doc:Doc){
   if(orders.some(stack=>stack.some((t,i)=>ranks[t]!==i)))return;
   const layout={lattice,mesh,orders};
   // Re-derive the entire CP. Never trust old metadata after a material edit.
-  const model=assembleNumberOrigami(data.text,layout);
+  if(data.compact!==undefined&&data.compact!==true)return;
+  const raw=assembleNumberOrigami(data.text,layout);
+  const model=data.compact?compactNumberGrid(raw):raw;
   return {model,layout,oblique:undefined};
+}
+
+/** The two artificial halves of a straight diagonal need no centre mark.
+ * Keep true crossings, changes in assignment and all integer vertices. */
+export function compactNumberGrid(model:NumberOrigamiModel):NumberOrigamiModel{
+  const {doc}=model;
+  const record=doc.metadata?.numberOrigami as RecordData|undefined;
+  if(record?.version!==2||record.compact)return model;
+  const unit=doc.paper.width/model.divisions;
+  type End={segment:Segment;corner:Point};
+  const ends=new Map<string,End[]>();
+  for(const segment of doc.segments){
+    for(const [p,q] of [[segment.a,segment.b],[segment.b,segment.a]]){
+      if(p[0]%unit===0&&p[1]%unit===0)continue;
+      const k=p.join();
+      if(!ends.has(k))ends.set(k,[]);
+      ends.get(k)!.push({segment,corner:q});
+    }
+  }
+  const replaced=new Map<Segment,Segment>(),skip=new Set<Segment>(),flat=new Set<string>();
+  for(const [k,items] of ends){
+    if(items.length!==2)continue;
+    const [{segment:s,corner:a},{segment:t,corner:b}]=items;
+    if(s.assignment!==t.assignment||s.angle!==t.angle)continue;
+    if([(a[0]+b[0])/2,(a[1]+b[1])/2].join()!==k)continue;
+    replaced.set(s,{...s,a,b});skip.add(t);flat.add(k);
+  }
+  const segments=doc.segments.filter(s=>!skip.has(s)).map(s=>replaced.get(s)??s);
+  const startingFace=doc.flatFold!.startingFace!.filter(p=>!flat.has(p.join()));
+  const result:Doc={...doc,segments,flatFold:{...doc.flatFold,startingFace},
+    metadata:{...doc.metadata,numberOrigami:{...record,compact:true}}};
+  validateDoc(result);
+  return {...model,doc:result};
 }
 
 function paperEdge(t:number,slot:number,mesh:DigitMesh,unit:number):[Point,Point]{

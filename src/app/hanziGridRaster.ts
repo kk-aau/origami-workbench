@@ -1,5 +1,6 @@
+import {latinGlyph} from './reliefAlphabet';
 import {hanziGridPatterns} from './hanziGridPatterns';
-import {expandGrid,gridDocument,gridStats,isGridChar,type GridGlyph,type GridSize,type HanziGridDoc} from './hanziGrid';
+import {blankRows,expandGrid,gridDocument,gridStats,isGridChar,type GridGlyph,type GridSize,type HanziGridDoc} from './hanziGrid';
 import {copyShape} from './hanziGridShape';
 import {obliquePattern} from './hanziObliquePatterns';
 import {bitmapSlants} from './hanziBitmapSlants';
@@ -119,6 +120,14 @@ export function mapGridGlyph(char:string,size:GridSize,library?:GlyphLibrary):Gr
   if(!isGridChar(char))throw Error('请输入汉字、字母或数字。');
   const custom=library?.get(glyphKey(char,size));
   if(custom)return {char,...copyShape(custom),source:'library'};
+  // Keep a user's glyph and any already-open document intact. New Latin
+  // letters use the very same editable vectors as the relief generator.
+  if(/^[A-Za-z]$/.test(char)){
+    const pad=(size-12)/2;
+    const regions=latinGlyph(char.toUpperCase()).map(poly=>poly.map(r=>r.map(
+      ([x,y]):[number,number]=>[x+pad,y+pad])));
+    return {char,source:'pattern',rows:blankRows(2*size),regions};
+  }
   const oblique=obliquePattern(char,size);
   if(oblique)return {char,source:'pattern',...oblique};
   const centered=structuralGrid(char,size)??slopingGlyph(char,size);

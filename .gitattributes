@@ -1,0 +1,5 @@
+# Source locks, offline interpreters and catalogue manifests verify exact bytes.
+/vendor/corigami/** -text
+/public/corigami/** -text
+/vendor/explori/** -text
+/public/explori/** -text

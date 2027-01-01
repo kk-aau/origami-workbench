@@ -3,6 +3,8 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
+import {corigamiNotices} from './corigami-archive.mjs';
+import {exploriNotices} from './explori-archive.mjs';
 
 const require=createRequire(import.meta.url),root=path.resolve(import.meta.dirname,'..');
 const args=process.argv.slice(2),prepareOnly=args.includes('--prepare');
@@ -83,6 +85,7 @@ if(prepareOnly){console.log(JSON.stringify(prepared,null,2));process.exit(0);}
 // prior delivered archive or copy private runtime directories into the source.
 const run=Date.now().toString(),stage=path.join(base,`stage-${run}`);await mkdir(stage,{recursive:true});
 const inputPaths=['src','src-tauri','desktop','desktop-tauri','scripts','backend','tests','migration/tests','simulator','public','docs','vendor','AGENTS.md','MIGRATION.md','server.mjs','tess-worker.mjs','index.html','package.json','package-lock.json','vite.config.ts','tsconfig.json','requirements.txt','requirements-lock.txt','requirements-build.txt','LICENSE','THIRD_PARTY_NOTICES.md','README.md','README.en.md','启动独立迁移版.cmd'];
+inputPaths.push('licenses','.gitattributes');
 const inputHashes=[];
 // Personal library backups kept beside the public examples are user data.
 const privateExamples=path.join(root,'docs','镶嵌示例','本人录入');
@@ -100,7 +103,18 @@ await copy(rustVendor,path.join(stage,'third-party','rust'));
 await mkdir(path.join(stage,'.cargo'),{recursive:true});
 await writeFile(path.join(stage,'.cargo','config.toml'),'[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "third-party/rust"\n');
 const licenses=path.join(stage,'licenses');await mkdir(licenses,{recursive:true});
+const notices=await corigamiNotices(inputHashes,name=>readFile(path.join(stage,name)));
+notices.push(...await exploriNotices(inputHashes,name=>readFile(path.join(stage,name))));
+for(const name of notices)await copy(path.join(stage,name),path.join(licenses,path.relative('vendor',name)));
 const licensePattern=/^(licen[sc]e|notice|copying|copyright|authors)/i;
+// Preserve attribution for the local geometry and simulation components.
+for(const entry of inputHashes){
+ if(!/^vendor\/(?:pleat|simulator|cp-path-optimizer)\//.test(entry.path))continue;
+ const name=path.posix.basename(entry.path);
+ if(licensePattern.test(name)||/^(?:upstream|third.party)/i.test(name)){
+  await copy(path.join(stage,entry.path),path.join(licenses,entry.path.slice('vendor/'.length)));
+ }
+}
 for(const item of rustPackages){
  const directory=path.join(rustVendor,`${item.name}-${item.version}`),target=path.join(licenses,'rust',`${item.name}-${item.version}`);
  const available=await files(directory),hasLicense=available.some(file=>licensePattern.test(path.basename(file)));

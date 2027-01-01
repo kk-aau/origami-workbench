@@ -66,7 +66,21 @@ function Steps(){
     </g>)}
   </g>;
 }
-const marks={digits:Ribbon,'hanzi-grid':Glyph,'pixel-board':Flaps,maze:Maze,relief:Steps};
+function Tree(){
+  return <g strokeLinejoin="round">
+    <path fill="#164e68" d="M9 14H64L87 37V88H9Z"/>
+    <path fill="#197ca0" d="M9 9H64L87 32V83H9Z"/>
+    <path fill="#369ab8" d="M9 9H64L32 41Z"/>
+    <path fill="#126889" d="M9 83 50 42 87 83Z"/>
+    <path fill="#48abc3" d="M87 32V83L50 42Z"/>
+    <path fill="#b7ecf2" d="M64 9V32H87Z"/>
+    <path fill="none" stroke="#fffdf5" strokeWidth="4" d="M21 22 36 37 22 54M36 37 54 55 38 71M54 55 73 47M54 55 71 72"/>
+    <g fill="#fffdf5">
+      {[[21,22],[36,37],[22,54],[54,55],[38,71],[73,47],[71,72]].map(([x,y])=><circle key={x} cx={x} cy={y} r="5"/>)}
+    </g>
+  </g>;
+}
+const marks={digits:Ribbon,'hanzi-grid':Glyph,'pixel-board':Flaps,maze:Maze,relief:Steps,explori:Tree};
 export default function GenerationToolIcon({id}:{id:GenerationToolId}){
   const Mark=marks[id];
   return <svg className="gen-tool-mark" aria-hidden="true" viewBox="0 0 96 96" focusable="false" width="96" height="96"><Mark/></svg>;

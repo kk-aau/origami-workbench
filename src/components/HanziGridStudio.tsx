@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useState} from 'react';
-import {blankRows,hanziGridSizes,isGridChar,type GridBrush,type GridSize} from '../app/hanziGrid';
+import {blankRows,hanziGridSizes,isGridChar,type GridBrush,type GridGlyph,type GridSize} from '../app/hanziGrid';
+import type {GlyphTransfer} from './GenerationWorkspace';
 import {glyphKey} from '../app/hanziGlyphLibrary';
 import {mapGridGlyph} from '../app/hanziGridRaster';
 import {measuredBox,structuralGrid} from '../app/hanziGridCenter';
@@ -28,9 +29,23 @@ const directions:[string,number,number,string][]=[
   ['向下',0,1,'M12 4v16m-7-7 7 7 7-7'],['向右',1,0,'M4 12h16m-7-7 7 7-7 7'],
 ];
 
-export default function HanziGridStudio({queue,session,snapshot,active,locked,onClose,backup,feedback,histories}:{
+export function SendGlyph({transfer,glyph,size,ink,pending}:{
+  transfer?:GlyphTransfer;glyph?:GridGlyph;size:GridSize;ink:number;pending:boolean;
+}){
+  if(!transfer)return null;
+  const blocked=transfer.blocked||(pending?'请先闭合或取消当前轮廓。':!ink||!glyph?'请先画出字形。':'');
+  return <div className="hg-transfer">
+    <button type="button" className="hg-primary" disabled={!!blocked}
+      title={blocked||'复制当前字形到立方体凸出，可在立方体凸出中撤销。'}
+      onClick={()=>{if(!blocked&&glyph)transfer.send(glyph,size);}}>送到立体凸出</button>
+    {blocked&&<p role="status">{blocked}</p>}
+  </div>;
+}
+
+export default function HanziGridStudio({queue,session,snapshot,active,locked,onClose,backup,feedback,histories,glyphTransfer}:{
   queue:CorrectionQueue;session:HanziLibrarySession;snapshot:LibrarySnapshot;
   histories:GlyphHistories;
+  glyphTransfer?:GlyphTransfer;
   active:boolean;locked:boolean;onClose:(size:GridSize,char:string)=>void;
   backup:()=>void;feedback:string;
 }){
@@ -198,6 +213,7 @@ export default function HanziGridStudio({queue,session,snapshot,active,locked,on
         <div className="hg-reference hg-edited">
           <div className="hg-split"><h3>当前效果</h3><span>{formatArea(ink)}</span></div>
           <svg viewBox={'0 0 '+size+' '+size} aria-label={char+' 的修订效果'} role="img"><Ink shape={shape}/></svg>
+          <SendGlyph transfer={glyphTransfer} glyph={entry?{...entry,source:'library'}:original} size={size} ink={ink} pending={draft.pending}/>
         </div>
         <div className="hg-block hg-fix-adjust">
           <h3>对称绘制</h3>

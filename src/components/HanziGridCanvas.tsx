@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef,useState,type KeyboardEvent,type PointerEvent} from 'react';
 import {blankRows,brushStroke,gridInkPath,gridLines,gridPoint,shapePath,type GridBrush,type GridPoint,type MaskBrush} from '../app/hanziGrid';
-import {snapVertex,type GridShape,type GridVertex} from '../app/hanziGridShape';
+import {diagonalCenter,snapVertex,type GridShape,type GridVertex} from '../app/hanziGridShape';
 import {applyMask,shapeFilled} from '../app/hanziGridPaint';
 import {PolygonGuide,PolygonTools,type PolygonDraft} from './HanziPolygon';
 import HanziTrace from './HanziTrace';
@@ -18,9 +18,10 @@ export const brushes:[GridBrush,string,string,string][]=[
 export const Ink=({shape}:{shape:GridShape})=><path transform="scale(.5)" fill="#152f3a" d={shapePath(shape)}/>;
 export const Mark=({d}:{d:string})=><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round"><path d={d}/></svg>;
 
-export function Paper({shape,brush,locked,commit,draft,reference,trace,hideGrid=false}:{
+export function Paper({shape,brush,locked,commit,draft,reference,trace,hideGrid=false,issuePoint,allowSquare=true}:{
+  allowSquare?:boolean;
   shape:GridShape;brush:GridBrush;locked:boolean;commit:(shape:GridShape)=>void;
-  draft:PolygonDraft;reference?:GridShape;trace?:{char:string;opacity:number};hideGrid?:boolean;
+  draft:PolygonDraft;reference?:GridShape;trace?:{char:string;opacity:number};hideGrid?:boolean;issuePoint?:GridVertex;
 }){
   const {rows,regions}=shape,mirror=draft.mirror,n=rows.length/2;
   const drag=useRef<Drag|null>(null);
@@ -28,7 +29,11 @@ export function Paper({shape,brush,locked,commit,draft,reference,trace,hideGrid=
   const [hover,setHover]=useState<GridPoint|null>(null);
   const [tip,setTip]=useState<GridVertex|null>(null);
   const [guides,setGuides]=useState(false);
-  const poly=brush==='polygon',fine=brush==='detail',tri=brush==='triangle'||fine,steps=fine?n*2:n;
+  const {snap}=draft;
+  const poly=brush==='polygon',fine=brush==='detail',tri=brush==='triangle'||fine;
+  const adjustable=poly&&n===12,mode=!adjustable?'grid':snap==='square'?'diagonal':snap;
+  const subdivided=fine||mode!=='grid',steps=subdivided?n*2:n;
+  const showDiagonals=adjustable?mode==='diagonal':tri||guides;
   const cancel=()=>{drag.current=null;setStroke(undefined);};
   useLayoutEffect(()=>{cancel();setHover(null);setTip(null);},[rows,regions,locked,brush,mirror]);
   function locate(e:PointerEvent<SVGSVGElement>){
@@ -37,7 +42,7 @@ export function Paper({shape,brush,locked,commit,draft,reference,trace,hideGrid=
   }
   function vertex(e:PointerEvent<SVGSVGElement>){
     const r=e.currentTarget.getBoundingClientRect();
-    return snapVertex((e.clientX-r.left)*n/r.width,(e.clientY-r.top)*n/r.height,n);
+    return snapVertex((e.clientX-r.left)*n/r.width,(e.clientY-r.top)*n/r.height,n,mode);
   }
   function begin(e:PointerEvent<SVGSVGElement>){
     if(locked||!e.isPrimary||drag.current||e.button!==0&&e.button!==2)return;
@@ -87,8 +92,13 @@ export function Paper({shape,brush,locked,commit,draft,reference,trace,hideGrid=
     const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft');
     const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
     if(brush==='polygon'){
-      const [x,y]=tip??draft.points.at(-1)??[0,0];
-      if(arrows.includes(e.key))setTip(snapVertex(x+dx,y+dy,n));
+      const [x,y]=tip??snapVertex(last?.[0]??0,last?.[1]??0,n,mode);
+      const center=mode==='diagonal'&&!Number.isInteger(2*x);
+      if(arrows.includes(e.key)){
+        const step=mode==='grid'?1:.5;
+        setTip(center?diagonalCenter(x+dx*step,y+dy*step,n):snapVertex(x+dx*step,y+dy*step,n,mode));
+      }else if(mode==='diagonal'&&e.key.toLowerCase()==='r')
+        setTip(center?[x-.25,y-.25]:diagonalCenter(x,y,n));
       else if(e.key==='Enter'&&draft.points.length>=3)draft.close();
       else if(e.key===' '||e.key==='Enter')draft.add([x,y]);
       else return;
@@ -109,7 +119,7 @@ export function Paper({shape,brush,locked,commit,draft,reference,trace,hideGrid=
     setHover({d:p.d,x:clamp(p.x+dx),y:clamp(p.y+dy)});
   }
   let diagonal='';
-  if(tri||guides)for(let i=0;i<steps*steps;i++)diagonal+='M'+i%steps+' '+Math.floor(i/steps)+'l1 1m0 -1l-1 1';
+  if(showDiagonals)for(let i=0;i<steps*steps;i++)diagonal+='M'+i%steps+' '+Math.floor(i/steps)+'l1 1m0 -1l-1 1';
   const cursor=hover&&tri?gridInkPath(blankRows(steps).map((r,y)=>y!==hover.y?r:r.slice(0,hover.x)+(1<<hover.d).toString(16)+r.slice(hover.x+1))):'';
   const half=brush==='half';
   const last=draft.points.at(-1);
@@ -119,10 +129,10 @@ export function Paper({shape,brush,locked,commit,draft,reference,trace,hideGrid=
     <div className="hg-mat">
       <div className="hg-sheet">
         <svg className={'hg-grid'+(poly?' hg-poly-grid':'')} viewBox={'0 0 '+n+' '+n} tabIndex={locked?-1:0} role="application"
-          aria-label={poly?'字形编辑网格，方向键移到交点，空格选点，Enter 闭合，Esc 取消':'字形编辑网格，方向键移动，空格修改，R 换三角区，Delete 擦除'}
+          aria-label={poly?'字形编辑网格，方向键移到交点，'+(mode==='diagonal'?'R 切换斜交点，':'')+'空格选点，Enter 闭合，Esc 取消':'字形编辑网格，方向键移动，空格修改，R 换三角区，Delete 擦除'}
           onPointerDown={begin} onPointerMove={move} onPointerUp={finish} onPointerCancel={cancel}
           onLostPointerCapture={cancel} onPointerLeave={()=>{if(!drag.current){setHover(null);setTip(null);}}}
-          onFocus={()=>poly?setTip(t=>t??draft.points.at(-1)??[0,0]):setHover(p=>p??{x:0,y:0,d:0})}
+          onFocus={()=>poly?setTip(t=>t??snapVertex(last?.[0]??0,last?.[1]??0,n,mode)):setHover(p=>p??{x:0,y:0,d:0})}
           onBlur={()=>{cancel();setHover(null);setTip(null);}}
           onKeyDown={key} onContextMenu={e=>e.preventDefault()}>
           {poly&&<rect className="hg-snap-border" x="-.14" y="-.14" width={n+.28} height={n+.28} fill="transparent"/>}
@@ -131,12 +141,16 @@ export function Paper({shape,brush,locked,commit,draft,reference,trace,hideGrid=
           <Ink shape={stroke??shape}/>
           {!hideGrid&&<>
           <path d={gridLines(n)} stroke="#a4b6ba" strokeWidth=".018" fill="none"/>
-          {(half||fine||brush==='stroke')&&<path transform="scale(.5)" d={gridLines(n*2)} stroke="#90a7aa" strokeDasharray=".13 .13" strokeWidth=".024" fill="none" opacity=".6"/>}
-          {diagonal&&<path transform={fine?'scale(.5)':undefined} d={diagonal} stroke="#97afaf" strokeWidth={fine?'.022':'.012'} opacity=".55"/>}
+          {(half||subdivided||brush==='stroke')&&<path transform="scale(.5)" d={gridLines(n*2)} stroke="#90a7aa" strokeDasharray=".13 .13" strokeWidth=".024" fill="none" opacity=".6"/>}
+          {diagonal&&<path transform={subdivided?'scale(.5)':undefined} d={diagonal} stroke="#97afaf" strokeWidth={subdivided?'.022':'.012'} opacity=".55"/>}
           </>}
           {mirror!=='none'&&<path d={(mirror!=='y'?'M'+n/2+' 0V'+n:'')+(mirror!=='x'?'M0 '+n/2+'H'+n:'')}
             stroke="#e39736" strokeWidth=".045" strokeDasharray=".18 .11"/>}
-          {poly&&!locked&&<PolygonGuide draft={draft} n={n} hover={tip}/>}
+          {issuePoint&&!stroke&&!draft.pending&&<g fill="none" data-issue-point={issuePoint.join(',')}>
+            <circle cx={issuePoint[0]} cy={issuePoint[1]} r=".3" stroke="#fff" strokeWidth=".15"/>
+            <circle cx={issuePoint[0]} cy={issuePoint[1]} r=".3" stroke="#d93d22" strokeWidth=".084"/>
+          </g>}
+          {poly&&!locked&&<PolygonGuide draft={draft} n={n} hover={tip} compact={mode==='diagonal'}/>}
           {!poly&&hover&&!locked&&<g stroke="#168761" strokeWidth=".066" fill="#67c9a7" fillOpacity=".3">
             {tri?<path transform={fine?'scale(.5)':undefined} d={cursor}/>:half?<rect x={hover.x+(hover.d===1?.5:0)} y={hover.y+(hover.d===2?.5:0)}
               width={hover.d%2?.5:1} height={hover.d%2?1:.5}/>:
@@ -155,7 +169,15 @@ export function Paper({shape,brush,locked,commit,draft,reference,trace,hideGrid=
         {poly&&angle!==undefined&&<span title="预览边与水平线的夹角"> · {Number(angle.toFixed(2))}°</span>}
       </span>
       {poly&&<PolygonTools draft={draft} locked={locked}/>}
-      <label><input type="checkbox" checked={guides||tri} disabled={tri} onChange={e=>setGuides(e.target.checked)}/>对角辅助线</label>
+      {adjustable?<label title="方向键移动，半格＋斜交点和方正模式下按 R 切换角点和斜交点">取点{' '}
+        <select aria-label="连点取点范围" value={snap} disabled={locked} onChange={e=>{setTip(null);draft.changeSnap(e.target.value as typeof snap);}}>
+          <option value="grid">原格</option>
+          <option value="half">半格</option>
+          <option value="diagonal">半格＋斜交点</option>
+          {allowSquare&&<option value="square">方正</option>}
+        </select>
+      </label>:<label><input type="checkbox" checked={guides||tri} disabled={tri} onChange={e=>setGuides(e.target.checked)}/>对角辅助线</label>}
+      {poly&&draft.square&&<span style={{flexBasis:'100%'}}>方正用笔，点用 45°，头直立。沿同类交点以半格为单位，走横、竖、45° 或 1∶2、2∶1 斜线。</span>}
     </div>
   </div>;
 }
