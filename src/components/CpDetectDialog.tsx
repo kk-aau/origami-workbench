@@ -49,6 +49,7 @@ export default function CpDetectDialog({onClose,onImport}:{onClose:()=>void;onIm
   const [solving,setSolving]=useState(false);
   const [solveOutcome,setSolveOutcome]=useState<{ok:boolean;text:string;foldJson?:string;partialFoldJson?:string}|null>(null);
   const [topology,setTopology]=useState<{blocked:boolean;repairSites:number}|null>(null);
+  const [modelProgress,setModelProgress]=useState<{loaded:number;total:number}|null>(null);
   const worker=useRef<Worker|null>(null);
   const preview=useRef<HTMLCanvasElement|null>(null);
   const sourceImg=useRef<HTMLImageElement|null>(null);
@@ -133,6 +134,8 @@ export default function CpDetectDialog({onClose,onImport}:{onClose:()=>void;onIm
             setSolving(true);setSolveOutcome(null);
             worker.current?.postMessage({type:'solve',timeoutSeconds:25});
           }
+        }else if(data?.type==='model-progress'){
+          setModelProgress({loaded:Number(data.loaded)||0,total:Number(data.total)||0});
         }else if(data?.type==='error'){
           setError('图像检测失败：'+String(data.message??'未知错误'));setStage('ready');
         }else if(data?.type==='solved'){
@@ -164,6 +167,11 @@ export default function CpDetectDialog({onClose,onImport}:{onClose:()=>void;onIm
     worker.current.postMessage({type:'solve',timeoutSeconds:25});
   }
 
+  function stopSolve(){
+    worker.current?.terminate();worker.current=null;setSolving(false);
+    setSolveOutcome({ok:false,text:'已停止精确求解。可导入原始识别结果，或再试一次。'});
+  }
+
   function moveDrag(event:React.PointerEvent<SVGSVGElement>){
     if(dragging===null||!quad||!source)return;
     const rect=event.currentTarget.getBoundingClientRect();
@@ -177,6 +185,7 @@ export default function CpDetectDialog({onClose,onImport}:{onClose:()=>void;onIm
   const footer=stage==='detected'
     ?<>
       {hasSolveInput&&!solveOutcome&&<button type="button" onClick={solveExact} disabled={busy}>{solving?'精确求解中…':'精确求解'}</button>}
+      {solving&&<button type="button" onClick={stopSolve}>停止求解</button>}
       <button type="button" onClick={reset} disabled={busy}>重新选择</button>
       {solveOutcome?.foldJson
         ?<><button type="button" onClick={()=>onImport(foldJson??'',name.trim()||sourceName||'图像检测 CP')} disabled={busy}>导入原始识别</button><button type="button" className="diagram-library-primary" onClick={()=>onImport(solveOutcome.foldJson??'',name.trim()||sourceName||'图像检测 CP')} disabled={busy}>导入精确求解结果</button></>
@@ -194,13 +203,13 @@ export default function CpDetectDialog({onClose,onImport}:{onClose:()=>void;onIm
     {error&&<div className="callout warning" role="alert">{error}</div>}
     {stage==='pick'&&<>
       <p className="note">把折痕线稿图像交给 ori-studio 的 cp-detector 模型，自动找出棱边与顶点，生成可编辑的折痕图（CP）。</p>
-      <div className="diagram-library-empty">
-        <p>选择一张折痕图案图像（PNG / JPG / WebP）。纸张四边清晰、线条干净的图像效果最好。</p>
+      <div className="diagram-library-empty" onDragOver={event=>{event.preventDefault();}} onDrop={event=>{event.preventDefault();void pick(event.dataTransfer?.files?.[0]);}}>
+        <p>选择或拖入一张折痕图案图像（PNG / JPG / WebP）。纸张四边清晰、线条干净的图像效果最好。</p>
         <input ref={input} type="file" accept="image/*" style={{display:'none'}} onChange={event=>void pick(event.target.files?.[0])}/>
         <button type="button" className="diagram-library-primary" onClick={()=>input.current?.click()}>选择图像…</button>
       </div>
     </>}
-    {busy&&<p role="status">{busyText||(solving?'正在精确求解（最长约 25 秒）…':'')}</p>}
+    {busy&&<p role="status">{busyText||(solving?'正在精确求解（最长约 25 秒）…':'')}{modelProgress&&modelProgress.total>0&&stage==='busy'&&` 模型 ${(modelProgress.loaded/1048576).toFixed(1)} / ${(modelProgress.total/1048576).toFixed(1)} MB`}</p>}
     {stage==='ready'&&cropping&&source&&quad&&<>
       <p className="note">拖动四个角，把纸张四边对齐折痕图案的边缘，然后「应用裁剪」。</p>
       <div style={{position:'relative',display:'inline-block',maxWidth:'100%',lineHeight:0}}>

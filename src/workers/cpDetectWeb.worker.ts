@@ -27,7 +27,23 @@ async function ensureSession(modelUrl: string): Promise<ort.InferenceSession> {
   if (session && cachedModelUrl === modelUrl) return session;
   const response = await fetch(modelUrl);
   if (!response.ok) throw new Error('检测模型加载失败（' + response.status + '）。');
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  const total = Number(response.headers.get('content-length') ?? 0);
+  let bytes: Uint8Array;
+  if (response.body) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.length;
+      self.postMessage({type: 'model-progress', loaded, total});
+    }
+    bytes = new Uint8Array(loaded);
+    let at = 0;
+    for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.length; }
+  } else bytes = new Uint8Array(await response.arrayBuffer());
 
   // GitHub Pages 没有 COOP/COEP，线程共享内存不可用 → 单线程 wasm。
   ort.env.wasm.numThreads = 1;
