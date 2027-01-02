@@ -14,6 +14,7 @@ import {identifySavedFamily} from '../app/numberOrigamiTask';
 import {numberFamilyCells} from '../app/numberOrigamiFamilyIndex';
 import {families,familyOf,markingSide,useNumberOrigamiTool,type View} from './useNumberOrigamiTool';
 import {numberVariantOf} from '../app/numberOrigamiVariants';
+import {numberBackLabel,numberPanelLocation} from '../app/numberOrigamiBack';
 import {Creases,FoldedSurface,Target} from './NumberOrigamiViews';
 import {DivisionOptions,IntegralFilter,IntegralNote,MarkingGuide,useNumberMarking} from './NumberMarkingGuide';
 import type {GenerationHandle,GenerationProps} from './GenerationWorkspace';
@@ -104,10 +105,11 @@ function ShortcutControls({edges,selected,onSelect}:{
   </div>;
 }
 
-const views:[View,string][]=[['color','双色'],['seams','纸面接缝'],['depth','层厚图']];
+const views:[View,string][]=[['color','正面'],['back','背面'],['seams','纸面接缝'],['depth','层厚图']];
 function historyGrid(model:NumberOrigamiModel){
   const n=markingSide(model);
   const variant=numberVariantOf(model);
+  if(variant?.id==='2027-back')return variant.side+' 等分 · 整片浅背'+(n!==model.divisions?' · 局部':'');
   if(variant)return variant.side+' 等分 · '+variant.centers+' 格心'+(n!==model.divisions?' · 局部':'');
   return n!==model.divisions?model.divisions+' 等分 · 局部对半':n+' 等分'+(model.markingDivisions?' · 整格点':'');
 }
@@ -292,7 +294,7 @@ const NumberGenerator=forwardRef<GenerationHandle,GenerationProps>(function Numb
         </section>}
       </aside>
       <section className="gen-stage" aria-label="折痕画布" aria-busy={generating}>
-        {ready?<Creases key={current?.owner} model={ready} workspace shortcut={shortcut} marking={marking}/>:<div className="gen-wait">
+        {ready?<Creases key={current?.owner} model={ready} workspace shortcut={shortcut} marking={marking} showBack={view==='back'}/>:<div className="gen-wait">
           {valid?<Target rows={valid.rows} text={valid.text}/>:<Mark name="fold"/>}
           <b>{generating?'正在生成 '+valid?.text:valid?'目标字形 '+valid.text:'输入四位数字'}</b>
           <span>{generating?'正在核对纸面覆盖和折后颜色':feedback||'支持 0000 至 9999'}</span>
@@ -310,6 +312,9 @@ const NumberGenerator=forwardRef<GenerationHandle,GenerationProps>(function Numb
           <div className="gen-views" role="group" aria-label="折后视图">
             {views.map(([id,label])=><button key={id} disabled={!ready} aria-pressed={view===id} onClick={()=>tool.setView(id)}>{label}</button>)}
           </div>
+          {ready?.back&&<p className="gen-back-color">成品背面 · {numberBackLabel(ready.back)}
+            {view==='back'&&ready.back.panel&&<><br/>浅绿标出{numberPanelLocation(ready.back.panel)}</>}
+          </p>}
           {ready&&view==='color'&&family&&<div className="gen-shortcuts gen-locate">
             <div><button aria-pressed={locate} onClick={()=>{setTracked(undefined);setLocate(!locate);if(!locate)marking.hide();}}>定位换色格</button>
               <output>共 {cells.length} 格</output></div>

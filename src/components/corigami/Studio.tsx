@@ -7,6 +7,8 @@ import {branchLabels,describeBranches,relatedSticks,repairHint} from '../../app/
 import {meshQuality,meshLines} from '../../app/corigami/mesh';
 import {exportAsset,studioCP,type ExportKind} from '../../app/corigami/transfer';
 import {useStudio,type StudioHost} from './useStudio';
+import {defaultTreeMakerSettings,treeMakerSeeds,type TreeMakerCopy,type TreeMakerLayout} from '../../app/corigami/treeMaker';
+import TreeMakerOptions from './TreeMakerOptions';
 import {Icon,NumberField} from '../Fields';
 import AppDialog from '../AppDialog';
 import Skeleton,{SkeletonFields} from './Skeleton';
@@ -20,6 +22,7 @@ import Inspection,{errorMm} from './Inspection';
 import './Studio.css';
 
 interface Props extends StudioHost {
+  onTreeMaker:(copy:TreeMakerCopy|TreeMakerLayout)=>void;
   onAdopt:(doc:Doc)=>void;onExample:()=>void;onSaveCopy:()=>void;
   onAttach:()=>void; onFork:()=>void;
   onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;
@@ -59,8 +62,14 @@ function PaneFrame({name,focus,toggle,children,heading}:{
 }
 const Studio=forwardRef<StudioHandle,Props>(function Studio(props,ref){
   const {value:doc,name,onMessage,onAdopt}=props;
-  const s=useStudio(props);
-  const {tree,mesh,solution,paper,stage,selection,imported}=s;
+  // Selecting a different engine is a view choice. COrigami's cached meshes,
+  // manual drawing and strategy stay attached to their original source.
+  const [treeMaker,setTreeMaker]=useState(false);
+  const [treeOptions,setTreeOptions]=useState(defaultTreeMakerSettings);
+  const s=useStudio(props,treeMaker);
+  const {tree,stage,selection,imported}=s;
+  const useTree=treeMaker&&!imported;
+  const mesh=useTree?undefined:s.mesh,solution=useTree?undefined:s.solution,paper=useTree?undefined:s.paper;
   const hasTree=!imported||tree.nodes.length>0;
   const [panel,setPanel]=useState<Panel>(()=>solution?imported?'cp':'shape':'tree');
   const [advanced,setAdvanced]=useState(false);
@@ -83,11 +92,11 @@ const Studio=forwardRef<StudioHandle,Props>(function Studio(props,ref){
   useEffect(()=>setShowDetails(false),[s.problem,solution?.base,solution?.shaped]);
   const el=useRef<HTMLDivElement>(null);
   const trial=s.view,display=trial?.mesh??mesh;
-  const busy=!!s.status,locked=busy||!!trial,stale=!!doc.solution&&!solution;
+  const busy=!!s.status,locked=busy||!!trial,stale=!useTree&&!!doc.solution&&!solution;
   const prior=stale?doc.solution?.shaped??doc.solution?.base:undefined;
   const inactiveLines=useMemo(()=>prior?meshLines(prior):[],[prior]);
   const fallback=prior?{mesh:prior,tree,selection:{},disabled:true,onSelect:()=>{}}:undefined;
-  const current=useMemo(()=>studioCP(doc,name,stage),[doc,name,stage]);
+  const current=useMemo(()=>useTree?null:studioCP(doc,name,stage),[useTree,doc,name,stage]);
   const quality=useMemo(()=>display?meshQuality(display,doc.paperWidth):null,[display,doc.paperWidth]);
   const leaves=useMemo(()=>{
     const degrees=new Map<number,number>();
@@ -164,10 +173,29 @@ const Studio=forwardRef<StudioHandle,Props>(function Studio(props,ref){
   const stick=selectedStick(tree,selection,mesh);
   const area=selection.region===undefined?undefined:mesh?.regions[selection.region];
   const partIds=area?.sticks??(stick?[stick]:[]);
-  const status=busy?s.status:stale?'骨架或布局已改变，原图仅供对照。'+(s.queued&&canAuto()?'停止编辑后自动重算。':'请重新生成基形。'):solution?null:
+  const status=busy?s.status:useTree&&leaves>=3?'TreeMaker 将用当前骨架和枝长新建二维树形副本。高度、枝宽与整形保留在原稿。':stale?'骨架或布局已改变，原图仅供对照。'+(s.queued&&canAuto()?'停止编辑后自动重算。':'请重新生成基形。'):solution?null:
     !tree.nodes.length?'点画布放置根节点，再向外接出分支。':leaves<3?'选中分叉点，按住 Shift 连点空白，接出至少三个末端。':'骨架已就绪，点「生成基形」计算布局和折痕。';
   function canAuto(){return leaves>=3&&!staleStep&&!s.problem;}
   const canGenerate=tree.edges.length>0&&leaves>=3;
+  function switchMethod(method:string){
+    s.stop();s.setProblem('');setAdvanced(false);setSolo(null);
+    setTreeMaker(method==='treemaker');
+    if(method==='treemaker')setPanel('tree');
+    else if(method==='auto'||method==='pack'||method==='stack')s.setStrategy(method);
+  }
+  function buildTree(){
+    s.generateTreeMaker(treeOptions,layout=>{
+      setAdvanced(false);setTreeMaker(false);
+      props.onTreeMaker(layout);
+    });
+  }
+  function adjustTree(){
+    try{
+      const project=treeMakerSeeds(tree,name,treeOptions)(0);
+      setAdvanced(false);setTreeMaker(false);s.setProblem('');
+      props.onTreeMaker({project,paperWidth:doc.paperWidth});
+    }catch(error){s.setProblem(errorText(error));}
+  }
   const items:{kind:ExportKind;label:string;note:string;disabled:boolean}[]=[
     {kind:'flat',label:'二维折痕图 · FOLD',note:'当前'+stageName+'，保留每条线的山谷与折角。',disabled:!current},
     {kind:'model',label:'三维姿态 · FOLD',note:'含原纸、立体顶点与分区，供 COrigami 再次查看。',disabled:!mesh},
@@ -183,10 +211,15 @@ const Studio=forwardRef<StudioHandle,Props>(function Studio(props,ref){
         <button className="primary" disabled={busy} onClick={props.onFork} title="用关联的骨架新建设计，不更改参考姿态">用此骨架重新设计</button>:
         <button className="primary" disabled={busy||!!doc.manual} onClick={props.onAttach}
           title={doc.manual?'请先恢复到未手改的导入姿态':'按同名骨枝关联配套的 stick_figure.json，另建副本'}>关联配套骨架</button>:<>
-        <select aria-label="布局策略" disabled={busy} value={doc.strategy} onChange={e=>s.setStrategy(e.target.value as CoDocument['strategy'])}>
-          <option value="auto">自动布局</option><option value="pack">紧凑布局</option><option value="stack">堆叠布局</option>
+        <select aria-label="布局策略" disabled={busy||!!s.pending} value={useTree?'treemaker':doc.strategy} onChange={e=>switchMethod(e.target.value)}>
+          <option value="auto">自动布局（COrigami）</option>
+          <option value="treemaker">自动布局（treemaker）</option>
+          <option value="pack">紧凑布局</option><option value="stack">堆叠布局</option>
         </select>
-        <button className="co-advanced-toggle" title="设置布局、求解与整形参数" disabled={busy} aria-pressed={advanced} onClick={()=>setAdvanced(!advanced)}>高级选项{doc.options&&Object.keys(doc.options).length>0?<small aria-hidden="true">{Object.keys(doc.options).length}</small>:null}</button>
+        <button className="co-advanced-toggle" title={useTree?'设置树形投影和初始方向':'设置布局、求解与整形参数'} disabled={busy} aria-pressed={advanced} onClick={()=>setAdvanced(!advanced)}>高级选项{!useTree&&doc.options&&Object.keys(doc.options).length>0?<small aria-hidden="true">{Object.keys(doc.options).length}</small>:null}</button>
+        {useTree?<><button className="primary" disabled={locked||!canGenerate} onClick={buildTree}
+          title="优化树形布局并在可编辑副本中打开完整折痕图">生成基形</button>
+          <button disabled={locked||!canGenerate} onClick={adjustTree} title="在树形副本中自行调整节点和约束">手动布局</button></>:<>
         {doc.solution&&<label className="co-live" title="修改骨架后自动更新布局、折痕和整形，撤销一次恢复修改前的图">
           <input type="checkbox" checked={s.live} disabled={busy} onChange={e=>s.setLive(e.target.checked)}/>联动重算
         </label>}
@@ -194,6 +227,7 @@ const Studio=forwardRef<StudioHandle,Props>(function Studio(props,ref){
           {stale&&doc.operations.some(o=>o.enabled)?'重算并整形':'生成基形'}</button>
         {stale&&doc.operations.some(o=>o.enabled)&&<button disabled={busy} onClick={()=>s.generate(false)}>只生成基形</button>}
         <button disabled={busy||!solution} onClick={s.pose} title="计算骨架的目标姿态，再依次应用手动整形">自动整形</button>
+        </>}
       </>}
       {!!solution?.moves?.length&&<button disabled={busy} onClick={s.resetLayout}>重置布局</button>}
       <button disabled={locked||!mesh||!solution||stage!=='manual'&&imported&&!solution.base.baseAngles?.some(v=>v!==0)} onClick={()=>{changePanel('verify');s.verify();}}>{stage==='manual'?'验证手改稿':'验证平折'}</button>
@@ -215,8 +249,8 @@ const Studio=forwardRef<StudioHandle,Props>(function Studio(props,ref){
       <button onClick={()=>changePanel('verify')}>计算说明</button>
     </div>}
     <div className="co-main" data-inspector={advanced?'advanced':tab}>
-      <div className="co-deck" data-layout={focus?'solo':!doc.solution?'blank':!hasTree?'pair':'triple'}>
-        {doc.solution&&<div className="co-viewbar">
+      <div className="co-deck" data-layout={focus?'solo':!doc.solution||useTree?'blank':!hasTree?'pair':'triple'}>
+        {!useTree&&doc.solution&&<div className="co-viewbar">
           <div className="co-stages" role="group" aria-label="工作状态">
             {stale?<span className="co-hint">上次结果 · 待更新</span>:<>
             {(['base','shaped','manual'] as const).filter(k=>k==='base'||k==='shaped'&&s.shaped||k==='manual'&&doc.manual).map(k=>
@@ -259,7 +293,8 @@ const Studio=forwardRef<StudioHandle,Props>(function Studio(props,ref){
         </div>
       </div>
       <aside className="co-inspector" aria-label="设计属性">
-        {advanced&&!imported?<Advanced value={doc.options??{}} tree={tree} strategy={doc.strategy} disabled={busy}
+        {advanced&&useTree?<TreeMakerOptions value={treeOptions} onChange={setTreeOptions} disabled={busy} onClose={()=>setAdvanced(false)}/>:
+        advanced&&!imported?<Advanced value={doc.options??{}} tree={tree} strategy={doc.strategy} disabled={busy}
           onChange={s.changeOptions} onPreview={s.previewOptions} onClose={()=>setAdvanced(false)}/>:<>
         {solution?<div className="co-tabs" role="group" aria-label="设计属性分类">
           {tabs.map(key=><button key={key} aria-pressed={tab===key} onClick={()=>changePanel(key)}>{panels[key]}</button>)}

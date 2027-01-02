@@ -8,8 +8,20 @@ use super::document_workers::DocumentWorkers;
 use super::diagram_open_cache;
 
 const CORIGAMI_WORKER: &str = "/corigami/worker.js";
-const CORIGAMI_CSP: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'none'";
+const JS_MIME: &str = "text/javascript; charset=utf-8";
+const WASM_WORKER_CSP: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'none'";
 const APP_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'self'";
+
+// Match the emitted Vite entry, never a chunk, source map or nested path.
+fn cp_detect_worker_name(name: &str) -> bool {
+    name.strip_prefix("cpDetect.worker-")
+        .and_then(|s| s.strip_suffix(".js"))
+        .is_some_and(|hash| hash.len() == 8 && hash.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-')))
+}
+
+fn wasm_worker_route(route: &str) -> bool {
+    route == CORIGAMI_WORKER || route.strip_prefix("/assets/").is_some_and(cp_detect_worker_name)
+}
 
 #[derive(Clone,Debug)]
 pub struct ServerConfig{pub data_root:PathBuf,pub dist_dir:PathBuf,pub engine_executable:PathBuf,pub engine_args:Vec<String>,pub version:String,pub native_dialogs:bool,pub port:u16}
@@ -113,8 +125,11 @@ async fn handle(State(state):State<Arc<AppState>>,request:Request)->Response{
     }};
     // A dedicated worker inherits the policy on its own script response.
     // Error pages and every other asset keep the original application policy.
-    let csp = if route == CORIGAMI_WORKER && response.status() == StatusCode::OK {
-        CORIGAMI_CSP
+    let csp = if wasm_worker_route(&route) && uri.query().is_none()
+        && response.status() == StatusCode::OK
+        && response.headers().get(header::CONTENT_TYPE).is_some_and(|mime| mime == JS_MIME)
+    {
+        WASM_WORKER_CSP
     } else {
         APP_CSP
     };
@@ -302,23 +317,26 @@ async fn dispatch(state:Arc<AppState>,request:Request)->Result<Response,ApiError
     if path.components().any(|c|!matches!(c,Component::Normal(_))){return Err(ApiError::new(403,"无效文件路径。"))}
     let root=std::fs::canonicalize(&state.dist_dir)?;let file=tokio::fs::canonicalize(root.join(path)).await?;if !file.starts_with(&root){return Err(ApiError::new(403,"无效文件路径。"))}
     let corigami = root.join("corigami");
-    let worker = corigami.join("worker.js");
+    let requested_worker = wasm_worker_route(&route);
+    let resolved_worker = file == corigami.join("worker.js")
+        || (file.file_name().and_then(|s| s.to_str()).is_some_and(cp_detect_worker_name)
+            && file.parent() == Some(root.join("assets").as_path()));
     // Check the raw URL and the resolved file. Windows also accepts aliases
     // via case folding, extra separators and short names.
-    if (route == CORIGAMI_WORKER || file == worker)
-        && (route != CORIGAMI_WORKER || file != worker || request.uri().query().is_some())
+    if (requested_worker || resolved_worker)
+        && (!requested_worker || !resolved_worker || file != root.join(relative) || request.uri().query().is_some())
     {
-        return Err(ApiError::new(403, "无效的基础形计算脚本路径。"));
+        return Err(ApiError::new(403, "无效的离线计算脚本路径。"));
     }
     let offline_asset = file.starts_with(corigami);
-    if offline_asset && request.headers().get(header::ORIGIN).is_some_and(|origin| origin != format!("http://{host}").as_str()) {
-        return Err(ApiError::new(403, "基础形计算资源仅允许同源访问。"));
+    if (offline_asset || resolved_worker) && request.headers().get(header::ORIGIN).is_some_and(|origin| origin != format!("http://{host}").as_str()) {
+        return Err(ApiError::new(403, "离线计算资源仅允许同源访问。"));
     }
     let info=tokio::fs::metadata(&file).await?;if !info.is_file(){return Err(ApiError::new(404,"页面不存在。"))}
     let bytes=if method==Method::HEAD{Vec::new()}else{tokio::fs::read(&file).await?};
     let mime = match file.extension().and_then(|s| s.to_str()).unwrap_or("") {
         "html" => "text/html; charset=utf-8",
-        "js" => "text/javascript; charset=utf-8",
+        "js" | "mjs" => JS_MIME,
         "css" => "text/css; charset=utf-8",
         "json" => "application/json; charset=utf-8",
         "svg" => "image/svg+xml",
@@ -411,6 +429,107 @@ mod shutdown_tests{
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         assert!(!response.headers()[header::CONTENT_SECURITY_POLICY]
             .to_str().unwrap().contains("wasm-unsafe-eval"));
+        server.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn cp_detect_wasm_is_limited_to_the_exact_vite_entry() {
+        let dir = tempdir().unwrap();
+        let mut server = service(dir.path()).await;
+        let dist = &server.state.dist_dir;
+        let host = server.address.to_string();
+        let origin = format!("http://{host}");
+        let request = |method: Method, uri: &str, source: &str| {
+            let req = Request::builder().method(method).uri(uri)
+                .header(header::HOST, &host).header(header::ORIGIN, source)
+                .body(Body::empty()).unwrap();
+            handle(State(server.state.clone()), req)
+        };
+        let worker = "/assets/cpDetect.worker-aB_9-xY0.js";
+        for (uri, mime) in [
+            (worker, "text/javascript; charset=utf-8"),
+            ("/assets/designKernel.worker-aB_9-xY0.js", "text/javascript; charset=utf-8"),
+            ("/assets/precreaseKernel.worker-aB_9-xY0.js", "text/javascript; charset=utf-8"),
+            ("/assets/cpDetect.worker-aB_9-xY.js", "text/javascript; charset=utf-8"),
+            ("/assets/cpDetect.worker-aB_9-xY00.js", "text/javascript; charset=utf-8"),
+            ("/assets/cpDetect.worker-aB.9-xY0.js", "text/javascript; charset=utf-8"),
+            ("/assets/sub/cpDetect.worker-aB_9-xY0.js", "text/javascript; charset=utf-8"),
+            ("/assets/cpDetect.worker-aB_9-xY0.mjs", "text/javascript; charset=utf-8"),
+            ("/assets/ort-wasm-simd-threaded.wasm", "application/wasm"),
+            ("/models/cp-detector/workbench-synthetic-v1/model.onnx", "application/octet-stream"),
+        ] {
+            let file = dist.join(&uri[1..]);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, b"asset").unwrap();
+            for method in [Method::GET, Method::HEAD] {
+                let response = request(method, uri, &origin).await;
+                assert_eq!(response.status(), StatusCode::OK, "{uri}");
+                let headers = response.headers();
+                assert_eq!(headers[header::CONTENT_TYPE], mime, "{uri}");
+                assert_eq!(headers["cross-origin-resource-policy"], "same-origin");
+                assert_eq!(headers["x-content-type-options"], "nosniff");
+                let csp = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+                assert_eq!(csp.contains("'wasm-unsafe-eval'"), uri == worker, "{uri}");
+                assert_eq!(csp, if uri == worker { WASM_WORKER_CSP } else { APP_CSP });
+            }
+        }
+        for (method, uri, source) in [
+            (Method::GET, "/assets/%63pDetect.worker-aB_9-xY0.js", origin.as_str()),
+            (Method::GET, "/assets//cpDetect.worker-aB_9-xY0.js", &origin),
+            (Method::GET, "/assets/./cpDetect.worker-aB_9-xY0.js", &origin),
+            (Method::GET, "/assets/cpDetect.worker-aB_9-xY0.js?other", &origin),
+            (Method::GET, "/assets/cpDetect.worker-aB_9-xY0.JS", &origin),
+            (Method::GET, "/assets/cpDetect.worker-AB_9-xY0.js", &origin),
+            (Method::GET, "/assets/../assets/cpDetect.worker-aB_9-xY0.js", &origin),
+            (Method::GET, worker, "https://example.invalid"),
+            (Method::GET, worker, "http://127.0.0.1:5173"),
+            (Method::POST, worker, &origin),
+        ] {
+            let response = request(method, uri, source).await;
+            assert!(response.status().is_client_error(), "{uri} {source}");
+            assert_eq!(response.headers()[header::CONTENT_SECURITY_POLICY], APP_CSP);
+        }
+        fs::remove_file(dist.join(&worker[1..])).unwrap();
+        let missing = request(Method::GET, worker, &origin).await;
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+        assert_eq!(missing.headers()[header::CONTENT_SECURITY_POLICY], APP_CSP);
+        server.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn kernel_worker_posts_keep_session_and_document_guards() {
+        let dir = tempdir().unwrap();
+        let mut server = service(dir.path()).await;
+        let host = server.address.to_string();
+        let origin = format!("http://{host}");
+        let post = |path: &str, source: &str, token: &str, owner: &str| {
+            let req = Request::builder().method(Method::POST).uri(path)
+                .header(header::HOST, &host).header(header::ORIGIN, source)
+                .header("x-zhezhi-token", token).header("x-zhezhi-document", owner)
+                .body(Body::empty()).unwrap();
+            handle(State(server.state.clone()), req)
+        };
+        let token = &server.state.token;
+        let owner = Uuid::new_v4().to_string();
+        let peer = Uuid::new_v4().to_string();
+        for kernel in ["design", "precrease"] {
+            let compute = format!("/api/{kernel}/compute");
+            let cancel = format!("/api/{kernel}/cancel");
+            for path in [&compute, &cancel] {
+                assert_eq!(post(path, "https://example.invalid", token, &owner).await.status(), 403);
+                assert_eq!(post(path, &origin, "expired", &owner).await.status(), 403);
+                assert_eq!(post(path, &origin, token, "invalid").await.status(), 400);
+            }
+            // Reach body validation without starting a native solver in the test binary.
+            assert_eq!(post(&compute, &origin, token, &owner).await.status(), 400);
+            assert_eq!(post(&cancel, &origin, token, &owner).await.status(), 200);
+        }
+        server.state.release_document_workers(&owner);
+        for kernel in ["design", "precrease"] {
+            let cancel = format!("/api/{kernel}/cancel");
+            assert_eq!(post(&cancel, &origin, token, &owner).await.status(), 410);
+            assert_eq!(post(&cancel, &origin, token, &peer).await.status(), 200);
+        }
         server.shutdown().await;
     }
 

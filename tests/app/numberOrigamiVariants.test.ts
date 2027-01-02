@@ -88,7 +88,7 @@ test('普通和局部两种菜单可选六格心，筛选、切字、恢复和�
       case 3:
         assert.equal(t.selection,'2027-six');assert.equal(t.divisions,20);t.changeFactor(3);break;
       case 4:
-        assert.equal(t.variants.length,0);assert.equal(t.variant,undefined);t.restore(local);break;
+        assert.deepEqual(t.variants.map(v=>v.id),['2027-back']);assert.equal(t.variant?.id,'2027-back');t.restore(local);break;
       case 5:
         assert.ok(t.integerOnly);assert.equal(t.selection,'2027-six');assert.match(t.optionLabel(40),/7 格对半/);t.restore(basic);break;
       case 6:
@@ -102,8 +102,9 @@ test('普通和局部两种菜单可选六格心，筛选、切字、恢复和�
       case 10:
         assert.equal(t.selection,'angle-20');assert.equal(t.variant,undefined);t.chooseDivision('');break;
       default:
-        assert.equal(t.selection,'');assert.equal(t.divisions,undefined);
-        assert.deepEqual(t.variants,[{id:'2027-six',side:20,key:20,centers:6,slants:9,peak:11}]);
+        assert.equal(t.selection,'');assert.equal(t.divisions,24);assert.equal(t.variant?.id,'2027-back');
+        assert.deepEqual(t.variants,[{id:'2027-six',side:20,key:20,centers:6,slants:9,peak:11},
+          {id:'2027-back',side:24,key:24,centers:7,slants:0,peak:12}]);
         assert.ok(t.options.includes(20));
         assert.ok(t.angleOptions.some(a=>a.side===20));
         return null;

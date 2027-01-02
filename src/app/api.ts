@@ -1,4 +1,5 @@
 import {WEB_APP} from './webRuntime';
+import {oriWorkerRequest} from './oriWorker';
 import {documentScopeHeaders} from './documentRequestScope';
 import {VERSION} from './state';
 import {desktopRelease} from './desktopRelease';
@@ -23,6 +24,10 @@ export async function connect(){
   }catch{throw new Error('本地服务未连接，请从启动入口打开工作台。');}
 }
 async function request<T=any>(url:string,method:'GET'|'POST'|'DELETE',value?:unknown,signal?:AbortSignal,serialized?:string,rawText:boolean|'blob'=false):Promise<T>{
+  if(!WEB_APP&&method==='POST'&&serialized===undefined&&!rawText){
+    const task=oriWorkerRequest(url,value,signal,sessionToken);
+    if(task)return task as Promise<T>;
+  }
   if(WEB_APP){const result=await (await import('./browserApi')).browserRequest(url,method,serialized===undefined?value:JSON.parse(serialized),signal);return (rawText==='blob'?new Blob([JSON.stringify(result)],{type:'application/json'}):rawText?JSON.stringify(result):result) as T;}
   let res:Response;
   try{res=await fetch('/api/'+url,{method,headers:{...documentScopeHeaders(),...(method==='GET'?(/^(storage|activity)([/?]|$)/.test(url)?{'X-Zhezhi-Token':sessionToken}:{}):{'Content-Type':'application/json','X-Zhezhi-Token':sessionToken})},body:serialized??(value===undefined?undefined:JSON.stringify(value)),signal:signal??AbortSignal.timeout(70000)});}catch(e){if((e as Error).name==='AbortError')throw e;throw new Error((e as Error).name==='TimeoutError'?'本地操作等待超时，请重试或检查启动窗口。':'无法连接本地服务。请重新运行启动入口，再刷新页面；当前作品可先导出完整工程。');}

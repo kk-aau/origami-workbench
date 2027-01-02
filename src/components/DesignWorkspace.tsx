@@ -20,6 +20,7 @@ import {blankCoDocument,convertDesign,fromDesign,toDesign,preserveNextId} from '
 import {readStudioAsset} from '../app/corigami/transfer';
 import {attachSkeleton} from '../app/corigami/attach';
 import type {CoDocument} from '../app/corigami/protocol';
+import {checkLayout,type TreeMakerLayout,type TreeMakerCopy} from '../app/corigami/treeMaker';
 import Studio,{type StudioHandle} from './corigami/Studio';
 import Inspiration from './corigami/Inspiration';
 import {StartingPoints} from './corigami/StartingPoints';
@@ -127,6 +128,32 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
    activate(next,record);refresh();
   }catch(error){setFailure(message(error));}
  }
+ async function openTreeCopy(copy:TreeMakerCopy|TreeMakerLayout,action:'new'|'build'|'edit'='new'){
+  if(busyRef.current)return;
+  const origin=current.current;
+  try{
+   const {paperWidth,project}=copy;
+   if(validateBaseDesign(project).kind!=='tree'||!Number.isFinite(paperWidth)||paperWidth<=0)throw Error('树形副本或纸宽无效。');
+   const generated=action==='new'&&'result' in copy?copy.result:undefined;
+   if(!checkpoint())return;
+   // The native document window owns the new design. Only send an editable
+   // tree across the window boundary; reconstruct the CP in its own worker.
+   if(launchFile&&action==='new'){
+    await launchFile({kind:'design-tree-copy',copy:{project,paperWidth},build:!!generated});
+    return;
+   }
+   await readyWorkspace();
+   if(!alive.current||origin!==current.current||busyRef.current||action==='new'&&!activeRef.current)return;
+   const record=library.write(project,null);
+   activate(project,record);setOutputWidth(paperWidth);refresh();
+   if(generated){
+    setResult({source:project,value:generated});setView('cp');setCanvasTool('select');
+    setNotice('已在独立树形副本中生成完整折痕图，原立体骨架已保留。');
+   }else if(action==='build'){
+    await compute('build',{},project,copy);
+   }else setNotice('树形副本已创建。调整节点或约束后，先优化布局，再生成折痕图。');
+  }catch(error){if(alive.current)setFailure(message(error));}
+ }
  async function loadStudioAsset(offered?:File,link=false){
   if(busyRef.current)return;
   const source=current.current;
@@ -168,7 +195,7 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
  }
  function prepareRestore(next:BaseDesignProject|null){if(!library.isReady()){setFailure('设计文档库尚未读取完成，请稍后重试。');return null;}if(busyRef.current){setFailure('设计计算进行中，请先停止再打开完整作品。');return null;}fileRead.current?.abort();if(!checkpoint())return null;try{if(next)validateBaseDesign(next);const record=next?library.write(next,null):null;return ()=>{activate(next,record);refresh();};}catch(e){setFailure(message(e));return null;}}
  function history(direction:'undo'|'redo'){if(busyRef.current)return;const source=direction==='undo'?past:future,next=source.at(-1),old=current.current;if(!next||!old)return;if(direction==='undo'){setPast(source.slice(0,-1));setFuture(items=>[...items,old]);}else{setFuture(source.slice(0,-1));setPast(items=>[...items,old]);}publish(preserveNextId(next,old),false);clearSelected();}
- async function compute(action:string,extra:Record<string,unknown>={},source=current.current):Promise<DesignResult|null>{
+ async function compute(action:string,extra:Record<string,unknown>={},source=current.current,copy?:TreeMakerCopy):Promise<DesignResult|null>{
   if(busyRef.current)return null;
   if(source?.kind==='box'&&source.corigami)return null;
   const running:{controller:AbortController;cancelled:boolean;stopping?:Promise<void>}={controller:new AbortController(),cancelled:false};job.current=running;
@@ -177,13 +204,14 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
    // An explicit signal keeps manual computations free of the API's default timeout.
    const answer=await api<DesignResult>('design/compute',{kind:source?.kind,action,project:source?.model,...extra},running.controller.signal);
    if(!alive.current||running.cancelled||job.current!==running||current.current!==source)return null;
+   if(copy)checkLayout(copy,answer);
    const next=validateBaseDesign({format:'zhezhi-base-design',version:1,name:source?.name??names[answer.kind],kind:answer.kind,model:answer.project});
    const changed=!source||serializeBaseDesign(next)!==serializeBaseDesign(source);
    if(changed)publish(next);const stable=changed?next:source!;
    if(action==='export')return answer;
    setResult({source:stable,value:answer});
    if(action==='build'){
-    const feedback=designBuildFeedback(stable,answer,outputWidth);
+    const feedback=designBuildFeedback(stable,answer,copy?.paperWidth??outputWidth);
     if(feedback.doc){setView('cp');setCanvasTool('select');setCameras(previous=>({...previous,cp:defaultDesignCamera()}));setNotice(feedback.message);}
     else setFailure(feedback.message);
    }else setNotice(answer.kind==='tree'?(answer.report?answer.report.converged?'优化已收敛。请生成折痕图。':'优化未收敛；当前结果可继续调整。':''):answer.ready?'':'布局已更新，请处理右侧提示后继续生成。');
@@ -254,7 +282,8 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
   saveTarget:()=>!current.current?undefined:entry.current?.id&&fileBindings.current.has(entry.current.id)?'file':'library',
   currentCP:()=>studio?studioRef.current?.currentCP()??null:cp,startFile:async(file)=>{
   await readyWorkspace();
-  if(file.kind==='design-new'&&file.studio)await newStudio(file.studio,true);
+  if(file.kind==='design-tree-copy')await openTreeCopy(file.copy,file.build?'build':'edit');
+  else if(file.kind==='design-new'&&file.studio)await newStudio(file.studio,true);
   else if(file.kind==='design-new')await create(file.design,file.example,true);
   else if(file.kind==='design-stored'){openEntry(file.item,true);if(entry.current?.id!==file.item.id)await window.desktop?.documents?.setLibraryIdentity(null);}
   else if(file.kind==='file')await readFile(file.file,true);
@@ -323,7 +352,7 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
   {!project?<div className="design-library co-library" inert={libraryLoading}>
    <h2>从骨架设计基础形</h2>
    <p>选择设计方法，或从下方示例开始调整。</p>
-   <div className="design-methods" data-web={WEB_APP}>
+   <div className="design-methods">
     <button className="co-library-start" onClick={()=>void newStudio(toDesign(blankCoDocument(),'立体骨架'))}>
       <svg viewBox="0 0 120 80" aria-hidden="true">
         <path d="M13 53 40 24 67 41 91 14M40 24 15 10M67 41 87 67M67 41 107 35M40 24 37 67"/>
@@ -332,25 +361,22 @@ export default forwardRef<DesignWorkspaceHandle,Props>(function DesignWorkspace(
       <span><strong>立体骨架 · COrigami</strong><small>绘制骨架，生成折痕并整形</small></span>
       <span aria-hidden="true">→</span>
     </button>
-    {!WEB_APP&&<>
    <button onClick={()=>create('tree')}><svg viewBox="0 0 120 80" aria-hidden="true"><path d="M60 40 20 15M60 40 100 15M60 40 100 65M60 40 20 65"/>{[[20,15],[100,15],[100,65],[20,65]].map(([x,y])=><circle key={`${x}-${y}`} cx={x} cy={y} r="12"/>)}<circle cx="60" cy="40" r="4"/></svg><span><strong>树形基础形</strong><small>TreeMaker · 圆打包、路径约束与比例优化</small></span><span aria-hidden="true">→</span></button>
    <button onClick={()=>create('box')}><svg viewBox="0 0 120 80" aria-hidden="true"><path d="M25 5H95V75H25ZM25 25H95M25 45H95M25 65H95M45 5V75M65 5V75M85 5V75"/><path d="m25 25 20 20 20-20 30 30M45 45l-20 20M65 25 85 5"/></svg><span><strong>方格 / Box Pleating</strong><small>方格打包、矩形纸瓣与河道构造</small></span><span aria-hidden="true">→</span></button>
-    </>}
    </div>
    <StartingPoints onIdeas={()=>setIdeas(true)} onUse={(tree,name)=>void newStudio(toDesign({...blankCoDocument(),tree},name))}
-    onLegacy={WEB_APP?undefined:kind=>void create(kind,true)}/>
+    onLegacy={kind=>void create(kind,true)}/>
    <div className="design-library-heading"><h2>设计文档</h2><button onClick={()=>void readyWorkspace(true).catch(()=>{})}>刷新</button></div>{libraryLoading?null:entries.length?<table><thead><tr><th>工程</th><th>方法</th><th>最近暂存</th><th>操作</th></tr></thead><tbody>{entries.map(item=><tr key={item.id}><th><button onClick={()=>openEntry(item)}>{item.name}</button><small>{item.saved?'已保存':'含未保存草稿'}</small></th><td>{item.studio?'立体骨架 · COrigami':names[item.kind]}</td><td>{new Date(item.updated).toLocaleString('zh-CN')}</td><td><button onClick={()=>setDeleteTarget(item)}>删除</button></td></tr>)}</tbody></table>:<p className="design-empty">还没有设计文档。新建的设计会自动暂存在这里。</p>}</div>:studio?
     <Studio key={entry.current?.id} ref={studioRef} value={studio} name={project.name} active={active}
       onChange={commitStudio} onBusy={studioBusy} onMessage={onMessage}
+      onTreeMaker={copy=>void openTreeCopy(copy)}
       canUndo={!!past.length} canRedo={!!future.length}
       onUndo={()=>history('undo')} onRedo={()=>history('redo')}
       onSaveCopy={()=>void save(true)} onExample={()=>setIdeas(true)}
       onAttach={()=>void loadStudioAsset(undefined,true)}
       onFork={()=>void newStudio(toDesign({...blankCoDocument(),tree:studio.tree,paperWidth:studio.paperWidth},project.name+' · 重新设计'))}
       onAdopt={doc=>{if(!busyRef.current&&checkpoint())void onAdopt(doc).catch(e=>setFailure(message(e)));}}/>
-    :WEB_APP?<div className="design-library"><h2>{project.name}</h2>
-      <p>传统设计请在桌面版继续编辑。你也可以提取骨架，另建可编辑的三维设计。原来的布局、约束和纸张尺寸保留在原工程中。</p>
-      <button className="primary" onClick={convertStudio}>转为立体骨架副本</button></div>:<>
+    :<>
   <div className="design-actions"><button disabled={!!busy||gestureActive||!past.length} onClick={()=>history('undo')}><Icon name="undo"/>撤销</button><button disabled={!!busy||gestureActive||!future.length} onClick={()=>history('redo')}><Icon name="redo"/>重做</button><span className="design-separator"/><button disabled={!!busy||gestureActive} onClick={()=>void compute('optimize')}>优化布局</button>{tree&&<><button disabled={!!busy||gestureActive} onClick={()=>void compute('optimizeEdges')}>优化长度</button><button disabled={!!busy||gestureActive} onClick={()=>void compute('optimizeStrain')}>优化应变</button></>}<button className="primary" disabled={!!busy||gestureActive} onClick={()=>void compute('build')}>生成折痕图</button><button disabled={!!busy||gestureActive} onClick={convertStudio} title="提取骨架，保留原工程与布局">转为立体骨架副本</button><span className="spacer"/><button disabled={!sourceReady} onClick={()=>void exportCp()}>导出 CP</button><button className="outline" disabled={!sourceReady} onClick={()=>{if(cp&&checkpoint())void onAdopt(cp);}}>送到折痕编辑 →</button></div>
   <div className="design-body wb-fields wb-switches">
    <aside className="design-structure" aria-label="设计骨架"><div className="design-section-heading"><h2><CanvasGlyph name="options"/>骨架节点</h2><span>{nodes.length}</span></div><p className="small muted">选择节点添加分支；拖动节点调整位置。</p><DesignObjectList className="design-node-list" label="骨架节点列表" items={nodes} selected={selectedNodes} onSelect={(id,event)=>select(id,'node',event.shiftKey||event.ctrlKey||event.metaKey)} describe={n=>`选择节点 N${n.id} ${n.name}`} render={n=><><span>{n.name||`节点 ${n.id}`}</span><small>N{n.id}</small></>}/><div className="button-pair"><button disabled={!!busy||gestureActive||!node} onClick={()=>{setCanvasTool('branch');if(view==='cp'||view==='packing')setView('tree');}}>延伸分支</button><button disabled={!!busy||gestureActive||!canRemove} onClick={deleteSelected}>删除叶节点</button></div>

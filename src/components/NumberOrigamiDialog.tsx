@@ -1,6 +1,7 @@
 import AppDialog from './AppDialog';
 import {numberGridGuide} from '../app/numberOrigamiDivisions';
 import {numberFoldGuide,numberLayerDistribution} from '../app/numberOrigamiDisplay';
+import {numberBackLabel,numberPanelLocation} from '../app/numberOrigamiBack';
 import {useNumberOrigamiTool,type NumberToolProps} from './useNumberOrigamiTool';
 import {Creases,FoldedSurface,Target} from './NumberOrigamiViews';
 import {DivisionOptions,IntegralFilter,IntegralNote,MarkingGuide,useNumberMarking} from './NumberMarkingGuide';
@@ -70,17 +71,21 @@ export default function NumberOrigamiDialog(props:NumberToolProps&{onClose:()=>v
       {guide&&<span>　{guide.slants}。{guide.points}</span>}
     </div>
     {ready&&<div className="no-results">
-      <Creases key={ready.text} model={ready} marking={marking}/>
+      <Creases key={ready.text} model={ready} marking={marking} showBack={view==='back'}/>
       <div className="no-fold">
         <div className="no-toolbar">
           <strong>折后实算</strong>
-          <button className="ui-button" aria-pressed={view==='color'} onClick={()=>setView('color')}>双色</button>
+          <button className="ui-button" aria-pressed={view==='color'} onClick={()=>setView('color')}>正面</button>
+          <button className="ui-button" aria-pressed={view==='back'} onClick={()=>setView('back')}>背面</button>
           <button className="ui-button" aria-pressed={view==='seams'} onClick={()=>setView('seams')}>纸面接缝</button>
           <button className="ui-button" aria-pressed={depth} onClick={()=>setView('depth')}>层厚图</button>
         </div>
         <div className="no-output">
           <FoldedSurface model={ready} view={view}/>
         </div>
+        {ready.back&&<div className="no-back-color">成品背面 · {numberBackLabel(ready.back)}
+          {view==='back'&&ready.back.panel&&<><br/>浅绿标出{numberPanelLocation(ready.back.panel)}</>}
+        </div>}
         {depth&&<div className="no-scale">1 层<i/>20 层<span>超过 20 层</span></div>}
         <MarkingGuide marking={marking}/>
         <dl>

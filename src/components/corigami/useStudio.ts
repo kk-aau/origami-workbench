@@ -1,5 +1,7 @@
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {useTrial} from './useTrial';
+import {api} from '../../app/api';
+import {autoTreeMaker,type TreeMakerLayout,type TreeMakerSettings} from '../../app/corigami/treeMaker';
 import {validateOptions} from '../../app/corigami/options';
 import {CoEngine,buildInput,type Notify} from '../../app/corigami/client';
 import {checkSource} from '../../app/corigami/transfer';
@@ -21,13 +23,14 @@ export interface StudioHost {
   onChange:(next:CoDocument,joinEdit?:boolean)=>CoDocument;onBusy:(busy:boolean)=>void;
 }
 
-export function useStudio({value:doc,active,onChange,onBusy}:StudioHost){
+export function useStudio({value:doc,active,onChange,onBusy,name}:StudioHost,treeMaker=false){
   const engine=useMemo(()=>new CoEngine(),[]);
   const {view,trial,clear,owns,accept:calculate}=useTrial(doc,active,engine);
   const [status,setStatus]=useState(''),[problem,setProblem]=useState('');
   const [checking,setChecking]=useState(false),[verified,setVerified]=useState<Verified>();
   const [pending,setPending]=useState<Confirmation>();
-  const [live,setLive]=useState(true);
+  const [liveSetting,setLive]=useState(true);
+  const live=liveSetting&&!treeMaker;
   const scheduled=useRef<string|null>(null);
   const [requested,setStage]=useState<CoStage>(()=>preferredStage(doc));
   const [stored,setStored]=useState<StoredSelection>({selection:{}});
@@ -109,6 +112,12 @@ export function useStudio({value:doc,active,onChange,onBusy}:StudioHost){
     }catch(e){
       if(valid())setProblem(message(e));
     }finally{finish();}
+  }
+  function generateTreeMaker(settings:TreeMakerSettings,accept:(layout:TreeMakerLayout)=>void){
+    if(!treeMaker||imported||view||pending)return;
+    scheduled.current=null;
+    void execute('TreeMaker 检查骨架',(signal,notify)=>
+      autoTreeMaker(tree,name,doc.paperWidth,(input,stop)=>api('design/compute',input,stop),signal,notify,settings),accept);
   }
   function replaceManual(action:()=>void){
     if(!doc.manual){action();return;}
@@ -311,14 +320,14 @@ export function useStudio({value:doc,active,onChange,onBusy}:StudioHost){
   }
   return {tree,solution,mesh,paper,stage,lines,selection,select,setStage,shaped,imported,problem,setProblem,status,
     view,previewTree,previewSeam,previewRecipe,previewBend,previewOptions,changeOptions,
-    pending,checking,stop,changeTree,changeOperations,bend,edit,generate,check,verify,moveSeam,live,setLive,
+    pending,checking,stop,changeTree,changeOperations,bend,edit,generate,generateTreeMaker,check,verify,moveSeam,live,setLive,
     queued:live&&scheduled.current===sourceKey(doc.tree,doc.strategy,doc.options),
     resetLayout:()=>changeOperations(doc.operations,false,[]),
     closeConfirm:()=>setPending(undefined),confirm:()=>{const next=pending?.action;setPending(undefined);next?.();},
     pose:()=>changeOperations(withPose(doc.operations)),
     setWidth:(paperWidth:number)=>commit({...doc,paperWidth}),
     setStrategy:(strategy:CoDocument['strategy'])=>{if(strategy!==doc.strategy)replaceSource(()=>{
-      if(commit({...doc,strategy,manual:undefined})&&live&&doc.solution)scheduled.current=sourceKey(doc.tree,strategy,doc.options);
+      if(commit({...doc,strategy,manual:undefined})&&liveSetting&&doc.solution)scheduled.current=sourceKey(doc.tree,strategy,doc.options);
     });},
     discard:()=>{if(doc.manual&&commit({...doc,manual:undefined}))setStage(doc.manual.source);},
   };

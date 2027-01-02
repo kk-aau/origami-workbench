@@ -5,6 +5,7 @@ import type {NumberLattice} from './numberOrigamiLattice';
 import {validateDoc,type Point,type Segment,type Doc} from '../core/types';
 import {numberPaperMetadata} from './numberOrigamiPaperGuide';
 import {readObliqueDesign} from './numberOblique';
+import {numberBackSurface,type NumberBack} from './numberOrigamiBack';
 import {gridShortcutGuide,type NumberShortcutEdge} from './numberOrigamiShortcutGuide';
 
 export interface NumberOrigamiModel {
@@ -19,6 +20,8 @@ export interface NumberOrigamiModel {
   maxDepth:number;
   over20:number;
   visibleFaces:number;
+  /** Derived from layer orders, never read from a saved preview. */
+  back?:NumberBack;
   doc:Doc;
   shortcutGuide?:NumberShortcutEdge[];
   surface:{
@@ -33,6 +36,7 @@ export interface NumberOrigamiModel {
 interface RecordData {
   version:2;
   compact?:true;
+  edgeOrder?:number[];
   text:string;
   side:number;
   vertices:Point[];
@@ -99,6 +103,10 @@ export function readNumberDesign(doc:Doc){
 
 function readGridDesign(doc:Doc){
   const data=doc.metadata?.numberOrigami as RecordData|undefined;
+  return rebuildNumberGrid(data);
+}
+
+export function rebuildNumberGrid(data:RecordData|undefined){
   if(data?.version!==2||typeof data.text!=='string'||!/^[0-9]{4}$/.test(data.text))return;
   const {side,vertices,centers,ranks}=data;
   if(!Number.isInteger(side)||side<15||side>40||!Array.isArray(vertices)||!Array.isArray(centers)||
@@ -114,8 +122,31 @@ function readGridDesign(doc:Doc){
   // Re-derive the entire CP. Never trust old metadata after a material edit.
   if(data.compact!==undefined&&data.compact!==true)return;
   const raw=assembleNumberOrigami(data.text,layout);
-  const model=data.compact?compactNumberGrid(raw):raw;
+  let model=data.compact?compactNumberGrid(raw):raw;
+  if(data.edgeOrder!==undefined){
+    if(!data.compact||!Array.isArray(data.edgeOrder))return;
+    try{model=orderNumberGridEdges(model,data.edgeOrder);}catch{return;}
+  }
   return {model,layout,oblique:undefined};
+}
+
+/** A CP omits the starting face and layer order. Keep the tested edge
+ * sequence when exporting the design. Signed, one-based indices may only
+ * reorder the reconstructed segments or swap their endpoints. */
+export function orderNumberGridEdges(model:NumberOrigamiModel,edgeOrder:readonly number[]){
+  const {doc}=model;
+  const material=doc.metadata?.numberOrigami as RecordData;
+  check(material?.version===2&&material.compact===true&&!material.edgeOrder&&edgeOrder.length===doc.segments.length);
+  const used=new Set<number>();
+  const segments=edgeOrder.map((code,i)=>{
+    const index=Math.abs(code)-1;
+    check(Number.isSafeInteger(code)&&index>=0&&index<doc.segments.length&&!used.has(index));
+    used.add(index);
+    const s=doc.segments[index];
+    return {...s,id:'number-'+i,a:code>0?s.a:s.b,b:code>0?s.b:s.a};
+  });
+  const numberOrigami={...material,edgeOrder:[...edgeOrder]};
+  return {...model,doc:{...doc,segments,metadata:{...doc.metadata,numberOrigami}}};
 }
 
 /** The two artificial halves of a straight diagonal need no centre mark.
@@ -219,5 +250,6 @@ export function assembleNumberOrigami(raw:string,layout:NumberLayout):NumberOrig
     }
   }
   return {text,rows:visible,divisions:n,doc,maxDepth:mesh.peak,over20:mesh.over20,visibleFaces:exposed.size,shortcutGuide:gridShortcutGuide(layout),
+    back:numberBackSurface(orders,front,face),
     surface:{width,height,triangles,seams}};
 }

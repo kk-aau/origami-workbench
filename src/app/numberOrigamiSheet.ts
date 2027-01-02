@@ -2,6 +2,7 @@ import type {NumberOrigamiModel} from './numberOrigamiPaper';
 import {numberFoldGuide} from './numberOrigamiDisplay';
 import {numberMarkingGuide,numberSubdivisionGuides,type NumberMark,type NumberMarkCell} from './numberOrigamiMarking';
 import {numberPaperGuide as guide} from './numberOrigamiPaperGuide';
+import {hasSolidBackground,numberPanelLocation} from './numberOrigamiBack';
 
 // A4 landscape, five drawing units per millimetre. Keep the CP square and
 // place every label outside the paper so the drawing can also be traced.
@@ -196,6 +197,7 @@ export function numberOrigamiSheet(model:NumberOrigamiModel):string{
     subdivisions.length?'浅紫虚线只定位，不打线。紫圈为示例。':
     (special.length?'紫圈标出特殊点':'紫圈标出取点示例')+'，辅助标记不打线。';
   const notes=[
+    ...(model.back?.panel?[numberPanelLocation(model.back.panel)+'，内部留平']:[]),
     ...(positions?[positions.slants,positions.points]:[]),
     ...(integer||!positions?[summary]:[]),
     ...(subdivisions.length?['原 '+divisions+' 格 · 仅标记处对半（'+subdividedCells+' 格）']:[]),
@@ -215,7 +217,7 @@ ${points.map(describe).join('\n')}</desc>
   ${creases(model,examples,subdivisions)}
   <g transform="translate(1045 0)">
     <text y="70" font-size="33" font-weight="bold">数字折纸 ${xml(text)}</text>
-    <text x="390" y="69" text-anchor="end" fill="${muted}">折后显色</text>
+    <text x="390" y="69" text-anchor="end" fill="${muted}" font-size="20">${hasSolidBackground(model.back)?'背面为整片底色':'折后显色'}</text>
     ${folded(model.surface)}
     <path d="M0 241H390M0 ${key-34}H390M0 850H390" stroke="#b5c7c0" stroke-width="1.5"/>
     <text y="281" font-size="${compact?26:30}" font-weight="bold" fill="${ink}">${instruction}</text>

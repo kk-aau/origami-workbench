@@ -4,8 +4,8 @@
 
 <p align="center">
   <strong><a href="https://kk-aau.github.io/origami-workbench/">在线试用</a></strong> ·
-  <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.137/Zhezhi-Workbench-Tauri-0.13.53-tauri.137-Portable.exe">Windows 便携版</a> ·
-  <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.137/Zhezhi-Workbench-Tauri-0.13.53-tauri.137-Setup.exe">安装版</a> ·
+  <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.138/Zhezhi-Workbench-Tauri-0.13.53-tauri.138-Portable.exe">Windows 便携版</a> ·
+  <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.138/Zhezhi-Workbench-Tauri-0.13.53-tauri.138-Setup.exe">安装版</a> ·
   <a href="https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.127/Origami-Workbench-Quickstart-zh-CN-en.zip">旧版入门资料包</a> ·
   <a href="README.en.md">English</a>
 </p>
@@ -24,20 +24,29 @@
 
 [预折与折叠图文教程](docs/start/first-fold.md) · [旧版对折示例 PDF](docs/start/first-fold.pdf) · [绘图工具与快捷键](docs/使用教程.md)
 
-## 从树形找折痕图，或自己设计基形
+## 从骨架、线稿或已有折痕图开始
 
-**0.13.53-tauri.137** 新增两种从骨架出发的设计方法。网页版按需加载本站资源，检索和计算都在本机完成。
+网页版和 Windows 版都能在本机完成以下操作。[跟着例子试一次](docs/基础形、预折与图像识别.md)
 
-| 想做什么 | 在哪里试 |
+| 手里的材料 | 在哪里试 |
 |:--|:--|
-| 按分叉和枝长比例找相近的基形 | [创作工具 → 22.5° 树形图](docs/创作工具-22.5度树形图.md)　从「四等尖」开始，选一张候选图，点「核验原图」。用「只补未定」保留已定山谷。若无解，可试「重配山谷」，允许调整已有山谷方向。整纸层序核验通过后，可在山谷副本中查看正反面和最厚层数。 |
-| 根据骨架生成折痕和三维纸面 | [基础形设计 → 立体骨架 · COrigami](docs/COrigami基础形设计使用指南.md)　画一个三叉，点「生成基形」。拖动骨长滑块或纸瓣分界，等「试算预览」出现再比较。松开确认，Esc 取消。在「配纸」对照请求枝宽、基形横跨和布局占纸。[高级选项](docs/COrigami高级选项.md)列出 63 项，含固定项。 |
+| 树形骨架 | **基础形设计 → 树形基础形**　打开「树形示例」，改一根枝的长度，点「优化布局」。检查路径约束，再点「生成折痕图」。 |
+| 方格上的纸瓣 | **基础形设计 → 方格 / Box Pleating**　打开「方格示例」，移动一个纸瓣，检查相邻纸瓣和河道能否构造。保留设计工程，以便下次调整布局。 |
+| 正方形折痕线稿 | **折痕编辑 → 我的折痕 → 从图像检测 CP**　对齐纸张四角后用内置模型检测。若出现「试算补线」，逐条核对橙色标记和山谷方向。只有选中补线版本再导入，才会带入这些线。选「检查并修复」可对照半透明底图改线。 |
+| 已有折痕图（CP） | **自动预折 → 采用当前 CP**　也可打开 CP 文件。点「开始规划」，逐步查看纸角和纸边如何对齐。保存 `.precrease.json` 后可转成折序草稿。压折后纸会展开，最后的收拢步骤需自行设计。 |
 
-树形图库有 7,422 份本地候选，默认检索其中 7,322 份。匹配分数只表示树形相似程度。请另存 `.explori.json` 保留目标树和山谷副本，或用 `.design.json` 保留 COrigami 骨架和整形步骤。
+### 用同一个三叉比较布局
+
+在[基础形设计 → 立体骨架 · COrigami](docs/COrigami基础形设计使用指南.md)里打开「三叉」，从撤销、重做右侧选择布局，点「生成基形」。
+
+- **自动布局（COrigami）** 在紧凑和堆叠两种方法中选择。也可直接指定 **紧凑布局** 或 **堆叠布局**。在原稿里对照折痕图和三维基形，拖动纸瓣分界试算，松开确认，Esc 取消。[高级选项](docs/COrigami高级选项.md)
+- **自动布局（treemaker）** 从同一骨架另建可编辑的二维树形副本，优化布局并尝试生成折痕。网页版打开新设计标签，Windows 版打开新文档。可在副本里调整节点和路径约束，原稿的枝宽、手改和三维整形都保留。导出前沿黑边核对实际纸形。[布局与投影说明](docs/COrigami基础形设计使用指南.md#选择布局方法)
+
+树形和方格设计也可以点「转为立体骨架副本」继续整形。保存 `.design.json` 可保留 COrigami 骨架和整形步骤。
 
 ## 试试创作工具
 
-除「22.5° 树形图」外，还可以从「创作工具」进入以下五种工具。
+想找现成的基形，打开[创作工具 → 22.5° 树形图](docs/创作工具-22.5度树形图.md)。从「四等尖」开始，选一张候选图，点「核验原图」。默认检索 7,422 份本地候选中的 7,322 份，分数只表示树形相似程度。用「只补未定」保留已定山谷，或用「重配山谷」重新分配。另存 `.explori.json` 保留目标树和山谷副本。
 
 | 工具 | 可以先试什么 |
 |---|---|
@@ -65,10 +74,10 @@
 
 | 使用场景 | 建议 |
 |:--|:--|
-| 试画折痕、计算平折、查看三维模型或播放折序动画 | [打开网页版](https://kk-aau.github.io/origami-workbench/)。工程保存在当前浏览器，换设备或清理站点数据前，请下载备份。 |
-| 离线计算、用 TreeMaker 或方格法设计基础形、制作镶嵌、自动规划预折 | [下载桌面版](https://github.com/kk-aau/origami-workbench/releases/tag/v0.13.53-tauri.137)。支持 Windows 10 / 11 x64，需要系统预装 Microsoft Edge WebView2 运行时。安装版和便携版均内置完整离线计算引擎，无需另装 Python 或 Node.js。 |
+| 在线画折痕、设计基础形、识别线稿或规划预折 | [打开网页版](https://kk-aau.github.io/origami-workbench/)。首次使用时按需加载程序和模型，图片和工程留在本机。换浏览器或清理站点数据前，请下载备份。 |
+| 离线工作、制作镶嵌或使用依赖本机引擎的高级构造 | [下载桌面版](https://github.com/kk-aau/origami-workbench/releases/tag/v0.13.53-tauri.138)。支持 Windows 10 / 11 x64，需要系统预装 Microsoft Edge WebView2 运行时。安装版和便携版均内置完整离线计算引擎，无需另装 Python 或 Node.js。 |
 
-**0.13.53-tauri.137**　[便携版](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.137/Zhezhi-Workbench-Tauri-0.13.53-tauri.137-Portable.exe) · [安装版](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.137/Zhezhi-Workbench-Tauri-0.13.53-tauri.137-Setup.exe) · [SHA256 清单](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.137/SHA256SUMS.txt) · [Gitee 历史版 .127](https://gitee.com/kk-Origami/origami-workbench/releases/tag/v0.13.53-tauri.127)。
+**0.13.53-tauri.138**　[便携版](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.138/Zhezhi-Workbench-Tauri-0.13.53-tauri.138-Portable.exe) · [安装版](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.138/Zhezhi-Workbench-Tauri-0.13.53-tauri.138-Setup.exe) · [SHA256 清单](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.138/SHA256SUMS.txt) · [Gitee 历史版 .127](https://gitee.com/kk-Origami/origami-workbench/releases/tag/v0.13.53-tauri.127)。
 
 **升级前**　保存并关闭旧版，备份工程、个人字库和数据目录。便携版请保留程序旁的 `Zhezhi-Tauri-Data`。建议用副本打开旧工程，确认无误后再覆盖原件。
 
@@ -80,7 +89,7 @@
 
 网页开发使用 Node.js 24。在仓库根目录运行 `npm ci` 和 `npm run dev -- --mode web`，打开 `http://127.0.0.1:5173/origami-workbench/`。`npm run build:web` 生成静态站点。
 
-桌面版采用 Tauri、Rust、WebView2 和本地 Python 计算引擎。[发行页](https://github.com/kk-aau/origami-workbench/releases/tag/v0.13.53-tauri.137)的同版附件 [Source.zip](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.137/Zhezhi-Workbench-Tauri-0.13.53-tauri.137-Source.zip) 或 [Source.7z](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.137/Zhezhi-Workbench-Tauri-0.13.53-tauri.137-Source.7z) 包含完整对应源码与配套依赖，任选一份即可。GitHub 自动生成的源码压缩包缺少这些依赖。[桌面开发说明](MIGRATION.md) · [构建与验收](docs/打包与体积控制要求.md)
+桌面版采用 Tauri、Rust、WebView2 和本地 Python 计算引擎。[发行页](https://github.com/kk-aau/origami-workbench/releases/tag/v0.13.53-tauri.138)的同版附件 [Source.zip](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.138/Zhezhi-Workbench-Tauri-0.13.53-tauri.138-Source.zip) 或 [Source.7z](https://github.com/kk-aau/origami-workbench/releases/download/v0.13.53-tauri.138/Zhezhi-Workbench-Tauri-0.13.53-tauri.138-Source.7z) 包含完整对应源码与配套依赖，任选一份即可。GitHub 自动生成的源码压缩包缺少这些依赖。[桌面开发说明](MIGRATION.md) · [构建与验收](docs/打包与体积控制要求.md)
 
 感谢 [Oriedita](https://github.com/oriedita/oriedita)、[Rabbit Ear](https://github.com/rabbit-ear/rabbit-ear)、[Ori Studio](https://github.com/zacharyfmarion/ori-studio)、[Origami Simulator](https://github.com/amandaghassaei/OrigamiSimulator) 和 [Pleat](https://github.com/imagirom/pleat) 对绘图交互、几何计算、三维模拟和镶嵌设计的贡献。
 

@@ -43,6 +43,7 @@ import { diagnose } from './core/diagnostics';
 import {diagnosticHighlights} from './app/diagnosticHighlights';
 import { exportDocument, importDocument } from './core/formats';
 import UsageTutorial from './components/UsageTutorial';
+import GuideProjectLink from './components/GuideProjectLink';
 import {startProjectImport,startSavedProjectImport,startArtworkImport,type ProjectImportTask,type SavedProjectImportInfo} from './app/projectImportTask';
 import {getArtworkImportPreparation,type ArtworkImportPreparation} from './app/artworkImportPreparation';
 import {getPreparedEditorSignature} from './app/editorImportPreparation';
@@ -184,6 +185,7 @@ const ActivityLogPanel=deferredTool(()=>import('./components/ActivityLogPanel'),
 const CPProcessingExportDialog=deferredTool(()=>import('./components/CPProcessingExportDialog'),'加工导出');
 const ToolLibrary=deferredTool(()=>import('./components/ToolLibrary'),'工具库');
 const ArtworkOverview=deferredTool(()=>import('./components/ArtworkOverview'),'作品概览');
+const CpDetectDialog=lazy(()=>import('./components/CpDetectDialog'));
 const PrecreaseWorkspace=lazy(()=>import('./components/PrecreaseWorkspace'));
 import type {DesignWorkspaceHandle} from './components/DesignWorkspace';
 const TessellationPanel=lazy(()=>import('./components/TessellationPanel'));
@@ -357,6 +359,7 @@ export default function App(){
   useEffect(()=>{if(online&&!loggedStart.current){loggedStart.current=true;recordActivity('app.start',{version:runtimeVersion()});}},[online]);
   const [initialCreaseLibrary]=useState(()=>{try{return {value:readCreaseLibraryPreferences(),error:''};}catch(cause){return {value:emptyCreaseLibraryPreferences(),error:errorText(cause)};}});
   useLibraryFileIdentity(windowMode==='edit'||windowMode==='sim'||windowMode==='tess'?windowMode:null,projectId);
+  const [imageDetection,setImageDetection]=useState<{identity:number;controller:AbortController}|null>(null);
   const [creaseLibraryOpen,setCreaseLibraryOpen]=useState(true),[hasCreaseDocument,setHasCreaseDocument]=useState(false);
   const [creaseCanvasVisited,setCreaseCanvasVisited]=useState(false);
   useEffect(()=>{if(mode!=='edit')setCreaseCanvasVisited(false);else if(!creaseLibraryOpen)setCreaseCanvasVisited(true);},[mode,creaseLibraryOpen]);
@@ -653,14 +656,45 @@ export default function App(){
     const adoptionNotice=model.text+' · '+model.divisions+' 等分，'+numberPaperGuide.instruction+'。点击「计算平折」查看折后纸面。';
     return transferGeneratedDesign(model.doc,'edit',adoptionNotice);
   }
-  async function transferGeneratedDesign(generated:Doc,target:'edit'|'sim',adoptionNotice=generated.name+' · 已打开独立折痕副本，保留目标折角。'){
+  function beginImageDetection(){
+    if(creaseLibraryBusyRef.current||importTask.current||saveLock.current||artworkSaveLock.current)return;
+    setImageDetection({identity:scope.current,controller:new AbortController()});
+  }
+  useEffect(()=>()=>imageDetection?.controller.abort(),[imageDetection]);
+  async function adoptDetection(text:string,name:string,review:boolean){
+    if(!imageDetection)throw new DOMException('已关闭识别窗口。','AbortError');
+    const {controller:{signal},identity}=imageDetection;
+    signal.throwIfAborted();
+    if(identity!==scope.current)throw Error('当前工程已切换，请重新开始检测。');
+    const file=new File([text],safeName(name)+'.json',{type:'application/json'});
+    const prior=docRef.current,request=openRequest.current,navigation=workspaceNavigation.current;
+    // Use the existing import worker to validate and split the recognized CP.
+    // Do not close the detector until a new document has been accepted.
+    const task=startProjectImport(file);
+    const cancel=()=>task.cancel();
+    signal.addEventListener('abort',cancel,{once:true});
+    const prepared=await task.promise.finally(()=>signal.removeEventListener('abort',cancel));
+    signal.throwIfAborted();
+    if(prepared.kind!=='crease'||!prepared.doc.segments.length)throw Error('识别结果没有可导入的折痕。');
+    if(prior!==docRef.current||identity!==scope.current||request!==openRequest.current||navigation!==workspaceNavigation.current){
+      throw Error('准备期间工作区已变化，未替换原工程。请核对后重试。');
+    }
+    const notice=review?'已附上半透明底图，请逐处核对定位、线型和交点。':'已导入识别副本，请核对山谷线和交点。';
+    const adoptionNotice=[notice,...prepared.warnings].join(' ');
+    if(windowMode){
+      await launchWorkspaceFile('edit',{kind:'cp',doc:prepared.doc,adoptionNotice},signal);
+    }else if(!await transferGeneratedDesign(prepared.doc,'edit',adoptionNotice,imageDetection)){
+      throw new DOMException('已保留原工程和识别结果。','AbortError');
+    }
+  }
+  async function transferGeneratedDesign(generated:Doc,target:'edit'|'sim',adoptionNotice=generated.name+' · 已打开独立折痕副本，保留目标折角。',detection?:NonNullable<typeof imageDetection>){
     if(windowMode&&(numberOrigami?.library||mode==='generate')){
       await launchWorkspaceFile(target,target==='sim'?{kind:'workspace-source',doc:generated}:{kind:'cp',doc:generated,adoptionNotice});
       setNumberOrigami(null);return true;
     }
     const source=docRef.current,collection=modelsRef.current,request=openRequest.current,navigation=workspaceNavigation.current;
-    const identity=mode==='generate'?scope.current:numberOrigami?.identity;
-    const active=()=>identity===scope.current&&mode===workspaceMode.current&&source===docRef.current&&collection===modelsRef.current&&
+    const identity=detection?.identity??(mode==='generate'?scope.current:numberOrigami?.identity);
+    const active=()=>!detection?.controller.signal.aborted&&identity===scope.current&&mode===workspaceMode.current&&source===docRef.current&&collection===modelsRef.current&&
       request===openRequest.current&&navigation===workspaceNavigation.current&&!saveLock.current&&!artworkSaveLock.current&&!exportLock.current;
     if(!active()||!await checkpointCreaseDraft()||!active()||!await approveReplace()||!await approveModelDiscard()||!active())return false;
     if(!replaceApproved(generated,null,false,false,true))return false;
@@ -1876,14 +1910,14 @@ export default function App(){
       setTabletPanel('');
       return true;
     }
-    if(WEB_APP&&(next==='tess'||next==='precrease')||toolLayout.editing||!!docRef.current.metadata?.curveDesign&&next!=='tess')return;
+    if(WEB_APP&&next==='tess'||toolLayout.editing||!!docRef.current.metadata?.curveDesign&&next!=='tess')return;
     setTabletPanel('');const request=++workspaceNavigation.current;
     if(workspaceMode.current==='design'&&next!=='design'&&designRef.current&&!designRef.current.checkpoint())return;
     if(workspaceMode.current==='diagram'&&next!=='diagram'&&diagramRef.current&&!await diagramRef.current.checkpoint())return;
     if(request!==workspaceNavigation.current)return;
-    if(next==='edit'){if(documentId&&hasCreaseDocumentRef.current){setCreaseLibraryOpen(false);setMode('edit');}else await showCreaseLibrary(request);return;}
     if(workspaceMode.current==='precrease'&&next!=='precrease'&&precreaseRef.current&&!await precreaseRef.current.checkpoint())return;
     if(request!==workspaceNavigation.current||guideCurrent&&!guideCurrent())return;
+    if(next==='edit'){if(documentId&&hasCreaseDocumentRef.current){setCreaseLibraryOpen(false);setMode('edit');}else await showCreaseLibrary(request);return;}
     if(next==='generate'){setGenerationVisited(true);generationRef.current?.home?.();}
     if(next==='precrease')setPrecreaseVisited(true);
     if(next==='design')setDesignVisited(true);
@@ -2360,7 +2394,7 @@ export default function App(){
     <section><h2>保持选区</h2><p>用于平折启动、移动、复制与镜像。移动保留结果选区，复制与镜像保留原选区；关闭则完成后清空。交点分割后保留对应小段。切换工作区不清空，Esc 和主动取消仍有效。</p></section>
     <section><h2>辅助对象</h2><p>圆、文字与独立标记随工程保存，不参与折叠计算。可用右侧的圆编辑、文字注释和标记工具修改；撤标记／重标记仅影响独立标记。</p></section>
   </>};
-  function creaseDocuments(target:Mode){return <CreaseLibrary onNumberOrigami={target==='edit'?newNumberOrigami:undefined} workspaceName={target==='sim'||target==='tess'?MODE_NAMES[target]:undefined} documents={projects.map(project=>({...project,draft:project.draft??false,thumbnail:project.thumbnail??'',folderId:creaseLibraryMeta.documents[project.id]?.folderId??null,openedAt:creaseLibraryMeta.documents[project.id]?.openedAt??0}))} folders={creaseLibraryMeta.folders} lastOpenId={creaseLibraryMeta.lastOpenId} currentId={target===mode&&hasCreaseDocument?projectId:null} currentName={patternActive?pattern.history.present.doc.name:doc.name} canSaveCurrent={target===mode&&hasCreaseDocument&&(target!=='edit'||!!creaseFile.current||!!legacyFile.current)} onOpen={id=>windowMode?void openWork(projects.find(project=>project.id===id)?.workspaceMode??target,{kind:'stored',id}):void openCreaseDocument(id)} onNew={()=>windowMode?void openWork(target,{kind:'blank'}):void newCreaseDocument()} onNewExample={example=>windowMode?void openWork(target,{kind:'blank',example}):void newCreaseDocument(example)} onImport={()=>void chooseProjectFile(target)} onSaveCurrent={()=>{if(target==='sim'||target==='tess')void saveLibraryArtwork(target);else void save();}} onContinueCurrent={target===mode&&hasCreaseDocument?()=>{setBrowserMode(null);continueCreaseDocument();}:undefined} onCreateFolder={(name,parentId)=>organizeCreaseDocuments(value=>createCreaseLibraryFolder(value,name,parentId))} onRename={(id,name)=>void renameCreaseDocument(id,name)} onMove={(id,folderId)=>organizeCreaseDocuments(value=>moveCreaseLibraryDocument(value,id,folderId))} onDelete={deleteCreaseDocument} busy={creaseLibraryBusy||saving||storageBusy||!!fileImport} loading={creaseLibraryLoading} error={creaseLibraryError} onRefresh={()=>void refreshCreaseLibrary()}/>;}
+  function creaseDocuments(target:Mode){return <CreaseLibrary onDetectCpImage={target==='edit'?beginImageDetection:undefined} onNumberOrigami={target==='edit'?newNumberOrigami:undefined} workspaceName={target==='sim'||target==='tess'?MODE_NAMES[target]:undefined} documents={projects.map(project=>({...project,draft:project.draft??false,thumbnail:project.thumbnail??'',folderId:creaseLibraryMeta.documents[project.id]?.folderId??null,openedAt:creaseLibraryMeta.documents[project.id]?.openedAt??0}))} folders={creaseLibraryMeta.folders} lastOpenId={creaseLibraryMeta.lastOpenId} currentId={target===mode&&hasCreaseDocument?projectId:null} currentName={patternActive?pattern.history.present.doc.name:doc.name} canSaveCurrent={target===mode&&hasCreaseDocument&&(target!=='edit'||!!creaseFile.current||!!legacyFile.current)} onOpen={id=>windowMode?void openWork(projects.find(project=>project.id===id)?.workspaceMode??target,{kind:'stored',id}):void openCreaseDocument(id)} onNew={()=>windowMode?void openWork(target,{kind:'blank'}):void newCreaseDocument()} onNewExample={example=>windowMode?void openWork(target,{kind:'blank',example}):void newCreaseDocument(example)} onImport={()=>void chooseProjectFile(target)} onSaveCurrent={()=>{if(target==='sim'||target==='tess')void saveLibraryArtwork(target);else void save();}} onContinueCurrent={target===mode&&hasCreaseDocument?()=>{setBrowserMode(null);continueCreaseDocument();}:undefined} onCreateFolder={(name,parentId)=>organizeCreaseDocuments(value=>createCreaseLibraryFolder(value,name,parentId))} onRename={(id,name)=>void renameCreaseDocument(id,name)} onMove={(id,folderId)=>organizeCreaseDocuments(value=>moveCreaseLibraryDocument(value,id,folderId))} onDelete={deleteCreaseDocument} busy={creaseLibraryBusy||saving||storageBusy||!!fileImport} loading={creaseLibraryLoading} error={creaseLibraryError} onRefresh={()=>void refreshCreaseLibrary()}/>;}
   const optionsContext=documentId&&workspaceOptionsOpen?readSaveContext():undefined;
   return <EditToolScope.Provider value={{active:mode==='edit'&&!creaseLibraryOpen&&hasCreaseDocument,documentRef:guideDocument,windowId:documentId?'document-'+documentId:'main'}}><GeometryGridStyleContext.Provider value={geometryGrid}><DiagramCanvasStyleContext.Provider value={canvasStyles.diagram}><SemanticWorkspace active={mode==='edit'&&!creaseLibraryOpen&&hasCreaseDocument} workspaceId="edit" documentRef={guideDocument} windowId={documentId?'document-'+documentId:'main'} source={doc}><div className={"app soft-workbench chrome-workbench"+(tablet?" web-tablet":"")+(documentId?' native-document':'')} data-document-id={documentId??undefined} data-document-active={documentPresentation.active} data-tablet-panel={tabletPanel} data-workspace={mode} onPointerDownCapture={documentId?activateDocument:undefined} onFocusCapture={documentId?activateDocument:undefined}>
     <ProjectFileDrop onOpen={async(file,signal)=>{
@@ -2420,7 +2454,7 @@ export default function App(){
     </header>}
     <div className="app-shell">
     <nav className="workspaces" aria-label="工作区">
-      {(['edit','design','generate','precrease','tess','sim','diagram'] as Mode[]).map(m=><button className="workspace-tab" key={m} aria-pressed={(browserMode??mode)===m} title={WEB_APP&&(m==='tess'||m==='precrease')?'此工作区需要桌面版':undefined} disabled={WEB_APP&&(m==='tess'||m==='precrease')||toolLayout.editing||!windowMode&&!!doc.metadata?.curveDesign&&m!=='tess'} onClick={()=>void selectWorkspace(m)}><ChromeIcon name={m}/><span>{MODE_NAMES[m]}</span></button>)}
+      {(['edit','design','generate','precrease','tess','sim','diagram'] as Mode[]).map(m=><button className="workspace-tab" key={m} aria-pressed={(browserMode??mode)===m} title={WEB_APP&&m==='tess'?'此工作区需要桌面版':undefined} disabled={WEB_APP&&m==='tess'||toolLayout.editing||!windowMode&&!!doc.metadata?.curveDesign&&m!=='tess'} onClick={()=>void selectWorkspace(m)}><ChromeIcon name={m}/><span>{MODE_NAMES[m]}</span></button>)}
       <span className="nav-spacer"/><AuthorEditor onOpenDiagramGuide={openDiagramGuide} captureCP={phase=>(browserMode==='diagram'?browserDiagram.current:diagramRef.current)?.tutorialCP(phase)??null} workspace={browserMode??mode} captureDiagram={()=>(browserMode==='diagram'?browserDiagram.current:diagramRef.current)?.capture({flush:false})??null} captureEdit={()=>docRef.current}/>
       
       <CanvasFocusControl visible={mode==='edit'&&!creaseLibraryOpen} active={mode==='edit'&&!creaseLibraryOpen&&hasCreaseDocument} documentRef={projectId??documentId??tutorialWindowSession+'-'+scope.current} windowId={documentId?'document-'+documentId:'main'} revision={String(projectRevisionRef.current??scope.current)} focused={canvasFocused} disabled={toolLayout.editing} toggle={()=>setCanvasFocused(value=>!value)}/>
@@ -2668,6 +2702,10 @@ export default function App(){
       </section>
     </AppDialog>}
     {activityLogOpen&&<ActivityLogPanel onClose={()=>setActivityLogOpen(false)} onMessage={inform}/>}
+    {imageDetection&&<Suspense fallback={<div role="status">正在打开图像检测…</div>}>
+      <CpDetectDialog onClose={()=>{imageDetection.controller.abort();setImageDetection(null);}}
+        onOpen={adoptDetection}/>
+    </Suspense>}
     {numberOrigami&&numberOrigami.identity===scope.current&&(numberOrigami.library?
       (browserMode?browserMode==='edit':mode==='edit'&&creaseLibraryOpen):mode==='edit'&&!browserMode&&!creaseLibraryOpen)&&<Suspense fallback={null}>
       <NumberOrigamiDialog initialText={numberOrigami.text} initialDesign={numberOrigami.library?undefined:doc} newTab={numberOrigami.library&&!!windowMode}
@@ -2680,7 +2718,10 @@ export default function App(){
       {dialog==='mergecrossall'&&<MergeCrossVertices doc={doc} lockBoundary={lockBoundary} onClose={()=>setDialog(null)} onApply={next=>{if(!commit(next))return false;setSelected(new Set());inform('已批量完成跨线型合点，可一次撤销；冲突点已按预览保留。');return true;}}/>}
       {dialog==='shortcuts'&&<ToolShortcutSettings key={mode} mouse={{zoom:canvasZoom,picking:canvasPicking,onApplyZoom:changeZoom,onApplyPicking:changePicking}} initialAction={`tool:${shortcutTarget}`} display={creaseDisplay} onSaveDisplay={changeCanvasDisplay} gridAppearance={gridAppearance} onSaveGridAppearance={setGridAppearance} theme={theme} onSaveTheme={setTheme} bindings={toolShortcuts} onSave={value=>{saveToolShortcuts(value);setToolShortcuts(value);}}/>}
       {dialog==='export'&&<><p className="note">完整工程保留参数来源与手工编辑。交换文件只保留该格式支持的信息，导出前会提示损失。SVG／PNG／JPG 和打印跟随当前图层显隐；隐藏图层仍保留在完整工程及几何交换文件中。</p><label className="select-field">输出格式<select disabled={exportBusy} value={exportFormat} onChange={e=>setExportFormat(e.target.value as typeof exportFormat)}><option value="json">完整工程 · .zhezhi.json</option><option value="obj" disabled={!storedCurveDesign}>OBJ · 曲面采样网格 / 毫米</option><option value="fold" disabled={!!storedCurveDesign}>FOLD · 二维折痕交换</option><option value="cp" disabled={!!storedCurveDesign}>CP · 经典山谷折痕</option><option value="opx" disabled={!!storedCurveDesign}>OPX · ORIPA 折痕</option><option value="ori" disabled={!!storedCurveDesign}>ORI · Oriedita 几何与文字</option><option value="orh" disabled={!!storedCurveDesign}>ORH · Orihime 几何交换 / UTF-8</option><option value="dxf" disabled={!!storedCurveDesign}>DXF · CAD 分层线段 / 毫米</option><option value="svg">SVG · 矢量图 / 实际尺寸</option><option value="png">PNG · 高清图像 / 保留透明</option><option value="jpg">JPG · 白底图像 / 92% 质量</option></select></label>{exportFormat==='cp'&&<><label className="select-field">CP 坐标<select aria-label="CP 坐标" value={cpCoordinates} onChange={e=>setCpCoordinates(e.target.value as 'paper'|'original')}><option value="paper">对齐原工具网格 · 居中 / 最长边400</option><option value="original">保留原始坐标 · 接收工具需调整网格</option></select></label><p className="note">默认按实际纸边居中并等比缩放，正方形对齐 −200 到 200。非正方形保留比例；CP 不保存网格设置或物理尺寸，导出副本不改原工程。</p></>}{!storedCurveDesign&&(exportFormat==='svg'||exportFormat==='png'||exportFormat==='jpg')&&<><label className="checkbox"><input type="checkbox" aria-label="添加背景网格" checked={exportGrid} onChange={e=>setExportGrid(e.target.checked)}/>添加背景网格</label><p className="note">沿用当前网格等分、颜色和自定义角度设置；可独立于画布网格开关导出。</p></>}{(exportFormat==='svg'||exportFormat==='png'||exportFormat==='jpg')&&<label className="checkbox"><input type="checkbox" checked={exportFrame} disabled={!operationFrame||tool!=='operationframe'||mode!=='edit'} onChange={e=>setExportFrame(e.target.checked)}/>只导出操作框范围（不含底图；其他格式与打印仍为全图）</label>}{(exportFormat==='png'||exportFormat==='jpg')&&<p className="note">最长边 2000 像素，不含参考底图；保持宽高比例。JPG 是有损白底图像，精细折痕建议使用 PNG 或 SVG。</p>}{exportFormat==='orh'&&<p className="callout warning">ORH 不保留文字或设置。旧 Oriedita 读取器可能产生空对象、漏读标记；与 Oriedita 交换建议选 ORI。</p>}<div className="callout">{storedCurveDesign?'曲面设计保存原生参数与数值结果；SVG 保留实际尺寸，OBJ 是采样可视网格。':hasMaterialTopology(doc)?'材料 FOLD 保留独立切口拓扑；已有折后位置时附 FF 帧，载入后重新计算层序。':'普通 FOLD 导出二维折痕，不包含三维状态或多帧。'}SVG 是出版用线型图，不是 Origami Simulator 的颜色编码输入，请使用 FOLD 互通。</div><div className="modal-actions"><button className="outline" onClick={printDoc}>打印折痕图 · 适配纸张</button><button className="primary" disabled={exportBusy} aria-busy={exportBusy} onClick={()=>void doExport()}>{exportBusy?'正在导出…':'导出文件'}</button></div><button className="text-button" disabled={saving||!online} onClick={()=>void save(true)}>另存一份到本机工程库</button></>}
-      {dialog==='help'&&<><p>这是一套真实可操作的本地折纸工作台，包含折痕编辑、基础形设计、参数化镶嵌、折序绘图、平折分析与三维数值预览。</p><UsageTutorial/><h3>默认快捷键</h3><p className="note">绘图工具与新线类型可在顶部“快捷键设置”修改；以下为默认值。</p><p className="note">V 选择 · L 画线 · H 平移 · 1 山折 · 2 谷折<br/>Ctrl+S 保存 · Ctrl+O 打开 · Ctrl+Z 撤销 · Ctrl+Y 重做<br/>Ctrl+A 选择非边界线 · Delete 删除 · Esc 取消<br/>按住滚轮拖动画布 · 滚动滚轮缩放 · 空格拖动也可平移 · Shift 多选 / 画线锁方向</p><h3>工作日志</h3><p className="note">遇到导入、保存或关闭问题时，可导出本机操作日志协助排查。</p><button className="outline" onClick={()=>setActivityLogOpen(true)}>查看与导出工作日志</button><h3>版本与边界</h3><p className="note">{runtimeRelease().detail}。ORI v1/v1.1 可导入几何与文字，并导出 v1.1（非完整设置恢复；不支持 U/F 线型）。ORH 可导入/导出折痕、圆和独立标记，导入可识别旧编码（不恢复设置；旧 Oriedita 读取器存在缺陷，优先使用 ORI）。树形与方格基础形设计已提供独立工作区：编辑骨架与分支长度、优化布局、生成 CP 后送到折痕编辑。设计工程可独立保存，也随完整作品保存。构造结果不代表连续折叠路径已验证。图片自动识别、定位教程和可靠的碰撞／纸厚模拟尚未提供。旧版 Orihime/ORIPA 可通过 CP、OPX 或二维 FOLD 交换。</p><p className="note">本项目以 GPL-3.0-only 提供；Rabbit Ear、Ori Studio 设计引擎与模拟包、Pleat 等按各自许可证保留声明。详见工作台目录 THIRD_PARTY_NOTICES.md、LICENSE。没有复制书中受限图版或照片。</p></>}
+      {dialog==='help'&&<>
+        <GuideProjectLink desktop={!!window.desktop?.isDesktop||'__TAURI_INTERNALS__' in window||'__TAURI__' in window}/>
+        <p>折纸工坊支持折痕编辑、基础形设计、自动预折、从图像检测 CP、折序绘图、平折分析与三维数值预览。{WEB_APP?'参数化镶嵌请使用桌面版。':'还可以设计参数化镶嵌。'}</p>
+        <UsageTutorial/><h3>默认快捷键</h3><p className="note">绘图工具与新线类型可在顶部“快捷键设置”修改；以下为默认值。</p><p className="note">V 选择 · L 画线 · H 平移 · 1 山折 · 2 谷折<br/>Ctrl+S 保存 · Ctrl+O 打开 · Ctrl+Z 撤销 · Ctrl+Y 重做<br/>Ctrl+A 选择非边界线 · Delete 删除 · Esc 取消<br/>按住滚轮拖动画布 · 滚动滚轮缩放 · 空格拖动也可平移 · Shift 多选 / 画线锁方向</p><h3>工作日志</h3><p className="note">遇到导入、保存或关闭问题时，可导出本机操作日志协助排查。</p><button className="outline" onClick={()=>setActivityLogOpen(true)}>查看与导出工作日志</button><h3>版本与边界</h3><p className="note">{runtimeRelease().detail}。ORI v1/v1.1 可导入几何与文字，并导出 v1.1（非完整设置恢复；不支持 U/F 线型）。ORH 可导入/导出折痕、圆和独立标记，导入可识别旧编码（不恢复设置；旧 Oriedita 读取器存在缺陷，优先使用 ORI）。树形与方格基础形设计已提供独立工作区：编辑骨架与分支长度、优化布局、生成 CP 后送到折痕编辑。设计工程可独立保存，也随完整作品保存。构造结果不代表连续折叠路径已验证。图像检测仍在测试中，请对照原图核对折线和山谷方向。高级定位教程和可靠的碰撞／纸厚模拟尚未提供。旧版 Orihime/ORIPA 可通过 CP、OPX 或二维 FOLD 交换。</p><p className="note">本项目以 GPL-3.0-only 提供；Rabbit Ear、Ori Studio 设计引擎与模拟包、Pleat 等按各自许可证保留声明。详见工作台目录 THIRD_PARTY_NOTICES.md、LICENSE。没有复制书中受限图版或照片。</p></>}
     </AppDialog>}
   </div></SemanticWorkspace></DiagramCanvasStyleContext.Provider></GeometryGridStyleContext.Provider></EditToolScope.Provider>;
 }

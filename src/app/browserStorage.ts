@@ -55,7 +55,7 @@ async function writePreferences(updates:[string,string][]):Promise<void>{
   const db=await browserDatabase();await new Promise<void>((resolve,reject)=>{
     const tx=db.transaction('records','readwrite'),store=tx.objectStore('records');
     let reason:unknown;
-    tx.oncomplete=()=>resolve();tx.onabort=()=>reject(storageError(reason??tx.error));
+    tx.oncomplete=()=>resolve();tx.onabort=()=>reject(storageError(reason??tx.error??'浏览器中止了写入事务'));
     try{for(const [key,value] of updates)store.put(value,'preference:'+key);}catch(error){reason=error;tx.abort();}
   });
 }
@@ -70,7 +70,8 @@ export const browserPreferences:Preferences={
   compareAndSet(key,expected,value){if((preferences.get(key)??null)!==expected)return false;browserPreferences.setItem(key,value);return true;},
   async compareAndSetAsync(key,expected,value){
     // Keep the existing synchronous cache publication for other workspaces.
-    if(key!=='zhezhi.hydrangea-library.v1'&&key!=='zhezhi.hydrangea-works.v1'&&key!=='zhezhi.cp-components.v1')return browserPreferences.compareAndSet!(key,expected,value);
+    // Precrease re-planning must see the backup commit before it adopts a new plan.
+    if(key!=='zhezhi.hydrangea-library.v1'&&key!=='zhezhi.hydrangea-works.v1'&&key!=='zhezhi.cp-components.v1'&&key!=='zhezhi.precrease-library.v1')return browserPreferences.compareAndSet!(key,expected,value);
     try{
       await commitBrowserPreferences(expected===null?[]:[[key,expected]],[[key,value]]);
       return true;

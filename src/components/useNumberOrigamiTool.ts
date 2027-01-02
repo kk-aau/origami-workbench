@@ -21,7 +21,7 @@ export const familyOf=new WeakMap<NumberOrigamiModel,Family>();
 export const markingSide=(model:NumberOrigamiModel)=>model.markingDivisions??model.divisions;
 export const isLocalSide=(id:number)=>originalSide(id)!==id;
 
-export type View='color'|'seams'|'depth';
+export type View='color'|'back'|'seams'|'depth';
 export interface NumberToolProps {
   initialText?:string;
   initialDesign?:Doc;
@@ -78,10 +78,13 @@ export function useNumberOrigamiTool({onSave,onSaveDesign,onAdopt,newTab=false,i
   const variants=valid&&!family?numberVariantsFor(valid.text).map(v=>({
     id:v.id,side:v.side,key:integerOnly?2*v.side:v.side,centers:v.centers,slants:v.slants,peak:v.peak,
   })).filter(v=>options.includes(v.key)):[];
-  const variant=variants.find(v=>v.id===variantId);
+  // Only the unpinned interactive recommendation uses the new backing.
+  // An integral request must never add half-grid marks without a choice.
+  const automaticVariant=integerOnly?undefined:variants.find(v=>v.id==='2027-back');
+  const variant=selected===undefined?automaticVariant:variants.find(v=>v.id===variantId);
   const angled=!family&&angle&&angleOptions.some(a=>a.side===selected);
   const selection=!valid?'':variant&&variant.key===selected?variant.id:angled?'angle-'+selected:selected??'';
-  const divisions=family?.side??selected??automatic;
+  const divisions=family?.side??selected??automaticVariant?.key??automatic;
   const invalidSelection=!!choices&&selected!==undefined&&!options.includes(selected);
   // Keep the original side explicit. Choosing a half-grid alternative on
   // the same sheet is a separate user action, even when it is the only one.
@@ -170,7 +173,10 @@ export function useNumberOrigamiTool({onSave,onSaveDesign,onAdopt,newTab=false,i
     // If this exact side only exists with local marks, wait for explicit
     // consent instead of applying a denser grid behind the user's back.
     const side=selected===undefined?undefined:originalSide(selected);
-    if(side!==undefined&&target?.options.some(n=>originalSide(n)===side))setSelected(side);
+    if(side!==undefined&&target?.options.some(n=>originalSide(n)===side)){
+      setSelected(side);
+      if(next&&target.options.includes(side))setVariantId(undefined);
+    }
     else{setSelected(undefined);setVariantId(undefined);}
     regenerate();
   }
@@ -276,7 +282,7 @@ export function useNumberOrigamiTool({onSave,onSaveDesign,onAdopt,newTab=false,i
   }
   return {family,chooseFamily,input,raw,valid,busy,edit,chooseDigits,generate,cancel,running,ready,action,useResult,
     factors,waiting,retry,setComposing,
-    integerOnly,changeIntegerOnly,planned,local,sameSide,localSuggestion,variants,variant,isRestored,
+    integerOnly,changeIntegerOnly,planned,local,sameSide,localSuggestion,variants,variant,automaticVariant,isRestored,
     choices,options,selected,selection,chooseDivision,angleOptions,automatic,changeFactor,factor,clearResult,invalidSelection,optionLabel,divisions,
     error,status,parsed,gridError,view,setView,depth,restore,setError,setStatus};
 }

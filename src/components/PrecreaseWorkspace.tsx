@@ -63,7 +63,8 @@ export default forwardRef<PrecreaseWorkspaceHandle,Props>(function PrecreaseWork
  const [entries,setEntries]=useState<{id:string;name:string;updated:string}[]>([]),[browsing,setBrowsing]=useState(false),[failure,setFailure]=useState(''),[notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[elapsed,setElapsed]=useState(0),[sheetIndex,setSheetIndex]=useState(0),[stepIndex,setStepIndex]=useState(0);
  const [review,setReview]=useState<PrecreaseReview|null>(null),[backingUp,setBackingUp]=useState(false);
- const committing=useRef(false);
+ const committing=useRef(false),transferring=useRef(false);
+ const durable=useRef<PrecreaseProject|null>(null);
  const locked=()=>!!task.current||committing.current||!!review;
  const [past,setPast]=useState<PrecreaseProject[]>([]),[future,setFuture]=useState<PrecreaseProject[]>([]),saved=useRef<PrecreaseProject|null>(null),binding=useRef<string|undefined>(undefined);
  const input=useRef<HTMLInputElement>(null),task=useRef<PlanningJob|null>(null),alive=useRef(true),autosave=useRef<ReturnType<typeof setTimeout>|null>(null),[saveEpoch,setSaveEpoch]=useState(0);
@@ -71,9 +72,42 @@ export default forwardRef<PrecreaseWorkspaceHandle,Props>(function PrecreaseWork
  const dirty=!!project&&project!==saved.current;
  async function refresh(){try{setEntries(await library.list());}catch(e){setFailure(message(e));}}
  useEffect(()=>{alive.current=true;void refresh();return()=>{alive.current=false;const job=task.current;if(job){job.cancelled=true;job.controller.abort();void api('precrease/cancel',{}).catch(()=>{});}if(autosave.current)clearTimeout(autosave.current);};},[]);
- useEffect(()=>{if(!project?.name.trim())return;autosave.current=setTimeout(()=>{autosave.current=null;void library.write(project).then(()=>{if(alive.current)void refresh();}).catch(e=>{if(alive.current)setFailure(message(e));});},300);return()=>{if(autosave.current)clearTimeout(autosave.current);};},[project]);
+ async function persist(snapshot:PrecreaseProject){
+  await library.write(snapshot);
+  durable.current=snapshot;
+ }
+ useEffect(()=>{
+  if(!project?.name.trim())return;
+  const timer=setTimeout(()=>{
+   autosave.current=null;
+   void persist(project).then(()=>{if(alive.current)void refresh();})
+     .catch(e=>{if(alive.current&&current.current===project)setFailure(message(e));});
+  },300);
+  autosave.current=timer;
+  return()=>{clearTimeout(timer);if(autosave.current===timer)autosave.current=null;};
+ },[project]);
+ useEffect(()=>{
+  if(native)return;
+  const unload=(e:BeforeUnloadEvent)=>{
+   if(task.current||committing.current||transferring.current||current.current!==durable.current){
+    e.preventDefault();e.returnValue='';
+   }
+  };
+  const hide=()=>{if(document.hidden&&current.current!==durable.current)void checkpoint();};
+  window.addEventListener('beforeunload',unload);
+  document.addEventListener('visibilitychange',hide);
+  return()=>{window.removeEventListener('beforeunload',unload);document.removeEventListener('visibilitychange',hide);};
+ },[native]);
  useEffect(()=>{if(!busy)return;const start=Date.now(),timer=setInterval(()=>setElapsed(Math.floor((Date.now()-start)/1000)),1000);return()=>clearInterval(timer);},[busy]);
- async function checkpoint(){try{if(autosave.current){clearTimeout(autosave.current);autosave.current=null;}if(current.current)await library.write(current.current);await library.settle();return true;}catch(e){setFailure(message(e));return false;}}
+ async function checkpoint(){
+  const snapshot=current.current;
+  try{
+   if(autosave.current){clearTimeout(autosave.current);autosave.current=null;}
+   if(snapshot)await persist(snapshot);
+   await library.settle();
+   return alive.current&&current.current===snapshot;
+  }catch(e){if(alive.current)setFailure(message(e));return false;}
+ }
  function change(next:PrecreaseProject){const previous=current.current;if(previous)setPast(p=>[...p,previous]);setFuture([]);current.current=next;setProject(next);setFailure('');}
  function activate(next:PrecreaseProject,fileBinding?:string,clean=false){setReview(null);current.current=next;setProject(next);saved.current=clean?next:null;binding.current=fileBinding;setPast([]);setFuture([]);setSheetIndex(0);setStepIndex(0);setBrowsing(false);setFailure('');setNotice('');}
  async function create(source:Doc=doc){if(locked()||saving||!await checkpoint())return;try{const next=newPrecreaseProject(source);precreaseRequest(next.source,next.options);activate(next);}catch(e){setFailure(message(e));}}
@@ -132,7 +166,15 @@ export default forwardRef<PrecreaseWorkspaceHandle,Props>(function PrecreaseWork
  const edit=project&&sheet&&step?project.edits[precreaseStepKey(sheet.id,step.id)]??{}:{};
  function editStep(patch:PrecreaseEdit){if(!project||!sheet||!step)return;const edits={...project.edits,[precreaseStepKey(sheet.id,step.id)]:{...edit,...patch}};
   if(patch.way!==undefined&&step.twin)edits[precreaseStepKey(sheet.id,step.twin)]={...edits[precreaseStepKey(sheet.id,step.twin)],way:patch.way};change({...project,edits});}
- async function convert(){if(!project||!sheet||locked()||current.current!==project)return;try{await onDiagram(precreaseToDiagram(project,sheet.id));onMessage('已生成独立折序草稿，原预折方案保留。请检查定位图示并继续编辑。');}catch(e){setFailure(message(e));}}
+ async function convert(){
+  if(!project||!sheet||locked()||transferring.current||current.current!==project)return;
+  transferring.current=true;
+  try{
+   if(!await checkpoint()||locked()||current.current!==project)return;
+   await onDiagram(precreaseToDiagram(project,sheet.id));
+   onMessage('已将草稿交给折序绘图，请确认打开结果。原预折方案已保留。');
+  }catch(e){setFailure(message(e));}finally{transferring.current=false;}
+ }
  const witness=project&&sheet&&step?selectedPrecreaseWitness(project,sheet,step):undefined;
  const pageStart=Math.floor(stepIndex/60)*60;
  return <section className="precrease-workspace" aria-label="自动预折工作区" data-active={active} data-save-epoch={saveEpoch}>

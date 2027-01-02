@@ -18,6 +18,7 @@ export default defineConfig(({mode})=>({
   base:mode==='web'?'/origami-workbench/':'/',
   define:{'import.meta.env.VITE_WEB_APP':JSON.stringify(mode==='web'?'true':'false'),'import.meta.env.VITE_DIAGRAM_OPEN_VERSION':JSON.stringify(diagramOpenVersion().version)},
   plugins: [react(), spatialWorkerEntries],
+  worker: {format:'es'},
   server: { host: '127.0.0.1', port: 5173, strictPort: true, watch:{ignored:['**/.toolchain/**','**/.runtime/**','**/output/**','**/build/**','**/release/**','**/src-tauri/target/**']}, proxy: { '/api': 'http://127.0.0.1:8787' } },
   build: { outDir:mode==='web'?'build/web':'dist',target: 'es2022', sourcemap:mode!=='web', rolldownOptions: { input: { main: resolve('index.html'), simulator: resolve('simulator/index.html') } } },
 }));

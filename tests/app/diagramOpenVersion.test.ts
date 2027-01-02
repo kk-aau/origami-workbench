@@ -18,3 +18,22 @@ test('cache version follows transitive vendor and nested Worker inputs without U
     put('package-lock.json','{"changed":true}');assert.notEqual(version(),third);
   }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test('模块目录 URL 不当作文件，目录入口、脚本和 WASM 仍参与缓存版本',()=>{
+  mkdirSync('.runtime',{recursive:true});
+  const root=mkdtempSync(path.resolve('.runtime/open-version-'));
+  const put=(file:string,body:string)=>writeFileSync(path.join(root,file),body);
+  try{
+    mkdirSync(path.join(root,'solver'));
+    put('entry.ts',"import './solver'; new URL('.',import.meta.url); new URL('./solver/a.wasm',import.meta.url);");
+    put('solver/index.ts','export const policy=1;');
+    put('solver/a.wasm','first');
+    const version=()=>diagramOpenVersion(root,['entry.ts']).version;
+    const original=version();
+    put('solver/index.ts','export const policy=2;');
+    const second=version();assert.notEqual(original,second);
+    put('solver/a.wasm','second');assert.notEqual(second,version());
+    put('entry.ts',"import './solver/missing';");
+    assert.throws(version,/Unresolved diagram cache dependency/);
+  }finally{rmSync(root,{recursive:true,force:true});}
+});

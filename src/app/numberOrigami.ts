@@ -8,7 +8,7 @@ import {solveNumberRefinement} from './numberOrigamiRefinements';
 import {numberRoutes} from './numberOrigamiRoute';
 import {fillNumberLattice} from './numberOrigamiLattice';
 import {unpackNumberLayout} from './numberOrigamiLayout';
-import {assembleNumberOrigami,readNumberDesign,type NumberOrigamiModel} from './numberOrigamiPaper';
+import {assembleNumberOrigami,readNumberDesign,rebuildNumberGrid,type NumberOrigamiModel} from './numberOrigamiPaper';
 import {reuseNumberLayout} from './numberOrigamiReuse';
 import {improveNumberLayout,thinNumberLayout} from './numberOrigamiImprove';
 import {growNumberLayout} from './numberOrigamiGrow';
@@ -49,8 +49,8 @@ export function generateNumberVariant(raw:string,id:NumberVariantId,key:number|u
   const v=numberVariant(id);
   if(!v||v.text!==text||key!==(integerOnly?v.side*2:v.side))
     throw Error('这份折法与当前数字、等分或定位方式不符。');
-  const {net,ranks}=numberVariantMaterial(id);
-  const material=generateObliqueNumberFromRanks(text,net,ranks);
+  const data=numberVariantMaterial(id);
+  const material=data.net?generateObliqueNumberFromRanks(text,data.net,data.ranks):rebuildNumberGrid(data.grid)?.model;
   if(!material||numberVariantOf(material)?.id!==id)throw Error('所选折法的原纸、山谷或层序未通过复核。');
   const model=integerOnly?withNumberMarking(material,key):material;
   const guide=numberMarkingGuide(model);

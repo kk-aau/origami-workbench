@@ -9,7 +9,6 @@
   display:grid;grid-template-columns:1.12fr 1fr 1fr;gap:12px;
   border:0;margin:23px 0 28px
 }
-.design-workspace .co-library .design-methods[data-web=true]{grid-template-columns:1fr}
 .design-workspace .co-library .design-methods button{
   position:relative;min-width:0;border:1px solid var(--line);border-radius:10px;
   display:flex;gap:13px;align-items:center;justify-content:flex-start;

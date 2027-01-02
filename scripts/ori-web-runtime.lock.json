@@ -1,0 +1,164 @@
+{
+  "source": "https://github.com/wiorigami/origami-workbench/tree/5e7313e02f2e211e370fcf96de48cb8d4681866b",
+  "trees": {
+    "wasm": "690620498b02a7a9fa52510ffee2882a9550a4bc1bb3c5799d0b478e2ce44efa",
+    "src/wasm": "9cb4b298a5dd7d528888c354aa326652df6b47b7af4f490db9557f9ee3f09a3f",
+    "vendor/cp-detect/ori-studio": "91ee2ac3db808097ffbe18807ef89f0de09e7e1d4facde1d6902297dbd365d68",
+    "vendor/design/ori-studio": "ba3446d690ef0176725c1436ff3ba38b93a36af7e83f21a7e25ebe7264be263c",
+    "vendor/precrease/ori-studio": "1cc54496e9df5f9769ff9faba98f08d3355f184d098cf58956c04fe5f3593128",
+    "vendor/ori-web-dependencies": "98a98e8f8e75998088c1961dbabf18c5bd53fa487a1402744946bd7bd7851ff3"
+  },
+  "assets": {
+    "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm": "040d52ce5066707a10d45cb9500c35e70a9c2fb33c4fb63428da9ae45b956b97",
+    "node_modules/onnxruntime-web/dist/ort.wasm.bundle.min.mjs": "1e3491b976ffaf231ac5bd48fb17516ce31d5f1a47c67a63b6bbb868655483bd",
+    "licenses/ori-web/onnxruntime/LICENSE": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+    "licenses/ori-web/onnxruntime/ThirdPartyNotices.txt": "0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2"
+  },
+  "npm": {
+    "onnxruntime-web": {
+      "version": "1.26.0",
+      "integrity": "sha512-LbRr/8zZt2xilI2smrVQGGKINo0U46i8qJp+UXyMBGfqN7KjnH1BiwCwLwyNIVV4i9CKFv7Sf4PwLKWnT8/bEA==",
+      "notices": {
+        "README.md": "3089f92ffb02d63365f05d870df5c6ac9bbaed096943b5b4fe55afd9b7a624f8",
+        "package.json": "ec328787e7d0e4849fc27b72d6a3a222bf0d5a786f12e71e2dd7dd7d7f0a3bd0"
+      }
+    },
+    "flatbuffers": {
+      "version": "25.9.23",
+      "integrity": "sha512-MI1qs7Lo4Syw0EOzUl0xjs2lsoeqFku44KpngfIduHBYvzm8h2+7K8YMQh1JtVVVrUvhLpNwqVi4DERegUJhPQ==",
+      "notices": {
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "package.json": "dfdf01a6e56de4400a5722b8e98719cee60f55f7ff306e48fe92487ac51022ae"
+      }
+    },
+    "guid-typescript": {
+      "version": "1.0.9",
+      "integrity": "sha512-Y8T4vYhEfwJOTbouREvG+3XDsjr8E3kIr7uf+JZ0BYloFsttiHU0WfvANVsR7TxNUJa/WpCnw/Ino/p+DeBhBQ==",
+      "notices": {
+        "README.md": "6d9ba5789364c666984b657f56dc2343ad9ab8c93d0894b66be7a8ba4f51b8d8",
+        "package.json": "ed86856ee95fe87eadd8552b6803a85b7fb4f6cce08603bf9c8385972b5badb6"
+      }
+    },
+    "long": {
+      "version": "5.3.2",
+      "integrity": "sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==",
+      "notices": {
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "package.json": "982e554a35d140981c7962fbba77855563e5890de200f8dc0a249135e4d9acb8"
+      }
+    },
+    "onnxruntime-common": {
+      "version": "1.26.0",
+      "integrity": "sha512-qVyMR4lcWgbkc4getFV+GQijsTnbg/siteoqcDwa3sI/LxbrMSNw4ePyvCq/ymdQaRomCA7YuWmhzsswxvymdw==",
+      "notices": {
+        "README.md": "3081e0b29169cf9b34f94bae12302d659fca817d7eae3bdcac4261d7301853ff",
+        "package.json": "a8d22bb7c872e0bef0f165ef0877f69c7fa9108e5e2d2a7250690773ce88d6bc"
+      }
+    },
+    "platform": {
+      "version": "1.3.6",
+      "integrity": "sha512-fnWVljUchTro6RiCFvCXBbNhJc2NijN7oIQxbwsyL0buWJPG85v81ehlHI9fXrJsMNgTofEoWIQeClKpgxFLrg==",
+      "notices": {
+        "LICENSE": "4a161ebed4f1ef933e16ccfa00d86c718703f5d015a9987ea7ce1bb72a43cd22",
+        "package.json": "ecc6885e62cf6165cc61e7f7b67e344508b6126fbbd87e4a44d918de5b9b0a1a"
+      }
+    },
+    "protobufjs": {
+      "version": "7.6.6",
+      "integrity": "sha512-dYDWdjSl5RNb7SgPxGQcRU+GtvP7s2fpkrY0r432PcOIaZ0/rBcxEZnQN67iJhFuQiVw754JDoPruPCNdGsbjg==",
+      "notices": {
+        "LICENSE": "49d6a1c9a623784c61c6cb70f773f3457faceb1914a13c8560a9823b7631950c",
+        "google/LICENSE": "4ab87e6e3c0c0b78e47c77d49ec10c048f8a519fb8062e6e3217e3e6e9b0c6e9",
+        "package.json": "0e56b70de03bffc143e74311b42ae22b557370a4a1f4b5066568fbc77857639a"
+      }
+    },
+    "@protobufjs/aspromise": {
+      "version": "1.1.2",
+      "integrity": "sha512-j+gKExEuLmKwvz3OgROXtrJ2UG2x8Ch2YZUxahh+s1F2HZ+wAceUNLkvy6zKCPVRkU++ZWQrdxsUeQXmcg4uoQ==",
+      "notices": {
+        "LICENSE": "a67b34a24a5daddcce46aea68c5004e4442bbfb63690329fa607bf4de4269794",
+        "package.json": "4a39ee1c94f6ee038d2944196aa6167785d3429a91727f828a1274262919e2d8"
+      }
+    },
+    "@protobufjs/base64": {
+      "version": "1.1.2",
+      "integrity": "sha512-AZkcAA5vnN/v4PDqKyMR5lx7hZttPDgClv83E//FMNhR2TMcLUhfRUBHCmSl0oi9zMgDDqRUJkSxO3wm85+XLg==",
+      "notices": {
+        "LICENSE": "a67b34a24a5daddcce46aea68c5004e4442bbfb63690329fa607bf4de4269794",
+        "package.json": "7ff6a89f566b95c0f21a5a9cb12df5718f0b06ef96d4186a92d650c0849fa2c5"
+      }
+    },
+    "@protobufjs/codegen": {
+      "version": "2.0.5",
+      "integrity": "sha512-zgXFLzW3Ap33e6d0Wlj4MGIm6Ce8O89n/apUaGNB/jx+hw+ruWEp7EwGUshdLKVRCxZW12fp9r40E1mQrf/34g==",
+      "notices": {
+        "LICENSE": "a67b34a24a5daddcce46aea68c5004e4442bbfb63690329fa607bf4de4269794",
+        "package.json": "818bf10387c19ab09b3814004ec672ab8d975302cdaf2dd65466bdb604764d65"
+      }
+    },
+    "@protobufjs/eventemitter": {
+      "version": "1.1.1",
+      "integrity": "sha512-vW1GmwMZNnL+gMRaovlh9yZX74kc+TTU3FObkkurpMaRtBfLP3ldjS9KQWlwZgraRE0+dheEEoAxdzcJQ8eXZg==",
+      "notices": {
+        "LICENSE": "a67b34a24a5daddcce46aea68c5004e4442bbfb63690329fa607bf4de4269794",
+        "package.json": "d157d364fe4aee21cfd517abff35bca312ff51e6e6e90abdbec16225057e5914"
+      }
+    },
+    "@protobufjs/fetch": {
+      "version": "1.1.1",
+      "integrity": "sha512-GpptLrs57adMSuHi3VNj0mAF8dwh36LMaYF6XyJ6JMWlVsc+t42tm1HSEDmOs3A8fC9yyeisgLhsTVQokOZ0zw==",
+      "notices": {
+        "LICENSE": "a67b34a24a5daddcce46aea68c5004e4442bbfb63690329fa607bf4de4269794",
+        "package.json": "52f997898a745acce5d68751883aad6296bcc2f152468ced0ed30e3c3c5a1c72"
+      }
+    },
+    "@protobufjs/float": {
+      "version": "1.0.2",
+      "integrity": "sha512-Ddb+kVXlXst9d+R9PfTIxh1EdNkgoRe5tOX6t01f1lYWOvJnSPDBlG241QLzcyPdoNTsblLUdujGSE4RzrTZGQ==",
+      "notices": {
+        "LICENSE": "a67b34a24a5daddcce46aea68c5004e4442bbfb63690329fa607bf4de4269794",
+        "package.json": "1cae4ded1bc97375a67fe4608f87ee59990734ea738fabb98e9061ab23669cdf"
+      }
+    },
+    "@protobufjs/path": {
+      "version": "1.1.2",
+      "integrity": "sha512-6JOcJ5Tm08dOHAbdR3GrvP+yUUfkjG5ePsHYczMFLq3ZmMkAD98cDgcT2iA1lJ9NVwFd4tH/iSSoe44YWkltEA==",
+      "notices": {
+        "LICENSE": "a67b34a24a5daddcce46aea68c5004e4442bbfb63690329fa607bf4de4269794",
+        "package.json": "b19802dd696ceb8a4aa4839f35ab1c8312e97693d93485ff3c3e4f19cca183c4"
+      }
+    },
+    "@protobufjs/pool": {
+      "version": "1.1.0",
+      "integrity": "sha512-0kELaGSIDBKvcgS4zkjz1PeddatrjYcmMWOlAuAPwAeccUrPHdUqo/J6LiymHHEiJT5NrF1UVwxY14f+fy4WQw==",
+      "notices": {
+        "LICENSE": "a67b34a24a5daddcce46aea68c5004e4442bbfb63690329fa607bf4de4269794",
+        "package.json": "7a33b609e770020fe1e09690cfebc23bbdd6e1306e3f0dd98ba5048966cb7fec"
+      }
+    },
+    "@protobufjs/utf8": {
+      "version": "1.1.2",
+      "integrity": "sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==",
+      "notices": {
+        "LICENSE": "a67b34a24a5daddcce46aea68c5004e4442bbfb63690329fa607bf4de4269794",
+        "package.json": "80fdb6b9f633023846b6cdf352ea795523abcf27affd4d54afd4b50a90a87411"
+      }
+    },
+    "@types/node": {
+      "version": "24.10.1",
+      "integrity": "sha512-GNWcUTRBgIRJD5zj+Tq0fKOJ5XZajIiBroOF0yvj2bSU1WvNdYS/dn9UxwsujGW4JX06dnHyjV2y9rRaybH0iQ==",
+      "notices": {
+        "LICENSE": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+        "package.json": "2135b9ba75cf7d7075206d20b8a3fd7a6b05f9680b38b62a86d1882296b8297a"
+      }
+    },
+    "undici-types": {
+      "version": "7.16.0",
+      "integrity": "sha512-Zz+aZWSj8LE6zoxD+xrjh4VfkIG8Ya6LvYkZqtUQGJPZjYl53ypCaUwWqo7eI0x66KBGeRo+mlBEkMSeSZ38Nw==",
+      "notices": {
+        "LICENSE": "a6db8096b2707bc0102d256917d4d33f298ba36d8c3f25de067a2b5bb379db27",
+        "package.json": "d0a2370e39c3ed282411698fddd38dc8fb0c8d09e648cf502b5575e1df17ba00"
+      }
+    }
+  }
+}

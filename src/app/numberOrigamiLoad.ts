@@ -2,7 +2,7 @@ import type {Point,Segment} from '../core/types';
 import {generateObliqueNumberFromRanks} from './numberOblique';
 import {numberStep,prepareNumberNet,type NumberNet} from './numberObliqueNet';
 import {numberOverlay} from './numberObliqueOverlay';
-import {assembleNumberOrigami,compactNumberGrid,readNumberDesign,type NumberOrigamiModel} from './numberOrigamiPaper';
+import {assembleNumberOrigami,compactNumberGrid,orderNumberGridEdges,readNumberDesign,type NumberOrigamiModel} from './numberOrigamiPaper';
 import {withNumberMarking} from './numberOrigamiMarking';
 import {digitTarget,type NumberLayout} from './numberOrigamiSearch';
 
@@ -26,8 +26,9 @@ interface Projection {
   folds:Fold[];
   contacts:Contact[];
 }
-type Source={version:2;layout:NumberLayout;compact?:true}|{version:3;net:NumberNet};
-type RecordData={text:string}&({version:2;side:number;compact?:true}|({version:3;ranks:string}&NumberNet));
+type GridOptions={compact?:true;edgeOrder?:number[]};
+type Source=({version:2;layout:NumberLayout}&GridOptions)|{version:3;net:NumberNet};
+type RecordData={text:string}&(({version:2;side:number}&GridOptions)|({version:3;ranks:string}&NumberNet));
 
 /** All lengths and areas use the 15 × 5 target grid. Face indices are
  * material faces throughout, including in orders (top to bottom). */
@@ -235,7 +236,7 @@ export function prepareNumberLoad(model:NumberOrigamiModel):NumberLoad{
   }else{
     const layout=readNumberDesign(doc)?.layout;
     check(layout);
-    source={version:2,layout,compact:data.compact};
+    source={version:2,layout,compact:data.compact,edgeOrder:data.edgeOrder};
     const indices=data.compact?compactIndices(assembleNumberOrigami(text,layout).doc.segments,doc.segments):undefined;
     projection=projectGrid(layout,indices);
   }
@@ -338,7 +339,8 @@ export function assembleNumberLoad(load:NumberLoad,orders:number[][]):NumberOrig
       return layout.mesh.regions[i].stack[index];
     }));
     const model=assembleNumberOrigami(load.text,{...layout,lattice:structuredClone(layout.lattice),orders:triangles});
-    return restore(load.compact?compactNumberGrid(model):model);
+    const grid=load.compact?compactNumberGrid(model):model;
+    return restore(load.edgeOrder?orderNumberGridEdges(grid,load.edgeOrder):grid);
   }
   let ranks='';
   for(const [i,{stack}] of load.regions.entries()){

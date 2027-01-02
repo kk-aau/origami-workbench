@@ -5,6 +5,7 @@ import {numberSubdivisionGuides,type NumberMark} from '../app/numberOrigamiMarki
 import type {useNumberMarking} from './NumberMarkingGuide';
 import {nearestNumberSlant,numberFoldPositions} from '../app/numberOrigamiDisplay';
 import {numberPaperGuide as paper} from '../app/numberOrigamiPaperGuide';
+import {numberBackLabel} from '../app/numberOrigamiBack';
 import type {View} from './useNumberOrigamiTool';
 
 const colors={B:'#263b31',M:paper.mountain,V:paper.valley};
@@ -45,6 +46,22 @@ export function FoldedSurface({model,view,shortcut,cells}:{
   const depth=view==='depth';
   const regions=model.oblique?.regions;
   const paths=useMemo(()=>{
+    if(view==='back'){
+      const back=model.back;
+      if(!back||back.dark.length!==(regions??triangles).length)return null;
+      const full=back.dark.every(Boolean);
+      // Turn the sheet over left to right. The last face and its underside
+      // have already been identified for every region, including slivers.
+      const ink=full?'':regions?regions.map((piece,i)=>back.dark[i]?
+        [piece.polygon,...piece.holes].map(ring=>'M'+ring.join('L')+'Z').join(''):'').join(''):
+        triangles.map((p,i)=>back.dark[i]?cellPath(p.x,p.y,1<<p.d):'').join('');
+      return <g transform={'translate('+width+' 0) scale(-1 1)'}>
+        <title>{numberBackLabel(back)}</title>
+        <rect width={width} height={height} fill={full?paper.ink:paper.background}/>
+        {ink&&<path d={ink} fill={paper.ink} fillRule="evenodd"/>}
+        <rect width={width} height={height} fill="none" stroke="#a0b0a8" strokeWidth={1.5} vectorEffect="non-scaling-stroke"/>
+      </g>;
+    }
     if(depth&&regions){
       const contours=new Map<number,string>();
       for(const {polygon,holes,depth:layers} of regions){
@@ -67,18 +84,18 @@ export function FoldedSurface({model,view,shortcut,cells}:{
       const path=Array.from(cells,([index,mask])=>cellPath(index%stride,Math.floor(index/stride),mask)).join('');
       return <path key={fill} d={path} fill={fill}/>;
     });
-  },[triangles,width,depth,regions]);
+  },[triangles,width,height,depth,regions,view,model.back]);
   const boundaries=useMemo(()=>view==='seams'?seams.map(([x1,y1,x2,y2])=>'M'+x1+' '+y1+'L'+x2+' '+y2).join(''):'',[seams,view]);
-  return <svg role="img" aria-label={(depth?'层厚图 ':view==='seams'?'纸面接缝 ':'折后显色 ')+model.text}
+  return <svg role="img" aria-label={(depth?'层厚图 ':view==='back'?'折后背面 ':view==='seams'?'纸面接缝 ':'折后显色 ')+model.text}
     viewBox={'0 0 '+width+' '+height} shapeRendering="geometricPrecision">
     {paths}
     {boundaries&&<path d={boundaries} fill="none" stroke="#a3b1ab" strokeWidth={.85} vectorEffect="non-scaling-stroke"/>}
-    {cells?.map(({x,y})=><g key={x+'-'+y} className="gen-family-cell" fill="none">
+    {view==='color'&&cells?.map(({x,y})=><g key={x+'-'+y} className="gen-family-cell" fill="none">
       <title>换色格（{x}, {y}）</title>
       <rect x={x+.1} y={y+.1} width={.8} height={.8} rx={.1} stroke="white" strokeWidth={.2}/>
       <rect x={x+.1} y={y+.1} width={.8} height={.8} rx={.1} stroke={shortcutColor} strokeWidth={.12}/>
     </g>)}
-    {shortcut&&<g strokeLinecap="round" fill="none">
+    {view==='color'&&shortcut&&<g strokeLinecap="round" fill="none">
       <line x1={shortcut.edge[0]} y1={shortcut.edge[1]} x2={shortcut.edge[2]} y2={shortcut.edge[3]}
         vectorEffect="non-scaling-stroke" stroke="white" strokeWidth={5}/>
       <line className="gen-shortcut-edge" x1={shortcut.edge[0]} y1={shortcut.edge[1]} x2={shortcut.edge[2]} y2={shortcut.edge[3]}
@@ -117,8 +134,9 @@ function drawMark(ctx:CanvasRenderingContext2D,mark:NumberMark,spacing:number,si
   ctx.restore();
 }
 
-export function Creases({model,workspace=false,shortcut,marking}:{
+export function Creases({model,workspace=false,shortcut,marking,showBack=false}:{
   model:NumberOrigamiModel;workspace?:boolean;shortcut?:NumberShortcutEdge;
+  showBack?:boolean;
   marking?:Pick<ReturnType<typeof useNumberMarking>,'active'|'focus'>;
 }){
   const canvas=useRef<HTMLCanvasElement>(null);
@@ -126,6 +144,7 @@ export function Creases({model,workspace=false,shortcut,marking}:{
   const local=model.markingDivisions!==undefined&&model.markingDivisions>model.divisions;
   const [hint,setHint]=useState('');
   const gridOn=useRef(grid);
+  const backing=useRef(showBack);
   const tracked=useRef(shortcut);
   const mark=useRef(marking?.active);
   const follow=useRef<'focus'|'reveal'|undefined>(undefined);
@@ -133,9 +152,10 @@ export function Creases({model,workspace=false,shortcut,marking}:{
   const [percent,setPercent]=useState(100);
   useLayoutEffect(()=>{
     gridOn.current=grid;
+    backing.current=showBack;
     tracked.current=shortcut;
     controls.current?.redraw();
-  },[grid,shortcut]);
+  },[grid,shortcut,showBack]);
   useLayoutEffect(()=>{
     mark.current=marking?.active;
     follow.current=marking?.focus?'focus':'reveal';
@@ -195,6 +215,13 @@ export function Creases({model,workspace=false,shortcut,marking}:{
       }
       ctx.fillStyle=paper.background;ctx.fillRect(0,0,side,side);
       ctx.restore();
+      if(backing.current&&model.back?.panel){
+        const [l,t,r,b]=model.back.panel,unit=side/model.divisions;
+        ctx.save();
+        ctx.fillStyle='rgba(41,158,124,.18)';
+        ctx.fillRect(l*unit,t*unit,(r-l)*unit,(b-t)*unit);
+        ctx.restore();
+      }
       if(grid){
         const n=model.divisions,spacing=side/n;
         const step=spacing>=24?1:n%4===0?4:n%3===0?3:n%5===0?5:2;

@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {zipSync} from 'fflate';
 import {corigamiNotices} from './corigami-archive.mjs';
 import {exploriNotices} from './explori-archive.mjs';
+import {oriWebInputs,oriWebNotices,verifyOriFrontend,verifyOriNpm} from './ori-web-archive.mjs';
 
 // This is a web-only source delivery. No desktop engine, private project,
 // recovery database, cache or executable is copied into the public website.
@@ -12,26 +13,31 @@ const pkg=JSON.parse(await readFile(path.join(root,'package.json'),'utf8')),rele
 const legal=path.join(out,'legal'),source={},manifest=[];
 const sha=data=>createHash('sha256').update(data).digest('hex');
 const posix=value=>value.split(path.sep).join('/');
-const excluded=new Set(['.git','node_modules','__pycache__','target','.toolchain','.runtime']);
+const excluded=new Set(['.git','node_modules','__pycache__','target','.toolchain','.runtime','.venv','.pytest_cache']);
 async function files(dir){const result=[];for(const entry of await readdir(dir,{withFileTypes:true})){if(excluded.has(entry.name)||entry.name.endsWith('.pyc'))continue;const file=path.join(dir,entry.name);if(entry.isSymbolicLink())throw Error('Unexpected source symlink: '+file);if(entry.isDirectory())result.push(...await files(file));else if(entry.isFile())result.push(file);}return result.sort();}
 async function include(relative){const file=path.join(root,relative),list=(await stat(file)).isDirectory()?await files(file):[file];for(const name of list){const key=posix(path.relative(root,name)),bytes=await readFile(name);source[key]=bytes;manifest.push({path:key,bytes:bytes.length,sha256:sha(bytes)});}}
 for(const name of ['src','simulator','public','vendor/simulator','vendor/cp-path-optimizer','tests/browser','scripts/prepare-web-release.mjs','scripts/diagram-open-version.mjs','scripts/diagram-open-version.d.mts','vite.config.ts','tsconfig.json','package.json','package-lock.json','desktop-tauri/release.json','index.html','README.md','README.en.md','LICENSE','THIRD_PARTY_NOTICES.md','docs/网页版部署与使用.md','docs/四位数字折纸.md','docs/汉字网格.md','docs/向心翻色板.md','docs/创作工具-立方体凸出与折纸迷宫.md'])await include(name);
 await include('.gitattributes');
+for(const name of oriWebInputs)await include(name);
 await include('vendor/corigami');
 for(const name of ['licenses','vendor/explori','scripts/explori','scripts/explori-archive.mjs','scripts/explori-archive.test.mjs','scripts/toolchain-env.ps1',
   'requirements-lock.txt','tests/explori','docs/创作工具-22.5度树形图.md','docs/创作工具-22.5度树形图设计规范.md',
   'docs/创作工具-22.5度树形图验收.md','docs/COrigami高级选项.md'])await include(name);
 for(const name of await readdir(path.join(root,'tests/app'))){
- if(/^(?:corigami|explori).*\.test\.ts$/.test(name))await include('tests/app/'+name);
+ if(/^(?:corigami|explori|oriKernel|oriWorker|cpDetect|guideProjectLink).*\.test\.ts$/.test(name))await include('tests/app/'+name);
 }
 await include('docs/COrigami基础形工作区开发规范.md');
 await include('docs/COrigami基础形设计使用指南.md');
+await include('docs/基础形、预折与图像识别.md');
+await include('tests/app/diagramOpenVersion.test.ts');
 await include('tests/corigami');
 for(const item of await readdir(path.join(root,'scripts'),{withFileTypes:true})){
  if(item.isFile()&&item.name.startsWith('corigami-'))await include('scripts/'+item.name);
 }
 const notices=await corigamiNotices(manifest,name=>source[name]);
 notices.push(...await exploriNotices(manifest,name=>source[name]));
+notices.push(...await oriWebNotices(manifest,name=>source[name]));
+await verifyOriFrontend(manifest,name=>source[name],out);
 for(const file of manifest){
  if(!/^public\/(?:corigami|explori|pixel-board)\//.test(file.path))continue;
  if(sha(await readFile(path.join(out,file.path.slice('public/'.length))))!==file.sha256)
@@ -57,6 +63,7 @@ while(queue.length){
  }
  for(const dependency of Object.keys(pkg.dependencies??{}))queue.push({name:dependency,from:found});
 }
+await verifyOriNpm(name=>source[name],path.join(legal,'npm'));
 for(const name of ['LICENSE','THIRD_PARTY_NOTICES.md'])await copyFile(path.join(root,name),path.join(legal,name));
 for(const base of ['vendor/simulator','vendor/cp-path-optimizer'])for(const file of await files(path.join(root,base))){if(/^(licen[sc]e|notice|third.party|upstream)/i.test(path.basename(file))){const target=path.join(legal,posix(path.relative(root,file)));await mkdir(path.dirname(target),{recursive:true});await copyFile(file,target);}}
 source['README-WEB.txt']=Buffer.from('网页版对应源码。构建说明见 docs/网页版部署与使用.md。使用 Node.js 24、npm ci、npm run build:web；无需 Rust 或 Python。third-party/npm 保留所捆绑前端依赖的包源码及许可；开发依赖由 package-lock.json 锁定。此归档不包含桌面本机引擎，桌面完整源码请从 GitHub Release 获取。\n');

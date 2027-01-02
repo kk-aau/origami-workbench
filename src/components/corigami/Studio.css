@@ -17,6 +17,10 @@
   background:var(--paper);border-bottom:1px solid var(--line)
 }
 .co-history{padding-right:7px;margin-right:2px;border-right:1px solid var(--line)}
+.co-tm-row>label,.co-tm-row .number-field{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.co-tm-row .number-input{width:110px}
+.co-tm-row>input[type=range]{width:100%;margin:7px 0 0;accent-color:var(--accent)}
+.co-tm-row select{max-width:60%;min-width:0}
 .co-history>button{padding-inline:6px}
 .co-live{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;padding-inline:5px}
 .co-hint{display:inline-block;padding:4px 7px;color:var(--muted)}

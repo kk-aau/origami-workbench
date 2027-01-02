@@ -3,3 +3,11 @@
 /public/corigami/** -text
 /vendor/explori/** -text
 /public/explori/** -text
+/vendor/design/** -text
+/vendor/precrease/** -text
+/vendor/cp-detect/** -text
+/vendor/ori-web-dependencies/** -text
+/src/wasm/** -text
+/wasm/** -text
+/licenses/ori-web/** -text
+/public/models/cp-detector/** -text

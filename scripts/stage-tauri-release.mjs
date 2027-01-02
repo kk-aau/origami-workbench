@@ -1,6 +1,7 @@
 import {mkdir,readdir,readFile,writeFile,copyFile,stat} from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {verifyOriFrontend} from './ori-web-archive.mjs';
 const root=path.resolve(import.meta.dirname,'..');
 const pkg=JSON.parse(await readFile(path.join(root,'package.json'),'utf8')),release=JSON.parse(await readFile(path.join(root,'desktop-tauri/release.json'),'utf8')),id=`${pkg.version}-${release.candidate}`;
 const output=path.join(root,'build/tauri-release',id),payload=path.join(output,'payload');
@@ -30,6 +31,7 @@ for(const row of sourceVerification.sourceInputs){
  if(await sha(asset)!==row.sha256)throw Error('Frontend differs from frozen asset: '+row.path);
 }
 await copy(frontend,path.join(payload,'resources/dist'),name=>name.endsWith('.map'));
+await verifyOriFrontend(sourceVerification.sourceInputs,name=>readFile(path.join(root,name)),path.join(payload,'resources/dist'),true);
 await copy(engine,path.join(payload,'resources/engine'));
 await copy(legal,path.join(payload,'resources/legal'));
 for(const file of ['LICENSE','THIRD_PARTY_NOTICES.md'])await copy(path.join(root,file),path.join(payload,'resources',file));

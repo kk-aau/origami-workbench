@@ -1,0 +1,33 @@
+[package]
+name = "oristudio-cp-compiler"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license = "MIT OR Apache-2.0"
+description = "Constraint-aware crease-pattern compiler core for Ori Studio"
+repository.workspace = true
+homepage.workspace = true
+keywords = ["origami", "crease-pattern", "compiler", "wasm"]
+categories = ["algorithms", "mathematics"]
+include = ["Cargo.toml", "src/**", "tests/**"]
+
+[lints]
+workspace = true
+
+[dependencies]
+levenberg-marquardt.workspace = true
+nalgebra.workspace = true
+nalgebra-sparse = "0.11"
+oristudio-cp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+treemaker-flatfold.workspace = true
+treemaker-fold.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+treemaker-core = { path = "../treemaker-core" }

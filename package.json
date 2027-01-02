@@ -42,7 +42,8 @@
     "package:tauri:finalize": "node scripts/finalize-tauri-release.mjs"
   },
   "dependencies": {
-    "@xyflow/react": "12.10.0"
+    "@xyflow/react": "12.10.0",
+    "onnxruntime-web": "1.26.0"
   },
   "devDependencies": {
     "@types/earcut": "3.0.0",

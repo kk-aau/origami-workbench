@@ -1,5 +1,6 @@
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {Icon} from './Fields';
+import {CanvasGlyph} from './CanvasSectionTitle';
 import AppDialog from './AppDialog';
 import './DiagramLibrary.css';
 import './CreaseLibrary.css';
@@ -34,6 +35,7 @@ export interface CreaseLibraryProps {
   onOpen:(id:string)=>void;
   onNew:()=>void;
   onNumberOrigami?:()=>void;
+  onDetectCpImage?:()=>void;
   onNewExample?:(kind:'accordion'|'waterbomb')=>void;
   onImport:()=>void;
   onSaveCurrent:()=>void;
@@ -119,7 +121,7 @@ function Preview({entry,large=false}:{entry:CreaseLibraryDocument;large?:boolean
   </div>;
 }
 
-export default function CreaseLibrary({workspaceName,documents:allDocuments,folders:allFolders,lastOpenId,currentId,currentName,onOpen,onNew,onNumberOrigami,onNewExample,onImport,onSaveCurrent,onContinueCurrent,canSaveCurrent=true,onCreateFolder,onRename,onMove,onDelete,busy=false,error='',loading=false,onRefresh}:CreaseLibraryProps) {
+export default function CreaseLibrary({workspaceName,documents:allDocuments,folders:allFolders,lastOpenId,currentId,currentName,onOpen,onNew,onNumberOrigami,onDetectCpImage,onNewExample,onImport,onSaveCurrent,onContinueCurrent,canSaveCurrent=true,onCreateFolder,onRename,onMove,onDelete,busy=false,error='',loading=false,onRefresh}:CreaseLibraryProps) {
   const [location,changeLocation]=useState<Location>({kind:'all'});
   const [search,setSearch]=useState('');
   const [sort,setSort]=useState<'time'|'segments'>('time');
@@ -218,6 +220,7 @@ export default function CreaseLibrary({workspaceName,documents:allDocuments,fold
           {onContinueCurrent&&<button onClick={onContinueCurrent} disabled={locked}>继续当前折痕</button>}
           {canSaveCurrent&&<button onClick={onSaveCurrent} disabled={locked} title={`将「${currentName}」保存到折痕文档库`}><Icon name="save"/>保存到文档库</button>}
           <button onClick={onImport} disabled={locked}><Icon name="folder"/>导入工程</button>
+          {onDetectCpImage&&<button type="button" onClick={onDetectCpImage} disabled={locked} title="从折痕线稿识别山谷线，检查并导入折痕编辑"><CanvasGlyph name="image"/>从图像检测 CP</button>}
           {onNumberOrigami&&<button type="button" onClick={onNumberOrigami} disabled={locked}>横向四字生成</button>}
           {onNewExample&&<details className="crease-library-examples" onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.open=false;event.currentTarget.querySelector<HTMLElement>('summary')?.focus();}}}><summary aria-label="新建示例工程">示例工程</summary><div><button onClick={event=>{onNewExample('accordion');event.currentTarget.closest('details')?.removeAttribute('open');}} disabled={locked}>手风琴折</button><button onClick={event=>{onNewExample('waterbomb');event.currentTarget.closest('details')?.removeAttribute('open');}} disabled={locked}>水雷基础形</button></div></details>}
           <button className="diagram-library-primary" onClick={onNew} disabled={locked}>＋ 新建空白</button>

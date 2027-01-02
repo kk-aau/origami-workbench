@@ -5,6 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {corigamiNotices} from './corigami-archive.mjs';
 import {exploriNotices} from './explori-archive.mjs';
+import {oriWebNotices,verifyOriNpm} from './ori-web-archive.mjs';
 
 const require=createRequire(import.meta.url),root=path.resolve(import.meta.dirname,'..');
 const args=process.argv.slice(2),prepareOnly=args.includes('--prepare');
@@ -85,7 +86,7 @@ if(prepareOnly){console.log(JSON.stringify(prepared,null,2));process.exit(0);}
 // prior delivered archive or copy private runtime directories into the source.
 const run=Date.now().toString(),stage=path.join(base,`stage-${run}`);await mkdir(stage,{recursive:true});
 const inputPaths=['src','src-tauri','desktop','desktop-tauri','scripts','backend','tests','migration/tests','simulator','public','docs','vendor','AGENTS.md','MIGRATION.md','server.mjs','tess-worker.mjs','index.html','package.json','package-lock.json','vite.config.ts','tsconfig.json','requirements.txt','requirements-lock.txt','requirements-build.txt','LICENSE','THIRD_PARTY_NOTICES.md','README.md','README.en.md','启动独立迁移版.cmd'];
-inputPaths.push('licenses','.gitattributes');
+inputPaths.push('licenses','.gitattributes','wasm');
 const inputHashes=[];
 // Personal library backups kept beside the public examples are user data.
 const privateExamples=path.join(root,'docs','镶嵌示例','本人录入');
@@ -105,6 +106,7 @@ await writeFile(path.join(stage,'.cargo','config.toml'),'[source.crates-io]\nrep
 const licenses=path.join(stage,'licenses');await mkdir(licenses,{recursive:true});
 const notices=await corigamiNotices(inputHashes,name=>readFile(path.join(stage,name)));
 notices.push(...await exploriNotices(inputHashes,name=>readFile(path.join(stage,name))));
+notices.push(...await oriWebNotices(inputHashes,name=>readFile(path.join(stage,name))));
 for(const name of notices)await copy(path.join(stage,name),path.join(licenses,path.relative('vendor',name)));
 const licensePattern=/^(licen[sc]e|notice|copying|copyright|authors)/i;
 // Preserve attribution for the local geometry and simulation components.
@@ -129,25 +131,17 @@ for(const item of localRustPackages){
  }
 }
 await writeFile(path.join(licenses,'RUST-PACKAGES.json'),JSON.stringify([...rustPackages,...localRustPackages],null,2)+'\n');
-// Local path crates are not emitted by `cargo vendor`. Their original notices
-// must reach the runtime license directory as well as the corresponding source.
-const designUpstream=path.join(root,'vendor','design','ori-studio');
-for(const relative of ['','crates/treemaker-core','crates/treemaker-fold','crates/oristudio-bp']){
- const directory=path.join(designUpstream,relative);
- for(const file of await readdir(directory))if(licensePattern.test(file)||/^(UPSTREAM\.md|LICENSING\.md|Cargo(?:\.upstream)?\.toml)$/.test(file))await copy(path.join(directory,file),path.join(licenses,'design','ori-studio',relative,file));
-}
-const precreaseUpstream=path.join(root,'vendor','precrease','ori-studio');
-for(const relative of ['', 'crates/oristudio-geometry', 'crates/oristudio-precrease', 'third_party/reference-finder']){
- const directory=path.join(precreaseUpstream,relative);
- for(const file of await readdir(directory))if(licensePattern.test(file)||/^(UPSTREAM\.md|LICENSING\.md|Cargo(?:\.upstream)?\.toml|package\.json|README\.treemaker\.md)$/.test(file))await copy(path.join(directory,file),path.join(licenses,'precrease','ori-studio',relative,file));
-}
+// oriWebNotices includes the local path crates as well as the WASM wrappers.
+const precreaseUpstream=path.join(stage,'vendor','precrease','ori-studio');
 await copy(path.join(precreaseUpstream,'third_party/reference-finder/LICENSE'),path.join(licenses,'precrease','reference-finder-adapter-GPL-2.0.txt'));
 for(const item of npmPackages){
  const folder=`${item.name.replaceAll('/','__')}@${item.version}`;
  await copy(item.directory,path.join(stage,'third-party','npm',folder),(_file,entry)=>excluded.has(entry.name));
  const names=await readdir(item.directory),target=path.join(licenses,'npm',folder);
  for(const name of names)if(name==='package.json'||licensePattern.test(name)||!names.some(n=>licensePattern.test(n))&&/^README/i.test(name))await copy(path.join(item.directory,name),path.join(target,name));
+ if(item.name==='protobufjs')await copy(path.join(item.directory,'google/LICENSE'),path.join(target,'google/LICENSE'));
 }
+await verifyOriNpm(name=>readFile(path.join(stage,name)),path.join(licenses,'npm'),true);
 await writeFile(path.join(licenses,'NPM-PACKAGES.json'),JSON.stringify(npmPackages.map(({directory,...p})=>p),null,2)+'\n');
 const site=path.join(root,'.venv','Lib','site-packages');
 for(const file of await files(site,(_file,item)=>item.isDirectory()&&['__pycache__','.git'].includes(item.name))){

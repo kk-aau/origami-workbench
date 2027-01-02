@@ -1,4 +1,5 @@
 import {validateDoc,type Doc} from '../core/types';
+import {oriWorkerRequest} from './oriWorker';
 import {VERSION} from './state';
 import {projectThumbnail} from '../core/projectThumbnail.mjs';
 import {browserRead,browserHasRecord,browserMutate,browserEntries,browserPreferences,flushBrowserPreferences,initializeBrowserStorage} from './browserStorage';
@@ -14,7 +15,10 @@ const checkRevision=(record:ProjectRecord|undefined,expected:unknown)=>{if(recor
 export const browserStorageStatus=()=>{const paths={projectsDir:'当前浏览器 · 折痕文档',diagramsDir:'当前浏览器 · 折序文档',dataDir:'当前浏览器 · 恢复记录'};return {configured:true,paths,defaults:paths,busy:false,platform:'browser',pickerAvailable:false};};
 
 export async function browserRequest(route:string,method:'GET'|'POST'|'DELETE',input?:any,signal?:AbortSignal):Promise<any>{
-  signal?.throwIfAborted();await initializeBrowserStorage();signal?.throwIfAborted();
+  signal?.throwIfAborted();
+  const task=method==='POST'&&oriWorkerRequest(route,input,signal);
+  if(task)return task;
+  await initializeBrowserStorage();signal?.throwIfAborted();
   const url=new URL(route,'https://browser.invalid/'),name=url.pathname.slice(1);
   if(name==='health')return {ok:true,app:'zhezhi-workbench',version:VERSION,runtime:'browser',token:'browser-local',tessAvailable:false};
   if(name==='storage')return browserStorageStatus();
@@ -85,5 +89,5 @@ export async function browserRequest(route:string,method:'GET'|'POST'|'DELETE',i
   if(name==='activity'&&method==='POST')return browserMutate<any[],unknown>('activity',entries=>({value:[...(entries??[]).slice(-499),{...input,id:crypto.randomUUID(),timestamp:new Date().toISOString(),appVersion:VERSION}],result:{ok:true}}));
   if(name==='activity'||name==='activity/export'){const entries=await browserRead<any[]>('activity')??[];return {format:'zhezhi-activity-log',version:1,appVersion:VERSION,generatedAt:new Date().toISOString(),entries:name.endsWith('/export')?entries:entries.slice(-100).reverse(),warnings:[]};}
   if(name.endsWith('/cancel'))return {cancelled:true};
-  throw fail('此功能需要桌面版的本机计算引擎。网页版支持立体骨架设计、折痕编辑、平折、折序绘图与三维模拟。',501,'desktop_required');
+  throw fail('此功能需要桌面版的本机计算引擎。网页版支持基础形设计、自动预折、图像检测 CP、折痕编辑、平折、折序绘图与三维模拟。',501,'desktop_required');
 }

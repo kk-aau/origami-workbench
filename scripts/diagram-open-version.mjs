@@ -11,7 +11,11 @@ export function diagramOpenVersion(root=process.cwd(),entries=['src/workers/diag
     const file=pending.pop();if(seen.has(file))continue;seen.add(file);
     const text=readFileSync(file,'utf8');
     const imports=ts.preProcessFile(text,true,true).importedFiles.map(item=>item.fileName);
-    for(const match of text.matchAll(/new\s+URL\(\s*['"]([^'"]+)['"]/g))imports.push(match[1]);
+    for(const match of text.matchAll(/new\s+URL\(\s*['"]([^'"]+)['"]/g)){
+      // Emscripten computes its module directory with new URL('.', import.meta.url).
+      // Keep real imports of directories (including their index files) in the graph.
+      if(match[1]!=='.'&&match[1]!=='./')imports.push(match[1]);
+    }
     for(const name of imports){
       if(!name.startsWith('.'))continue;
       const base=path.resolve(path.dirname(file),name);

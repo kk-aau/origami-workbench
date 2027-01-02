@@ -6,6 +6,7 @@ import {numberPaperMetadata} from './numberOrigamiPaperGuide';
 import {checkNet,numberStep,prepareNumberNet,type NumberNet,type PreparedNumberNet} from './numberObliqueNet';
 import {numberOverlay,type NumberOverlay} from './numberObliqueOverlay';
 import {obliqueShortcutGuide} from './numberOrigamiShortcutGuide';
+import {numberBackSurface} from './numberOrigamiBack';
 
 interface RecordData extends NumberNet {
   version:3;
@@ -123,6 +124,7 @@ function assemble(raw:string,net:NumberNet,saved?:string){
     if(l>=0&&r>=0&&orders[l][0]!==orders[r][0])seams.push([...unscale(map.vertices[a]),...unscale(map.vertices[b])]);
   }
   const model:NumberOrigamiModel={text,rows,divisions:side,doc,maxDepth,over20:0,visibleFaces,
+    back:numberBackSurface(orders,front,undefined,pieces),
     shortcutGuide:obliqueShortcutGuide(prepared,overlay,orders),
     surface:{width:15,height:5,triangles,seams},oblique:{count,regions:pieces}};
   const oblique:ObliqueCertificate={xy,uv,faces,front,above};

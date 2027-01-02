@@ -15,3 +15,9 @@ __pycache__/
 # FlatFold Atlas is maintained separately.
 /docs/skills/flat-origami-design
 /docs/skills/origami-design
+
+# wasm kernel build artifacts (generated glue lives in src/wasm/*)
+wasm/*/target/
+
+# cp-detect cargo target
+/vendor/cp-detect/ori-studio/target/

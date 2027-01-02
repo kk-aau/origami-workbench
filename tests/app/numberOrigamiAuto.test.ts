@@ -85,7 +85,7 @@ test('常规菜单只含已验证的等分及有结果的倍数，换数字时�
 
 test('保留角平分线、独立折法、局部确认和历史文件的实际纸边',()=>{
   probe('2027',[
-    t=>{assert.equal(t.selection,'');assert.equal(t.divisions,undefined);assert.equal(t.planned,20);t.chooseDivision('angle-24');},
+    t=>{assert.equal(t.selection,'');assert.equal(t.divisions,24);assert.equal(t.planned,24);assert.equal(t.variant?.id,'2027-back');t.chooseDivision('angle-24');},
     t=>{t.edit('2026');},
     t=>{assert.equal(t.selection,'angle-24');t.edit('2027');},
     t=>{t.chooseDivision('2027-six');},

@@ -21,14 +21,19 @@ export function DivisionOptions({tool}:{tool:NumberTool}){
   const regular=options.filter(n=>!isLocalSide(n));
   const rows=(items:number[])=>items.flatMap(n=>[
     <option key={n} value={n}>{optionLabel(n)}</option>,
-    ...tool.variants.filter(v=>v.key===n).map(v=>
-      <option key={v.id} value={v.id} title={v.slants+' 段非 45° 斜折，'+v.centers+' 个格心'}>
-        {v.side} 等分 · {v.centers} 格心 · {tool.isRestored&&tool.variant?.id===v.id?'当前设计':v.slants+' 段非45°'} · {v.peak} 层
-      </option>),
+    ...tool.variants.filter(v=>v.key===n).map(v=>{
+      const restored=tool.isRestored&&tool.variant?.id===v.id;
+      const label=v.id==='2027-back'?'整片浅背'+(integerOnly?' · '+v.centers+' 格对半':''):
+        v.centers+' 格心'+(restored?'':' · '+v.slants+' 段非45°');
+      return <option key={v.id} value={v.id}>
+        {v.side} 等分 · {label}{restored?' · 当前设计':''} · {v.peak} 层
+      </option>;
+    }),
   ]);
   return <>
     <option value="">{!choices?'输入四位数字':!options.length?'无可用等分':
       tool.localSuggestion?'请选择局部对半方案':
+      tool.automaticVariant?'自动 · '+tool.automaticVariant.side+' 等分 · 整片浅背 · '+tool.automaticVariant.peak+' 层':
       '自动 · '+optionLabel(automatic??choices.recommended,true)}</option>
     {selected!==undefined&&invalidSelection&&<option disabled hidden value={selected}>
       {tool.ready?optionLabel(selected):'请选择折法'}
