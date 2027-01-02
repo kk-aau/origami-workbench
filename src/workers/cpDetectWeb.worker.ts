@@ -3,7 +3,7 @@
 //   onnxruntime-web (1.26, wasm EP) 跑 cp-detector 像素模型 → runPixelInference 得到证据 →
 //   oristudio-cp-detect-wasm 的 cp_detect_decode_pixel_evidence 解码成 FOLD 折痕图。
 import * as ort from 'onnxruntime-web/webgpu';
-import init, {cp_detect_decode_pixel_evidence, cp_detect_solve_exact_to_fold} from '../wasm/cpdetect/oristudio_cp_detect_wasm.js';
+import init, {cp_detect_decode_pixel_evidence, cp_detect_solve_exact_to_fold, cp_detect_measure_source_image} from '../wasm/cpdetect/oristudio_cp_detect_wasm.js';
 import {runPixelInference, type PixelSession, type PixelTensor} from '../app/cpDetectPixelInference';
 import ortMjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
 import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
@@ -101,7 +101,22 @@ self.onmessage = async (event: MessageEvent<DetectRequest>) => {
       null,
     ) as {fold_json: string; report: unknown};
     const anyReport = decoded.report as any;
-    const solveInput = anyReport?.quality_report?.compiler_report?.exact_solve_input ?? null;
+    const compiler = anyReport?.quality_report?.compiler_report;
+    let solveInput = compiler?.exact_solve_input ?? null;
+    // ori-studio: recognise-only 之后用源图像把 exact_solve_input 做一次 measureSourceImage 丰富化。
+    if (solveInput && compiler) {
+      try {
+        const pad = 32;
+        const quad = [[pad, pad], [image.width - pad, pad], [image.width - pad, image.height - pad], [pad, image.height - pad]];
+        const enriched = cp_detect_measure_source_image(
+          JSON.stringify(solveInput), bytes, image.width, image.height, JSON.stringify(quad), null, null,
+        );
+        solveInput = JSON.parse(enriched);
+        compiler.exact_solve_input = solveInput;
+      } catch (measureError) {
+        // 保留未 enriched 的 input 仍可尝试
+      }
+    }
     lastSolveInput = typeof solveInput === 'string' ? solveInput : solveInput ? JSON.stringify(solveInput) : null;
     self.postMessage({type: 'result', foldJson: decoded.fold_json, report: decoded.report, hasSolveInput: !!lastSolveInput});
   } catch (e) {
