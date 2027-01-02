@@ -1,4 +1,4 @@
-import {readFileSync,existsSync} from 'node:fs';
+import {readFileSync,existsSync,statSync} from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import ts from 'typescript';
@@ -15,6 +15,7 @@ export function diagramOpenVersion(root=process.cwd(),entries=['src/workers/diag
     for(const name of imports){
       if(!name.startsWith('.'))continue;
       const base=path.resolve(path.dirname(file),name);
+      if(existsSync(base)&&statSync(base).isDirectory())continue; // new URL('.', import.meta.url) — a base directory, not a dependency
       const target=[base,...(/\.js$/.test(base)?[base.slice(0,-3)+'.ts',base.slice(0,-3)+'.tsx']:[]),...['.ts','.tsx','.d.ts','.js','.mjs','.json','/index.ts','/index.tsx','/index.js'].map(ext=>base+ext)].find(candidate=>existsSync(candidate)&&/\.(?:[cm]?[jt]sx?|json)$/.test(candidate));
       if(!target){if(/\.(?:css|svg|png|jpg|wasm)$/.test(name)){if(existsSync(base))seen.add(base);continue;}throw Error('Unresolved diagram cache dependency: '+file+' -> '+name);}
       if(target.endsWith('.json'))seen.add(target);else pending.push(target);
