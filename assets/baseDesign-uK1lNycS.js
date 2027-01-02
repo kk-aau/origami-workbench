@@ -1,1 +1,0 @@
-import{mt as e}from"./App-BBQumA7P.js";export{e as validateBaseDesign};

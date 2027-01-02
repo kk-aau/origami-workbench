@@ -1,0 +1,1 @@
+import{ft as e}from"./App-BgTo8SuR.js";export{e as validateBaseDesign};

@@ -1,0 +1,1 @@
+function e(e){let t=self;t.onmessage=async({data:{id:n,input:r,native:i}})=>{try{let a=await e(r,i);t.postMessage({id:n,ok:!0,result:a})}catch(e){let r=e;t.postMessage({id:n,ok:!1,message:r?.message||`计算失败，原工程保持不变。`,status:r?.status,code:r?.code})}}}e(async e=>(await import(`./precreaseWasm-DJl5_P07.js`)).computePrecreaseWasm(e));

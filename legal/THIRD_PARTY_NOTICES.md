@@ -1,5 +1,17 @@
 # Third-party notices / 第三方软件声明
 
+## Ori Studio 网页内核及图像检测（2027-01-01）
+
+基础形设计、自动预折及图像检测 CP 的 WebAssembly 桥接、检测流程及适配参考 [wiorigami/origami-workbench 固定提交](https://github.com/wiorigami/origami-workbench/tree/5e7313e02f2e211e370fcf96de48cb8d4681866b)。该项目的 `package.json` 声明 GPL-3.0-only。工坊调整了 Worker 调度、界面、错误处理和模型载入。各部分出处、修改范围、交付边界和复建命令见[来源说明](docs/OriStudio网页内核来源.md)。
+
+- 2027-01-02 进一步参考 wiorigami 的[图像测量流程](https://github.com/wiorigami/origami-workbench/commit/2996dcd4f5153f9188b54067c240beea7edf32e4)，将矫正图测量接入工坊检测线程。沿用上述软件许可，内核和模型的分发范围保持不变。
+- 基础形及预折沿用下文两套 Ori Studio 固定源码和许可。两份 Rust 网页适配器位于 `wasm/design-wasm` 和 `wasm/precrease-wasm`，均为 GPL-3.0-only。
+- 网页定位查询使用独立的 ReferenceFinder 4.8.1 模块。Copyright (c) 1999–2006 Robert J. Lang, (c) 2024–2025 Mu-Tsun Tsai, (c) 2024–2025 Omri Shavit。保留 [GNU GPL v2 原文](vendor/precrease/ori-studio/third_party/reference-finder/LICENSE)、包元数据和 [Ori Studio 修改说明](vendor/precrease/ori-studio/third_party/reference-finder/README.treemaker.md)。网页适配器 `wasm/rf-wasm/rf_query.cpp` 为 GPL-2.0-only。后续修改未确认有升级许可。
+- 图像检测使用 [Ori Studio](https://github.com/zacharyfmarion/ori-studio) 的 Rust 组件，来源为上述 fork 的 `vendor/cp-detect/ori-studio`。检测链的本地 crate 声明 MIT OR Apache-2.0。保留 [Oriedita / Orihime 移植的 MIT 声明](vendor/cp-detect/ori-studio/crates/oristudio-cp/LICENSE)（Copyright (c) 2021 Oriedita contributors）及 [Flat-Folder 移植的 MIT 声明](vendor/cp-detect/ori-studio/crates/treemaker-flatfold/LICENSE-MIT)（Copyright (c) 2022 Jason S. Ku）。两项 Rust 移植均为 Copyright (c) 2026 Zachary Marion。测试依赖 treemaker-core 另按 GPL-2.0-or-later 保留。WASM 构建所用外部 Rust 包的原文见 [NOTICES.txt](vendor/ori-web-dependencies/NOTICES.txt)。
+- 本地推理使用 Microsoft 的 onnxruntime-web 和 onnxruntime-common 1.26.0。Copyright (c) Microsoft Corporation。[MIT 原文](licenses/ori-web/onnxruntime/LICENSE)与[第三方声明](licenses/ori-web/onnxruntime/ThirdPartyNotices.txt)来自 [ONNX Runtime v1.26.0](https://github.com/microsoft/onnxruntime/tree/v1.26.0)。
+
+工坊的内置模型为 `workbench-synthetic-v1`，项目自有的训练脚本和新权重沿用 GPL-3.0-only。原 fork 的 `pixel-vertex-synthetic-20260916` 权重未核实再分发授权和训练数据来源，排除于网页、桌面及源码附件之外。选择本地模型前请确认有权使用该文件。上述软件许可不授予该权重的使用或分发权。
+
 ## ExplOri 22.5° 树形图（2027-01-01）
 
 网格构造与树形检索参照 Brandon Wong（The Plant Psychologist）及贡献者的 [SEARCH-22.5](https://github.com/theplantpsychologist/SEARCH-22.5/tree/973360013b949d43438fea848bce9a04d52b67e6)，许可见 [GNU General Public License 第 3 版](vendor/explori/LICENSE)。[来源与锁定记录](vendor/explori/UPSTREAM.md)列出建库用的原始文件、编译环境、依赖及重建步骤。
